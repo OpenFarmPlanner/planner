@@ -1,4 +1,4 @@
-import type { Crop, PublicCrop } from '../api/types';
+import type { Crop, CultivationType, PublicCrop, SeedRateByCultivation } from '../api/types';
 import { isEmptyPublicValue } from '../crop-library/components/publicCropLibrary/formatters';
 import type { UnitSystem } from '../utils/measurementConversion';
 import { buildDraftFromPublicCrop } from './cropFormDraft';
@@ -8,35 +8,29 @@ import type { SpecificProperties } from './specificProperties';
 /**
  * Values that only mean something together. A group comes from one side as a
  * whole: from the library when it has a `leads` value, otherwise the crop keeps
- * its own group.
+ * its own group. Every other field, range ends included, stands alone.
  */
 interface ValueGroup {
   fields: readonly (keyof Crop)[];
   leads: readonly (keyof Crop)[];
 }
 
-const range = (...fields: (keyof Crop)[]): ValueGroup => ({ fields, leads: fields });
+const single = (field: keyof Crop): ValueGroup => ({ fields: [field], leads: [field] });
+
+/** A number that leads its unit or method. */
+const measured = (value: keyof Crop, unit: keyof Crop): ValueGroup => ({ fields: [value, unit], leads: [value] });
+
+const SEED_RATE_METHODS = [
+  { method: 'direct_sowing', valueField: 'seed_rate_direct_value', unitField: 'seed_rate_direct_unit' },
+  { method: 'pre_cultivation', valueField: 'seed_rate_pre_cultivation_value', unitField: 'seed_rate_pre_cultivation_unit' },
+] as const;
 
 const VALUE_GROUPS: readonly ValueGroup[] = [
-  range('cultivation_types', 'cultivation_type'),
-  range('germination_temperature_optimal_min_c', 'germination_temperature_optimal_max_c'),
-  range('germination_days_min', 'germination_days_max'),
-  range('stratification_days_min', 'stratification_days_max'),
-  range('stratification_temperature_min_c', 'stratification_temperature_max_c'),
-  range('sowing_depth_cm', 'sowing_depth_max_cm'),
-  {
-    fields: [
-      'seed_rate_value', 'seed_rate_unit', 'seed_rate_by_cultivation',
-      'seed_rate_direct_value', 'seed_rate_direct_unit',
-      'seed_rate_pre_cultivation_value', 'seed_rate_pre_cultivation_unit',
-    ],
-    leads: [
-      'seed_rate_value', 'seed_rate_by_cultivation',
-      'seed_rate_direct_value', 'seed_rate_pre_cultivation_value',
-    ],
-  },
-  { fields: ['seeding_requirement', 'seeding_requirement_type'], leads: ['seeding_requirement'] },
-  { fields: ['expected_yield', 'harvest_method'], leads: ['expected_yield'] },
+  { fields: ['cultivation_types', 'cultivation_type'], leads: ['cultivation_types', 'cultivation_type'] },
+  measured('seed_rate_value', 'seed_rate_unit'),
+  ...SEED_RATE_METHODS.map(({ valueField, unitField }) => measured(valueField, unitField)),
+  measured('seeding_requirement', 'seeding_requirement_type'),
+  measured('expected_yield', 'harvest_method'),
 ];
 
 /** Identity and provenance follow the chosen entry, whatever it holds. */
@@ -44,6 +38,13 @@ const ENTRY_FIELDS: ReadonlySet<keyof Crop> = new Set<keyof Crop>([
   'name', 'variety', 'crop_species', 'specific_property_profile',
   'source_public_crop', 'source_public_version', 'origin_type', 'is_modified_from_source',
 ]);
+
+type SeedRate = NonNullable<SeedRateByCultivation[keyof SeedRateByCultivation]>;
+
+interface FilledEntries<T> {
+  before: Partial<Record<string, T>>;
+  applied: Partial<Record<string, T>>;
+}
 
 interface FilledGroup {
   before: Partial<Crop>;
@@ -53,12 +54,14 @@ interface FilledGroup {
 /** What the last library picks wrote, so that the next pick can take it back. */
 export interface LibraryFillMemory {
   groups: ReadonlyMap<string, FilledGroup>;
-  properties: { before: SpecificProperties; applied: SpecificProperties };
+  properties: FilledEntries<SpecificProperties[string]>;
+  seedRates: FilledEntries<SeedRate>;
 }
 
 export const EMPTY_LIBRARY_FILL: LibraryFillMemory = {
   groups: new Map(),
   properties: { before: {}, applied: {} },
+  seedRates: { before: {}, applied: {} },
 };
 
 const sameValue = (left: unknown, right: unknown): boolean => (
@@ -76,7 +79,7 @@ const pick = (values: Partial<Crop>, fields: readonly (keyof Crop)[]): Partial<C
 );
 
 const groupOf = (field: keyof Crop): ValueGroup => (
-  VALUE_GROUPS.find((group) => group.fields.includes(field)) ?? range(field)
+  VALUE_GROUPS.find((group) => group.fields.includes(field)) ?? single(field)
 );
 
 /** The entry's values for a form, with no invented default where it has none. */
@@ -86,19 +89,44 @@ export function buildLibraryValuesFromPublicCrop(publicCrop: PublicCrop, system:
   return { ...draft, cultivation_type: '', cultivation_types: [] };
 }
 
-function fillSpecificProperties(
-  current: SpecificProperties,
-  library: SpecificProperties,
-  memory: LibraryFillMemory['properties'],
-): { restored: SpecificProperties; merged: SpecificProperties; properties: LibraryFillMemory['properties'] } {
+/** `applyLibraryValues` for a map whose entries stand alone. */
+function fillEntries<T>(
+  current: Partial<Record<string, T>>,
+  library: Partial<Record<string, T>>,
+  memory: FilledEntries<T>,
+): { restored: Partial<Record<string, T>>; merged: Partial<Record<string, T>>; memory: FilledEntries<T> } {
   const restored = { ...current };
-  for (const [key, applied] of Object.entries(memory.applied)) {
-    if (restored[key] !== applied) continue;
+  for (const [key, value] of Object.entries(memory.applied)) {
+    if (!sameValue(restored[key], value)) continue;
     if (key in memory.before) restored[key] = memory.before[key];
     else delete restored[key];
   }
-  const applied = Object.fromEntries(Object.entries(library).filter(([, value]) => !isEmptyPublicValue(value)));
-  return { restored, merged: { ...restored, ...applied }, properties: { before: restored, applied } };
+  const applied = Object.fromEntries(
+    Object.entries(library).filter(([, value]) => !isEmptyPublicValue(value)),
+  ) as Partial<Record<string, T>>;
+  return { restored, merged: { ...restored, ...applied }, memory: { before: restored, applied } };
+}
+
+/** The entry's rate per method, from the flat fields or else the per-method map. */
+function librarySeedRates(values: Partial<Crop>): SeedRateByCultivation {
+  return Object.fromEntries(SEED_RATE_METHODS.flatMap(({ method, valueField, unitField }) => {
+    const value = values[valueField];
+    const unit = values[unitField];
+    const rate = value != null && unit ? { value, unit } : values.seed_rate_by_cultivation?.[method];
+    return rate ? [[method, rate]] : [];
+  }));
+}
+
+/**
+ * The crop's rate for a method without flat fields: the map entry, else the
+ * legacy rate, as seed demand reads them.
+ */
+function ownSeedRate(crop: Partial<Crop>, method: CultivationType, types: CultivationType[]): SeedRate | undefined {
+  const mapped = crop.seed_rate_by_cultivation?.[method];
+  if (mapped) return mapped;
+  const { seed_rate_value: value, seed_rate_unit: unit } = crop;
+  if (value == null || !unit || !types.includes(method)) return undefined;
+  return method === 'direct_sowing' && unit === 'seeds_per_plant' ? undefined : { value, unit };
 }
 
 /**
@@ -148,13 +176,37 @@ export function applyLibraryValues(
     nextGroups.set(key, { before: pick(restored, fields), applied: pick(filled, fields) });
   }
 
-  let { properties } = memory;
+  let { properties, seedRates } = memory;
   if ('specific_properties' in values) {
-    const result = fillSpecificProperties(form.specific_properties ?? {}, values.specific_properties ?? {}, properties);
-    restored.specific_properties = result.restored;
-    filled.specific_properties = result.merged;
-    properties = result.properties;
+    const result = fillEntries(form.specific_properties ?? {}, values.specific_properties ?? {}, properties);
+    restored.specific_properties = result.restored as SpecificProperties;
+    filled.specific_properties = result.merged as SpecificProperties;
+    properties = result.memory;
   }
 
-  return { restored, filled, memory: { groups: nextGroups, properties } };
+  if ('seed_rate_by_cultivation' in values) {
+    const rates = librarySeedRates(values);
+    const hasMap = !isEmptyPublicValue(form.seed_rate_by_cultivation)
+      || !isEmptyPublicValue(values.seed_rate_by_cultivation);
+    const result = fillEntries(form.seed_rate_by_cultivation ?? {}, hasMap ? rates : {}, seedRates);
+    const orNone = (map: SeedRateByCultivation) => (Object.keys(map).length ? map : null);
+    restored.seed_rate_by_cultivation = orNone(result.restored);
+    filled.seed_rate_by_cultivation = orNone(result.merged);
+    seedRates = result.memory;
+
+    // Saving rebuilds the map from the flat fields as soon as one method has a
+    // rate, so the methods the entry lacks need the crop's rate there too.
+    if (Object.keys(rates).length) {
+      const types = filled.cultivation_types ?? (filled.cultivation_type ? [filled.cultivation_type] : []);
+      for (const { method, valueField, unitField } of SEED_RATE_METHODS) {
+        const rate = filled[valueField] == null ? rates[method] ?? ownSeedRate(restored, method, types) : undefined;
+        if (!rate) continue;
+        Object.assign(filled, { [valueField]: rate.value, [unitField]: rate.unit });
+        const fields = [valueField, unitField] as const;
+        nextGroups.set(valueField, { before: pick(restored, fields), applied: pick(filled, fields) });
+      }
+    }
+  }
+
+  return { restored, filled, memory: { groups: nextGroups, properties, seedRates } };
 }

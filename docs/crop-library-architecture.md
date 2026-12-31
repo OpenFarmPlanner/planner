@@ -1385,14 +1385,23 @@ replaces one of the crop.
   and a plant-health selection without catalogue entries. `0` and `false` are
   values. The primary and possible cultivation types count as empty when the
   entry names none; the draft's `pre_cultivation` default is not an entry value.
-- Values that belong together come from one side as a whole, the entry's as
-  soon as it has one of the leading values (its empty members then stay empty):
-  cultivation types with the primary one; each minimum/maximum pair
-  (germination days, optimal germination temperature, stratification days and
-  temperature, sowing depth); all seed-rate fields, led by the rate values;
-  seeding requirement with its type and expected yield with the harvest method,
-  each led by the number. Without a leading value on either side, a lone unit
-  is still copied.
+- Values that only mean something together come from one side as a whole, the
+  entry's as soon as it has the leading value: cultivation types with the
+  primary one, each seed rate with its unit (legacy, direct, pre-cultivation),
+  seeding requirement with its type and expected yield with the harvest method
+  (the number leads). Without a leading value on either side, a lone unit is
+  still copied.
+- Range ends (germination days, optimal germination temperature, stratification
+  days and temperature, sowing depth) are filled one by one, so an entry with
+  only a minimum keeps the crop's maximum. A resulting minimum above the maximum
+  is reported by the form's range validation.
+- `seed_rate_by_cultivation` is merged per method. Saving rebuilds that map from
+  the flat per-method fields once one of them is set (`seedRatePayload.ts`), and
+  neither the backend nor the form derives a project crop's flat fields from the
+  map or the legacy rate. So when the entry brings a method rate, a method it
+  lacks gets the crop's own map or legacy rate written into its flat fields.
+  Entry rates for a method the resulting cultivation types leave out are still
+  dropped on save.
 - Specific properties are merged per property; plant health keeps the crop's
   selection when the entry has none, and otherwise keeps the project's own
   names beside the entry's.

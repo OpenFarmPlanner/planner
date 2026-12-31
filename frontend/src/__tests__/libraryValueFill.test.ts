@@ -6,6 +6,7 @@ import {
   EMPTY_LIBRARY_FILL,
   type LibraryFillMemory,
 } from '../crops/libraryValueFill';
+import { buildCropSavePayload } from '../pages/cropsSaveUtils';
 
 const IDENTITY = {
   id: 15, version: 7, name: 'Rucola', variety: '', crop_species: 9,
@@ -103,6 +104,11 @@ describe('applying a crop library entry to the crop form', () => {
       ...library,
       plant_health: { entries: [{ name: 'Own pest' }, official('02')] },
       specific_properties: { own: false, synthetic: 'library' },
+      // The entry's methods are direct sowing only; its rates replace per method.
+      seed_rate_by_cultivation: {
+        direct_sowing: { value: 2, unit: 'g_per_m2' },
+        pre_cultivation: { value: 1, unit: 'seeds_per_plant' },
+      },
     });
   });
 
@@ -120,21 +126,64 @@ describe('applying a crop library entry to the crop form', () => {
 
   it('takes values that belong together from one side only', () => {
     const { filled } = pickEntry(OWN, {
-      ...IDENTITY, germination_days_min: 6, seed_rate_direct_value: 4, seed_rate_direct_unit: 'g_per_m2',
+      ...IDENTITY, seed_rate_direct_value: 4, seed_rate_direct_unit: 'g_per_m2',
       harvest_method: 'per_plant', seeding_requirement_type: 'per_sqm',
     } as unknown as PublicCrop);
 
     expect(filled).toMatchObject({
-      germination_days_min: 6,
       seed_rate_direct_value: 4, seed_rate_direct_unit: 'g_per_m2',
       // No yield or requirement in the entry, so their unit stays the crop's.
       harvest_method: 'per_sqm', expected_yield: 1,
       seeding_requirement: 4, seeding_requirement_type: 'per_plant',
     });
-    expect(filled.germination_days_max).toBeUndefined();
-    expect(filled.seed_rate_value).toBeNull();
-    expect(filled.seed_rate_pre_cultivation_value).toBeNull();
-    expect(filled.seed_rate_by_cultivation).toBeNull();
+  });
+
+  it('keeps the other method\'s own seed rate when the entry has only a direct one', () => {
+    const { filled } = pickEntry(OWN, {
+      ...IDENTITY, seed_rate_direct_value: 4, seed_rate_direct_unit: 'g_per_m2',
+      seed_rate_by_cultivation: { direct_sowing: { value: 4, unit: 'g_per_m2' } },
+    } as unknown as PublicCrop);
+
+    expect(filled).toMatchObject({
+      seed_rate_direct_value: 4, seed_rate_pre_cultivation_value: 9,
+      seed_rate_pre_cultivation_unit: 'seeds_per_m2', seed_rate_value: 9,
+      seed_rate_by_cultivation: {
+        direct_sowing: { value: 4, unit: 'g_per_m2' },
+        pre_cultivation: { value: 9, unit: 'seeds_per_m2' },
+      },
+    });
+  });
+
+  it.each([
+    ['per-method map', { seed_rate_by_cultivation: { pre_cultivation: { value: 9, unit: 'seeds_per_m2' } } }],
+    ['legacy rate', { seed_rate_value: 9, seed_rate_unit: 'seeds_per_m2' }],
+  ])('shows the other method\'s rate held only in the %s, so that saving keeps it', (_label, own) => {
+    const form = { cultivation_types: ['pre_cultivation', 'direct_sowing'], ...own } as Partial<Crop>;
+    const { filled } = pickEntry(form, {
+      ...IDENTITY, seed_rate_direct_value: 4, seed_rate_direct_unit: 'g_per_m2',
+    } as unknown as PublicCrop);
+
+    expect(buildCropSavePayload({ ...filled, name: 'Rucola' }).seed_rate_by_cultivation).toEqual({
+      direct_sowing: { value: 4, unit: 'g_per_m2' },
+      pre_cultivation: { value: 9, unit: 'seeds_per_m2' },
+    });
+  });
+
+  it.each([
+    ['germination_days_min', 'germination_days_max'],
+    ['germination_temperature_optimal_min_c', 'germination_temperature_optimal_max_c'],
+    ['stratification_days_min', 'stratification_days_max'],
+    ['stratification_temperature_min_c', 'stratification_temperature_max_c'],
+    ['sowing_depth_cm', 'sowing_depth_max_cm'],
+  ] as const)('fills %s and %s separately', (min, max) => {
+    const form = { [min]: 1, [max]: 3 };
+    const entryField = (field: string) => (field.startsWith('sowing') ? field.replace('_cm', '_m') : field);
+    const entryValue = (field: string, value: number) => (field.startsWith('sowing') ? value / 100 : value);
+
+    expect(pickEntry(form, { ...IDENTITY, [entryField(min)]: entryValue(min, 2) }).filled)
+      .toMatchObject({ [min]: 2, [max]: 3 });
+    expect(pickEntry(form, { ...IDENTITY, [entryField(max)]: entryValue(max, 4) }).filled)
+      .toMatchObject({ [min]: 1, [max]: 4 });
   });
 
   it('gives a crop without own values the entry values', () => {
@@ -152,6 +201,22 @@ describe('applying a crop library entry to the crop form', () => {
     expect(second.filled.row_spacing_cm).toBeUndefined();
   });
 
+  it('takes back the seed rates of the previous pick', () => {
+    const own: Partial<Crop> = {
+      cultivation_types: ['pre_cultivation', 'direct_sowing'],
+      seed_rate_by_cultivation: { pre_cultivation: { value: 9, unit: 'seeds_per_m2' } },
+    };
+    const first = pickEntry(own, {
+      ...IDENTITY,
+      seed_rate_by_cultivation: { direct_sowing: { value: 4, unit: 'g_per_m2' } },
+    } as unknown as PublicCrop);
+    const second = pickEntry(first.filled, IDENTITY, first.memory);
+
+    expect(second.filled.seed_rate_by_cultivation).toEqual(own.seed_rate_by_cultivation);
+    expect(second.filled.seed_rate_direct_value).toBeUndefined();
+    expect(second.filled.seed_rate_pre_cultivation_value).toBeUndefined();
+  });
+
   it('keeps what the user changed after a pick', () => {
     const first = pickEntry({ germination_days_min: 1 }, FULL_ENTRY);
     const second = pickEntry(
@@ -161,7 +226,7 @@ describe('applying a crop library entry to the crop form', () => {
     );
 
     expect(second.filled).toMatchObject({
-      growth_duration_days: 44, germination_days_min: 4, germination_days_max: 9,
+      growth_duration_days: 44, germination_days_min: 1, germination_days_max: 9,
     });
   });
 });
