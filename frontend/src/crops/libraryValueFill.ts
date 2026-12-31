@@ -4,6 +4,7 @@ import type { UnitSystem } from '../utils/measurementConversion';
 import { buildDraftFromPublicCrop } from './cropFormDraft';
 import { mergeOfficialPlantHealth, officialPlantHealth } from './plantHealth';
 import type { SpecificProperties } from './specificProperties';
+import { SPECIES_INVARIANT_FIELDS } from './varietyValueSource';
 
 /**
  * Values that only mean something together. A group comes from one side as a
@@ -51,7 +52,7 @@ interface FilledGroup {
   applied: Partial<Crop>;
 }
 
-/** What the last library picks wrote, so that the next pick can take it back. */
+/** What the last library picks and their species sync wrote, so that the next pick can take it back. */
 export interface LibraryFillMemory {
   groups: ReadonlyMap<string, FilledGroup>;
   properties: FilledEntries<SpecificProperties[string]>;
@@ -117,6 +118,11 @@ function librarySeedRates(values: Partial<Crop>): SeedRateByCultivation {
   }));
 }
 
+const cultivationTypesOf = (crop: Partial<Crop>): CultivationType[] => {
+  if (crop.cultivation_types?.length) return crop.cultivation_types;
+  return crop.cultivation_type ? [crop.cultivation_type] : [];
+};
+
 /**
  * The crop's rate for a method without flat fields: the map entry, else the
  * legacy rate, as seed demand reads them.
@@ -136,16 +142,25 @@ function ownSeedRate(crop: Partial<Crop>, method: CultivationType, types: Cultiv
  *
  * Only the fields present in `values` are touched. `restored` is the form
  * without the earlier picks' values, `filled` the form with the new ones.
+ *
+ * `syncSpecies` overrides the species-invariant fields of a linked variety.
+ * What it writes is taken back by the next pick like the entry's own values.
  */
 export function applyLibraryValues(
   form: Partial<Crop>,
   values: Partial<Crop>,
   memory: LibraryFillMemory,
+  syncSpecies?: (restored: Partial<Crop>, filled: Partial<Crop>) => Partial<Crop>,
 ): { restored: Partial<Crop>; filled: Partial<Crop>; memory: LibraryFillMemory } {
   const restored: Partial<Crop> = { ...form };
   const entryValues: Partial<Crop> = {};
   const groups = new Map<string, ValueGroup>();
-  for (const field of Object.keys(values) as (keyof Crop)[]) {
+  // A field without an entry value is only taken back, never written.
+  const touched = new Set([
+    ...(Object.keys(values) as (keyof Crop)[]),
+    ...(syncSpecies ? SPECIES_INVARIANT_FIELDS : []),
+  ]);
+  for (const field of touched) {
     if (ENTRY_FIELDS.has(field)) Object.assign(entryValues, pick(values, [field]));
     else if (field !== 'specific_properties') {
       const group = groupOf(field);
@@ -197,7 +212,10 @@ export function applyLibraryValues(
     // Saving rebuilds the map from the flat fields as soon as one method has a
     // rate, so the methods the entry lacks need the crop's rate there too.
     if (Object.keys(rates).length) {
-      const types = filled.cultivation_types ?? (filled.cultivation_type ? [filled.cultivation_type] : []);
+      // The legacy rate covers the crop's own methods, or any method for a crop
+      // that names none.
+      const ownTypes = cultivationTypesOf(restored);
+      const types = ownTypes.length ? ownTypes : cultivationTypesOf(filled);
       for (const { method, valueField, unitField } of SEED_RATE_METHODS) {
         const rate = rates[method] ?? (filled[valueField] == null ? ownSeedRate(restored, method, types) : undefined);
         if (!rate) continue;
@@ -208,5 +226,13 @@ export function applyLibraryValues(
     }
   }
 
-  return { restored, filled, memory: { groups: nextGroups, properties, seedRates } };
+  const synced = syncSpecies?.(restored, filled) ?? filled;
+  if (syncSpecies) {
+    for (const field of SPECIES_INVARIANT_FIELDS) {
+      if (sameValue(restored[field], synced[field])) nextGroups.delete(field);
+      else nextGroups.set(field, { before: pick(restored, [field]), applied: pick(synced, [field]) });
+    }
+  }
+
+  return { restored, filled: synced, memory: { groups: nextGroups, properties, seedRates } };
 }

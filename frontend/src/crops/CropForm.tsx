@@ -1078,15 +1078,14 @@ export function CropForm({
       setActivePlanningTab(draft.planning_type);
     }
     setFormData((prev) => {
-      const { restored, filled: merged } = applyLibraryFill(prev, draft);
-      const isLinkedVarietyDraft = isProjectForm && formKind === 'variety' && merged.crop_species != null;
-      const updated = isLinkedVarietyDraft
-        ? syncSpeciesInvariantFieldsForLinkedVariety(
+      const isLinkedVarietyDraft = isProjectForm && formKind === 'variety' && draft.crop_species != null;
+      const { filled: updated } = applyLibraryFill(prev, draft, isLinkedVarietyDraft
+        ? (restored, filled) => syncSpeciesInvariantFieldsForLinkedVariety(
           restored,
-          merged,
-          findGeneralCropForSpecies(merged.crop_species, cropsRef.current, crop?.id),
+          filled,
+          findGeneralCropForSpecies(filled.crop_species, cropsRef.current, crop?.id),
         )
-        : merged;
+        : undefined);
       if (isLinkedVarietyDraft) {
         setInvalidRotationBreakText(null);
       }
@@ -1215,15 +1214,16 @@ export function CropForm({
     }
     pendingSpeciesPrefillRef.current = cropSpeciesId;
     setFormData((prev) => {
-      const merged: Partial<Crop> = { ...prev, crop_species: cropSpeciesId };
       const isLinkedVarietyDraft = isProjectForm && formKind === 'variety';
       const updated = isLinkedVarietyDraft
-        ? syncSpeciesInvariantFieldsForLinkedVariety(
-          prev,
-          merged,
-          findGeneralCropForSpecies(cropSpeciesId, cropsRef.current, crop?.id),
-        )
-        : merged;
+        ? applyLibraryFill(prev, { crop_species: cropSpeciesId }, (restored, filled) => (
+          syncSpeciesInvariantFieldsForLinkedVariety(
+            restored,
+            filled,
+            findGeneralCropForSpecies(cropSpeciesId, cropsRef.current, crop?.id),
+          )
+        )).filled
+        : { ...prev, crop_species: cropSpeciesId };
       if (isLinkedVarietyDraft) {
         setInvalidRotationBreakText(null);
       }
@@ -1235,6 +1235,7 @@ export function CropForm({
     });
   }, [
     applyLibraryEntry,
+    applyLibraryFill,
     canLinkOnCreate,
     crop?.id,
     formData.crop_species,

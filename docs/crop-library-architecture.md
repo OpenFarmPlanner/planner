@@ -1400,6 +1400,8 @@ replaces one of the crop.
   neither the backend nor the form derives a project crop's flat fields from the
   map or the legacy rate. So when the entry brings a method rate, a method it
   lacks gets the crop's own map or legacy rate written into its flat fields.
+  The legacy rate only goes to methods the crop had itself; a crop that names
+  none has it for every method, as seed demand reads it.
   Entry rates for a method the resulting cultivation types leave out are still
   dropped on save.
 - Specific properties are merged per property; plant health keeps the crop's
@@ -1413,6 +1415,7 @@ replaces one of the crop.
   values as they are; a value the entry did replace is not restored by that.
 - `crop_family` / `nutrient_demand` on a species-linked Sorte still follow the
   project's general Kultur (`syncSpeciesInvariantFieldsForLinkedVariety`).
+  The next pick takes those values back too, with `rotation_break_years`.
 
 Linking a new Kultur (above) is planned by `planLibraryLink()`, which asks
 before replacing and does not use this rule.

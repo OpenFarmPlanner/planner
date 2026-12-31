@@ -198,6 +198,29 @@ describe('applying a crop library entry to the crop form', () => {
     });
   });
 
+  const directOnly = {
+    ...IDENTITY, cultivation_types: ['pre_cultivation', 'direct_sowing'],
+    seed_rate_pre_cultivation_value: 4, seed_rate_pre_cultivation_unit: 'seeds_per_plant',
+  } as unknown as PublicCrop;
+
+  it('does not copy the legacy rate to a method only the entry adds', () => {
+    const { filled } = pickEntry(
+      { cultivation_types: ['pre_cultivation'], seed_rate_value: 9, seed_rate_unit: 'seeds_per_m2' },
+      directOnly,
+    );
+
+    expect(filled.seed_rate_direct_value).toBeUndefined();
+  });
+
+  it('copies the legacy rate of a crop without cultivation types to every method', () => {
+    const { filled } = pickEntry(
+      { cultivation_types: [], cultivation_type: '', seed_rate_value: 9, seed_rate_unit: 'seeds_per_m2' },
+      directOnly,
+    );
+
+    expect(filled).toMatchObject({ seed_rate_direct_value: 9, seed_rate_direct_unit: 'seeds_per_m2' });
+  });
+
   it('gives a crop without own values the entry values', () => {
     const { filled } = pickEntry({ name: '', crop_family: null, notes: '' }, FULL_ENTRY);
 

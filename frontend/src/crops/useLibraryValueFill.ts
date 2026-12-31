@@ -8,10 +8,14 @@ export function useLibraryValueFill() {
   // StrictMode runs an updater twice on the same input; both runs must see the same memory.
   const seenRef = useRef(new WeakMap<Partial<Crop>, LibraryFillMemory>());
 
-  const apply = useCallback((form: Partial<Crop>, values: Partial<Crop>) => {
+  const apply = useCallback((
+    form: Partial<Crop>,
+    values: Partial<Crop>,
+    syncSpecies?: Parameters<typeof applyLibraryValues>[3],
+  ) => {
     const memory = seenRef.current.get(form) ?? memoryRef.current;
     seenRef.current.set(form, memory);
-    const result = applyLibraryValues(form, values, memory);
+    const result = applyLibraryValues(form, values, memory, syncSpecies);
     memoryRef.current = result.memory;
     return result;
   }, []);

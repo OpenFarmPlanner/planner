@@ -900,4 +900,30 @@ describe('CropForm keeps own values the library entry does not have (#3454)', ()
       crop_species: 8, crop_family: 'Brassicaceae', nutrient_demand: 'low', harvest_duration_days: 20,
     });
   });
+
+  it.each([
+    ['a general library entry', GENERAL_TOMATO],
+    ['only a variety entry', MONEYMAKER],
+  ])('gives a variety its own species values back after a species with a general crop and %s', async (_label, first) => {
+    serve(first, { ...RUCOLA, crop_species: 8 });
+    const general: Crop = {
+      id: 302, name: 'Tomate', variety: '', crop_species: 7,
+      crop_family: 'Solanaceae', nutrient_demand: 'medium', rotation_break_years: 3,
+    };
+    const variety: Crop = {
+      id: 303, name: 'Rauke', variety: 'Wild', crop_species: null,
+      crop_family: 'Brassicaceae', nutrient_demand: 'low', rotation_break_years: 5,
+    };
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<CropForm crop={variety} crops={[general, variety]} formKind="variety" onSave={onSave} onCancel={() => {}} />);
+
+    await pickName('Tomate');
+    await waitFor(() => expect(screen.getByLabelText(/form\.cropFamily/)).toHaveValue('Solanaceae'));
+    await pickName('Rucola');
+    await waitFor(() => expect(screen.getByLabelText('form.growthDurationDays')).toHaveValue(55));
+
+    expect(await save(onSave)).toMatchObject({
+      crop_species: 8, crop_family: 'Brassicaceae', nutrient_demand: 'low', rotation_break_years: 5,
+    });
+  });
 });
