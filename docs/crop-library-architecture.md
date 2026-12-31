@@ -3061,6 +3061,42 @@ a snackbar and the dialog (which awaits the link, unlike the ordinary publish
 submit) drops back to the warning view with a freshly re-run duplicate check,
 since the stale candidate should no longer be offered.
 
+**Changed words in notes (#3445).** The panel and the moderation review mark
+what differs between the two texts. One helper,
+`frontend/src/utils/textComparison.ts`, compares words and punctuation (case
+counts, whitespace and line breaks do not); it is a small Myers diff of its own,
+so no dependency is needed. It does not mark:
+
+- texts that share too little to count as two states of one text (fewer than
+  five common words at the start and end together and less than half of the
+  shorter text's words);
+- a side that has no value, and notes in different languages: in the panel while
+  "Als Version auf … hinzufügen" is chosen for a replacement-language text; in
+  the review a new language version (its original notes stay unmarked), an
+  inherited current value, a new entry and an already decided contribution;
+- texts over 50,000 characters (the server's limit) or with more than 2,000
+  changed words. The panel and the review then say that there are too many
+  changes to mark.
+
+In the panel the "Bibliothek" column strikes through removed words; "Meine
+Kultur" and "Nur lokal" underline added ones. In the update dialog
+(`allowShare={false}`) the library text is the newer one, so the marks are the
+other way round. The review underlines added words in "Vorschlag" and strikes
+through removed ones in "Aktuell". `<ins>`/`<del>` carry visually hidden start
+and end labels, so the difference does not rest on colour. A difference without
+a changed word says "Nur Formatierung oder Links unterscheiden sich." (in the
+review's plain text only whitespace can differ this way; Markdown syntax is
+visible there and marked).
+
+The panel compares the text a grower reads, not the Markdown source. The marks
+are added to the parsed tree by `crops/noteChangeMarkup.ts` (never as an HTML
+string), and `RichTextViewer` renders it, so its elements, URL filter and
+raw-HTML handling apply to marked notes too. When the first change would be hidden by the line
+clamp, `crops/useChangeExcerpt.ts` starts the shortened text near it, with "…"
+for the left-out beginning, moving closer only as far as a narrow column needs.
+The cut never falls inside a link, emphasis, code or table row. Short values and
+other fields are not marked.
+
 A link *without* `pull_fields` (the per-Sorte "existing variety" picker and
 older clients) still copies no value: it only sets `source_public_version`
 when the content already matches the entry exactly and otherwise leaves it

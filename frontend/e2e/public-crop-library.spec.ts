@@ -36,6 +36,7 @@ async function publishUniquePublicCrop(
   variety = `E2E Kollaboration ${Date.now()}`,
   nutrientDemand?: 'low' | 'medium' | 'high',
   ownSpecies?: CropSpecies,
+  notes = 'Bestehende öffentliche Notiz.',
 ): Promise<PublishResponse['public_crop']> {
   const species = ownSpecies
     ?? (await apiRequest<{ results: CropSpecies[] }>(page, 'GET', '/crop-species/')).results[0];
@@ -51,7 +52,7 @@ async function publishUniquePublicCrop(
     growth_duration_days: 42,
     harvest_duration_days: 14,
     thousand_kernel_weight_g: 1.2,
-    notes: 'Bestehende öffentliche Notiz.',
+    notes,
   });
   const published = await apiRequest<PublishResponse>(page, 'POST', `/crops/${crop.id}/publish-public/`, {
     accepted_public_library_terms: true,
@@ -1194,6 +1195,91 @@ test('updating a crop with a pending proposal updates the single open proposal i
       animations: 'disabled',
     });
     await expectNoHorizontalPageOverflow(page);
+  } finally {
+    await memberContext.close();
+    await resetE2EScenario(request, scenarioId);
+    await resetE2EScenario(request, sourceScenarioId);
+  }
+});
+
+test('a sentence added to a long note is visible in the sync dialog and marked for the moderator (#3445)', async ({ page, browser, request }, testInfo) => {
+  test.setTimeout(120_000);
+  const scenarioId = `note-changes-${Date.now()}`;
+  const sourceScenarioId = `${scenarioId}-source`;
+  const memberContext = await browser.newContext({ locale: 'de-DE' });
+  const memberPage = await memberContext.newPage();
+  const longNote = Array.from(
+    { length: 12 },
+    (_, index) => `Hinweis ${index + 1}: Das Beet gleichmäßig feucht halten und regelmäßig hacken.`,
+  ).join(' ');
+  const addedSentence = 'Bei Frost zusätzlich ein Vlies auflegen.';
+
+  try {
+    await invokeE2EAction(request, 'reset', { scenario_id: sourceScenarioId });
+    await invokeE2EAction(request, 'reset', { scenario_id: scenarioId });
+    const source = await invokeE2EAction(request, 'setup', {
+      scenario_id: sourceScenarioId,
+      invitation_state: 'pending',
+      library_moderator: true,
+    }) as { admin: { email: string; password: string } };
+    const fixture = await invokeE2EAction(request, 'setup', {
+      scenario_id: scenarioId,
+      invitation_state: 'pending',
+      invitee_new_trust: true,
+    }) as { inviteUrl: string; invitee: { email: string; password: string } };
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/login');
+    await fillLoginForm(page, source.admin);
+    await submitLoginFormAndAwaitApp(page, source.admin);
+    const variety = `E2E Notiz ${Date.now()}`;
+    const publicCrop = await publishUniquePublicCrop(page, variety, undefined, undefined, longNote);
+
+    await memberPage.setViewportSize({ width: 1440, height: 900 });
+    await memberPage.goto(fixture.inviteUrl);
+    await fillLoginForm(memberPage, fixture.invitee);
+    await submitLoginFormAndAwaitApp(memberPage, fixture.invitee);
+    const imported = await apiRequest<{ crop: Crop }>(
+      memberPage, 'POST', `/public-crops/${publicCrop.id}/import/`, { mode: 'new' },
+    );
+    await apiRequest(memberPage, 'PATCH', `/crops/${imported.crop.id}/`, { notes: `${longNote} ${addedSentence}` });
+
+    await memberPage.goto(`/app/crops?cropId=${imported.crop.id}`);
+    await waitForPageStable(memberPage);
+    await memberPage.getByTestId('crop-detail-publish-action').click();
+    const syncDialog = memberPage.getByRole('dialog', { name: 'Mit Kulturbibliothek abgleichen' });
+    const mine = syncDialog.getByTestId('public-crop-sync-value-content-mine-notes');
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 800 }, { width: 844, height: 390 }]) {
+      await memberPage.setViewportSize(viewport);
+      await mine.scrollIntoViewIfNeeded();
+      // The change is inside the shortened text, above its faded last line.
+      await expect.poll(() => mine.evaluate((content) => {
+        const mark = content.querySelector('ins[data-change]');
+        if (!mark) return 'unmarked';
+        const depth = mark.getClientRects()[0].bottom - content.getBoundingClientRect().top;
+        return depth <= content.clientHeight * 0.75 + 1 ? 'visible' : 'hidden';
+      })).toBe('visible');
+      await expectNoHorizontalPageOverflow(memberPage);
+      await memberPage.screenshot({
+        path: testInfo.outputPath(`note-changes-sync-${viewport.width}x${viewport.height}.png`),
+        animations: 'disabled',
+      });
+    }
+    await memberPage.setViewportSize({ width: 1440, height: 900 });
+    await expect(mine).not.toContainText('Hinweis 1:');
+    await syncDialog.getByTestId('public-crop-sync-toggle-notes').click();
+    await expect(mine).toContainText('Hinweis 1:');
+    await syncDialog.getByRole('button', { name: 'Alle teilen', exact: true }).click();
+    await syncDialog.getByRole('button', { name: 'Abgleichen', exact: true }).click();
+    await syncDialog.getByRole('checkbox').check();
+    await syncDialog.getByRole('button', { name: 'Abgleichen', exact: true }).click();
+    await expect(syncDialog).toBeHidden();
+
+    await page.goto('/app/public-library-moderation');
+    await waitForPageStable(page);
+    await page.locator('tr', { hasText: variety }).getByRole('button', { name: 'Prüfen' }).click();
+    const reviewDialog = page.getByRole('dialog', { name: 'Beitrag prüfen' });
+    await expect(reviewDialog.locator('ins[data-change]')).toContainText(addedSentence);
+    await expect(reviewDialog.locator('del[data-change]')).toHaveCount(0);
   } finally {
     await memberContext.close();
     await resetE2EScenario(request, scenarioId);
