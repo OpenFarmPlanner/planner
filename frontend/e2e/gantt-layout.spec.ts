@@ -899,3 +899,108 @@ test.describe('planned-start ghost on touch', () => {
     await expect(tooltip).toContainText('Ist 14 Tage später');
   });
 });
+
+/** Where the header puts the start of `day`: the pixel inside the column that shows it. */
+async function headerPosition(page: Page, day: string): Promise<number> {
+  return page.evaluate((isoDay) => {
+    const [year, month, date] = isoDay.split('-').map(Number);
+    const calendarDay = (value: Date) => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate()) / 86_400_000;
+    const target = Date.UTC(year, month - 1, date) / 86_400_000;
+    const columns = [...document.querySelectorAll<HTMLElement>('[data-rmg-component="timeline-unit"]')]
+      .map((element) => ({ start: new Date(element.dataset.timeunit ?? ''), bounds: element.getBoundingClientRect() }));
+    const index = columns.findLastIndex((column) => calendarDay(column.start) <= target);
+    if (index < 0) throw new Error(`no column shows ${isoDay}`);
+    const { start, bounds } = columns[index];
+    const view = document.querySelector<HTMLElement>('[data-rmg-component="timeline"]')?.dataset.viewMode;
+    const next = new Date(start);
+    if (view === 'day') next.setDate(next.getDate() + 1);
+    if (view === 'week') next.setDate(next.getDate() + 7);
+    if (view === 'month') next.setMonth(next.getMonth() + 1);
+    if (view === 'quarter') next.setMonth(next.getMonth() + 3);
+    if (view === 'year') next.setFullYear(next.getFullYear() + 1);
+    const fraction = (target - calendarDay(start)) / (calendarDay(next) - calendarDay(start));
+    return bounds.x + fraction * bounds.width;
+  }, day);
+}
+
+async function expectUnder(page: Page, element: Locator, from: string, toExclusive?: string): Promise<void> {
+  await expect.poll(async () => {
+    const bounds = await box(element);
+    const offsets = [bounds.x - await headerPosition(page, from)];
+    if (toExclusive) offsets.push(bounds.x + bounds.width - await headerPosition(page, toExclusive));
+    return Math.max(...offsets.map(Math.abs));
+  // The marker's 2 px line is centred on its date.
+  }, { message: `${from} to ${toExclusive ?? from}` }).toBeLessThan(1.5);
+}
+
+// No clearing date and no seasonal harvest: such plans used to hide the error (#3349).
+test('places bars, outline, marker and today under their dates in every view (#3349)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.setFixedTime(new Date(2026, 4, 14, 12));
+  await loginWithDeterministicProject(page, request, 'calendar-bars-under-dates', { loginAsAdmin: true });
+  const create = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
+  const season = await create('/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  const location = await create('/locations/', { name: 'Hof' });
+  const field = await create('/fields/', { location: location.id, name: 'Feld' });
+  const bed = await create('/beds/', { field: field.id, name: 'Beet 1', length_m: 20, width_m: 1 });
+  const lettuce = await create('/crops/', {
+    name: 'Pflücksalat', cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing'],
+    growth_duration_days: 30, harvest_duration_days: 20,
+  });
+  const tomato = await create('/crops/', {
+    name: 'Tomate', cultivation_type: 'pre_cultivation', cultivation_types: ['pre_cultivation'],
+    growth_duration_days: 60, harvest_duration_days: 30, propagation_duration_days: 40,
+  });
+  const late = await create('/planting-plans/', {
+    season: season.id, crop: lettuce.id, bed: bed.id, cultivation_type: 'direct_sowing', area_usage_sqm: 5,
+    planting_date: '2026-04-01', actual_sowing_date: '2026-05-10',
+  });
+  await page.goto('/app/gantt-chart?view=field');
+
+  const growth = page.getByTestId(`task-plan-${late.id}-growth`);
+  const harvest = page.getByTestId(`task-plan-${late.id}-harvest`);
+  const ghost = page.getByTestId(`task-ghost-plan-${late.id}-growth`);
+  const marker = page.getByRole('img', { name: 'Geplanter Beginn: 1.4.2026' });
+  const expectPlanUnderDates = async () => {
+    await expectUnder(page, growth, '2026-05-10', '2026-06-09');
+    await expectUnder(page, harvest, '2026-06-09', '2026-06-30');
+    await expectUnder(page, ghost, '2026-04-01', '2026-05-10');
+    await expectUnder(page, marker, '2026-04-01');
+  };
+  await expect(growth).toBeVisible({ timeout: 15_000 });
+  const { viewModes } = calendar.chartLocaleText;
+
+  for (const mode of [viewModes.day, viewModes.week, viewModes.month]) {
+    await page.getByRole('button', { name: mode, exact: true }).click();
+    await expectPlanUnderDates();
+  }
+  // In quarter and year view the bars can be wider than their dates (minimum width).
+  for (const mode of [viewModes.quarter, viewModes.year]) {
+    await page.getByRole('button', { name: mode, exact: true }).click();
+    await expectUnder(page, growth, '2026-05-10');
+    await expectUnder(page, harvest, '2026-06-09');
+    await expectUnder(page, marker, '2026-04-01');
+  }
+  // The week columns start on 1 April, a Wednesday; today is six weeks and a day later.
+  await page.getByRole('button', { name: viewModes.week, exact: true }).click();
+  await expect.poll(async () => {
+    const line = await box(page.getByTestId('today-marker'));
+    return Math.abs(line.x - await headerPosition(page, '2026-05-14'));
+  }).toBeLessThan(2);
+
+  await page.getByRole('button', { name: viewModes.month, exact: true }).click();
+  await page.getByRole('checkbox', { name: calendar.capacity.show, exact: true }).check();
+  await expectPlanUnderDates();
+
+  await create('/planting-plans/', {
+    season: season.id, crop: tomato.id, cultivation_type: 'pre_cultivation', planting_date: '2026-04-22',
+    bed: (await create('/beds/', { field: field.id, name: 'Beet 2', length_m: 20, width_m: 1 })).id, area_usage_sqm: 5,
+  });
+  await page.goto('/app/gantt-chart?view=seedlings');
+  const propagation = page.locator('[data-rmg-component="task"]').filter({ hasText: 'Tomate' });
+  await expect(propagation).toBeVisible({ timeout: 15_000 });
+  for (const mode of [viewModes.day, viewModes.week, viewModes.month]) {
+    await page.getByRole('button', { name: mode, exact: true }).click();
+    await expectUnder(page, propagation, '2026-03-13', '2026-04-23');
+  }
+});

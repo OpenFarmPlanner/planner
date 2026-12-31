@@ -676,14 +676,14 @@ it('rejects too many plants on a measured bed, clears back to auto, and allows a
   expect(plants).toHaveFocus();
   expect(plants).toHaveAccessibleDescription('In 3 Reihen mit 15 cm Abstand passen höchstens 600 Pflanzen.');
 
-  // Clearing plant count switches back to automatic calculation from rows and saves row_plant_count: null.
+  // Clearing the plant count returns to the opened row length and saves row_plant_count: null.
   fireEvent.change(plants, { target: { value: '' } });
   fireEvent.blur(plants);
   expect(plants).toHaveAccessibleDescription(/Wird automatisch berechnet/);
   fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(api.patch).toHaveBeenLastCalledWith(7, {
-    row_count: 3, row_length_m: 35.1, in_row_spacing_m: null, row_spacing_m: null,
+    row_count: 3, row_length_m: 30, in_row_spacing_m: null, row_spacing_m: null,
     row_plant_count: null,
   }, undefined);
 });
@@ -847,3 +847,199 @@ it('resets the deliberate mark when row count, length or spacing changes, unless
   }, undefined, { checkBedArea: true });
 });
 
+
+/** A 0.75 m × 30 m bed with 3 full rows at the crop's 15 cm: 600 plants. */
+const fullBedPlan: PlantingPlanDetail = {
+  ...rowPlan,
+  area_usage_sqm: 22.5,
+  bed_area_sqm: 22.5,
+  bed_dimensions: { length_m: 30, width_m: 0.75 },
+  crop_row_spacing_m: 0.3,
+  crop_in_row_spacing_m: 0.15,
+  row_count: 3,
+  row_length_m: '30.000',
+  in_row_spacing_m: null,
+  row_spacing_m: null,
+  row_plant_count: null,
+  plants_count: 600,
+  planned_row_metres: 90,
+};
+const fixedBedPlan: PlantingPlanDetail = {
+  ...fullBedPlan, row_length_m: '25.050', area_usage_sqm: 18.79, row_plant_count: 500, plants_count: 500,
+  planned_row_metres: 75.15,
+};
+
+const FIELD_NAMES = {
+  rows: 'Reihenanzahl', length: 'Reihenlänge (m)', inRow: 'Abstand in der Reihe (cm)',
+  rowSpacing: 'Reihenabstand (cm)', plants: 'Pflanzen', area: 'Belegte Fläche (m²)',
+} as const;
+type FieldName = keyof typeof FIELD_NAMES;
+type Step = [FieldName, string] | 'switch' | 'restore';
+
+const openEditor = (plan: PlantingPlanDetail, opener: 'Reihen bearbeiten' | 'Reihen festlegen' = 'Reihen bearbeiten') => {
+  const callbacks = renderRows(plan);
+  fireEvent.click(screen.getByRole(opener === 'Reihen bearbeiten' ? 'button' : 'checkbox', { name: opener }));
+  const form = within(screen.getByRole('form', { name: opener }));
+  const field = (name: FieldName) => form.getByRole('textbox', { name: FIELD_NAMES[name] });
+  const run = (...steps: Step[]) => steps.forEach(step => {
+    if (step === 'switch') fireEvent.click(form.getByRole('button', { name: 'Reihenrichtung wechseln' }));
+    else if (step === 'restore') fireEvent.click(form.getByRole('button', { name: 'Standardwerte wiederherstellen' }));
+    else {
+      fireEvent.focus(field(step[0]));
+      fireEvent.change(field(step[0]), { target: { value: step[1] } });
+      fireEvent.blur(field(step[0]));
+    }
+  });
+  const expectFields = (expected: Partial<Record<FieldName, string>>) => {
+    Object.entries(expected).forEach(([name, value]) => expect(field(name as FieldName)).toHaveValue(value));
+  };
+  const save = () => fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  return { ...callbacks, form, field, run, expectFields, save };
+};
+
+const CLEAR: Step = ['plants', ''];
+
+it.each<[string, PlantingPlanDetail, Step[], Partial<Record<FieldName, string>>]>([
+  ['a count', fullBedPlan, [['plants', '700'], CLEAR],
+    { rows: '3', length: '30', inRow: '15', plants: '600', area: '22,5' }],
+  ['a count, then a row length', fullBedPlan, [['plants', '500'], ['length', '30'], CLEAR],
+    { length: '30', inRow: '15', plants: '600', area: '22,5' }],
+  ['a row length, then a count', fullBedPlan, [['length', '28'], ['plants', '500'], CLEAR],
+    { length: '28', inRow: '15', plants: '558', area: '21' }],
+  ['a saved count without any entry', fixedBedPlan, [CLEAR],
+    { length: '25,05', inRow: '15', plants: '501', area: '18,79' }],
+  ['a count, then a spacing', fullBedPlan, [['plants', '500'], ['inRow', '10'], CLEAR],
+    { length: '30', inRow: '10', plants: '900', area: '22,5' }],
+  ['several counts after a row length', fullBedPlan,
+    [['plants', '500'], ['length', '28'], ['plants', '700'], ['plants', '400'], CLEAR],
+    { length: '28', inRow: '15', plants: '558', area: '21' }],
+  ['a second count after clearing', fullBedPlan, [['plants', '700'], CLEAR, ['plants', '400'], CLEAR],
+    { length: '30', inRow: '15', plants: '600', area: '22,5' }],
+  ['a row length retyped as the adapted one', fullBedPlan,
+    [['plants', '500'], ['length', '25'], ['length', '25,05'], CLEAR],
+    { length: '25,05', inRow: '15', plants: '501', area: '18,79' }],
+  ['an emptied row length', fullBedPlan, [['plants', '500'], ['length', ''], CLEAR],
+    { length: '30', plants: '600' }],
+  ['a row length deleted digit by digit', fullBedPlan, [['length', '3'], ['length', ''], ['plants', '500'], CLEAR],
+    { length: '30', plants: '600' }],
+  ['a row length deleted digit by digit while a count is entered', fullBedPlan, [['plants', '500'], ['length', '3'], ['length', ''], CLEAR],
+    { length: '30', plants: '600' }],
+  ['an invalid count', fullBedPlan, [['plants', '700'], ['plants', '700x'], CLEAR],
+    { length: '30', inRow: '15', plants: '600', area: '22,5' }],
+  ['changed rows', fullBedPlan, [['plants', '500'], ['rows', '2'], CLEAR],
+    { rows: '2', length: '30', plants: '400', area: '22,5' }],
+  ['a changed row spacing', fullBedPlan, [['plants', '500'], ['rowSpacing', '10'], CLEAR],
+    { length: '30', plants: '600', area: '9' }],
+  ['a switched row direction', fullBedPlan, [['plants', '7'], 'switch', CLEAR],
+    { rows: '2', length: '0,75', plants: '10' }],
+  ['a count entered after switching', fullBedPlan, ['switch', ['plants', '7'], CLEAR],
+    { length: '0,75' }],
+  ['restored defaults', fixedBedPlan, [['length', '28'], 'restore', ['plants', '700'], CLEAR],
+    { rows: '2', length: '25,053', inRow: '15', plants: '334' }],
+])('returns to what the grower entered when the plant count is cleared after %s (#3467)', (_name, plan, steps, expected) => {
+  const editor = openEditor(plan);
+  editor.run(...steps);
+  editor.expectFields(expected);
+  expect(editor.field('plants')).toHaveAccessibleDescription(/Wird automatisch berechnet/);
+  expect(editor.field('length')).not.toHaveAccessibleDescription(/Wird automatisch berechnet/);
+  expect(editor.field('inRow')).not.toHaveAccessibleDescription(/Wird automatisch berechnet/);
+});
+
+it('keeps the crop spacing when a cleared plant count is saved (#3467)', async () => {
+  const editor = openEditor(fixedBedPlan);
+  editor.run(['plants', '700'], ['length', '30'], CLEAR);
+  editor.expectFields({ length: '30', inRow: '15', plants: '600' });
+  editor.save();
+  await waitFor(() => expect(editor.onSaved).toHaveBeenCalled());
+  expect(api.patch).toHaveBeenLastCalledWith(7, {
+    row_count: 3, row_length_m: 30, in_row_spacing_m: null, row_spacing_m: null,
+    row_plant_count: null, area_usage_sqm: 22.5,
+  }, undefined, { checkBedArea: true });
+});
+
+it('keeps the crop spacing when the grower types it over an adapted one (#3467)', async () => {
+  const editor = openEditor(fixedBedPlan);
+  editor.run(['length', '30'], ['inRow', '15'], CLEAR);
+  editor.save();
+  await waitFor(() => expect(editor.onSaved).toHaveBeenCalled());
+  expect(api.patch.mock.lastCall?.[1]).toMatchObject({ row_length_m: 30, in_row_spacing_m: null });
+});
+
+it('saves the restored row length while the cleared plant count field still has focus (#3467)', async () => {
+  const editor = openEditor(fixedBedPlan);
+  const plants = editor.field('plants');
+  fireEvent.focus(plants);
+  fireEvent.change(plants, { target: { value: '700' } });
+  fireEvent.change(plants, { target: { value: '' } });
+  expect(plants).toHaveValue('');
+  editor.save();
+  await waitFor(() => expect(editor.onSaved).toHaveBeenCalled());
+  expect(api.patch).toHaveBeenLastCalledWith(7, {
+    row_count: 3, row_length_m: 25.05, in_row_spacing_m: null, row_spacing_m: null, row_plant_count: null,
+  }, undefined);
+});
+
+it('has nothing to save once a cleared plant count restored the opened plan (#3467)', () => {
+  const editor = openEditor(fullBedPlan);
+  editor.run(['plants', '700'], CLEAR);
+  expect(editor.form.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  expect(editor.onDirtyChange).toHaveBeenLastCalledWith(false);
+});
+
+it.each<[string, Step[], string, boolean | undefined]>([
+  ['the saved deliberate area', [['plants', '500'], CLEAR], '20', undefined],
+  ['an area typed while the count was entered', [['plants', '500'], ['area', '21'], CLEAR], '21', true],
+  ['the formula after the rows changed', [['plants', '500'], ['rows', '2'], CLEAR], '22,5', false],
+])('keeps %s when the plant count is cleared (#3355, #3467)', async (_name, steps, area, explicit) => {
+  const editor = openEditor({ ...fullBedPlan, area_usage_sqm: 20, row_area_is_explicit: true });
+  editor.run(...steps);
+  editor.expectFields({ length: '30', area });
+  if (explicit === undefined) {
+    expect(editor.form.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+    return;
+  }
+  editor.save();
+  await waitFor(() => expect(editor.onSaved).toHaveBeenCalled());
+  expect(api.patch.mock.lastCall?.[1].row_area_is_explicit).toBe(explicit);
+});
+
+it('returns to the rows the editor suggested for a table plant count (#3467)', () => {
+  const editor = openEditor({
+    ...areaPlan, quantity: 500, plants_count: 500, area_estimate_plants_count: 500, area_usage_sqm: 22.5,
+    bed_area_sqm: 22.5, bed_dimensions: { length_m: 30, width_m: 0.75 },
+    crop_row_spacing_m: 0.3, crop_in_row_spacing_m: 0.15,
+  }, 'Reihen festlegen');
+  editor.run(['plants', '700'], CLEAR);
+  editor.expectFields({ rows: '3', length: '25,05', inRow: '15', plants: '501', area: '18,79' });
+});
+
+it('returns to the opened values in feet and inches (#3467)', () => {
+  render(<UsCustomaryProject><PlantingPlanRows locale="de-DE" editable onSaved={vi.fn()} onDirtyChange={vi.fn()} plan={{
+    ...fullBedPlan, area_usage_sqm: 23.22576, bed_area_sqm: 23.22576,
+    bed_dimensions: { length_m: 30.48, width_m: 0.762 },
+    crop_row_spacing_m: 0.3048, crop_in_row_spacing_m: 0.1524, row_length_m: '30.48',
+  }} /></UsCustomaryProject>);
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  const plants = form.getByRole('textbox', { name: 'Pflanzen' });
+  const length = form.getByRole('textbox', { name: 'Reihenlänge (ft)' });
+  const inRow = form.getByRole('textbox', { name: 'Abstand in der Reihe (in)' });
+  const enter = (field: HTMLElement, value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.blur(field);
+  };
+
+  enter(plants, '700');
+  expect(length).toHaveValue('117');
+  enter(plants, '');
+  expect(length).toHaveValue('100');
+  expect(form.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+
+  enter(plants, '500');
+  enter(length, '100');
+  expect(inRow).not.toHaveValue('6');
+  enter(plants, '');
+  expect(length).toHaveValue('100');
+  expect(inRow).toHaveValue('6');
+  expect(plants).toHaveValue('600');
+});

@@ -9,7 +9,6 @@ import React, {
 import { createPortal } from "react-dom";
 import { useIsAnyContextMenuOpen } from "../../../../components/contextMenu/contextMenuOpenState";
 import { ViewMode, type TooltipRenderProps } from "../../types";
-import { TaskService } from "../../services";
 import type { TooltipProps } from "../../types";
 import { format } from "date-fns";
 import { getDuration } from "../../utils/dateUtils";
@@ -60,10 +59,6 @@ const Tooltip: React.FC<
   position,
   dragType,
   taskId,
-  startDate,
-  endDate,
-  totalMonths,
-  monthWidth,
   showProgress = false,
   instanceId,
   className = "",
@@ -98,47 +93,7 @@ const Tooltip: React.FC<
     ) as HTMLElement | null;
   }, [instanceId, task.id, taskId]);
 
-  const [displayStartDate, displayEndDate] = useMemo(() => {
-    let nextStartDate = task.startDate;
-    let nextEndDate = task.endDate;
-
-    if (!isBrowserEnvironment()) {
-      return [nextStartDate, nextEndDate];
-    }
-
-    try {
-      const taskEl = getTaskElement();
-
-      if (taskEl && (dragType || taskEl.style.left || taskEl.style.width)) {
-        const dates = TaskService.getLiveDatesFromElement(
-          taskEl,
-          startDate,
-          endDate,
-          totalMonths,
-          monthWidth,
-          viewMode,
-        );
-        nextStartDate = dates.startDate;
-        nextEndDate = dates.endDate;
-      }
-    } catch (error) {
-      console.error("Error calculating live dates for tooltip:", error);
-    }
-
-    return [nextStartDate, nextEndDate];
-  }, [
-    dragType,
-    endDate,
-    getTaskElement,
-    monthWidth,
-    startDate,
-    task.endDate,
-    task.startDate,
-    totalMonths,
-    viewMode,
-  ]);
-
-  const duration = getDuration(displayStartDate, displayEndDate, viewMode);
+  const duration = getDuration(task.startDate, task.endDate, viewMode);
 
   const formatDate = useCallback(
     (date: Date) => {
@@ -183,8 +138,8 @@ const Tooltip: React.FC<
         task,
         position,
         dragType,
-        startDate: displayStartDate,
-        endDate: displayEndDate,
+        startDate: task.startDate,
+        endDate: task.endDate,
         viewMode,
       });
     }
@@ -211,14 +166,14 @@ const Tooltip: React.FC<
           <div className="rmg-tooltip-row" data-rmg-component="tooltip-row">
             <div className="rmg-tooltip-label">Start:</div>
             <div className="rmg-tooltip-value">
-              {formatDate(displayStartDate)}
+              {formatDate(task.startDate)}
             </div>
           </div>
 
           <div className="rmg-tooltip-row" data-rmg-component="tooltip-row">
             <div className="rmg-tooltip-label">End:</div>
             <div className="rmg-tooltip-value">
-              {formatDate(displayEndDate)}
+              {formatDate(task.endDate)}
             </div>
           </div>
 
@@ -249,8 +204,6 @@ const Tooltip: React.FC<
     );
   }, [
     actionText,
-    displayEndDate,
-    displayStartDate,
     dragType,
     duration.unit,
     duration.value,

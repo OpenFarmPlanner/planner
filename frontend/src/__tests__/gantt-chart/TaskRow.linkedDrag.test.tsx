@@ -3,30 +3,33 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TaskRow } from "../../gantt-chart/src/components/task";
 import { ViewMode, type Task, type TaskGroup } from "../../gantt-chart/src";
+import { createTimelineDateScale } from "../../gantt-chart/src/utils/timelineDatePosition";
 
 const DAY_WIDTH = 10;
-const TIMELINE_START = new Date(2026, 4, 1);
-const TIMELINE_END = new Date(2026, 4, 31);
+const may = (day: number) => new Date(Date.UTC(2026, 4, day));
+const dateScale = createTimelineDateScale(
+  Array.from({ length: 31 }, (_, index) => new Date(2026, 4, index + 1)), ViewMode.DAY, DAY_WIDTH, 5,
+);
 
 const growth: Task = {
   id: "plan-1-growth",
   name: "Salat",
-  startDate: new Date(2026, 4, 3),
-  endDate: new Date(2026, 4, 10),
+  startDate: may(3),
+  endDate: may(10),
   linkGroupId: "plan-1",
 };
 const harvest: Task = {
   id: "plan-1-harvest",
   name: "Ernte Salat",
-  startDate: new Date(2026, 4, 10),
-  endDate: new Date(2026, 4, 14),
+  startDate: may(10),
+  endDate: may(14),
   linkGroupId: "plan-1",
 };
 const unrelated: Task = {
   id: "plan-2-growth",
   name: "Karotte",
-  startDate: new Date(2026, 4, 20),
-  endDate: new Date(2026, 4, 25),
+  startDate: may(20),
+  endDate: may(25),
   linkGroupId: "plan-2",
 };
 
@@ -41,8 +44,7 @@ const renderRow = (onTaskUpdate = vi.fn(), extra: Partial<React.ComponentProps<t
     <TaskRow
       {...extra}
       taskGroup={group}
-      startDate={TIMELINE_START}
-      endDate={TIMELINE_END}
+      dateScale={dateScale}
       totalMonths={31}
       monthWidth={DAY_WIDTH}
       viewMode={ViewMode.DAY}
