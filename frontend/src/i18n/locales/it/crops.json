@@ -2721,7 +2721,7 @@
       "localTarget": "Coltura esistente del progetto",
       "publicTarget": "Voce della biblioteca delle colture",
       "confirm": "Collega e applica valori selezionati",
-      "inheritance": "I valori generali vengono ereditati dalle varietà. I valori locali e le varietà non vengono pubblicati; le singole personalizzazioni rimangono. Le modifiche successive della biblioteca vengono proposte per l'esame.",
+      "inheritance": "I valori generali vengono ereditati dalle varietà. I valori locali e le varietà non vengono pubblicati. Le modifiche successive della biblioteca vengono proposte per l'esame.",
       "alreadyLinked": "Già collegata",
       "failed": "Impossibile salvare il collegamento. Esamina di nuovo destinazione e valori.",
       "success": "Coltura collegata.",

@@ -2721,7 +2721,7 @@
       "localTarget": "Cultura existente no projeto",
       "publicTarget": "Registo da biblioteca de culturas",
       "confirm": "Ligar e aplicar valores selecionados",
-      "inheritance": "Os valores gerais são herdados pelas variedades. Os valores locais e as variedades não são publicados; as substituições individuais são mantidas. As alterações posteriores da biblioteca são apresentadas para análise.",
+      "inheritance": "Os valores gerais são herdados pelas variedades. Os valores locais e as variedades não são publicados. As alterações posteriores da biblioteca são apresentadas para análise.",
       "alreadyLinked": "Já ligada",
       "failed": "Não foi possível guardar a ligação. Reveja novamente o destino e os valores.",
       "success": "Cultura ligada.",

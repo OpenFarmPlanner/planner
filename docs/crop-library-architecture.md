@@ -3017,12 +3017,16 @@ Preselection (`getDefaultSyncChoice` in `crops/publicCropSync.ts`):
   once, and a live summary below counts the chosen directions with i18n plurals
   ("… werden in deine Kultur übernommen, … werden in der Kulturbibliothek
   aktualisiert.", a part is dropped when its count is 0; for a moderated
-  contributor the push part reads "… werden zur Prüfung eingereicht"). In the
-  linked-crop sync (`preferOwnValues: true`), when one or more chosen library
-  values replace a non-empty, non-inherited value of the crop, the pull part
-  adds the update dialog's count ("…, davon ersetzt 1 deinen eigenen Wert.",
-  reusing `library.publicUpdate.summaryApplyWithOwn` and
-  `library.publicUpdate.summaryReplacesOwn`, #3365). Without differences it
+  contributor the push part reads "… werden zur Prüfung eingereicht"). In
+  every flow where the panel writes the summary (first-time link, import into
+  an existing crop, link conflict in the crop form, contribution from a linked
+  crop), when one or more chosen library values replace a non-empty,
+  non-inherited value of the crop, the pull part adds the update dialog's count
+  ("…, davon ersetzt 1 deinen eigenen Wert.", reusing
+  `library.publicUpdate.summaryApplyWithOwn` and
+  `library.publicUpdate.summaryReplacesOwn`, #3365, #3476). The update dialog
+  passes its own summary and counts only values that were changed or pinned
+  locally. Without differences it
   shows "Keine Abweichungen zum öffentlichen Eintrag." and no choice UI. "Nur
   lokal" (above) is the "linked but intentionally different" state: a pinned
   field is excluded from every later diff, so it never leaves a standing push

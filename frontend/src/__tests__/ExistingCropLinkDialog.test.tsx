@@ -71,6 +71,24 @@ describe('ExistingCropLinkDialog', () => {
     expect(copy).not.toHaveBeenCalled();
   });
 
+  it.each(['link', 'copy'] as const)('says how many own values a %s import replaces (#3476)', async (mode) => {
+    preview.mockResolvedValue({ data: { public_version: 4, crop_updated_at: '2026-11-14T12:00:00Z', changes: [
+      { field: 'growth_duration_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
+      { field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: true, pinnable: true, local_inherited: true },
+      { field: 'propagation_duration_days', local_value: null, public_value: 14, pushable: false, pinnable: false },
+    ] } });
+    setup();
+    await waitFor(() => expect(button()).toBeEnabled());
+    fireEvent.click(screen.getByRole('radio', { name: t(`library.importDecision.${mode}`) }));
+    const summary = screen.getByTestId('public-crop-sync-summary');
+    expect(summary).toHaveTextContent('3 Werte werden in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert.');
+
+    const row = screen.getByTestId('public-crop-sync-row-growth_duration_days');
+    fireEvent.click(row.querySelector(`input[value="${mode === 'copy' ? 'mine' : 'local'}"]`)!);
+
+    expect(summary).not.toHaveTextContent('davon ersetz');
+  });
+
   it('offers the modes only once the preview has loaded and keeps a choice made then (#2951)', async () => {
     const loaded = await preview();
     let resolvePreview!: (value: unknown) => void;

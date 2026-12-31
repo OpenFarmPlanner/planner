@@ -1255,7 +1255,7 @@ describe('CropsPublishingWizardDialog', () => {
           public_version: 4,
           requires_moderation: false,
           changes: [
-            { field: 'growth_duration_days', local_value: 90, public_value: 80, pushable: true },
+            { field: 'growth_duration_days', local_value: 90, public_value: 80, pushable: true, pinnable: true },
             { field: 'notes', local_value: 'Meine Notiz', public_value: '', pushable: true, pinnable: true },
           ],
         },
@@ -1280,10 +1280,19 @@ describe('CropsPublishingWizardDialog', () => {
         .toBeInTheDocument();
       await waitFor(() => expect(publicSyncPreviewMock).toHaveBeenCalledWith(cropLevelCrop.id, 77));
       expect(screen.getByText(/Wähle für jeden abweichenden Wert, welcher gelten soll/)).toBeInTheDocument();
+      expect(screen.getByText(/Allgemeine Werte werden an Sorten vererbt/))
+        .not.toHaveTextContent('Überschreibungen');
       // Conflicts use the library; private-only values stay pinned locally.
-      expect(await screen.findByTestId('public-crop-sync-summary')).toHaveTextContent(
-        '1 Wert wird in deine Kultur übernommen, 1 Wert bleibt nur lokal.',
-      );
+      const linkSummary = await screen.findByTestId('public-crop-sync-summary');
+      const replaced = '1 Wert wird in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert.';
+      expect(linkSummary).toHaveTextContent(`${replaced} 1 Wert bleibt nur lokal.`);
+      const duration = within(screen.getByTestId('public-crop-sync-row-growth_duration_days'));
+      for (const keep of ['Eigenen Wert behalten', 'Nur lokal behalten']) {
+        fireEvent.click(duration.getByRole('radio', { name: keep }));
+        expect(linkSummary).not.toHaveTextContent('davon ersetz');
+        fireEvent.click(duration.getByRole('radio', { name: 'Aus Bibliothek übernehmen' }));
+        expect(linkSummary).toHaveTextContent(replaced);
+      }
 
       fireEvent.click(within(screen.getByTestId('public-crop-sync-row-notes')).getByRole('radio', { name: 'Nur lokal behalten' }));
       const submitButton = await screen.findByRole('button', { name: 'Verknüpfen und Werte übernehmen' });
