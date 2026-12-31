@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import {
+  capacityArea,
   centimetersToMeters,
   editedMeasurement,
   exceedsArea,
@@ -174,6 +175,37 @@ describe('areas measured in feet', () => {
     expect(exceedsArea(plan + plan + plan + plan + plan, 23.22576)).toBe(false);
     expect(exceedsArea(23.2258, 23.22576)).toBe(true);
     expect(exceedsArea(10.01, 10)).toBe(true);
+  });
+});
+
+describe('capacityArea (#3405)', () => {
+  it('matches backend farm/measurements.py capacity_area for metric, foot and edge cases', () => {
+    const squareFoot = 0.09290304;
+    const cases: Array<[number | string | null | undefined, number | null | undefined, number | null | undefined, number | null]> = [
+      [1.4, 1.2, 1.2, 1.44],
+      [0.9, 1.25, 0.75, 0.94],
+      [13.7, 18.3, 0.75, 13.73],
+      [14.0, 18.7, 0.75, 14.03],
+      [14.3, 19.1, 0.75, 14.33],
+      [1.4, 2.9, 0.5, 1.45],
+      [2.9, 1.2, 2.4, 2.9],
+      [13.9, 18.5, 0.75, 13.9],
+      [12.0, 1.2, 10.0, 12.0],
+      [10.0, null, null, 10.0],
+      [250 * squareFoot, 30.48, 0.762, 250 * squareFoot],
+      // Contradictory sides do not override an unrelated stored area.
+      [5.0, 10.0, 1.0, 5.0],
+      [null, 1.2, 1.2, null],
+      // Exact decimal edge cases: string inputs, 0.05 tolerance boundary, half-up binary float halves.
+      ['1.4', 1.2, 1.2, 1.44],
+      ['13.7', 18.3, 0.75, 13.73],
+      [1.4, 2.92, 0.5, 1.4],
+      [0.5, 1.05, 0.5, 0.53],
+      [14.5, 3.81, 3.81, 14.5161],
+    ];
+    for (const [stored, length, width, expected] of cases) {
+      expect(capacityArea(stored, length, width)).toBe(expected);
+    }
   });
 });
 

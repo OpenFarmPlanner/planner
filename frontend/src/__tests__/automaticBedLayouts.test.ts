@@ -53,4 +53,22 @@ describe('automatic bed layouts', () => {
   it('uses the recorded bed area as capacity', () => {
     expect(automaticBedLayouts([plan(1, 6)], [{ ...bed, area_sqm: 5 }]).get(1)).toEqual({ reason: 'capacity' });
   });
+
+  it('arranges plans that fill a bed whose stored metric area rounded down (#3405)', () => {
+    const squareBed: Bed = { ...bed, width_m: 1.2, length_m: 1.2, area_sqm: 1.4 };
+    expect(automaticBedLayouts([plan(1, 1.44)], [squareBed]).get(1)).toEqual({
+      layout: { kind: 'area', x_m: 0, y_m: 0, width_m: 1.2, length_m: 1.2 },
+    });
+    expect(automaticBedLayouts([plan(1, 1.45)], [squareBed]).get(1)).toEqual({ reason: 'capacity' });
+
+    const longBed: Bed = { ...bed, width_m: 0.75, length_m: 18.3, area_sqm: 13.7 };
+    expect(automaticBedLayouts([plan(1, 13.73)], [longBed]).get(1)).toEqual({
+      layout: { kind: 'area', x_m: 0, y_m: 0, width_m: 0.75, length_m: 18.3 },
+    });
+    expect(automaticBedLayouts([plan(1, 6.87), plan(2, 6.86)], [longBed])).toEqual(new Map([
+      [1, { layout: { kind: 'area', x_m: 0, y_m: 0, width_m: 0.75, length_m: 9.16 } }],
+      [2, { layout: { kind: 'area', x_m: 0, y_m: 9.16, width_m: 0.75, length_m: 9.14 } }],
+    ]));
+    expect(automaticBedLayouts([plan(1, 13.74)], [longBed]).get(1)).toEqual({ reason: 'capacity' });
+  });
 });
