@@ -7,6 +7,20 @@ const width = (column: Locator) => column.evaluate(element => Math.round(element
 const divider = (column: Locator) => column.locator('.MuiDataGrid-columnSeparator--sideRight');
 const gridRoot = (page: Page) => page.locator('.MuiDataGrid-root');
 
+/** Where a name cell's drawn text and its box end, relative to the start of the actions button. */
+const nameAgainstButton = (row: Locator) => row.evaluate(element => {
+  const label = element.querySelector('[data-testid="hierarchy-name-text"]')!;
+  const button = element.querySelector('[data-testid="hierarchy-name-actions-overlay"] button')!;
+  const text = document.createRange();
+  text.selectNodeContents(label);
+  const buttonStart = button.getBoundingClientRect().left;
+  return {
+    cut: label.scrollWidth > label.clientWidth,
+    textPastButton: text.getBoundingClientRect().right - buttonStart,
+    boxPastButton: label.getBoundingClientRect().right - buttonStart,
+  };
+});
+
 async function dragDivider(page: Page, column: Locator, delta: number) {
   await column.scrollIntoViewIfNeeded();
   await column.hover();
@@ -226,7 +240,7 @@ test.describe('touch hierarchy overlays', () => {
     const fieldRow = page.locator(`[role="row"][data-id="field-${field.id}"]`);
     const row = page.locator(`[role="row"][data-id="${bed.id}"]`);
     await expect(row).toBeVisible();
-    await dragDivider(page, name, -250);
+    await dragDivider(page, name, -320);
     await expect.poll(() => width(name)).toBe(152);
 
     const overlay = row.getByTestId('hierarchy-name-actions-overlay');
@@ -234,7 +248,11 @@ test.describe('touch hierarchy overlays', () => {
     const text = row.getByTestId('hierarchy-name-text');
     const cellBounds = (await nameCell.boundingBox())!;
     const textBounds = (await text.boundingBox())!;
-    expect(cellBounds.x + cellBounds.width - textBounds.x - textBounds.width).toBeLessThan(16);
+    // The text stops at the permanent button's 40px and no earlier.
+    expect(cellBounds.x + cellBounds.width - textBounds.x - textBounds.width).toBeLessThan(56);
+    // The parcel still has room for an ellipsis at this width; the deeper bed has none.
+    expect(await nameAgainstButton(fieldRow)).toMatchObject({ cut: true });
+    expect((await nameAgainstButton(fieldRow)).boxPastButton).toBeLessThanOrEqual(0.5);
     await expect(overlay).toHaveCSS('position', 'absolute');
     await overlay.getByRole('button', { name: 'Aktionen' }).tap();
     await expect(page.getByRole('menuitem', { name: 'Entfernen', exact: true })).toBeVisible();
@@ -247,6 +265,76 @@ test.describe('touch hierarchy overlays', () => {
     await locationRow.getByRole('button', { name: 'Aktionen' }).tap();
     await expect(page.getByRole('menuitem', { name: /^Parzelle hinzufügen/ })).toBeVisible();
   });
+});
+
+for (const viewport of [{ width: 768, height: 1024 }, { width: 1024, height: 768 }]) {
+  test.describe(`touch growing areas at ${viewport.width}px`, () => {
+    test.use({ hasTouch: true, isMobile: true, viewport });
+
+    test('names end before the permanent actions button', async ({ page, request }, testInfo) => {
+      await loginWithDeterministicProject(page, request, `touch-names-${viewport.width}`, { loginAsAdmin: true });
+      const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Lindenhof' });
+      const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name: 'Nordfeld', location: location.id });
+      const bed = (name: string) => apiRequest<{ id: number }>(page, 'POST', '/beds/', { name, field: field.id });
+      const shortBeds = [await bed('Beet 1'), await bed('Beet 2')];
+      await page.goto('/app/fields-beds?view=list');
+      expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+      const rowById = (id: string | number) => page.locator(`[role="row"][data-id="${id}"]`);
+      const shortRows = [`location-${location.id}`, `field-${field.id}`, ...shortBeds.map(item => item.id)].map(rowById);
+      const expectFullyReadable = async (row: Locator) => {
+        await expect.poll(async () => (await nameAgainstButton(row)).textPastButton).toBeLessThanOrEqual(0.5);
+        expect((await nameAgainstButton(row)).cut).toBe(false);
+      };
+      await expect(gridRoot(page)).toHaveAttribute('aria-busy', 'false');
+      for (const row of shortRows) await expectFullyReadable(row);
+      await expectNoHorizontalPageOverflow(page);
+      await page.screenshot({ path: testInfo.outputPath('growing-areas-touch-names.png') });
+
+      const longBed = await bed('Gründüngung – Klimaresiliente Zwischenfrucht im nördlichen Versuchsabschnitt');
+      await page.reload();
+      const longRow = rowById(longBed.id);
+      const name = header(page, 'name');
+      await expect(gridRoot(page)).toHaveAttribute('aria-busy', 'false');
+      await expect.poll(() => width(name)).toBe(420);
+      expect((await nameAgainstButton(longRow)).cut).toBe(true);
+      expect((await nameAgainstButton(longRow)).boxPastButton).toBeLessThanOrEqual(0.5);
+      await page.screenshot({ path: testInfo.outputPath('growing-areas-touch-long-name.png') });
+
+      await name.locator('.MuiDataGrid-menuIconButton').tap();
+      await page.getByRole('menuitem', { name: 'Spaltenbreite automatisch anpassen' }).tap();
+      await expect.poll(() => width(name)).toBeGreaterThan(420);
+      await expectFullyReadable(longRow);
+      await expectNoHorizontalPageOverflow(page);
+    });
+  });
+}
+
+test('the default name width follows the permanent actions button, a chosen width does not', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'name-width-breakpoint', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Hof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name: 'Süd', location: location.id });
+  await apiRequest(page, 'POST', '/beds/', { name: 'Frühkartoffeln am oberen Wegrand', field: field.id });
+  await page.goto('/app/fields-beds?view=list');
+  const name = header(page, 'name');
+  await expect(gridRoot(page)).toHaveAttribute('aria-busy', 'false');
+  const hoverWidth = await width(name);
+  const storedWidths = () => page.evaluate(() => Object.keys(localStorage)
+    .filter(key => key.startsWith('tableColumnWidths.')));
+
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect.poll(() => width(name)).toBe(hoverWidth + 40);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(() => width(name)).toBe(hoverWidth);
+  expect(await storedWidths()).toEqual([]);
+
+  await dragDivider(page, name, 60);
+  await expect.poll(() => width(name)).toBeGreaterThan(hoverWidth + 40);
+  const chosen = await width(name);
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect(page.getByTestId('hierarchy-name-actions-overlay').first()).toHaveCSS('opacity', '1');
+  await expect(gridRoot(page)).toHaveAttribute('aria-busy', 'false');
+  await expect.poll(() => width(name)).toBe(chosen);
 });
 
 test('variety comparison sizes only the selected column and keeps overflow inside the table', async ({ page, request }, testInfo) => {
