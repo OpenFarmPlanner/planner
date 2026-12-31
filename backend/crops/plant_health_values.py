@@ -78,6 +78,20 @@ def official_plant_health(value: Any) -> dict[str, list[dict[str, str]]] | None:
     return {"entries": entries}
 
 
+def holds_only_own_names(value: Any) -> bool:
+    """Own names alone are nothing to share with the crop library (#3490).
+
+    An explicitly empty selection is not this case: it can be shared.
+    """
+    entries = (normalize_plant_health(value) or {}).get("entries", [])
+    return bool(entries) and not any("catalogue_identity" in item for item in entries)
+
+
+def shareable_plant_health(value: Any) -> dict[str, list[dict[str, str]]] | None:
+    """What a selection offers the crop library; None when there is nothing to share."""
+    return None if holds_only_own_names(value) else official_plant_health(value)
+
+
 def plant_health_identities(value: Any) -> tuple[str, ...] | None:
     """Keep override intent; ignore order, private names and snapshot spelling."""
     official = official_plant_health(value)

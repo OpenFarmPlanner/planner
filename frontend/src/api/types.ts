@@ -797,11 +797,14 @@ export interface PublicCropSyncFieldChange {
   moderator_note?: string;
 }
 
-/** `identity`: the fixed name or a variety this user may not rename; `empty`: no local value. */
-export type PublicCropSyncPushBlockedReason = 'identity' | 'empty';
+/**
+ * `identity`: the fixed name or a variety this user may not rename; `empty`: no local value;
+ * `own_names`: only own pest names, which are never shared (#3490).
+ */
+export type PublicCropSyncPushBlockedReason = 'identity' | 'empty' | 'own_names';
 
-/** `identity`: name/variety; `species_invariant`: a linked Sorte's species fields; `empty`: no local value. */
-export type PublicCropSyncPinBlockedReason = 'identity' | 'species_invariant' | 'empty';
+/** `identity`: name/variety; `species_invariant`: a linked Sorte's species fields; `empty` and `own_names` as above. */
+export type PublicCropSyncPinBlockedReason = 'identity' | 'species_invariant' | 'empty' | 'own_names';
 
 /** `library_value_out_of_range`: the library holds a number outside the allowed crop range (#1252). */
 export type PublicCropSyncPullBlockedReason = 'library_value_out_of_range';
