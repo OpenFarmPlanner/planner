@@ -4091,5 +4091,14 @@
       "idDuplicate": "Une méthode de culture figure deux fois. Rechargez la culture.",
       "tooMany": "Une culture peut avoir au maximum {{limit}} méthodes de culture."
     }
+  },
+  "textChanges": {
+    "addedStart": "Début de l’ajout :",
+    "addedEnd": "Fin de l’ajout",
+    "removedStart": "Début de la suppression :",
+    "removedEnd": "Fin de la suppression",
+    "omitted": "Début omis.",
+    "sameWords": "Seuls la mise en forme ou les liens diffèrent.",
+    "tooLarge": "Trop de modifications pour les marquer."
   }
 }

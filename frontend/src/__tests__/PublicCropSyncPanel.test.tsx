@@ -1045,6 +1045,124 @@ describe('PublicCropSyncPanel', () => {
     });
   });
 
+  describe('changed words in notes (#3445)', () => {
+    const SENTENCES = 'Ab März vorziehen und warm stellen. Nach den Eisheiligen auspflanzen.';
+    const notesChange = (local: string, published: string): PublicCropSyncFieldChange[] => (
+      [{ field: 'notes', local_value: local, public_value: published, pushable: true, pinnable: true }]
+    );
+    const column = (side: string) => screen.getByTestId(`public-crop-sync-value-content-${side}-notes`);
+    const markedWords = (side: string, tag: 'ins' | 'del') => Array.from(
+      column(side).querySelectorAll(`${tag}[data-change]`),
+      (mark) => Array.from(mark.childNodes)
+        .filter((node) => node.nodeType === Node.TEXT_NODE)
+        .map((node) => node.textContent)
+        .join(''),
+    );
+
+    it('marks the old word in the library column and the new one in both own columns', () => {
+      render(<Harness allowLocal changes={notesChange(
+        SENTENCES.replace('März', 'April'), SENTENCES,
+      )} />);
+
+      expect(markedWords('library', 'del')).toEqual(['März']);
+      expect(markedWords('mine', 'ins')).toEqual(['April']);
+      expect(markedWords('local', 'ins')).toEqual(['April']);
+      expect(column('library').querySelector('del')).toHaveTextContent('Anfang Streichung: März Ende Streichung');
+      expect(column('mine').querySelector('ins')).toHaveTextContent('Anfang Ergänzung: April Ende Ergänzung');
+      expect(column('mine').querySelector('del')).toBeNull();
+      expect(screen.queryByTestId('public-crop-sync-notes-difference')).not.toBeInTheDocument();
+    });
+
+    it('turns the marks around when the newer library version is reviewed', () => {
+      render(
+        <PublicCropSyncPanel
+          changes={notesChange(SENTENCES, `${SENTENCES} Reichlich gießen.`)}
+          choices={{ notes: 'library' }}
+          onChoicesChange={vi.fn()}
+          requiresModeration={false}
+          allowLocal
+          allowShare={false}
+        />,
+      );
+
+      expect(markedWords('library', 'ins')).toEqual(['Reichlich gießen.']);
+      expect(column('local').querySelector('[data-change]')).toBeNull();
+    });
+
+    it('says that only formatting differs and marks nothing', () => {
+      render(<Harness changes={notesChange(SENTENCES.replace('warm', '**warm**'), SENTENCES)} />);
+
+      expect(screen.getByTestId('public-crop-sync-notes-difference'))
+        .toHaveTextContent('Nur Formatierung oder Links unterscheiden sich.');
+      expect(screen.getByTestId('public-crop-sync-row-notes').querySelector('[data-change]')).toBeNull();
+    });
+
+    it('marks nothing for a new note or a text that has little in common', () => {
+      const { rerender } = render(<Harness changes={notesChange(SENTENCES, '')} />);
+      expect(screen.getByTestId('public-crop-sync-row-notes').querySelector('[data-change]')).toBeNull();
+
+      rerender(<Harness changes={notesChange('Sow indoors in spring and keep warm.', SENTENCES)} />);
+      expect(screen.getByTestId('public-crop-sync-row-notes').querySelector('[data-change]')).toBeNull();
+      expect(screen.queryByTestId('public-crop-sync-notes-difference')).not.toBeInTheDocument();
+    });
+
+    it('stops comparing once the text is shared as an additional language version', () => {
+      function LanguageHarness() {
+        const [target, setTarget] = useState<string | undefined>(undefined);
+        return (
+          <PublicCropSyncPanel
+            changes={notesChange('Sow in April and keep warm.', 'Sow in March and keep warm.')}
+            choices={{ notes: 'mine' }}
+            onChoicesChange={vi.fn()}
+            requiresModeration={false}
+            allowLocal
+            notesLanguageCode="en"
+            targetNotesLanguageCode={target}
+            onTargetNotesLanguageCodeChange={setTarget}
+          />
+        );
+      }
+      render(<LanguageHarness />);
+      expect(markedWords('mine', 'ins')).toEqual(['April']);
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Als Version auf Deutsch hinzufügen' }));
+
+      expect(screen.getByTestId('public-crop-sync-row-notes').querySelector('[data-change]')).toBeNull();
+    });
+
+    it('starts the shortened text near a change that is below the visible lines, with the full text one click away', () => {
+      // jsdom has no layout: place the change below a four-line box.
+      const rect = (bottom: number) => ({ top: 0, bottom }) as DOMRect;
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function measure(this: Element) {
+        return rect(this.hasAttribute('data-change-anchor') ? 200 : 80);
+      });
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(200);
+      vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(80);
+
+      render(<Harness changes={notesChange(`${SENTENCES} Reichlich gießen.`, SENTENCES)} />);
+
+      expect(column('mine')).toHaveTextContent('Anfang ausgelassen.');
+      expect(column('mine')).not.toHaveTextContent('Ab März');
+      expect(column('library')).not.toHaveTextContent('Ab März');
+      expect(markedWords('mine', 'ins')).toEqual(['Reichlich gießen.']);
+
+      fireEvent.click(screen.getByTestId('public-crop-sync-toggle-notes'));
+
+      expect(column('mine')).toHaveTextContent('Ab März');
+      expect(column('mine')).not.toHaveTextContent('Anfang ausgelassen.');
+      expect(markedWords('mine', 'ins')).toEqual(['Reichlich gießen.']);
+      vi.restoreAllMocks();
+    });
+
+    it('keeps the start of the text when the change is visible', () => {
+      render(<Harness changes={notesChange(`${SENTENCES} Reichlich gießen.`, SENTENCES)} />);
+
+      expect(column('mine')).toHaveTextContent('Ab März');
+      expect(column('mine')).not.toHaveTextContent('Anfang ausgelassen.');
+      expect(screen.queryByTestId('public-crop-sync-toggle-notes')).not.toBeInTheDocument();
+    });
+  });
+
   describe('replaced own values outside contributing (#3476)', () => {
     const LINK_CHANGES: PublicCropSyncFieldChange[] = [
       { field: 'growth_duration_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },

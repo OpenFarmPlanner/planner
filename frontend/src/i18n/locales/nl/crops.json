@@ -3953,5 +3953,14 @@
       "idDuplicate": "Een teeltmethode staat er twee keer in. Laad het gewas opnieuw.",
       "tooMany": "Een gewas kan maximaal {{limit}} teeltmethoden hebben."
     }
+  },
+  "textChanges": {
+    "addedStart": "Begin van toegevoegde tekst:",
+    "addedEnd": "Einde van toegevoegde tekst",
+    "removedStart": "Begin van verwijderde tekst:",
+    "removedEnd": "Einde van verwijderde tekst",
+    "omitted": "Begin weggelaten.",
+    "sameWords": "Alleen de opmaak of links verschillen.",
+    "tooLarge": "Te veel wijzigingen om te markeren."
   }
 }

@@ -4091,5 +4091,14 @@
       "idDuplicate": "Un metodo di coltivazione compare due volte. Ricarica la coltura.",
       "tooMany": "Una coltura può avere al massimo {{limit}} metodi di coltivazione."
     }
+  },
+  "textChanges": {
+    "addedStart": "Inizio del testo aggiunto:",
+    "addedEnd": "Fine del testo aggiunto",
+    "removedStart": "Inizio del testo rimosso:",
+    "removedEnd": "Fine del testo rimosso",
+    "omitted": "Inizio omesso.",
+    "sameWords": "Cambiano solo la formattazione o i link.",
+    "tooLarge": "Troppe modifiche per evidenziarle."
   }
 }

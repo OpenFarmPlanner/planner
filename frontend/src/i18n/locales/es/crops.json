@@ -4091,5 +4091,14 @@
       "idDuplicate": "Un método de cultivo aparece dos veces. Vuelve a cargar el cultivo.",
       "tooMany": "Un cultivo puede tener como máximo {{limit}} métodos de cultivo."
     }
+  },
+  "textChanges": {
+    "addedStart": "Inicio del texto añadido:",
+    "addedEnd": "Fin del texto añadido",
+    "removedStart": "Inicio del texto eliminado:",
+    "removedEnd": "Fin del texto eliminado",
+    "omitted": "Inicio omitido.",
+    "sameWords": "Solo cambian el formato o los enlaces.",
+    "tooLarge": "Hay demasiados cambios para marcarlos."
   }
 }
