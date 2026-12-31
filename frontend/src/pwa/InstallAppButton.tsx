@@ -11,8 +11,8 @@ import {
 } from '@mui/material';
 import InstallMobileIcon from '@mui/icons-material/InstallMobile';
 import { useTranslation } from '../i18n';
-import { useIsMobile } from '../hooks/useIsMobile';
-import { usePwaInstall, type ManualInstallPlatform } from './usePwaInstall';
+import type { ManualInstallPlatform } from './devicePlatform';
+import { usePwaInstall } from './usePwaInstall';
 
 interface InstallAppButtonProps {
   sx?: SxProps<Theme>;
@@ -25,20 +25,15 @@ const MANUAL_INSTRUCTION_KEYS: Record<ManualInstallPlatform, 'firefoxAndroid' | 
 
 /**
  * The landing page's install CTA, on top of the browser's own (easy to miss)
- * install icon in the address bar. Renders nothing once the app is already
- * installed or on a browser that offers no installation at all. The native
- * prompt is offered on mobile widths only — desktop browsers already surface
- * their own install icon in the address bar. The manual instructions follow
- * the platform instead (Firefox Android, iOS/iPadOS), so an iPad wider than
- * the mobile breakpoint still gets them.
+ * install UI. Offered on phones and tablets only, whatever the window width;
+ * renders nothing once the app is installed or without a way to install it.
  */
 export function InstallAppButton({ sx }: InstallAppButtonProps) {
   const { t } = useTranslation('home');
   const { mode, promptInstall } = usePwaInstall();
-  const isMobile = useIsMobile();
   const [showInstructions, setShowInstructions] = useState(false);
 
-  if (mode === 'unavailable' || (mode === 'native' && !isMobile)) {
+  if (mode === 'unavailable') {
     return null;
   }
 

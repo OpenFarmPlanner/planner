@@ -1,12 +1,16 @@
 import { renderHook, act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { detectManualInstallPlatform, usePwaInstall } from '../usePwaInstall';
+import { detectManualInstallPlatform, isPhoneOrTablet } from '../devicePlatform';
+import { startInstallPromptCapture } from '../installPromptStore';
+import { usePwaInstall } from '../usePwaInstall';
 
-function setStandalone(value: boolean): void {
+const PHONE_USER_AGENT = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/130.0.0.0 Mobile Safari/537.36';
+
+function setMatchMedia({ standalone = false, coarsePointer = true } = {}): void {
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     value: vi.fn().mockImplementation((query: string) => ({
-      matches: value,
+      matches: query.includes('display-mode: standalone') ? standalone : coarsePointer,
       media: query,
       onchange: null,
       addEventListener: vi.fn(),
@@ -19,8 +23,18 @@ function setStandalone(value: boolean): void {
 function setIosUserAgent(isIos: boolean): void {
   Object.defineProperty(window.navigator, 'userAgent', {
     configurable: true,
-    value: isIos ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' : 'Mozilla/5.0 (Macintosh)',
+    value: isIos ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' : PHONE_USER_AGENT,
   });
+}
+
+function setDevice(userAgent: string, maxTouchPoints: number, coarsePointer: boolean): void {
+  Object.defineProperty(window.navigator, 'userAgent', { configurable: true, value: userAgent });
+  Object.defineProperty(window.navigator, 'maxTouchPoints', { configurable: true, value: maxTouchPoints });
+  setMatchMedia({ coarsePointer });
+}
+
+function setStandalone(value: boolean): void {
+  setMatchMedia({ standalone: value });
 }
 
 function createBeforeInstallPromptEvent(outcome: 'accepted' | 'dismissed' = 'accepted') {
@@ -33,12 +47,18 @@ function createBeforeInstallPromptEvent(outcome: 'accepted' | 'dismissed' = 'acc
   return event;
 }
 
+let stopCapture = (): void => {};
+
 beforeEach(() => {
   setStandalone(false);
   setIosUserAgent(false);
+  Object.defineProperty(window.navigator, 'maxTouchPoints', { configurable: true, value: 5 });
+  window.history.replaceState(null, '', '/');
+  stopCapture = startInstallPromptCapture();
 });
 
 afterEach(() => {
+  stopCapture();
   vi.restoreAllMocks();
 });
 
@@ -146,15 +166,71 @@ describe('usePwaInstall', () => {
     expect(result.current.mode).toBe('unavailable');
   });
 
-  it('stops listening once unmounted', () => {
-    const removeEventListener = vi.spyOn(window, 'removeEventListener');
+  it('keeps an event that arrived before any page used the hook', () => {
+    window.history.replaceState(null, '', '/manual');
+    const event = createBeforeInstallPromptEvent();
+    const preventDefault = vi.spyOn(event, 'preventDefault');
+    window.dispatchEvent(event);
 
-    const { unmount } = renderHook(() => usePwaInstall());
-    unmount();
+    const { result } = renderHook(() => usePwaInstall());
 
-    const removed = removeEventListener.mock.calls.map(([type]) => type);
-    expect(removed).toContain('beforeinstallprompt');
-    expect(removed).toContain('appinstalled');
+    expect(result.current.mode).toBe('native');
+    // No button on that page, so the browser's own hint stays.
+    expect(preventDefault).not.toHaveBeenCalled();
+  });
+
+  it.each(['/', '/en', '/fr/'])('suppresses the browser hint on the home page %s', (path) => {
+    window.history.replaceState(null, '', path);
+    const event = createBeforeInstallPromptEvent();
+    const preventDefault = vi.spyOn(event, 'preventDefault');
+
+    window.dispatchEvent(event);
+
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the prompt when the button is left and shown again', () => {
+    const first = renderHook(() => usePwaInstall());
+    act(() => {
+      window.dispatchEvent(createBeforeInstallPromptEvent());
+    });
+    first.unmount();
+
+    const { result } = renderHook(() => usePwaInstall());
+
+    expect(result.current.mode).toBe('native');
+  });
+
+  it('keeps a new offer that the browser makes while the used one is still open', async () => {
+    const { result } = renderHook(() => usePwaInstall());
+    const used = createBeforeInstallPromptEvent('dismissed');
+    used.prompt = vi.fn().mockImplementation(async () => {
+      window.dispatchEvent(createBeforeInstallPromptEvent());
+    });
+    act(() => {
+      window.dispatchEvent(used);
+    });
+
+    await act(async () => {
+      await result.current.promptInstall();
+    });
+
+    expect(result.current.mode).toBe('native');
+  });
+
+  it.each([
+    ['desktop Chrome', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0 Safari/537.36', 0, false],
+    ['a touchscreen laptop', 'Mozilla/5.0 (X11; Linux x86_64) Chrome/130.0.0.0 Safari/537.36', 10, false],
+  ])('leaves %s untouched', (_label, userAgent, maxTouchPoints, coarsePointer) => {
+    setDevice(userAgent, maxTouchPoints, coarsePointer);
+    const event = createBeforeInstallPromptEvent();
+    const preventDefault = vi.spyOn(event, 'preventDefault');
+
+    window.dispatchEvent(event);
+    const { result } = renderHook(() => usePwaInstall());
+
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(result.current.mode).toBe('unavailable');
   });
 });
 
@@ -180,11 +256,11 @@ describe('detectManualInstallPlatform', () => {
     ['legacy iPad user agent', USER_AGENTS.ipadLegacy, 5],
     ['iPadOS reporting a Mac user agent with touch', USER_AGENTS.macSafari, 5],
   ])('detects iOS/iPadOS: %s', (_label, userAgent, maxTouchPoints) => {
-    expect(detectManualInstallPlatform({ userAgent, maxTouchPoints })).toBe('manual-ios');
+    expect(detectManualInstallPlatform({ userAgent, maxTouchPoints, hasCoarsePointer: false })).toBe('manual-ios');
   });
 
   it('detects Firefox on Android', () => {
-    expect(detectManualInstallPlatform({ userAgent: USER_AGENTS.androidFirefox, maxTouchPoints: 5 }))
+    expect(detectManualInstallPlatform({ userAgent: USER_AGENTS.androidFirefox, maxTouchPoints: 5, hasCoarsePointer: true }))
       .toBe('manual-firefox-android');
   });
 
@@ -196,6 +272,32 @@ describe('detectManualInstallPlatform', () => {
     ['desktop Firefox on Linux with a touchscreen', USER_AGENTS.linuxFirefox, 10],
     ['desktop Chrome', USER_AGENTS.desktopChrome, 0],
   ])('offers no manual fallback for %s', (_label, userAgent, maxTouchPoints) => {
-    expect(detectManualInstallPlatform({ userAgent, maxTouchPoints })).toBeNull();
+    expect(detectManualInstallPlatform({ userAgent, maxTouchPoints, hasCoarsePointer: false })).toBeNull();
+  });
+});
+
+describe('isPhoneOrTablet', () => {
+  const linuxChrome = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+  const windowsChrome = USER_AGENTS.desktopChrome;
+
+  it.each([
+    ['an iPhone', USER_AGENTS.iphoneSafari, 5, true],
+    ['an Android phone', USER_AGENTS.androidChrome, 5, true],
+    ['an Android tablet in landscape', 'Mozilla/5.0 (Linux; Android 14; SM-X710) Chrome/130.0.0.0 Safari/537.36', 5, true],
+    ['an Android tablet with a desktop user agent', linuxChrome, 5, true],
+    ['an iPad with a Mac user agent', USER_AGENTS.macSafari, 5, true],
+  ])('counts %s', (_label, userAgent, maxTouchPoints, hasCoarsePointer) => {
+    expect(isPhoneOrTablet({ userAgent, maxTouchPoints, hasCoarsePointer })).toBe(true);
+  });
+
+  it.each([
+    ['a Linux touchscreen laptop', linuxChrome, 10, false],
+    ['a Windows touchscreen laptop', windowsChrome, 10, false],
+    ['a Windows touch device without keyboard', windowsChrome, 10, true],
+    // The rule never looks at the window width.
+    ['a narrow desktop window', windowsChrome, 0, false],
+    ['a Mac', USER_AGENTS.macSafari, 0, false],
+  ])('does not count %s', (_label, userAgent, maxTouchPoints, hasCoarsePointer) => {
+    expect(isPhoneOrTablet({ userAgent, maxTouchPoints, hasCoarsePointer })).toBe(false);
   });
 });

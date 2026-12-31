@@ -59,4 +59,4 @@ La mayoría de las páginas son tablas que editas como una hoja de cálculo:
 
 ## Instalar como aplicación
 
-OpenFarmPlanner funciona en el navegador y se puede instalar como aplicación en ordenadores, tabletas y móviles. Elige **Instalar la aplicación** en la página de inicio o usa la función de instalación de tu navegador. Para guardar cambios necesitas conexión a Internet.
+OpenFarmPlanner funciona en el navegador y se puede instalar como aplicación en ordenadores, tabletas y móviles. En el móvil o la tableta, elige **Instalar la aplicación** en la página de inicio; en el ordenador, usa la función de instalación de tu navegador. Para guardar cambios necesitas conexión a Internet.
