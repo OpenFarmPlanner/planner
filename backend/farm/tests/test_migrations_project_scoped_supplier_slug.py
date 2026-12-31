@@ -84,6 +84,7 @@ class TestProjectScopedSupplierSlugMigrationWithLegacyIndex(MigrationTestBase):
         _seed(cls, apps)
         with connection.cursor() as cursor:
             cursor.execute('CREATE INDEX farm_supplier_slug_13b135c5 ON farm_supplier (slug)')
+            cursor.execute('CREATE INDEX farm_supplier_slug_13b135c5_like ON farm_supplier (slug)')
 
     def test_slug_uniqueness_is_scoped_per_project(self) -> None:
         with connection.cursor() as cursor:
