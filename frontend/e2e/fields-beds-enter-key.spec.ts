@@ -463,6 +463,22 @@ test.describe('fields-beds Enter key behavior', () => {
     await expect.poll(async () => (await rowNames(page)).slice(1).sort()).toEqual(['Mitte', 'Umbenannt', 'Zelge']);
   });
 
+  for (const shortcut of ['Control+Enter', 'Control+s']) {
+    test(`${shortcut} while a new parcel saves does not create it a second time (#3453)`, async ({ page }) => {
+      await startParcelBetweenTwo(page);
+      const creates = await delayCreate(page, 'fields');
+
+      await page.keyboard.press('Enter');
+      await page.keyboard.press(shortcut);
+
+      await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0, { timeout: 5000 });
+      await page.waitForTimeout(500);
+      expect(creates.count).toBe(1);
+      expect((await rowNames(page)).slice(1).sort()).toEqual(['Acker', 'Mitte', 'Zelge']);
+      await expect(nameCellOf(page, 'Mitte')).toBeFocused();
+    });
+  }
+
   for (const [way, leaveTable] of [
     ['F6', (page: Page) => page.keyboard.press('F6')],
     ['a click into the page search', (page: Page) => page.getByRole('searchbox', { name: 'Anbauflächen durchsuchen' }).click()],
