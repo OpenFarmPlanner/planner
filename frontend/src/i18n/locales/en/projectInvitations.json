@@ -248,6 +248,7 @@
       "repeat_count": "Repeat count",
       "repeat_interval_days": "Repeat interval (days)",
       "rotation_conflict_accepted_at": "Rotation conflict accepted at",
+      "row_area_is_explicit": "Explicit occupied area",
       "runs_across_parcel": "Across the plot",
       "scale": "Scale",
       "size_bytes": "File size (bytes)",

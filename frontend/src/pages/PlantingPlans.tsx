@@ -190,6 +190,7 @@ import {
   areaPlanInput,
   findPlanCrop,
   planFormAreaAndPlants,
+  planFormAllocationChanged,
   planFormAreaIntent,
   planFormHarvestStart,
   planFormSavedPlanningType,
@@ -649,6 +650,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   >(null);
   // Explicit rows of the plan being edited or duplicated: they decide its count.
   const [mobileFormRows, setMobileFormRows] = useState<ExplicitRowFields | null>(null);
+  // The edit form as opened, to tell which values the user changed.
+  const [mobileOpenedForm, setMobileOpenedForm] = useState<MobileCreateFormState | null>(null);
   const [mobileActionMenuAnchor, setMobileActionMenuAnchor] = useState<HTMLElement | null>(null);
   const [mobileActionMenuRow, setMobileActionMenuRow] = useState<PlantingPlanRow | null>(null);
   const [quickHarvest, setQuickHarvest] = useState<{
@@ -1859,7 +1862,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 onSelect: parent => applyIndividualSelection(params.id, parent),
               } : undefined}
               hasFocus={params.hasFocus}
-              readOnly={Boolean(row.carried_over || (parent && !row.isNew))}
+              readOnly={Boolean(row.carried_over || (!row.isNew && (parent || row.layout)))}
+              rotationReadOnly={Boolean(row.carried_over || (!row.isNew && parent))}
               editing={isEditing}
               rowId={params.id}
               field={params.field}
@@ -3394,6 +3398,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
     const areaForm = mobileFormRows ? { ...mobileCreateForm, plants_count: "" } : mobileCreateForm;
     const areaLastEdited = mobileFormRows ? "area_m2" : mobileLastEditedField;
+    if (isEdit && mobileOpenedForm && !planFormAllocationChanged(
+      mobileOpenedForm, mobileCreateForm, areaLastEdited, measurements, mobileKnownAreasSqm, uiLanguage,
+    )) {
+      return { proceed: true, areaPayload: {} };
+    }
     const intent = planFormAreaIntent(
       areaForm,
       areaLastEdited,
@@ -3622,7 +3631,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       row,
       buildRotationKey(String(row.crop ?? ""), String(row.bed ?? ""), formatEditableDate(row.planting_date, uiLanguage)),
     );
-    setMobileCreateForm({
+    const openedForm: MobileCreateFormState = {
       crop: String(row.crop ?? ""),
       bed: String(row.bed ?? ""),
       cultivation_type: (row.cultivation_type as PlanCultivationType) || "",
@@ -3642,7 +3651,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             })
           : "",
       notes: row.notes || "",
-    });
+    };
+    setMobileCreateForm(openedForm);
+    setMobileOpenedForm(openedForm);
     setMobileLastEditedField(null);
     setIsMobileCreateOpen(true);
   };
@@ -4784,6 +4795,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         findCrop={(cropId) => findPlanCrop(crops, cropId)}
         bedOptions={mobileEditId ? mobileEditBedOptions : mobileCreateForm.crop ? mobilePlacementOptions : bedOptions}
         hideBed={Boolean(mobileDirectArea)}
+        bedDisabledReason={mobileEditRow?.layout ? t("fields:graphical.cropLayout.bedChanged") : undefined}
         placement={mobileDirectArea && <Typography variant="body2">
           {markHistoricalArea(getGridBedLabel(mobileDirectArea), mobileDirectArea)}
         </Typography>}

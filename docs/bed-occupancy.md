@@ -283,6 +283,12 @@ that saves only the calculated area.
   die verfügbare Restfläche …") adds "Beetfläche überschritten. Auf {Kultur}
   kann frühestens {n} Tage nach Erntebeginn ({Datum}) eine Folgekultur folgen."
   when the project allows a follow-up during the harvest phase.
+- **Save check of the planting-plan dialog:** creating a plan always runs it.
+  Editing runs it (and fills a blank or `max` area with the free area) only when
+  the form differs from the opened one in crop, bed, cultivation type, growing
+  method, planning type, a date, or whichever of area and plant count was
+  entered last (`planFormAllocationChanged`). Otherwise no area is sent, so a
+  note on a plan of an overbooked bed can still be saved (#3452).
 - **Planting-plan dialog** (`MobilePlanFormDialog`): an info Alert below the
   date and area fields, updated live when the dates, the area or the bed
   change (debounced `remaining-area` request).

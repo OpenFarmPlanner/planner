@@ -248,6 +248,7 @@
       "repeat_count": "Número de repeticiones",
       "repeat_interval_days": "Intervalo de repetición (días)",
       "rotation_conflict_accepted_at": "Conflicto de rotación aceptado el",
+      "row_area_is_explicit": "Superficie ocupada explícita",
       "runs_across_parcel": "Transversal a la parcela",
       "scale": "Escala",
       "size_bytes": "Tamaño del archivo (bytes)",

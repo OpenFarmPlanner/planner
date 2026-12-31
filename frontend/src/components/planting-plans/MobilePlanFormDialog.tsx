@@ -104,6 +104,8 @@ interface MobilePlanFormDialogProps {
   /** A suffix marks the edited plan's own removed bed: its current value, not selectable (#2130). */
   bedOptions: { value: string | number; label: string; historicalSuffix?: string }[];
   hideBed?: boolean;
+  /** Why the bed cannot be changed (e.g. placed in Graphic); disables the picker and hides suggestions (#3309). */
+  bedDisabledReason?: string;
   cultivationTypeOptions: CultivationTypeSelectOption[];
   planningTypeOptions: { value: PlanningType; label: string }[];
   /** The crop's default planning type, shown while the form has none of its own (#2395). */
@@ -198,6 +200,7 @@ export function MobilePlanFormDialog({
   cropHelperText,
   bedOptions,
   hideBed = false,
+  bedDisabledReason,
   cultivationTypeOptions,
   planningTypeOptions,
   getCropPlanningType,
@@ -231,6 +234,7 @@ export function MobilePlanFormDialog({
   const cropHintId = useId();
   const bedLabelId = useId();
   const bedErrorId = useId();
+  const bedHintId = useId();
   const cultivationTypeLabelId = useId();
   const cultivationTypeErrorId = useId();
   const planningTypeLabelId = useId();
@@ -312,8 +316,9 @@ export function MobilePlanFormDialog({
   };
   const individualChoice = readIndividualPlacementChoice(form.bed);
   const individual = Boolean(individualChoice);
+  const bedLocked = Boolean(bedDisabledReason);
   const removedBed = bedOptions.find((option) => option.historicalSuffix && String(option.value) === form.bed);
-  const showSuggestions = Boolean(rotation) && !individual && isSuggestionsOpen;
+  const showSuggestions = Boolean(rotation) && !individual && !bedLocked && isSuggestionsOpen;
   const harvestOverlapCheck = useHarvestOverlapCheck(rotationInput);
   const sowingPickerValue = toIsoDateString(parseEditableDateText(form.sowing_date, language)) ?? "";
   const areaTarget = timingWindowCheckTarget(rotationInput.bedId, individualChoice, placementParcelId);
@@ -395,6 +400,10 @@ export function MobilePlanFormDialog({
   const cropDescribedBy = [
     fieldErrors.crop ? cropErrorId : "",
     cropHelperText ? cropHintId : "",
+  ].filter(Boolean).join(" ") || undefined;
+  const bedDescribedBy = [
+    fieldErrors.bed ? bedErrorId : "",
+    bedDisabledReason ? bedHintId : "",
   ].filter(Boolean).join(" ") || undefined;
   const plantingDateDescribedBy = [
     fieldErrors.planting_date ? plantingDateErrorId : "",
@@ -507,15 +516,16 @@ export function MobilePlanFormDialog({
             )}
           </FormControl>
           {placement}
-          {!hideBed && <FormControl sx={wideSingleColumnFieldSx} error={Boolean(fieldErrors.bed)}>
+          {!hideBed && <FormControl sx={wideSingleColumnFieldSx} disabled={bedLocked} error={Boolean(fieldErrors.bed)}>
             <InputLabel id={bedLabelId}>{t("plantingPlans:columns.bed")}</InputLabel>
             <Select
               fullWidth
+              disabled={bedLocked}
               labelId={bedLabelId}
               MenuProps={{ container }}
               SelectDisplayProps={{
                 "aria-invalid": Boolean(fieldErrors.bed) || undefined,
-                "aria-describedby": fieldErrors.bed ? bedErrorId : undefined,
+                "aria-describedby": bedDescribedBy,
               }}
               value={form.bed}
               label={t("plantingPlans:columns.bed")}
@@ -546,7 +556,10 @@ export function MobilePlanFormDialog({
             {fieldErrors.bed && (
               <FormHelperText id={bedErrorId} error>{fieldErrors.bed}</FormHelperText>
             )}
-            {rotation && !individual ? (
+            {bedDisabledReason && (
+              <FormHelperText id={bedHintId} disabled={false} error={false}>{bedDisabledReason}</FormHelperText>
+            )}
+            {rotation && !individual && !bedLocked ? (
               <Link
                 component="button"
                 type="button"
@@ -848,7 +861,7 @@ export function MobilePlanFormDialog({
               bedLabel={rotation.bedLabel}
               cultureLabel={rotation.cultureLabel}
               acceptance={rotation.acceptance}
-              onShowSuggestions={() => setIsSuggestionsOpen(true)}
+              onShowSuggestions={bedLocked ? undefined : () => setIsSuggestionsOpen(true)}
             />
           ) : null}
           <TextField

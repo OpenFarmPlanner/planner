@@ -1,0 +1,28 @@
+id = "3355-remember-deliberate-row-area"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Eine bewusst eingegebene belegte Fläche bleibt bei Reihenplänen ohne Hinweis erhalten, bis sich Reihenanzahl, Reihenlänge oder Reihenabstand ändern."
+
+[text.en]
+summary = "A deliberately entered occupied area on a row plan is now remembered without a mismatch notice until row count, row length or row spacing changes."
+
+[text.fr]
+summary = "Une surface occupée saisie manuellement sur une série en rangs reste mémorisée sans avertissement d’écart tant que les rangs ou leur espacement ne changent pas."
+
+[text.es]
+summary = "La superficie ocupada escrita a propósito en un plan con filas se recuerda sin aviso de discrepancia hasta que cambien el número, la longitud o el espaciado."
+
+[text.it]
+summary = "La superficie occupata inserita di proposito in un piano con file resta salvata senza avvisi finché file, lunghezza o distanza tra le file non cambiano."
+
+[text.pt]
+summary = "Uma área ocupada introduzida de propósito num plano com linhas fica memorizada sem aviso até mudarem o número de linhas, o comprimento ou o espaçamento."
+
+[text.nl]
+summary = "Een bewust ingevoerd bezet oppervlak op een rijenplan blijft zonder melding bewaard totdat het aantal rijen, de rijlengte of de rijafstand verandert."
+
+[text.sv]
+summary = "En medvetet angiven upptagen yta på en radplan sparas utan avvikelsemeddelande tills radantal, radlängd eller radavstånd ändras."

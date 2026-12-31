@@ -1,0 +1,28 @@
+id = "3431-open-proposal-submission-date"
+category = "fixed"
+highlight = false
+audience = "moderators"
+
+[text.de]
+summary = "Der Hinweis auf einen weiteren offenen Vorschlag derselben Person nennt jetzt das Datum der Einreichung statt das der letzten Änderung."
+
+[text.en]
+summary = "The notice about another open proposal from the same person now shows its submission date instead of the date of the last change."
+
+[text.fr]
+summary = "L’avis signalant une autre proposition en attente de la même personne indique désormais la date d’envoi et non plus celle de la dernière modification."
+
+[text.es]
+summary = "El aviso sobre otra propuesta pendiente de la misma persona muestra ahora la fecha de envío en lugar de la fecha del último cambio."
+
+[text.it]
+summary = "L’avviso su un’altra proposta in attesa della stessa persona mostra ora la data di invio invece di quella dell’ultima modifica."
+
+[text.pt]
+summary = "O aviso sobre outra proposta pendente da mesma pessoa mostra agora a data de submissão em vez da data da última alteração."
+
+[text.nl]
+summary = "De melding over een ander openstaand voorstel van dezelfde persoon toont nu de indieningsdatum in plaats van de datum van de laatste wijziging."
+
+[text.sv]
+summary = "Meddelandet om ett annat väntande förslag från samma person visar nu datumet då det skickades in i stället för datumet för den senaste ändringen."
