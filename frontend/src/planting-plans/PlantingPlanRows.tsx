@@ -57,6 +57,8 @@ type AreaSource = 'unchanged' | 'calculated' | 'manual';
  */
 interface EnteredValues {
   rowLength: number | null;
+  /** The row length without an entry, for a grower who deletes theirs. */
+  startingRowLength: number | null;
   inRowSpacingCm: number | null;
   inRowInherited: boolean;
   /** Null once rows, row length or row spacing were changed: the area then follows them. */
@@ -87,6 +89,7 @@ const startingEditor = (
   inherited: { inRowSpacingCm: values.inRowSpacingCm === null, rowSpacingCm: values.rowSpacingCm === null },
   entered: {
     rowLength: values.rowLength,
+    startingRowLength: values.rowLength,
     inRowSpacingCm: values.inRowSpacingCm,
     inRowInherited: values.inRowSpacingCm === null,
     area: enteredArea(values.areaSqm, areaSource),
@@ -348,11 +351,8 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     const direction = editor.direction === 'along_length' ? 'across_width' : 'along_length';
     const fixedPlants = editor.autoField === 'plantCount' ? null : parsePlantCount(editor.values.plantCount);
     // The new direction starts from its own suggested row length, without a plant count.
-    const entered: EnteredValues = {
-      ...editor.entered,
-      rowLength: rowSuggestion(direction, editor.values.rowSpacingCm).length ?? editor.entered.rowLength,
-      area: null,
-    };
+    const startingRowLength = rowSuggestion(direction, editor.values.rowSpacingCm).length ?? editor.entered.rowLength;
+    const entered: EnteredValues = { ...editor.entered, rowLength: startingRowLength, startingRowLength, area: null };
     if (fixedPlants !== null) {
       changeEditor({
         ...editor,
@@ -439,9 +439,9 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const handleRowLengthChange = (value: number | null) => {
     if (!editor) return;
     const nextValues = { ...editor.values, rowLength: value };
-    // An emptied field is no entry to return to.
-    const entered = value === null || value <= 0 ? editor.entered
-      : { ...editor.entered, rowLength: value, area: null };
+    // An emptied field is no entry; its last digits must not count as one either.
+    const isEntry = value !== null && value > 0;
+    const entered = { ...editor.entered, rowLength: isEntry ? value : editor.entered.startingRowLength, area: null };
     if (editor.autoField === 'plantCount') {
       changeEditor({ ...editor, entered, areaSource: 'calculated', values: withCalculatedArea(nextValues, editor.direction) });
       return;

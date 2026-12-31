@@ -603,7 +603,8 @@ erDiagram
   count adapts row length again; clearing the plant count returns to automatic
   counting (`row_plant_count: null`). Clearing also undoes the adaptation
   (#3467): row length and in-row spacing go back to the last value entered in
-  the open editor, else to the value from opening it, so an inherited spacing
+  the open editor, else to the value from opening it (a deleted row length is no
+  entry), so an inherited spacing
   stays inherited; switching the row direction and restoring the defaults set
   new starting values. The occupied area goes back with them, including a
   deliberate one (#3355), unless rows, row length or row spacing were changed in
