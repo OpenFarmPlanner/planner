@@ -138,7 +138,7 @@ describe('PublicCropSyncPanel', () => {
     expect(within(row).getByText('50')).toBeInTheDocument();
     expect(within(row).getByText('60')).toBeInTheDocument();
     expect(summary()).toHaveTextContent(
-      '2 Werte werden in deine Kultur übernommen, 1 Wert wird in der Kulturbibliothek aktualisiert.',
+      '2 Werte werden in deine Kultur übernommen, davon ersetzen 2 deine eigenen Werte. 1 Wert wird in der Kulturbibliothek aktualisiert.',
     );
   });
 
@@ -159,7 +159,7 @@ describe('PublicCropSyncPanel', () => {
     fireEvent.click(within(row).getByRole('radio', { name: 'Meinen Wert übernehmen' }));
 
     expect(summary()).toHaveTextContent(
-      '1 Wert wird in deine Kultur übernommen, 2 Werte werden in der Kulturbibliothek aktualisiert.',
+      '1 Wert wird in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert. 2 Werte werden in der Kulturbibliothek aktualisiert.',
     );
   });
 
@@ -177,7 +177,7 @@ describe('PublicCropSyncPanel', () => {
     expect(within(row).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).not.toBeChecked();
     expect(within(row).getByTestId(/^public-crop-sync-option-mine-/)).toHaveAttribute('data-selected', 'true');
     expect(summary()).toHaveTextContent(
-      '1 Wert wird in deine Kultur übernommen, 2 Werte werden in der Kulturbibliothek aktualisiert.',
+      '1 Wert wird in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert. 2 Werte werden in der Kulturbibliothek aktualisiert.',
     );
   });
 
@@ -185,7 +185,7 @@ describe('PublicCropSyncPanel', () => {
     render(<Harness />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Alle aus Bibliothek' }));
-    expect(summary()).toHaveTextContent('3 Werte werden in deine Kultur übernommen.');
+    expect(summary()).toHaveTextContent('3 Werte werden in deine Kultur übernommen, davon ersetzen 3 deine eigenen Werte.');
     expect(summary()).not.toHaveTextContent('Kulturbibliothek');
 
     fireEvent.click(screen.getByRole('button', { name: 'Alle meine Werte' }));
@@ -251,7 +251,7 @@ describe('PublicCropSyncPanel', () => {
     fireEvent.click(within(row).getByText('Tomate'));
     expect(within(row).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Alle meine Werte' }));
-    expect(summary()).toHaveTextContent('1 Wert wird in deine Kultur übernommen.');
+    expect(summary()).toHaveTextContent('1 Wert wird in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert.');
   });
 
   it('explains that taking the library neighbours replaces them, shared pairs included', () => {
@@ -368,7 +368,7 @@ describe('PublicCropSyncPanel', () => {
         'Lokal fixierte Werte gelten nur für deinen Betrieb',
       );
       expect(summary()).toHaveTextContent(
-        '2 Werte werden in deine Kultur übernommen, 1 Wert bleibt nur lokal.',
+        '2 Werte werden in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert. 1 Wert bleibt nur lokal.',
       );
     });
 
@@ -569,7 +569,7 @@ describe('PublicCropSyncPanel', () => {
       expect(await tooltipOf(user, option('propagation_duration_days', 'mine'))).toHaveTextContent(EMPTY_TOOLTIP);
       await user.unhover(option('propagation_duration_days', 'mine').parentElement as HTMLElement);
       expect(await tooltipOf(user, option('propagation_duration_days', 'local'))).toHaveTextContent(EMPTY_TOOLTIP);
-      expect(summary()).toHaveTextContent('3 Werte werden in deine Kultur übernommen.');
+      expect(summary()).toHaveTextContent('3 Werte werden in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert.');
     });
 
     it('stays on the library side for "Alle teilen" and "Alle nur lokal"', () => {
@@ -841,12 +841,12 @@ describe('PublicCropSyncPanel', () => {
       expect(await tooltipOf(user, libraryOption))
         .toHaveTextContent('Wird nicht übernommen: Der Wert in der Kulturbibliothek liegt außerhalb des erlaubten Bereichs.');
       expect(screen.getByTestId('public-crop-sync-summary'))
-        .toHaveTextContent('1 Wert wird in deine Kultur übernommen, 1 Wert wird nicht übernommen.');
+        .toHaveTextContent('1 Wert wird in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert. 1 Wert wird nicht übernommen.');
 
       // Pinning the local value moves the field out of the skipped count.
       await user.click(within(blockedRow).getByRole('radio', { name: 'Nur lokal behalten' }));
       expect(screen.getByTestId('public-crop-sync-summary'))
-        .toHaveTextContent('1 Wert wird in deine Kultur übernommen, 1 Wert bleibt nur lokal.');
+        .toHaveTextContent('1 Wert wird in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert. 1 Wert bleibt nur lokal.');
     });
   });
 
@@ -1042,6 +1042,33 @@ describe('PublicCropSyncPanel', () => {
       } finally {
         await i18n.changeLanguage('de');
       }
+    });
+  });
+
+  describe('replaced own values outside contributing (#3476)', () => {
+    const LINK_CHANGES: PublicCropSyncFieldChange[] = [
+      { field: 'growth_duration_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
+      { field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: true, pinnable: true, local_inherited: true },
+      {
+        field: 'propagation_duration_days', local_value: null, public_value: 14,
+        pushable: false, push_blocked_reason: 'empty', pinnable: false, pin_blocked_reason: 'empty',
+      },
+    ];
+
+    it.each([
+      ['Meine Kultur', false, 'Meinen Wert übernehmen'],
+      ['Nur lokal', true, 'Nur lokal behalten'],
+    ])('counts the preselected library values and drops the count on "%s"', (_, allowLocal, optionName) => {
+      render(<Harness changes={LINK_CHANGES} allowLocal={allowLocal} />);
+      const row = screen.getByTestId('public-crop-sync-row-growth_duration_days');
+      expect(within(row).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).toBeChecked();
+      // The inherited and the empty value are taken over too, but replace nothing of the crop's own.
+      expect(summary()).toHaveTextContent('3 Werte werden in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert.');
+
+      fireEvent.click(within(row).getByRole('radio', { name: optionName }));
+
+      expect(summary()).toHaveTextContent('2 Werte werden in deine Kultur übernommen');
+      expect(summary()).not.toHaveTextContent('davon ersetz');
     });
   });
 });

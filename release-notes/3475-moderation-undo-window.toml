@@ -1,0 +1,29 @@
+id = "3475-moderation-undo-window"
+category = "fixed"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "„Rückgängig“ wird nach einer Moderationsentscheidung volle 12 Sekunden angeboten und danach nicht mehr, sodass es auch wirklich noch funktioniert."
+
+[text.en]
+summary = "After a moderation decision, Undo is now offered for the full 12 seconds and no longer, so that it still works whenever you can choose it."
+
+[text.fr]
+summary = "Après une décision de modération, « Annuler » est proposé pendant 12 secondes entières, pas davantage : tant qu’il s’affiche, il fonctionne."
+
+[text.es]
+summary = "Tras una decisión de moderación, «Deshacer» se ofrece durante 12 segundos completos y no más, así que funciona siempre que aparece."
+
+[text.it]
+summary = "Dopo una decisione di moderazione, «Annulla» resta per 12 secondi interi e non oltre: finché è visibile, funziona."
+
+[text.pt]
+summary = "Após uma decisão de moderação, «Anular» é oferecido durante 12 segundos completos e não mais, pelo que funciona sempre que aparece."
+
+[text.nl]
+summary = "Na een moderatiebeslissing wordt „Ongedaan maken” volle 12 seconden aangeboden en niet langer, zodat het altijd nog werkt."
+
+[text.sv]
+summary = "Efter ett modereringsbeslut erbjuds ”Ångra” i hela 12 sekunder och inte längre, så att det alltid fungerar när det visas."
