@@ -1,0 +1,29 @@
+id = "3460-moderation-fits-phones"
+category = "fixed"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Auf Smartphones passen Beiträge samt Schaltfläche wieder in die Liste, und der Hinweis auf einen weiteren Vorschlag derselben Person ist lesbar."
+
+[text.en]
+summary = "On phones, contributions and their button fit the list again, and the notice about another proposal from the same person is readable."
+
+[text.fr]
+summary = "Sur téléphone, les contributions et leur bouton tiennent dans la liste et l’avis signalant une autre proposition de la même personne est lisible."
+
+[text.es]
+summary = "En móviles, las contribuciones y su botón caben en la lista y el aviso sobre otra propuesta de la misma persona se puede leer."
+
+[text.it]
+summary = "Su telefono i contributi e il loro pulsante stanno di nuovo nell’elenco e l’avviso su un’altra proposta della stessa persona è leggibile."
+
+[text.pt]
+summary = "Em telemóveis, as contribuições e o seu botão cabem na lista e o aviso sobre outra proposta da mesma pessoa é legível."
+
+[text.nl]
+summary = "Op telefoons passen bijdragen met hun knop weer in de lijst en is de melding over een ander voorstel van dezelfde persoon leesbaar."
+
+[text.sv]
+summary = "På telefoner får bidrag och deras knapp plats i listan igen, och meddelandet om ett annat förslag från samma person går att läsa."
