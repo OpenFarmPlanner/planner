@@ -304,6 +304,7 @@ test('locks bed cell for Graphic-placed plans, unlocks after removal, localizes 
   await page.goto('/app/planting-plans');
   const search = page.getByRole('searchbox', { name: 'Anbaupläne durchsuchen' });
   await search.fill('Radieschen 3309');
+  await expect(page.locator('[role="row"][data-id]')).toHaveCount(1);
 
   const planRow = page.locator(`[role="row"][data-id="${placedPlan.id}"]`);
   const bedCell = planRow.locator('[data-field="bed"]');
@@ -354,6 +355,7 @@ test('locks bed cell for Graphic-placed plans, unlocks after removal, localizes 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/app/planting-plans');
   await page.getByRole('searchbox', { name: 'Anbaupläne durchsuchen' }).fill('Radieschen 3309');
+  await expect(page.locator('[role="row"][data-id]')).toHaveCount(1);
 
   const unlockedRow = page.locator(`[role="row"][data-id="${placedPlan.id}"]`);
   const unlockedBedCell = unlockedRow.locator('[data-field="bed"]');
