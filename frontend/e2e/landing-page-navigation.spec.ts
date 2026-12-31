@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { loginWithDeterministicProject } from './utils';
 
 // Functional checks for the public landing page's sticky topbar (anchor nav,
@@ -99,7 +99,7 @@ test.describe('topbar sign-in for a visitor who is already signed in', () => {
     await expect(header.getByRole('link', { name: 'Anmelden' })).toHaveCount(0);
     await expect(header.getByRole('button', { name: 'Account' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Demo starten' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Demo ohne Registrierung testen' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Demo ohne Registrierung testen' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Zur App' })).toHaveCount(3);
 
     await goToApp.click();
@@ -192,5 +192,109 @@ test.describe('topbar sign-in for a visitor who is already signed in', () => {
     await page.goto('/login');
 
     await expect(page).toHaveURL(/\/app(\/|$)/);
+  });
+});
+
+// Holds back the home page's session check, so both of its states can be measured.
+async function holdSessionCheck(page: Page): Promise<() => void> {
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/auth/me/', async (route) => {
+    await held;
+    await route.continue();
+  });
+  return release;
+}
+
+async function offerInstallation(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt: async () => {},
+      userChoice: Promise.resolve({ outcome: 'accepted', platform: 'web' }),
+    });
+    window.dispatchEvent(event);
+  });
+}
+
+async function box(locator: Locator): Promise<{ top: number; bottom: number; height: number }> {
+  await expect(locator).toBeVisible();
+  const rect = (await locator.boundingBox())!;
+  return { top: rect.y, bottom: rect.y + rect.height, height: rect.height };
+}
+
+async function expectStillHeroOnSignIn(page: Page, request: APIRequestContext, account: string, installable: boolean): Promise<void> {
+  await loginWithDeterministicProject(page, request, account, { loginAsAdmin: true });
+  for (const [width, height] of [[375, 800], [768, 900], [1024, 900], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.unrouteAll({ behavior: 'wait' });
+    const release = await holdSessionCheck(page);
+    await page.goto('/');
+    const hero = page.locator('#top');
+    const card = page.locator('#top > div').filter({ has: page.getByRole('heading', { level: 1 }) });
+    const below = page.locator('#funktionen');
+    const install = card.getByRole('button', { name: 'App installieren' });
+    await expect(card.getByRole('link', { name: 'Registrieren' })).toBeVisible();
+    await offerInstallation(page);
+    await expect(install).toHaveCount(installable ? 1 : 0);
+    await page.evaluate(() => document.fonts.ready);
+    const before = { hero: await box(hero), card: await box(card), below: await box(below) };
+
+    release();
+    const goToApp = card.getByRole('link', { name: 'Zur App' });
+    await expect(goToApp).toBeVisible();
+    const after = { hero: await box(hero), card: await box(card), below: await box(below) };
+
+    expect(after.hero.height, `hero height at ${width}px`).toBeCloseTo(before.hero.height, 0);
+    expect(after.below.top, `content below at ${width}px`).toBeCloseTo(before.below.top, 0);
+    expect(after.card.height).toBeLessThan(before.card.height);
+    // Centered: as much photo above the card as below it.
+    expect(Math.abs((after.card.top - after.hero.top) - (after.hero.bottom - after.card.bottom))).toBeLessThanOrEqual(1);
+
+    let lastAction = await box(goToApp);
+    if (installable) {
+      const installBox = await box(install);
+      expect(installBox.top - lastAction.bottom).toBeCloseTo(16, 0);
+      lastAction = installBox;
+    } else {
+      await expect(install).toHaveCount(0);
+    }
+    const statusLine = await box(card.locator('p').last());
+    expect(statusLine.top - lastAction.bottom, `gap above the status line at ${width}px`).toBeLessThanOrEqual(24);
+  }
+}
+
+test.describe('signed-in hero', () => {
+  test('has no gap or install button on desktop and moves nothing below it', async ({ page, request }) => {
+    await expectStillHeroOnSignIn(page, request, 'landing-hero-desktop', false);
+  });
+
+  test.describe('on a touch device', () => {
+    test.use({
+      userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
+      hasTouch: true,
+      isMobile: true,
+    });
+
+    test('shows Install app below Go to app and moves nothing below the hero', async ({ page, request }) => {
+      await expectStillHeroOnSignIn(page, request, 'landing-hero-phone', true);
+    });
+
+    test('keeps the offer made on another page, and after leaving the home page', async ({ page }) => {
+      await page.goto('/manual');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await offerInstallation(page);
+      const install = page.getByRole('button', { name: 'App installieren' });
+      // In-app navigation only: a reload would lose the event, as in the browser.
+      await page.getByRole('banner').getByRole('link', { name: 'Zum Seitenanfang' }).click();
+      await expect(install).toBeVisible();
+
+      await page.getByRole('link', { name: 'Mehr über OpenFarmPlanner und wer dahintersteht' }).click();
+      await expect(install).toHaveCount(0);
+      await page.goBack();
+      await expect(install).toBeVisible();
+
+      await install.click();
+      await expect(install).toHaveCount(0);
+    });
   });
 });

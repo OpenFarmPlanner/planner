@@ -11,6 +11,7 @@ import { FocusManagerProvider } from './focus/FocusManager'
 import LanguageSynchronizer from './i18n/LanguageSynchronizer'
 import PrerenderLanguageVisibilityGate from './startup/PrerenderLanguageVisibilityGate'
 import { registerServiceWorker } from './pwa/registerServiceWorker'
+import { startInstallPromptCapture } from './pwa/installPromptStore'
 import { redirectToPreferredLanguageVersion } from './i18n/publicPageLanguageRedirect'
 import { handleTranslationLoadFailure } from './startup/translationLoadFailure'
 import { installOverlayHistoryPopstateGuard } from './hooks/overlayHistoryPopstate'
@@ -18,6 +19,7 @@ import { installOverlayHistoryPopstateGuard } from './hooks/overlayHistoryPopsta
 // A visitor landing on a public page in the other language is sent to their
 // language version before anything renders (see publicPageLanguageRedirect).
 if (!redirectToPreferredLanguageVersion()) {
+  startInstallPromptCapture()
   registerServiceWorker()
   // Only the visitor's language is downloaded (i18n/config.ts); render once it
   // is there, so the first render never shows raw translation keys. A
