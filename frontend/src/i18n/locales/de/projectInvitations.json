@@ -248,6 +248,7 @@
       "repeat_count": "Wiederholungszahl",
       "repeat_interval_days": "Wiederholungsabstand (Tage)",
       "rotation_conflict_accepted_at": "Fruchtfolgekonflikt akzeptiert am",
+      "row_area_is_explicit": "Belegte Fläche vorgegeben",
       "runs_across_parcel": "Quer zur Parzelle",
       "scale": "Maßstab",
       "size_bytes": "Dateigröße (Bytes)",
