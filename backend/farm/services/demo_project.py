@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
@@ -48,14 +48,18 @@ from farm.models.crop_losses import CropLossCause, CropLossType, CropLossUnit
 from farm.models.crops import get_crop_field_value, set_crop_field_value
 from farm.models.harvests import HarvestConversionSource, HarvestUnit
 from farm.services.crop_companions import library_companions
-from farm.services.crop_inheritance import CROP_INHERITABLE_FIELDS
+from farm.services.crop_inheritance import CROP_INHERITABLE_FIELDS, build_general_crop_index
 from farm.services.data_ceilings import ensure_project_capacity
 from farm.services.demo_features import (
     FEATURE_TEXT,
     populate_demo_crop_features,
     populate_demo_tasks,
 )
-from farm.services.growing_area_geometry import geometry_creation_season
+from farm.services.growing_area_geometry import (
+    batched_initial_versions,
+    geometry_creation_season,
+)
+from farm.services.plan_free_seeding import seeding_before_plans
 from farm.services.plant_count import effective_in_row_spacing_m, effective_row_spacing_m
 from farm.services.plant_layouts import LAYOUT_ROWS, generate_rows
 from farm.services.project_users import get_or_create_project_user
@@ -728,6 +732,25 @@ def get_demo_project_description(language_code: str | None, *, screenshot: bool 
     return descriptions[language]
 
 
+def _season_lookup(project: Project, owner: Any | None) -> Callable[[date], Season]:
+    """``get_or_create_season_for_date`` that reads each season only once.
+
+    Seeding asks for the same few seasons for dozens of plans, and nothing
+    changes a season while the demo is being populated.
+    """
+    seasons: list[Season] = []
+
+    def season_for(day: date) -> Season:
+        for season in seasons:
+            if season.start_date <= day <= season.end_date:
+                return season
+        season = get_or_create_season_for_date(project, day, created_by=owner)
+        seasons.append(season)
+        return season
+
+    return season_for
+
+
 def _create_graphic_demo_plans(
     project: Project, crops: dict[str, Crop], beds: dict[str, Bed], owner: Any | None, today: date,
 ) -> None:
@@ -740,11 +763,12 @@ def _create_graphic_demo_plans(
         ('graphic-mixed', 'rote-bete', -12, 25, 40),
         ('graphic-mixed', 'mangold', -18, -2, 20),
     )
+    season_for = _season_lookup(project, owner)
     for bed_key, crop_key, plant_offset, harvest_offset, end_offset in examples:
         planted = today + timedelta(days=plant_offset)
         PlantingPlan.objects.create(
             project=project, crop=crops[crop_key], bed=beds[bed_key],
-            season=get_or_create_season_for_date(project, planted, created_by=owner),
+            season=season_for(planted),
             cultivation_type='direct_sowing',
             planting_date=planted,
             harvest_date=today + timedelta(days=harvest_offset),
@@ -845,13 +869,14 @@ def populate_demo_project(
         first_demo_season = get_or_create_season_for_date(
             project, date(year - DEMO_PAST_SEASONS, 5, 15), created_by=owner,
         )
-        with geometry_creation_season(first_demo_season):
+        with geometry_creation_season(first_demo_season), batched_initial_versions():
             locations, fields, beds = _create_area_hierarchy(project, language_code=language)
         _create_layouts(project, fields, beds)
         _create_parcel_rotation(project, fields, beds, language)
-        crops = _create_crops(project, suppliers, language_code=language)
-        populate_demo_crop_features(project, crops, suppliers, language_code=language)
-        _copy_general_values_to_unlinked_varieties(crops.values())
+        with seeding_before_plans(project.pk):
+            crops = _create_crops(project, suppliers, language_code=language)
+            populate_demo_crop_features(project, crops, suppliers, language_code=language)
+            _copy_general_values_to_unlinked_varieties(crops.values())
         _create_planting_plans(
             project,
             crops,
@@ -1241,9 +1266,13 @@ def _create_layouts(
         'schlag-nord': (40, 40),
         'schlag-sued': (240, 40),
     }
-    for key, field in fields.items():
-        x, y = field_positions[key]
-        FieldLayout.objects.create(field=field, location=field.location, project=project, x=x, y=y)
+    FieldLayout.objects.bulk_create([
+        FieldLayout(
+            field=field, location=field.location, project=project,
+            x=field_positions[key][0], y=field_positions[key][1],
+        )
+        for key, field in fields.items()
+    ])
     # Each location's boundary starts 1 m (18 canvas units) above and left of
     # its plots, so the plots sit inside the site with free space all around.
     Location.objects.filter(project=project).update(
@@ -1277,15 +1306,16 @@ def _create_layouts(
         'kuerbis': (92, 24),
         **{key: (8 + index * 28, 432) for index, key in enumerate(GRAPHIC_DEMO_BED_KEYS)},
     }
-    for key, bed in beds.items():
-        x, y = bed_positions[key]
-        BedLayout.objects.create(
+    BedLayout.objects.bulk_create([
+        BedLayout(
             bed=bed,
             location=bed.field.location,
             project=project,
-            x=x,
-            y=y,
+            x=bed_positions[key][0],
+            y=bed_positions[key][1],
         )
+        for key, bed in beds.items()
+    ])
 
 
 def _demo_geometry_version(bed: Bed, season: Season, origin: str, width_m: float, **extra: Any):
@@ -2054,12 +2084,17 @@ def _create_crops(project: Project, suppliers: dict[str, Supplier], *, language_
     ]
 
     crops: dict[str, Crop] = {}
+    species_by_name: dict[str, CropSpecies | None] = {}
+    seed_packages: list[SeedPackage] = []
+    supplier_data: list[CropSupplierData] = []
     for spec in crop_specs:
+        if spec.name not in species_by_name:
+            species_by_name[spec.name] = find_demo_crop_species(spec.name)
         supplier = None if spec.is_species else suppliers[spec.supplier_key]
         crop = Crop.objects.create(
             name=spec.name,
             variety=spec.variety,
-            crop_species=find_demo_crop_species(spec.name),
+            crop_species=species_by_name[spec.name],
             crop_family_id=spec.crop_family,
             rotation_break_years=spec.rotation_break_years,
             life_cycle='perennial' if spec.standing_time_years else '',
@@ -2094,7 +2129,7 @@ def _create_crops(project: Project, suppliers: dict[str, Supplier], *, language_
             project=project,
         )
         if supplier is not None:
-            CropSupplierData.objects.create(
+            supplier_data.append(CropSupplierData(
                 crop=crop,
                 supplier=supplier,
                 supplier_name=supplier.name,
@@ -2102,16 +2137,20 @@ def _create_crops(project: Project, suppliers: dict[str, Supplier], *, language_
                 thousand_kernel_weight_g=spec.tkg,
                 germination_rate=spec.germination_rate,
                 project=project,
-            )
-            for package in spec.packaging_sizes or []:
-                SeedPackage.objects.create(
+            ))
+            seed_packages.extend(
+                SeedPackage(
                     crop=crop,
                     project=project,
                     size_value=Decimal(str(package['size_value'])),
                     size_unit=str(package['size_unit']),
                 )
+                for package in spec.packaging_sizes or []
+            )
         crops[spec.key] = crop
 
+    CropSupplierData.objects.bulk_create(supplier_data)
+    SeedPackage.objects.bulk_create(seed_packages)
     return crops
 
 
@@ -2282,12 +2321,15 @@ def _create_planting_plans(
     ]
 
     author = owner if owner and getattr(owner, 'pk', None) else None
+    season_for = _season_lookup(project, author)
+    general_crop_index = build_general_crop_index(project.pk)
+    plans: list[PlantingPlan] = []
     for spec in plan_specs:
-        season = get_or_create_season_for_date(project, spec.planting_date, created_by=author)
+        season = season_for(spec.planting_date)
         crop = crops[spec.crop_key]
         draft = PlantingPlan(crop=crop, planting_date=spec.planting_date)
         rows = _demo_layout_rows(draft, spec.layout) or spec.rows
-        PlantingPlan.objects.create(
+        plan = PlantingPlan(
             crop=crop,
             bed=beds[spec.bed_key],
             cultivation_type=spec.cultivation_type,
@@ -2307,6 +2349,11 @@ def _create_planting_plans(
             season=season,
             **_reached_actual_dates(spec.actual_dates or {}),
         )
+        # What save() derives for a new plan; bulk_create adds the operational dates.
+        plan.initialize_planning_type(general_crop_index)
+        plan.recalculate_harvest_dates(general_crop_index)
+        plans.append(plan)
+    PlantingPlan.objects.bulk_create(plans)
 
 
 def _demo_layout_rows(

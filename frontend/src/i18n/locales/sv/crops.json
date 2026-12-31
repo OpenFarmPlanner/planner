@@ -2642,7 +2642,7 @@
       "localTarget": "Befintlig gröda i projektet",
       "publicTarget": "Post i grödbiblioteket",
       "confirm": "Koppla och använd valda värden",
-      "inheritance": "Sorterna ärver allmänna värden. Lokala värden och sorter publiceras inte. Enskilda anpassningar behålls. Du får granska senare ändringar i biblioteket.",
+      "inheritance": "Sorterna ärver allmänna värden. Lokala värden och sorter publiceras inte. Du får granska senare ändringar i biblioteket.",
       "alreadyLinked": "Redan kopplad",
       "failed": "Det gick inte att spara kopplingen. Granska målet och värdena igen.",
       "success": "Grödan har kopplats.",

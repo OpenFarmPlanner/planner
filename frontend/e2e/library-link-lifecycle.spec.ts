@@ -435,6 +435,7 @@ for (const entryPoint of ['publish', 'import', 'copy', 'resolve', 'resolve-brows
       const family = page.getByTestId('public-crop-sync-row-crop_family');
       await expect(family.getByRole('radio', { name: labels.library.linkExisting.keepLocal, exact: true })).toBeDisabled();
       await expect(family.getByRole('radio', { name: labels.library.linkExisting.takeLibrary, exact: true })).toBeChecked();
+      await expect(page.getByTestId('public-crop-sync-summary')).toContainText('davon ersetzt 1 deinen eigenen Wert');
     } else {
       await localChoice.focus();
       await localChoice.press('Space');
@@ -491,6 +492,9 @@ for (const entryPoint of ['publish', 'import', 'copy', 'resolve', 'resolve-brows
       await localOption.scrollIntoViewIfNeeded();
       await expect(localOption).toBeInViewport();
       await page.screenshot({ path: testInfo.outputPath(`${entryPoint}-${viewport.width}.png`) });
+      const summary = page.getByTestId('public-crop-sync-summary');
+      await summary.scrollIntoViewIfNeeded();
+      expect(await summary.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     }
     if (resolvesDifferences) {
       for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }]) {

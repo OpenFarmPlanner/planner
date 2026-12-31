@@ -81,9 +81,7 @@ interface PublicCropSyncPanelProps {
   allowLocal?: boolean;
   /**
    * Contributing on an already-linked crop ("Zur Bibliothek beitragen", #3365):
-   * differing own values default to sharing (or "Nur lokal" when not shareable)
-   * and the summary warns how many own values are replaced when the user picks
-   * "Bibliothek".
+   * differing own values default to sharing (or "Nur lokal" when not shareable).
    */
   preferOwnValues?: boolean;
   /** Parent linking offers the library value and one choice to keep the project value. */
@@ -852,9 +850,7 @@ export function PublicCropSyncPanel({
     const pushedToLibrary = choice === 'mine' && change.pushable;
     return !pinnedLocally && !pushedToLibrary;
   }).length;
-  const replacedOwnCount = preferOwnValues
-    ? countReplacedOwnSyncValues(resolvedChanges, pullFields)
-    : 0;
+  const replacedOwnCount = countReplacedOwnSyncValues(resolvedChanges, pullFields);
   const pullBasePart = pullFields.length ? t('library.sync.summaryPull', { count: pullFields.length }) : null;
   const pullPart = pullBasePart && replacedOwnCount > 0
     ? t('library.publicUpdate.summaryApplyWithOwn', {
