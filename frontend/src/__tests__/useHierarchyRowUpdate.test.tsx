@@ -275,6 +275,43 @@ describe('desktop and mobile hierarchy measurements', () => {
     expect(harness.saveBed).not.toHaveBeenCalled();
     expect(fieldUpdateMock).not.toHaveBeenCalled();
   });
+
+  it('parses thousands separators and cross-locale decimals identically in German and English (#3290)', async () => {
+    fieldUpdateMock.mockResolvedValue({ data: field({ id: 1 }) });
+    const runBoth = async (lang: 'de' | 'en', lengthInput: string, widthInput: string, expectedLength: number, expectedWidth: number) => {
+      await i18n.changeLanguage(lang);
+      const { result, saveMobile } = setup();
+      const row = fieldRow({
+        length_m: lengthInput as unknown as number,
+        width_m: widthInput as unknown as number,
+      });
+      for (const save of [result.current.processRowUpdate, saveMobile]) {
+        fieldUpdateMock.mockClear();
+        await act(async () => { await save(row); });
+        expect(fieldUpdateMock).toHaveBeenCalledExactlyOnceWith(
+          1,
+          expect.objectContaining({ length_m: expectedLength, width_m: expectedWidth }),
+        );
+      }
+    };
+
+    try {
+      await runBoth('en', '1,000', '1,5', 1000, 1.5);
+      await runBoth('de', '1.000', '1.5', 1000, 1.5);
+    } finally {
+      await i18n.changeLanguage('de');
+    }
+  });
+
+  it.each(['12abc', '10m', '1.5.2', '1,2,3'])('rejects %s as an invalid length in both editors (#3290)', async (raw) => {
+    const { result, harness, saveMobile } = setup();
+    const row = fieldRow({ length_m: raw as unknown as number });
+    const message = t('validation.lengthNotANumber');
+    await expect(result.current.processRowUpdate(row)).rejects.toThrow(message);
+    expect(harness.setRowSaveErrorFields).toHaveBeenCalledWith(row.id, { length_m: message });
+    await expect(saveMobile(row)).rejects.toThrow(message);
+    expect(fieldUpdateMock).not.toHaveBeenCalled();
+  });
 });
 
 describe('processRowUpdate — bed rows', () => {

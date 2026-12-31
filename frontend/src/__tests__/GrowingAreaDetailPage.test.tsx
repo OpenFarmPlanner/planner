@@ -292,7 +292,7 @@ describe('GrowingAreaDetailPage', () => {
     render(<UsCustomaryProject>{detailRoute('/app/fields-beds/beds/100')}</UsCustomaryProject>);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
-    expect(screen.getByRole('textbox', { name: 'Länge (ft)' })).toHaveValue('32.81');
+    expect(screen.getByRole('textbox', { name: 'Länge (ft)' })).toHaveValue('32,81');
     fireEvent.change(screen.getByRole('textbox', { name: 'Breite (ft)' }), { target: { value: '2,5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
@@ -301,6 +301,46 @@ describe('GrowingAreaDetailPage', () => {
     })));
     expect(await screen.findByTestId('detail-width_m')).toHaveTextContent('Breite (ft)2,5');
     expect(screen.getByTestId('detail-length_m')).toHaveTextContent('Länge (ft)32,81');
+  });
+
+  it('parses thousands separators and rejects trailing text on growing-area detail saves (#3290)', async () => {
+    apiMocks.bedUpdate.mockImplementation(async (_id: number, data: Record<string, unknown>) => ({ data: { ...data, id: 100 } }));
+    renderDetail('/app/fields-beds/beds/100');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Länge (m)' }), { target: { value: '12abc' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Länge muss eine gültige Zahl sein.');
+    expect(apiMocks.bedUpdate).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Länge (m)' }), { target: { value: '1.000' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Breite (m)' }), { target: { value: '10m' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Breite muss eine gültige Zahl sein.');
+    expect(apiMocks.bedUpdate).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Breite (m)' }), { target: { value: '1.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(apiMocks.bedUpdate).toHaveBeenCalledWith(100, expect.objectContaining({
+      length_m: 1000, width_m: 1.5,
+    })));
+  });
+
+  it('keeps an untouched 3-decimal metric dimension intact when editing in a comma-decimal UI (#3290)', async () => {
+    apiMocks.beds.mockResolvedValue(page([
+      { id: 100, name: 'Tomate 1', field: 10, light_condition: 'shade', length_m: 1.255, width_m: 0.75, notes: '' },
+    ]).data);
+    apiMocks.bedUpdate.mockImplementation(async (_id: number, data: Record<string, unknown>) => ({ data: { ...data, id: 100 } }));
+    renderDetail('/app/fields-beds/beds/100');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+    expect(screen.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,255');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notizen' }), { target: { value: 'Geprüft' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(apiMocks.bedUpdate).toHaveBeenCalledWith(100, expect.objectContaining({
+      length_m: 1.255, width_m: 0.75, notes: 'Geprüft',
+    })));
   });
 
   it('explains a name the server finds taken at the name field until it changes (#3011)', async () => {

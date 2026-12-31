@@ -160,9 +160,28 @@ describe('parseDimensionValue', () => {
     expect(parseDimensionValue('-2.5')).toBe(-2.5);
   });
 
-  it('reads the leading number of a value carrying a unit', () => {
-    // parseFloat stops at the first non-numeric character, so "2,5 m" is a
-    // dimension of 2.5 rather than a rejected input.
-    expect(parseDimensionValue('2,5 m')).toBe(2.5);
+  it('rejects trailing text, units and malformed separators instead of silently truncating (#3290)', () => {
+    expect(parseDimensionValue('2,5 m', 'de-DE')).toBeUndefined();
+    expect(parseDimensionValue('12abc', 'en-US')).toBeUndefined();
+    expect(parseDimensionValue('10m', 'en-US')).toBeUndefined();
+    expect(parseDimensionValue('1.5.2', 'en-US')).toBeUndefined();
+    expect(parseDimensionValue('1,2,3', 'en-US')).toBeUndefined();
+  });
+
+  it('parses thousands separators and cross-locale decimals identically to parseLocalizedNumber (#3290)', () => {
+    expect(parseDimensionValue('1,000', 'en-US')).toBe(1000);
+    expect(parseDimensionValue('1,000.5', 'en-US')).toBe(1000.5);
+    expect(parseDimensionValue('1,5', 'en-US')).toBe(1.5);
+    expect(parseDimensionValue('1.5', 'en-US')).toBe(1.5);
+
+    expect(parseDimensionValue('1.000', 'de-DE')).toBe(1000);
+    expect(parseDimensionValue('1.000,5', 'de-DE')).toBe(1000.5);
+    expect(parseDimensionValue('1.5', 'de-DE')).toBe(1.5);
+    expect(parseDimensionValue('1,5', 'de-DE')).toBe(1.5);
+
+    expect(parseDimensionValue('1 000', 'fr-FR')).toBe(1000);
+    expect(parseDimensionValue('1\u202f000', 'fr-FR')).toBe(1000);
+    expect(parseDimensionValue('1\u00a0000', 'sv-SE')).toBe(1000);
+    expect(parseDimensionValue('1 000,5', 'pt-PT')).toBe(1000.5);
   });
 });
