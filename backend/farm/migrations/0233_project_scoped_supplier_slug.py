@@ -2,6 +2,15 @@
 
 from django.db import migrations, models
 
+# migration-check: data-then-ddl reviewed (#3396) - the RunSQL step writes no rows.
+
+# Until #501 (2026-08-21), 0032 added the slug as an indexed SlugField. Databases
+# that ran it before then kept that plain index next to the unique constraint, and
+# creating it again below fails with "relation already exists".
+# The "_like" index next to it must stay: every database has it, Django keeps it when
+# a unique slug becomes a plain indexed one, and AlterField does not create it again.
+DROP_LEGACY_SLUG_INDEX = "DROP INDEX IF EXISTS farm_supplier_slug_13b135c5"
+
 
 class Migration(migrations.Migration):
 
@@ -10,6 +19,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.RunSQL(DROP_LEGACY_SLUG_INDEX, migrations.RunSQL.noop),
         migrations.AlterField(
             model_name="supplier",
             name="slug",
