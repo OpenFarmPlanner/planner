@@ -1824,7 +1824,13 @@
         "contributorLanguage": "Language setting: {{language}}",
         "contributorLanguageUnknown": "unknown",
         "reviewNoteLanguageKnownHint": "Write in this language if you speak it, otherwise in English.",
-        "reviewNoteLanguageUnknownHint": "English is the best choice."
+        "reviewNoteLanguageUnknownHint": "English is the best choice.",
+        "unsentText": {
+          "title": "Discard unsaved text?",
+          "note": "The unsaved internal note will be lost.",
+          "message": "The unsent message will be lost.",
+          "both": "The unsaved internal note and the unsent message will be lost."
+        }
       },
       "speciesList": {
         "title": "Crop species",

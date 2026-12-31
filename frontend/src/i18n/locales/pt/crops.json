@@ -1880,7 +1880,13 @@
         "contributorLanguage": "Idioma definido: {{language}}",
         "contributorLanguageUnknown": "desconhecido",
         "reviewNoteLanguageKnownHint": "Escreva neste idioma se o dominar; caso contrário, em inglês.",
-        "reviewNoteLanguageUnknownHint": "O inglês é a melhor opção."
+        "reviewNoteLanguageUnknownHint": "O inglês é a melhor opção.",
+        "unsentText": {
+          "title": "Descartar o texto não guardado?",
+          "note": "A nota interna não guardada será perdida.",
+          "message": "A mensagem não enviada será perdida.",
+          "both": "A nota interna não guardada e a mensagem não enviada serão perdidas."
+        }
       },
       "speciesList": {
         "title": "Espécies cultivadas",

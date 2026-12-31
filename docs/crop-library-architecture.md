@@ -1103,6 +1103,16 @@ browser-session endpoints (`/api/public-crops/contribution-notes/<id>/` and
 `.../<note_id>/`), with `internal_note_count` annotated on the session queue
 only.
 
+**Unsaved text in the contribution dialogs (#3390).** A typed note, question or
+reply is never kept hidden and never dropped without asking. **Cancel** below the
+field discards it after a confirmation (an empty field closes at once). In the
+review dialog, approving, rejecting and reopening ask first while a note is
+unsaved or a message unsent; the feedback text and field decisions do not count,
+the decision uses them. The contributor's dialog asks before it is closed or left
+for another entry or contribution, and ignores clicks beside it while a reply is
+unsent. A refused save or send keeps the field open with its text while writing
+is still allowed. Browser Back and reloading the page do not ask.
+
 Discussion records and public revisions (`PublicCropRevision`) do not
 touch project-owned `Crop` rows. Editing or reverting a public entry changes
 only the shared public-library row; projects that already imported an entry

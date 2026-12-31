@@ -1824,7 +1824,13 @@
         "contributorLanguage": "Spracheinstellung: {{language}}",
         "contributorLanguageUnknown": "unbekannt",
         "reviewNoteLanguageKnownHint": "Schreib in dieser Sprache, wenn du sie beherrschst, sonst auf Englisch.",
-        "reviewNoteLanguageUnknownHint": "Schreib am besten auf Englisch."
+        "reviewNoteLanguageUnknownHint": "Schreib am besten auf Englisch.",
+        "unsentText": {
+          "title": "Nicht gespeicherten Text verwerfen?",
+          "note": "Die nicht gespeicherte interne Notiz geht verloren.",
+          "message": "Die nicht gesendete Nachricht geht verloren.",
+          "both": "Die nicht gespeicherte interne Notiz und die nicht gesendete Nachricht gehen verloren."
+        }
       },
       "speciesList": {
         "title": "Kulturarten",
