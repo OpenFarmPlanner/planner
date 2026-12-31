@@ -1,0 +1,27 @@
+id = "3325-invitation-inviter-name"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Die Einladungsmail zu einem Projekt nennt jetzt den Anzeigenamen oder, ohne einen solchen, die E-Mail-Adresse der einladenden Person."
+
+[text.en]
+summary = "Project invitation emails now name the inviting person by display name or, without one, by email address."
+
+[text.fr]
+summary = "L’e-mail d’invitation à un projet indique désormais le nom affiché de la personne qui invite ou, à défaut, son adresse e-mail."
+
+[text.es]
+summary = "El correo de invitación a un proyecto muestra ahora el nombre visible de quien invita o, si no tiene, su dirección de correo."
+
+[text.it]
+summary = "L’e-mail di invito a un progetto ora indica il nome visualizzato di chi invita o, se manca, il suo indirizzo e-mail."
+
+[text.pt]
+summary = "O e-mail de convite para um projeto indica agora o nome apresentado de quem convida ou, se não houver, o endereço de e-mail."
+
+[text.nl]
+summary = "De uitnodigingsmail voor een project noemt nu de weergavenaam van wie uitnodigt of, als die ontbreekt, het e-mailadres."
+
+[text.sv]
+summary = "Inbjudningsmejlet till ett projekt visar nu visningsnamnet för den som bjuder in eller, om det saknas, e-postadressen."

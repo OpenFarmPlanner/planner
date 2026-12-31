@@ -1,0 +1,29 @@
+id = "3482-privacy-invitation-error-emails"
+category = "improved"
+highlight = false
+legal = true
+legal_document = "privacy"
+
+[text.de]
+summary = "Die Datenschutzerklärung nennt jetzt die E-Mail-Adresse in Projekt-Einladungen ohne Anzeigenamen und die Angaben in E-Mails über Serverfehler."
+
+[text.en]
+summary = "The privacy policy now covers your email address in project invitations without a display name and the data in emails about server errors."
+
+[text.fr]
+summary = "La politique de confidentialité mentionne l’adresse e-mail dans les invitations sans nom d’affichage et les données des e-mails d’erreur serveur."
+
+[text.es]
+summary = "La política de privacidad menciona la dirección de correo en las invitaciones sin nombre visible y los datos en los avisos de errores del servidor."
+
+[text.it]
+summary = "L’informativa sulla privacy indica ora l’indirizzo e-mail negli inviti senza nome visualizzato e i dati nelle e-mail sugli errori del server."
+
+[text.pt]
+summary = "A política de privacidade indica agora o endereço de e-mail nos convites sem nome de apresentação e os dados nos e-mails sobre erros do servidor."
+
+[text.nl]
+summary = "De privacyverklaring noemt nu het e-mailadres in projectuitnodigingen zonder weergavenaam en de gegevens in e-mails over serverfouten."
+
+[text.sv]
+summary = "Integritetspolicyn tar nu upp e-postadressen i projektinbjudningar utan visningsnamn och uppgifterna i e-postmeddelanden om serverfel."

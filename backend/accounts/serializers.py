@@ -13,7 +13,11 @@ from django.utils.translation import gettext as _
 from rest_framework import serializers
 
 from accounts.demo_access import is_active_guest_demo_user
-from accounts.public_identity import get_public_user_label
+from accounts.public_identity import (
+    get_account_full_name,
+    get_account_identity_label,
+    get_public_user_label,
+)
 from config.languages import (
     UI_LANGUAGE_AUTO,
     UI_LANGUAGE_VALUES,
@@ -140,12 +144,10 @@ class UserSerializer(serializers.ModelSerializer):
         return serialize_account_hints(getattr(obj, 'project_settings', None))
 
     def get_display_name(self, obj: User) -> str:
-        full_name = f'{obj.first_name} {obj.last_name}'.strip()
-        return full_name
+        return get_account_full_name(obj)
 
     def get_display_label(self, obj: User) -> str:
-        full_name = self.get_display_name(obj)
-        return full_name or obj.email or obj.username
+        return get_account_identity_label(obj) or obj.username
 
     def get_public_display_name(self, obj: User) -> str:
         return get_public_user_label(obj)
