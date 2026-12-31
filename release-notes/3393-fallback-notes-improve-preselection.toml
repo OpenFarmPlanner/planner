@@ -1,0 +1,28 @@
+id = "3393-fallback-notes-improve-preselection"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Teilst du nur leicht korrigierte Kulturnotizen aus einer anderen Sprache, ist jetzt das Verbessern der bestehenden Sprachfassung vorausgewählt."
+
+[text.en]
+summary = "When you share fallback crop notes after only small edits, improving the existing language version is now preselected instead of adding yours."
+
+[text.fr]
+summary = "Quand vous partagez des notes de culture d’une autre langue peu modifiées, l’amélioration de la version existante est désormais présélectionnée."
+
+[text.es]
+summary = "Al compartir notas de cultivo de otro idioma con pequeños cambios, ahora queda preseleccionado mejorar la versión existente en lugar de añadir la tuya."
+
+[text.it]
+summary = "Quando condividi note colturali di un’altra lingua con poche modifiche, è ora preselezionato il miglioramento della versione esistente."
+
+[text.pt]
+summary = "Ao partilhar notas de cultura de outro idioma com pequenas correções, fica agora pré-selecionada a melhoria da versão existente em vez de adicionar a sua."
+
+[text.nl]
+summary = "Wanneer je gewasnotities uit een andere taal na kleine aanpassingen deelt, is nu het verbeteren van de bestaande taalversie voorgeselecteerd."
+
+[text.sv]
+summary = "När du delar grödanteckningar från ett annat språk efter mindre rättelser är förbättring av den befintliga språkversionen nu förvald."
