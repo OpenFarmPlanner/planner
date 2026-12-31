@@ -97,7 +97,7 @@ const collisionErrors = {
   individual_append_changed: 'appendChanged', individual_request_changed: 'requestChanged',
   individual_placement_changed: 'placementUnavailable',
 } as const;
-type PlacementError = (typeof collisionErrors)[keyof typeof collisionErrors] | 'saveFailed';
+type PlacementError = (typeof collisionErrors)[keyof typeof collisionErrors] | 'locationSizeMissing' | 'saveFailed';
 type PlacementFailure = PlacementError | GraphicConflict;
 
 function saveError(error: unknown): PlacementFailure {
@@ -424,6 +424,11 @@ export function useIndividualPlants(
   };
 
   const addStems = (points: readonly PointToAdd[]) => {
+    // A direct session writes only location-wide points, which need a measured location (#3304).
+    if (editor.draft?.direct && points.some(point => !point.graphic)) {
+      update({ error: null, toolNotice: { problem: 'locationSizeMissing', max: 0, free: 0, cap: 0 } });
+      return false;
+    }
     const batch = `batch-${nextStemId.current}`;
     const added = points.map(point => ({ ...point, key: `new-${nextStemId.current++}`, batch }));
     update(value => {
@@ -436,6 +441,7 @@ export function useIndividualPlants(
         selectedKey: added[added.length - 1].key, error: null,
       };
     });
+    return true;
   };
   const addStem = (point: PointToAdd) => addStems([point]);
   /** Replaces the plants of a resized or moved area as one step. */

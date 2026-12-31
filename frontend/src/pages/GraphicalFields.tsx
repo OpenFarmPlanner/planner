@@ -6049,9 +6049,15 @@ export default function GraphicalFields({
           };
           const addStemAt = (point: Point, bypass = false) => {
             const resolution = previewPlacement(point, bypass);
+            // The preview leaves with the pointer; a refused click keeps naming what is missing (#3304).
+            if (resolution && 'error' in resolution && resolution.error === 'locationSizeMissing') {
+              individualPlants.update({ error: null, toolNotice: { problem: resolution.error, max: 0, free: 0, cap: 0 } });
+            }
             if (resolution && 'local' in resolution) {
-              individualPlants.addStem({ ...resolution.local, graphic: resolution.point });
-              if (stemDraft && stemDraft.stems.length < individualPositionLimit(stemDraft.count)) plantPlacementHint.markUsed();
+              const added = individualPlants.addStem({ ...resolution.local, graphic: resolution.point });
+              if (added && stemDraft && stemDraft.stems.length < individualPositionLimit(stemDraft.count)) plantPlacementHint.markUsed();
+              // A refused plant leaves no cursor dot behind that reads as a plant.
+              if (!added) setPlacementCursor(null);
               plantPlacementSnap.current = null;
               setPlantDistanceGuide(null);
             }
@@ -7552,7 +7558,8 @@ export default function GraphicalFields({
                       })}
                       {boundary && renderPlacement({ kind: 'location', id: locationId }, location, boundary, rotation)}
                       {placingStems && <GraphicalFreePlantPlacement viewport={viewport} size={{ width: stageWidth, height: drawingHeight }}
-                        surface={localPlacement?.surface} point={cursorPoint} pointInvalid={Boolean(toolSegment?.problem || cursorStartBlocked)}
+                        // Single covers the whole canvas, so a click outside the area is answered too (#3304).
+                        surface={placingTool === 'add' ? undefined : localPlacement?.surface} point={cursorPoint} pointInvalid={Boolean(toolSegment?.problem || cursorStartBlocked)}
                         preview={placementPreview} targetOutline={targetOutline}
                         tool={placingTool ?? 'add'} canStart={!placingTool || placingTool === 'add' || !plantingTools?.inputProblem(placingTool)}
                         anchor={anchor} onAnchor={setAnchor} holes={placementHoles}

@@ -341,6 +341,7 @@ export function GraphicalIndividualPlantsPanel({
   }
 
   const scene = placementContext?.scene;
+  const locationUnmeasured = !parcelMeters(location);
   const appendInput = validDraft && draft && creating && scene && groups.size && !direct
     ? newGraphicPlacementInput(draft, scene, grid) : null;
   const append = useGraphicAppendPreview(appendInput);
@@ -481,7 +482,7 @@ export function GraphicalIndividualPlantsPanel({
         : t('fields:individualPlants.count', { count: total, formatted: number(total, 0) })}
       actions={finalization || <IconButton aria-label={t('common:actions.close')} onClick={closeEditor}
         disabled={saving} sx={{ width: 44, height: 44 }}><CloseIcon /></IconButton>}
-      footer={Boolean(controller.failed || cropsFailed || append.failed || editor.error || conflict || invalidMetric
+      footer={Boolean((draft && !placementContext && locationUnmeasured) || controller.failed || cropsFailed || append.failed || editor.error || conflict || invalidMetric
         || editor.toolNotice || editor.question || placing && preview && 'error' in preview || spacingDiagnostics.length) && <Stack spacing={0.5}>
         {editor.question && <TextField select required size="small" fullWidth disabled={saving}
           label={tr('directChoice.label')} value="" data-testid="individual-plant-plan-question"
@@ -537,14 +538,15 @@ export function GraphicalIndividualPlantsPanel({
             </Alert>
           );
         })()}
+        {draft && !placementContext && locationUnmeasured && <Alert severity="info" sx={{ py: 0.25 }}>{tr('locationSizeMissing')}</Alert>}
         {invalidMetric && <Alert severity="error" sx={{ py: 0.25 }}>{tr('invalidMetric')}</Alert>}
         {editor.toolNotice && <Alert severity="warning" sx={{ py: 0.25 }}>{toolNoticeMessage(t, editor.toolNotice, measurements)}</Alert>}
-        {placing && preview && 'error' in preview && <Alert severity="warning" sx={{ py: 0.25 }}>{tr(preview.error)}</Alert>}
+        {placing && preview && 'error' in preview && preview.error !== editor.toolNotice?.problem && <Alert severity="warning" sx={{ py: 0.25 }}>{tr(preview.error)}</Alert>}
         <GraphicalPlantingSpacingNotice comparisons={spacingDiagnostics} />
       </Stack>}>
       <Stack spacing={1.5}>
         {controller.loading && <Typography role="status" variant="body2">{t('common:messages.loading')}</Typography>}
-        {draft && !placementContext && <Alert severity="info">{tr('geometryUnknown')}</Alert>}
+        {draft && !placementContext && !locationUnmeasured && <Alert severity="info">{tr('geometryUnknown')}</Alert>}
         {(!creating || !regularTool) && pending > 0 && <Typography role="status" variant="body2">{t('fields:individualPlants.pendingCount', { count: pending, formatted: number(pending, 0) })}</Typography>}
 
         {!plantListExpanded && selectedProperties}

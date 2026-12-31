@@ -5,6 +5,7 @@ import type { LocationLayoutsResponse, PaginatedResponse, YoungPlantDemand } fro
 import {
   activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, expandCompactCanvasTools, graphicWorkspaceToolbar, individualPlantsPanel, loginWithDeterministicProject, openAddIndividualPlants, pausePlacement, placementTool, selectGraphicDisplay, toggleGraphicEdit, waitForGraphicWriteIdle,
 } from './utils';
+import { at, drag, screenRect, settledTarget } from './graphic-planting-helpers';
 
 type Stem = { id: string; x_m: number; y_m: number };
 type Plan = {
@@ -518,6 +519,79 @@ test('places a pending stem in a measured parcel of an unmeasured location', asy
   expect(await apiRequest(page, 'GET', `/planting-plans/${plan.id}/`)).toMatchObject({
     plants_count: 2, pending_plants_count: 2,
   });
+});
+
+const SIZE_MISSING = 'Pflanze nicht speicherbar: Dem Standort fehlen Länge und Breite. Trage beide unter „Anbauflächen“ in der Liste beim Standort ein.';
+
+/** A measured parcel and bed at a location without length and width, the planting editor open on the bed (#3304). */
+async function openUnsizedBedPlacement(page: Page, request: APIRequestContext, scenario: string, input: 'mouse' | 'touch') {
+  await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
+  await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+  const { results: [site] } = await apiRequest<PaginatedResponse<{ id: number }>>(page, 'GET', '/locations/');
+  await apiRequest(page, 'PATCH', `/locations/${site.id}/`, { width_m: null, length_m: null });
+  const parcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    location: site.id, name: 'Gemessene Parzelle', width_m: 6, length_m: 8,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    field: parcel.id, name: 'Gemessenes Beet', width_m: 1.2, length_m: 6,
+  });
+  await apiRequest(page, 'POST', '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Salat ohne Standortmaße', life_cycle: 'annual', growth_duration_days: 60, cultivation_types: ['pre_cultivation'],
+    distance_within_row_cm: 30, row_spacing_cm: 30,
+  });
+  await page.goto('/app/fields-beds');
+  await openPlanningDestination(page, 'graphic-planning');
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Salat ohne Standortmaße', input);
+  const panel = individualPlantsPanel(page);
+  await expect(placementTool(panel, 'Einzeln')).toHaveAttribute('aria-pressed', 'true');
+  return { site, bed, crop, panel };
+}
+
+async function plansOfCrop(page: Page, crop: number) {
+  const data = await apiRequest<{ results: (Plan & { crop: number })[] }>(page, 'GET', '/planting-plans/?page_size=200');
+  return data.results.filter(plan => plan.crop === crop);
+}
+
+test('names the missing location size instead of keeping an unsaved single plant', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { bed, crop, panel } = await openUnsizedBedPlacement(page, request, 'graphic-unsized-location', 'mouse');
+  await expect(panel.getByText(SIZE_MISSING)).toHaveCount(0);
+
+  await screenRect(page, 'individual-free-placement-surface');
+  const { rect } = await settledTarget(page, `bed-rect-${bed.id}`);
+  const inside = at(rect, 0.5, 0.5);
+  await page.mouse.click(inside.x, inside.y);
+
+  await expect(panel.getByText(SIZE_MISSING)).toBeVisible();
+  await expect(panel.getByText('0 Einzelpflanzen', { exact: true })).toBeVisible();
+  expect(await plansOfCrop(page, crop.id)).toEqual([]);
+
+  // Outside the bed the click is answered too, and the message stays when the pointer leaves.
+  await page.reload();
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Salat ohne Standortmaße');
+  await screenRect(page, 'individual-free-placement-surface');
+  const outside = at((await settledTarget(page, `bed-rect-${bed.id}`)).rect, 0.5, 1.6);
+  // Konva hit-tests the newly mounted placement surface from its first drawn frame; the cursor dot shows it.
+  await expect(async () => {
+    await page.mouse.move(outside.x, outside.y);
+    await page.mouse.move(outside.x + 1, outside.y);
+    await screenRect(page, 'planting-cursor-dot');
+  }).toPass();
+  await page.mouse.click(outside.x, outside.y);
+  await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).hover();
+  await expect(panel.getByText(SIZE_MISSING)).toHaveCount(1);
+  await expect(panel.getByText(SIZE_MISSING)).toBeVisible();
+  expect(await plansOfCrop(page, crop.id)).toEqual([]);
+
+  // A row needs no location frame and is still saved in the measured bed.
+  await placementTool(panel, 'Reihe').click();
+  await expect(panel.getByText(SIZE_MISSING)).toHaveCount(0);
+  const row = (await settledTarget(page, `bed-rect-${bed.id}`)).rect;
+  await drag(page, at(row, 0.1, 0.5), at(row, 0.6, 0.5));
+  await expect.poll(async () => (await plansOfCrop(page, crop.id)).length).toBe(1);
 });
 
 test('creates, drags and edits stems with the keyboard and keeps the parcel offsets', async ({ page, request }, testInfo) => {
@@ -1719,6 +1793,17 @@ for (const touch of [false, true]) {
 
 test.describe('individual plants on a phone', () => {
   test.use({ viewport: { width: 375, height: 800 }, hasTouch: true });
+
+  test('shows the missing location size after a tap in a measured bed', async ({ page, request }) => {
+    const { bed, crop, panel } = await openUnsizedBedPlacement(page, request, 'graphic-unsized-location-phone', 'touch');
+
+    await screenRect(page, 'individual-free-placement-surface');
+    const point = at((await settledTarget(page, `bed-rect-${bed.id}`)).rect, 0.5, 0.5);
+    await page.touchscreen.tap(point.x, point.y);
+
+    await expect(panel.getByText(SIZE_MISSING)).toBeInViewport();
+    expect(await plansOfCrop(page, crop.id)).toEqual([]);
+  });
 
   test('taps and drags a saved site stem in Edit graphic without retargeting on touch cancellation', async ({ page, request }) => {
     await page.clock.setFixedTime(new Date(2026, 4, 15, 12));

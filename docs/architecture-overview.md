@@ -527,6 +527,12 @@ removes the plant. When a plan changes or is undone, the draft rebuilds itself
 from the loaded plans and returns to the "creating" state if its plan is gone.
 Direct sessions show no area handles for the placed plants.
 
+The placement write needs location-wide points, and the backend accepts them
+only for a location with length and width. Without both, `addStems` refuses
+a direct plant and names the missing size instead of keeping an unwritable
+draft plant (#3304); rows and areas that become a planting pattern, and
+position edits of saved plans, still work inside their measured area.
+
 The drawing session's header lives in the docked sidebar (#2715):
 `GraphicalSidebar` exposes a header slot (`onHeaderTarget`) beside the leading
 collapse arrow, outside the scrolling content, and `GraphicalPlantingEditor`
