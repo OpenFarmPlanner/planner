@@ -32,13 +32,6 @@ interface SpreadsheetEditApi {
   getCellElement?: (id: GridRowId, field: string) => HTMLElement | null;
   isCellEditable?: (params: GridCellParams) => boolean;
   setCellFocus?: (id: GridRowId, field: string) => void;
-  setEditCellValue?: (params: { id: GridRowId; field: string; value: unknown }) => Promise<boolean> | boolean | void;
-}
-
-interface PendingEditValue {
-  id: GridRowId;
-  field: string;
-  value: string;
 }
 
 interface UseSpreadsheetEditStarterParams<Row extends GridValidRowModel> {
@@ -49,7 +42,8 @@ interface UseSpreadsheetEditStarterParams<Row extends GridValidRowModel> {
   setRowModesModel: React.Dispatch<React.SetStateAction<GridRowModesModel>>;
   isCellEditable?: (params: GridCellParams<Row>) => boolean;
   onBeforeEdit?: (params: GridCellParams<Row>, trigger: SpreadsheetEditTrigger) => void;
-  onReplaceValue?: (params: GridCellParams<Row>, value: string) => void;
+  /** Runs when typing is about to replace a cell value. */
+  onReplaceValue?: (params: GridCellParams<Row>) => void;
   /** Runs after an edit was started by any of the entry points. */
   onEditStarted?: (params: GridCellParams<Row>, trigger: SpreadsheetEditTrigger) => void;
 }
@@ -74,8 +68,6 @@ interface UseSpreadsheetEditStarterResult<Row extends GridValidRowModel> {
     event: React.MouseEvent,
   ) => boolean;
 }
-
-const getPendingKey = (id: GridRowId, field: string): string => `${String(id)}\u0000${field}`;
 
 const isRowEditing = (rowModesModel: GridRowModesModel, rowId: GridRowId): boolean =>
   rowModesModel[rowId]?.mode === GridRowModes.Edit
@@ -110,8 +102,6 @@ export function useSpreadsheetEditStarter<Row extends GridValidRowModel>({
   onReplaceValue,
   onEditStarted,
 }: UseSpreadsheetEditStarterParams<Row>): UseSpreadsheetEditStarterResult<Row> {
-  const pendingValuesRef = useRef<Map<string, PendingEditValue>>(new Map());
-  const clearTimersRef = useRef<Map<string, number>>(new Map());
   const focusTimerRef = useRef<number | null>(null);
   const focusFrameRef = useRef<number | null>(null);
   const unmountedRef = useRef(false);
@@ -132,56 +122,23 @@ export function useSpreadsheetEditStarter<Row extends GridValidRowModel>({
   useEffect(() => () => {
     unmountedRef.current = true;
     cancelScheduledFocus();
-    clearTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
-    clearTimersRef.current.clear();
-    pendingValuesRef.current.clear();
   }, [cancelScheduledFocus]);
 
-  const clearPendingLater = useCallback((pendingKey: string): void => {
-    const existingTimer = clearTimersRef.current.get(pendingKey);
-    if (existingTimer !== undefined) {
-      window.clearTimeout(existingTimer);
-    }
-    const timerId = window.setTimeout(() => {
-      clearTimersRef.current.delete(pendingKey);
-      pendingValuesRef.current.delete(pendingKey);
-    }, 250);
-    clearTimersRef.current.set(pendingKey, timerId);
-  }, []);
+  const findEditor = useCallback((id: GridRowId, field: string): HTMLElement | null => (
+    apiRef.current?.getCellElement?.(id, field)
+      ?.querySelector<HTMLElement>(EDIT_CELL_FOCUS_TARGET_SELECTOR) ?? null
+  ), [apiRef]);
 
-  const focusEditInput = useCallback((
-    id: GridRowId,
-    field: string,
-    caretPosition?: number,
-  ): void => {
+  const focusEditInput = useCallback((id: GridRowId, field: string): void => {
     // A newer focus request supersedes whatever the previous one still had
     // scheduled — otherwise a stale attempt lands on the previously edited
     // cell after this one already focused the new cell.
     cancelScheduledFocus();
 
-    const focusEditor = (): boolean => {
-      if (unmountedRef.current) {
-        return false;
+    const focusEditor = (): void => {
+      if (!unmountedRef.current) {
+        findEditor(id, field)?.focus({ preventScroll: true });
       }
-      const cellElement = apiRef.current?.getCellElement?.(id, field);
-      const editor = cellElement?.querySelector<HTMLElement>(EDIT_CELL_FOCUS_TARGET_SELECTOR);
-      if (!editor) {
-        return false;
-      }
-
-      editor.focus({ preventScroll: true });
-      if (
-        typeof caretPosition === 'number'
-        && (editor instanceof HTMLInputElement || editor instanceof HTMLTextAreaElement)
-      ) {
-        const position = Math.min(caretPosition, editor.value.length);
-        try {
-          editor.setSelectionRange(position, position);
-        } catch {
-          // Some non-text input types expose setSelectionRange but reject it.
-        }
-      }
-      return true;
     };
 
     // The editor may not be mounted yet, so the same attempt is repeated
@@ -202,33 +159,21 @@ export function useSpreadsheetEditStarter<Row extends GridValidRowModel>({
         focusEditor();
       });
     }
-  }, [apiRef, cancelScheduledFocus]);
+  }, [cancelScheduledFocus, findEditor]);
 
-  const flushPendingValue = useCallback((pendingKey: string): void => {
-    const applyPendingValue = (): void => {
-      const pendingValue = pendingValuesRef.current.get(pendingKey);
-      const api = apiRef.current;
-      if (!pendingValue || !api?.setEditCellValue) {
-        return;
-      }
-
-      const valueAtFlushStart = pendingValue.value;
-      void Promise.resolve(api.setEditCellValue({
-        id: pendingValue.id,
-        field: pendingValue.field,
-        value: valueAtFlushStart,
-      })).then(() => {
-        focusEditInput(pendingValue.id, pendingValue.field, valueAtFlushStart.length);
-      });
-    };
-
-    applyPendingValue();
-    queueMicrotask(applyPendingValue);
-    window.setTimeout(applyPendingValue, 0);
-    if (typeof window.requestAnimationFrame === 'function') {
-      window.requestAnimationFrame(applyPendingValue);
+  // Selects the editor's text so that the key still being pressed replaces it.
+  // Synchronous on purpose: once the key is typed, nothing may move focus or
+  // caret again. Returns false when the cell has no text field to type into.
+  const selectEditorText = useCallback((id: GridRowId, field: string): boolean => {
+    cancelScheduledFocus();
+    const editor = findEditor(id, field);
+    if (!(editor instanceof HTMLInputElement || editor instanceof HTMLTextAreaElement)) {
+      return false;
     }
-  }, [apiRef, focusEditInput]);
+    editor.focus({ preventScroll: true });
+    editor.select();
+    return true;
+  }, [cancelScheduledFocus, findEditor]);
 
   const canStartEdit = useCallback((params: GridCellParams<Row>): boolean => {
     if (!params.isEditable || isRowEditing(rowModesModel, params.id)) {
@@ -257,7 +202,7 @@ export function useSpreadsheetEditStarter<Row extends GridValidRowModel>({
     return apiRef.current?.isCellEditable?.(params as GridCellParams) ?? true;
   }, [apiRef, isCellEditable, rowModesModel]);
 
-  const focusCellForEdit = useCallback((params: GridCellParams<Row>): void => {
+  const openRowForEdit = useCallback((params: GridCellParams<Row>): void => {
     apiRef.current?.setCellFocus?.(params.id, params.field);
     flushSync(() => {
       setRowModesModel((oldModel) => {
@@ -272,8 +217,7 @@ export function useSpreadsheetEditStarter<Row extends GridValidRowModel>({
         };
       });
     });
-    focusEditInput(params.id, params.field);
-  }, [apiRef, focusEditInput, setRowModesModel]);
+  }, [apiRef, setRowModesModel]);
 
   const startEdit = useCallback((
     params: GridCellParams<Row>,
@@ -284,10 +228,11 @@ export function useSpreadsheetEditStarter<Row extends GridValidRowModel>({
     }
 
     onBeforeEdit?.(params, trigger);
-    focusCellForEdit(params);
+    openRowForEdit(params);
+    focusEditInput(params.id, params.field);
     onEditStarted?.(params, trigger);
     return true;
-  }, [canStartEdit, focusCellForEdit, onBeforeEdit, onEditStarted]);
+  }, [canStartEdit, focusEditInput, onBeforeEdit, onEditStarted, openRowForEdit]);
 
   const startEditFromPrintableKey = useCallback((
     params: GridCellParams<Row>,
@@ -298,41 +243,34 @@ export function useSpreadsheetEditStarter<Row extends GridValidRowModel>({
       return false;
     }
 
-    const pendingKey = getPendingKey(params.id, params.field);
-    const pendingValue = pendingValuesRef.current.get(pendingKey);
     const canEditFromView = canStartEdit(params) && acceptsTypedStartValue(params);
-    const canEditFocusedCell = canReplaceEditingCell(params, keyboardEvent);
-    if (!pendingValue && !canEditFromView && !canEditFocusedCell) {
+    if (!canEditFromView && !canReplaceEditingCell(params, keyboardEvent)) {
       return false;
     }
 
-    markMuiEventHandled(keyboardEvent);
-    if (!pendingValue && canEditFromView) {
+    if (canEditFromView) {
       onBeforeEdit?.(params, 'typing');
-      focusCellForEdit(params);
+      openRowForEdit(params);
       onEditStarted?.(params, 'typing');
     }
 
-    const previousValue = pendingValue?.value ?? '';
-    const nextValue = `${previousValue}${keyboardEvent.key}`;
-    pendingValuesRef.current.set(pendingKey, {
-      id: params.id,
-      field: params.field,
-      value: nextValue,
-    });
-    onReplaceValue?.(params, nextValue);
-    flushPendingValue(pendingKey);
-    clearPendingLater(pendingKey);
+    // The default action is kept: the browser types this key into the editor
+    // focused here, and every later key reaches that editor natively.
+    keyboardEvent.stopPropagation();
+    keyboardEvent.defaultMuiPrevented = true;
+    if (!selectEditorText(params.id, params.field)) {
+      keyboardEvent.preventDefault();
+    }
+    onReplaceValue?.(params);
     return true;
   }, [
     canReplaceEditingCell,
     canStartEdit,
-    clearPendingLater,
-    focusCellForEdit,
-    flushPendingValue,
     onBeforeEdit,
     onEditStarted,
     onReplaceValue,
+    openRowForEdit,
+    selectEditorText,
   ]);
 
   const startEditFromF2 = useCallback((

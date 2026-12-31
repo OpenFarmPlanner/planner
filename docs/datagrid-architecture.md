@@ -815,6 +815,18 @@ desktop, through one shared hook, `useSpreadsheetCellEditing.ts`:
   `onEditStarted`. The double click is handled by us rather than by MUI's
   default (`defaultMuiPrevented`) for exactly that reason; a double click on
   a control inside the cell (expand toggle, row actions) starts nothing.
+- **The browser types the first key, not the grid.** Within the `keydown`
+  handler the hook opens the row (`flushSync`; MUI applies the edit state in
+  layout effects, so the editor is mounted right away), focuses the editor and
+  selects its text, and does *not* prevent the default action. The browser
+  then types the key into that editor, replacing the value, and every later
+  key (space, Backspace, caret moves, Enter, Tab, Escape) reaches the editor
+  natively, at any speed. The editor's own change handling runs from the first
+  character on, which unit conversion and coupled fields (area, plants, bed
+  metres) depend on. Do not write the typed text with `setEditCellValue` and
+  do not collect keys for later: a delayed write overwrites newer input, and
+  custom editors with local text state never show it (#3504). The default is
+  only prevented when the cell has no text field.
 - **Date and select cells do not start by typing**
   (`acceptsTypedStartValue`): a single typed character is neither a date nor
   an option. They open with double click, Enter or F2, and their editors
@@ -980,16 +992,15 @@ that's still true. But cell-level Tab/Arrow/Enter/F2 navigation
   then routes them through the same pure navigation helpers.
 - **`keyboardEditing.ts`**'s `useSpreadsheetEditStarter` implements
   Excel-like "just start typing" (a printable keydown on a non-editing
-  cell immediately opens edit mode and *replaces* the cell's value with the
-  typed character, buffering rapid keystrokes typed before the edit-cell
-  component has actually mounted) and F2, Enter and double click (open
+  cell immediately opens edit mode and *replaces* the cell's value, see "The
+  browser types the first key") and F2, Enter and double click (open
   edit mode *without* altering the value — the standard spreadsheet
   distinction between the two). Date and select cells are left out of "just
   start typing"; see "Spreadsheet edit model". The same starter also handles the row-edit edge case where Tab or
   Shift+Tab has visibly focused another editable cell but DOM focus is still
   on the cell container rather than the mounted editor input: the first
-  printable key is still captured, buffered, and written into that target
-  cell instead of being lost. If the editor input itself already owns DOM
+  printable key selects that target editor's text the same way, so it is typed
+  there instead of being lost. If the editor input itself already owns DOM
   focus, its native input event is left untouched; restarting row edit mode
   there would discard other unsynchronized values in a newly created row. The
   hierarchy's name and dimension editors disable MUI's default input debounce
