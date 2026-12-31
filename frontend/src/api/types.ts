@@ -700,6 +700,11 @@ export interface PublicCropUnavailableError {
   source_crop_id?: number | null;
   /** Where the entry went when a crop species change withdrew it (#2762). */
   replaced_by?: CropSpeciesChangePointer | null;
+  /** Crop name in the request language; null unless the caller may know it (#3474). */
+  display_name?: string | null;
+  variety?: string | null;
+  /** Null unless the caller moderates the library. */
+  removal_reason?: PublicCropRemovalReason | null;
 }
 
 export interface PublicCropUpdateFieldChange {
@@ -4256,6 +4261,12 @@ export interface SeasonCopyCounts {
 
 export type SeasonCreationCopyTarget = 'adopt' | 'transition' | 'manual';
 
+/** A deleted season that creating the period brings back, with its planting plans. */
+export interface RestoredSeason {
+  label: string;
+  planting_plan_count: number;
+}
+
 export interface SeasonCreationOptions {
   start_day: number;
   start_month: number;
@@ -4271,6 +4282,7 @@ export interface SeasonCreationOptions {
   copy_sources: Record<SeasonCreationCopyTarget, { id: number; label: string }[]>;
   copy_is_preceding_source: Record<SeasonCreationCopyTarget, boolean>;
   preferred_active_season_id?: number | null;
+  restored_seasons?: Record<SeasonCreationCopyTarget, RestoredSeason | null>;
   parcel_rotation?: Record<SeasonCreationCopyTarget, ParcelRotationSummary | null>;
   copy_preview: {
     adopt: SeasonCopyCounts | null;

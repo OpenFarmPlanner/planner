@@ -1265,8 +1265,12 @@ names are unique per field in the backend).
   - *Anzahl*: `regularBedPlacement.ts` fills rows in the measured usable area
     and skips existing footprints. The fitting-count hint updates when the
     dimensions, gap or orientation change and can be applied with a button.
-    Fields with only one measured side still offer an approximate width-based
-    count where available.
+    An untouched count follows the same calculation: everything that fits
+    around existing beds, or one row in a parcel without beds. A typed count
+    stays; an emptied one follows again from the next change of the
+    arrangement, and applying the hint resumes following when both numbers
+    agree. Fields with only one measured side still offer an approximate
+    width-based count where available.
   - *Namen*: one "first bed" name, defaulting to `nextFreeName` after the
     last bed (otherwise the localized "Beet 1"); `buildBedNameSeries`
     applies `incrementName` to each previous name ("E 2 1", "E 2 2", …;
@@ -1641,8 +1645,12 @@ Planting Plans, Growing Areas List, and the varieties comparison in Cultures
 and the public Crop Library share `useGridColumnSizing`. Defaults fit localized
 headings, controls and formatted cell text up to each column's automatic limit.
 The table leaves extra space to the right. Growing Areas measures each full
-name with its own indentation and icons. Row actions overlay the trailing end of
-the name without contributing to column width.
+name with its own indentation and icons. Hover and focus actions overlay the
+trailing end of the name without contributing to column width (#1712). Where the
+⋮ button is permanent instead (coarse pointer, or a viewport up to 900px), the
+default and auto-fit widths include its 40px (`HIERARCHY_TOUCH_ACTION_PX`) and
+the name ends before it with an ellipsis (#3472). A width the user set stays
+as it is.
 
 Drag a divider to set a width or double-click it to fit that column to its full
 loaded content and heading. Manual widths and explicit auto-fit may exceed

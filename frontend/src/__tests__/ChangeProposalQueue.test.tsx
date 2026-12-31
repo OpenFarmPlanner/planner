@@ -3805,3 +3805,164 @@ describe('original-language notes reference (#3392)', () => {
     expect(onReview.mock.calls[0][1]).toBe('approve');
   });
 });
+
+describe('ChangeProposalQueue unsaved note or unsent message (#3390)', () => {
+  type User = ReturnType<typeof userEvent.setup>;
+  const textQuestion = () => screen.findByRole('dialog', { name: 'Nicht gespeicherten Text verwerfen?' });
+  const noTextQuestion = () => waitFor(() => expect(
+    screen.queryByRole('dialog', { name: 'Nicht gespeicherten Text verwerfen?' }),
+  ).not.toBeInTheDocument());
+
+  const writeNote = async (user: User): Promise<HTMLElement> => {
+    await user.click(await within(dialog()).findByTestId('contribution-internal-note-open'));
+    const field = within(dialog()).getByTestId('contribution-internal-note-input');
+    await user.type(field, 'Quelle fehlt');
+    return field;
+  };
+  const writeMessage = async (user: User): Promise<HTMLElement> => {
+    await user.click(await within(dialog()).findByTestId('contribution-message-open'));
+    const field = within(dialog()).getByTestId('contribution-message-input');
+    await user.type(field, 'Woher?');
+    return field;
+  };
+
+  it.each([
+    ['Annehmen', 'approve'],
+    ['Ablehnen', 'reject'],
+  ])('asks before "%s" drops an unsaved note and decides only after confirming', async (label, action) => {
+    const user = userEvent.setup();
+    const { onReview } = renderQueue();
+    await openReview(user);
+    const field = await writeNote(user);
+
+    await user.click(within(dialog()).getByRole('button', { name: label }));
+    const question = await textQuestion();
+    expect(question).toHaveTextContent('Die nicht gespeicherte interne Notiz geht verloren.');
+    await user.click(within(question).getByRole('button', { name: 'Weiter bearbeiten' }));
+    await noTextQuestion();
+    expect(onReview).not.toHaveBeenCalled();
+    expect(field).toHaveValue('Quelle fehlt');
+    await waitFor(() => expect(field).toHaveFocus());
+
+    await user.click(within(dialog()).getByRole('button', { name: label }));
+    await user.dblClick(within(await textQuestion()).getByRole('button', { name: 'Verwerfen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(onReview).toHaveBeenCalledTimes(1);
+    expect(onReview.mock.calls[0][1]).toBe(action);
+  });
+
+  it('names an unsent question, and both texts when both are open', async () => {
+    const user = userEvent.setup();
+    const { onReview } = renderQueue();
+    await openReview(user);
+    await writeMessage(user);
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Annehmen' }));
+    let question = await textQuestion();
+    expect(question).toHaveTextContent('Die nicht gesendete Nachricht geht verloren.');
+    await user.keyboard('{Escape}');
+    await noTextQuestion();
+
+    await writeNote(user);
+    await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
+    question = await textQuestion();
+    expect(question).toHaveTextContent('Die nicht gespeicherte interne Notiz und die nicht gesendete Nachricht gehen verloren.');
+    expect(onReview).not.toHaveBeenCalled();
+  });
+
+  it('asks before "Abbrechen" below a question discards it, then closes without a second question', async () => {
+    const user = userEvent.setup();
+    renderQueue();
+    await openReview(user);
+    const field = await writeMessage(user);
+    const composer = within(dialog()).getByTestId('contribution-messages');
+
+    await user.click(within(composer).getByRole('button', { name: 'Abbrechen' }));
+    const question = await screen.findByRole('dialog', { name: 'Änderungen verwerfen?' });
+    await user.click(within(question).getByRole('button', { name: 'Verwerfen' }));
+    await waitFor(() => expect(screen.queryByText('Änderungen verwerfen?')).not.toBeInTheDocument());
+    expect(field).not.toBeInTheDocument();
+    await user.click(within(composer).getByTestId('contribution-message-open'));
+    expect(within(dialog()).getByTestId('contribution-message-input')).toHaveValue('');
+
+    await user.click(within(dialog()).getAllByRole('button', { name: 'Abbrechen' })[1]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('decides without a question when only feedback and field decisions were entered', async () => {
+    const user = userEvent.setup();
+    const { onReview } = renderQueue({ loadReview: (item) => Promise.resolve(tomatoReview(item)) });
+    await openReview(user);
+    await user.click(within(groupSection('Lateinischer Name')).getByRole('button', { name: 'Nicht übernehmen' }));
+    await user.type(
+      within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
+      'Danke',
+    );
+    await user.click(within(dialog()).getByTestId('contribution-internal-note-open'));
+    await user.type(within(dialog()).getByTestId('contribution-internal-note-input'), '   ');
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
+
+    expect(onReview).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Nicht gespeicherten Text verwerfen?')).not.toBeInTheDocument();
+  });
+
+  it('asks about the text after the contradicting feedback was confirmed, one question at a time', async () => {
+    const user = userEvent.setup();
+    const { onReview } = renderQueue({
+      loadReview: (item) => Promise.resolve(groupReview(item, {
+        ai_suggestion: {
+          recommendation: 'reject',
+          reason: '',
+          sources: [],
+          group_decisions: [],
+          review_note_draft: 'Leider nicht belegt.',
+          submitted_at: '2026-12-20T09:00:00.000Z',
+          outdated: false,
+        } as PublicCropModerationSuggestion,
+      })),
+    });
+    await openReview(user);
+    await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
+    await writeNote(user);
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Annehmen' }));
+    const warning = await screen.findByRole('dialog', { name: 'Rückmeldung prüfen' });
+    expect(screen.queryByText('Nicht gespeicherten Text verwerfen?')).not.toBeInTheDocument();
+    await user.click(within(warning).getByRole('button', { name: 'Trotzdem senden' }));
+    const question = await textQuestion();
+    expect(screen.queryByText('Rückmeldung prüfen')).not.toBeInTheDocument();
+    expect(onReview).not.toHaveBeenCalled();
+    await user.click(within(question).getByRole('button', { name: 'Weiter bearbeiten' }));
+    await noTextQuestion();
+    expect(onReview).not.toHaveBeenCalled();
+  });
+
+  it('asks before "Wieder öffnen" drops an unsent answer', async () => {
+    const user = userEvent.setup();
+    const onReopen = vi.fn().mockResolvedValue(true);
+    render(
+      <ChangeProposalQueue
+        proposals={[proposal({ status: 'rejected' })]}
+        loading={false}
+        busyAction={null}
+        formatDate={(value) => value ?? '-'}
+        loadReview={emptyReviewLoader}
+        onReview={vi.fn()}
+        onReopen={onReopen}
+        statusView="rejected"
+        onStatusViewChange={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Details' }));
+    await writeMessage(user);
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Wieder öffnen' }));
+    const question = await textQuestion();
+    expect(onReopen).not.toHaveBeenCalled();
+    await user.click(within(question).getByRole('button', { name: 'Verwerfen' }));
+
+    expect(onReopen).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});

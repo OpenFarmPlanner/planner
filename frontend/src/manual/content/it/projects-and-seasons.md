@@ -42,6 +42,8 @@ Le serie appartengono sempre a una stagione. Le stagioni regolari durano dodici 
 
 Se il modello non segue senza interruzioni l’ultima stagione, scegli se mantenere il vuoto o la sovrapposizione, creare una stagione di transizione o fissare tu l’inizio.
 
+Se in precedenza è stata eliminata una stagione di questo periodo, **Crea** la ripristina con le sue serie. La finestra di dialogo ne indica il numero e **Copia i piani colturali** è inizialmente disattivato. Se lo attivi, le serie copiate si aggiungono.
+
 ### Copiare dati da una stagione precedente
 
 **Copia dati** nel menu di una stagione copia le serie da una stagione precedente:

@@ -42,6 +42,8 @@ As séries pertencem sempre a uma época. As épocas regulares duram doze meses 
 
 Se o padrão não continuar sem interrupção a partir da última época, escolha se mantém o intervalo ou a sobreposição, se cria uma época de transição ou se define o início.
 
+Se uma época deste período tiver sido eliminada antes, **Criar** restaura-a com as respetivas séries. A caixa de diálogo indica quantas são e **Copiar os planos de cultivo** começa desativado. Se o ativar, as séries copiadas são acrescentadas.
+
 ### Copiar dados de uma época anterior
 
 **Copiar dados** no menu de uma época copia séries de uma época anterior:

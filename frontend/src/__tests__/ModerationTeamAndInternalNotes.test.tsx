@@ -141,19 +141,19 @@ describe('ContributionInternalNotes (#3166)', () => {
     expect(screen.getByTestId('contribution-internal-note-input')).toHaveFocus();
     expect(screen.getByText(/Bitte sachlich bleiben: Notizen können/)).toBeInTheDocument();
 
-    // Cancel closes it, keeps the draft and returns focus to the button.
+    // Cancel asks first; discarding closes the field, clears it and returns focus to the button.
     fireEvent.change(screen.getByTestId('contribution-internal-note-input'), {
       target: { value: 'Entwurf' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    const question = await screen.findByRole('dialog', { name: 'Änderungen verwerfen?' });
+    fireEvent.click(within(question).getByRole('button', { name: 'Verwerfen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.queryByTestId('contribution-internal-note-input')).not.toBeInTheDocument();
     const addButton = screen.getByRole('button', { name: 'Interne Notiz hinzufügen' });
     expect(addButton).toHaveFocus();
     fireEvent.click(addButton);
-    expect(screen.getByTestId('contribution-internal-note-input')).toHaveValue('Entwurf');
-    fireEvent.change(screen.getByTestId('contribution-internal-note-input'), {
-      target: { value: '' },
-    });
+    expect(screen.getByTestId('contribution-internal-note-input')).toHaveValue('');
 
     // Empty submit shows field error without calling API.
     fireEvent.click(screen.getByTestId('contribution-internal-note-save'));
@@ -198,6 +198,69 @@ describe('ContributionInternalNotes (#3166)', () => {
     expect(await screen.findByTestId('contribution-internal-notes-readonly')).toBeInTheDocument();
     expect(screen.queryByTestId('contribution-internal-note-input')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Interne Notiz hinzufügen' })).not.toBeInTheDocument();
+  });
+
+  describe('an unsaved note (#3390)', () => {
+    const notes = { contribution: 58, status: 'pending', can_write: true, max_length: 2000, notes: [] };
+    const writeNote = async (text: string) => {
+      mockedListNotes.mockResolvedValue({ data: notes } as never);
+      render(<ContributionInternalNotes contributionId={58} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Interne Notiz hinzufügen' }));
+      const field = screen.getByTestId('contribution-internal-note-input');
+      fireEvent.change(field, { target: { value: text } });
+      return field;
+    };
+
+    it('returns to the field with the text after "Weiter bearbeiten"', async () => {
+      const field = await writeNote('Entwurf');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+      const question = await screen.findByRole('dialog', { name: 'Änderungen verwerfen?' });
+      fireEvent.click(within(question).getByRole('button', { name: 'Weiter bearbeiten' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(field).toBeInTheDocument();
+      expect(field).toHaveValue('Entwurf');
+      expect(field).toHaveFocus();
+    });
+
+    it.each(['', '   '])('closes a field holding "%s" at once', async (text) => {
+      const field = await writeNote(text);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+
+      expect(field).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('keeps the text visible when saving fails because the contribution changed', async () => {
+      mockedAddNote.mockRejectedValue(Object.assign(new Error('refused'), {
+        isAxiosError: true,
+        response: { status: 409, data: { code: 'contribution_notes_closed' } },
+      }));
+      const field = await writeNote('Entwurf');
+
+      fireEvent.click(screen.getByTestId('contribution-internal-note-save'));
+
+      await waitFor(() => expect(mockedListNotes).toHaveBeenCalledTimes(2));
+      expect(field).toBeInTheDocument();
+      expect(field).toHaveValue('Entwurf');
+    });
+
+    it('keeps the text visible when reloading the notes fails', async () => {
+      mockedAddNote.mockRejectedValue(Object.assign(new Error('refused'), {
+        isAxiosError: true,
+        response: { status: 409, data: { code: 'contribution_notes_closed' } },
+      }));
+      const field = await writeNote('Entwurf');
+      mockedListNotes.mockRejectedValue(new Error('offline'));
+
+      fireEvent.click(screen.getByTestId('contribution-internal-note-save'));
+
+      expect(await screen.findByText('Die internen Notizen konnten nicht geladen werden.')).toBeInTheDocument();
+      expect(field).toBeInTheDocument();
+      expect(field).toHaveValue('Entwurf');
+    });
   });
 
   it('reports unsaved draft state via onDirtyChange and clears it on save or unmount (#3352)', async () => {

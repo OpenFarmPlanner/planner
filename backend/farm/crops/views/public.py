@@ -114,6 +114,7 @@ from farm.services.public_crops import (
     remove_public_crop,
     replace_public_crop_translations,
     restore_public_crop_version,
+    unavailable_entry_details,
     update_public_crop_directly,
 )
 from farm.services.public_discussions import delete_comment_by_author, remove_comment_by_moderation
@@ -469,7 +470,8 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         until the change, and the pointer names only published species and
         entries. Everyone else — and requests for drafts or unknown ids — still
         receive the plain 404 so unpublished entries cannot be probed across
-        users.
+        users. The entry's name and removal reason are limited further
+        (``unavailable_entry_details``) and never sent to a token.
         """
         pk = _optional_int(self.kwargs.get(self.lookup_url_kwarg or self.lookup_field))
         if pk is None or is_ordinary_api_credential(request):
@@ -477,9 +479,11 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         unpublished = (
             PublicCrop.objects
             .filter(pk=pk, status__in=(PublicCrop.STATUS_WITHDRAWN, PublicCrop.STATUS_REMOVED))
+            .select_related('crop_species')
             .only(
                 'id', 'status', 'removal_reason', 'status_changed_at', 'created_by_id',
-                'source_project_crop_id',
+                'source_project_crop_id', 'name', 'variety', 'original_language_code',
+                'crop_species',
             )
             .first()
         )
@@ -492,9 +496,10 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         is_moderator = self._is_moderator(request.user)
         if not is_contributor and not is_moderator and replaced_by is None:
             return None
+        active_project = get_active_project_optional(request)
+        is_browser_session = get_request_api_token(request) is None
         source_crop_id: int | None = None
         if is_contributor and unpublished.status == PublicCrop.STATUS_WITHDRAWN:
-            active_project = get_active_project_optional(request)
             if active_project is not None:
                 crop_query = Q(source_public_crop_id=unpublished.id)
                 if unpublished.source_project_crop_id is not None:
@@ -520,6 +525,13 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             can_restore=is_moderator and not is_active_guest_demo_user(request.user),
             source_crop_id=source_crop_id,
             replaced_by=replaced_by,
+            **unavailable_entry_details(
+                public_crop=unpublished,
+                is_moderator=is_browser_session and is_moderator,
+                is_contributor=is_browser_session and is_contributor,
+                language_code=resolve_request_language(request),
+                region=getattr(active_project, 'region', ''),
+            ),
         )
 
     def _get_public_crop_for_status_action(self) -> PublicCrop:

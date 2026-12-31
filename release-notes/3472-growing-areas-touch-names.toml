@@ -1,0 +1,28 @@
+id = "3472-growing-areas-touch-names"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Auf Tablets und in schmalen Fenstern verdeckt die Drei-Punkte-Schaltfläche in den Anbauflächen keine Namen mehr."
+
+[text.en]
+summary = "On tablets and in narrow windows, the three-dot button on the Fields page no longer covers names."
+
+[text.fr]
+summary = "Sur tablette et en fenêtre étroite, le bouton à trois points des surfaces de culture ne masque plus les noms."
+
+[text.es]
+summary = "En tabletas y ventanas estrechas, el botón de tres puntos de Superficies de cultivo ya no tapa los nombres."
+
+[text.it]
+summary = "Su tablet e in finestre strette, il pulsante a tre punti in Superfici coltivate non copre più i nomi."
+
+[text.pt]
+summary = "Em tablets e janelas estreitas, o botão de três pontos nas áreas de cultivo já não tapa os nomes."
+
+[text.nl]
+summary = "Op tablets en in smalle vensters bedekt de knop met drie punten bij Teeltoppervlakken geen namen meer."
+
+[text.sv]
+summary = "På surfplattor och i smala fönster döljer knappen med tre punkter i Odlingsytor inte längre namnen."

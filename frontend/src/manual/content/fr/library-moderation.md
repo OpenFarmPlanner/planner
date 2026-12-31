@@ -140,6 +140,8 @@ Restez factuel aussi dans les notes internes : elles peuvent être communiquées
 
 Avec **Poser une question**, vous demandez avant de décider. La ligne affiche **Question en attente**, puis **Réponse reçue**. La vue **Nouvelles réponses** rassemble ces contributions. Vous pouvez répondre de nouveau ou cocher la réponse avec **Marquer comme traité**. Une réponse ne change ni le statut ni les valeurs. Les messages font au maximum 2000 caractères et ne peuvent être ni modifiés ni supprimés.
 
+**Annuler** sous un champ de texte abandonne la note ou le message ; s’il contient du texte, l’application demande d’abord confirmation. **Approuver**, **Approuver en partie**, **Refuser** et **Rouvrir** la demandent aussi tant qu’une note n’est pas enregistrée ou qu’un message n’est pas envoyé.
+
 ## Corriger une décision
 
 ### Annuler une approbation
@@ -150,7 +152,7 @@ Juste après l’approbation d’une seule contribution, le message propose **An
 - Onglet **Versions**, **Restaurer** : revenir à un état antérieur.
 - Menu **Modération** : **Sources et protection**, **Associer une autre espèce cultivée** ou **Retirer de la bibliothèque** (avec un motif).
 
-Une fiche retirée se récupère dans l’onglet **Publiées et supprimées**, sous **Cultures supprimées**, avec **Restaurer**. Tant que son espèce cultivée est refusée ou n’est plus sélectionnable, la fiche ne peut pas être restaurée — pour une espèce cultivée refusée, seulement une fois qu’elle a de nouveau été proposée ou approuvée.
+Une fiche retirée se récupère dans l’onglet **Publiées et supprimées**, sous **Cultures supprimées**, avec **Restaurer**. Tant que son espèce cultivée est refusée ou n’est plus sélectionnable, la fiche ne peut pas être restaurée — pour une espèce cultivée refusée, seulement une fois qu’elle a de nouveau été proposée ou approuvée. Dans la liste, une telle fiche indique **Espèce cultivée toujours refusée**. Quand vous ouvrez une fiche retirée dans la bibliothèque de cultures, l’avis indique la culture, la variété et le motif.
 
 ### Annuler ou rouvrir un refus
 

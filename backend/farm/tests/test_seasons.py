@@ -2944,3 +2944,209 @@ class SeasonMultiWriteRollbackTest(ProjectApiTestCase):
         failing_step.assert_called_once()
         self.assertEqual(response.status_code, 500)
         self.assertEqual(self._stored(), before)
+
+
+class SeasonRestoreAnnouncementTest(ProjectApiTestCase):
+    """Creating a deleted season's period again announces what comes back (#3350)."""
+
+    BASE = '/openfarmplanner/api/seasons/'
+
+    def setUp(self) -> None:
+        super().setUp()
+        SeasonPattern.objects.update_or_create(
+            project=self.project, defaults={'start_day': 1, 'start_month': 1},
+        )
+
+    def _season(self, start: date, end: date) -> Season:
+        return Season.objects.create(project=self.project, start_date=start, end_date=end)
+
+    def _plan(self, season: Season, planting_date: date, **fields: Any) -> PlantingPlan:
+        return PlantingPlan.objects.create(
+            project=self.project, crop=self.crop, bed=self.bed, season=season,
+            planting_date=planting_date, **fields,
+        )
+
+    def _delete(self, *season_ids: int) -> None:
+        for season_id in season_ids:
+            self.assertEqual(self.client.delete(f'{self.BASE}{season_id}/').status_code, 204)
+
+    def _options(self, **params: Any) -> dict:
+        response = self.client.get(f'{self.BASE}creation-options/', params)
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.data
+
+    def _dates_in(self, season_id: int) -> list[date]:
+        return sorted(
+            PlantingPlan.objects.filter(season_id=season_id).values_list('planting_date', flat=True)
+        )
+
+    def _deleted_next_season(self, **source_fields: Any) -> tuple[Season, int]:
+        """2026 with one plan, and a deleted 2027 that held its copy."""
+        source = self._season(date(2026, 1, 1), date(2026, 12, 31))
+        self._plan(source, date(2026, 4, 1), **source_fields)
+        created = self.client.post(f'{self.BASE}create-and-copy/', {
+            'start_date': '2027-01-01', 'end_date': '2027-12-31', 'source_season_id': source.pk,
+        })
+        self.assertEqual(created.status_code, 201, created.data)
+        self._delete(created.data['id'])
+        return source, created.data['id']
+
+    def test_next_season_preview_names_restored_plans_without_writing(self) -> None:
+        source = self._season(date(2026, 1, 1), date(2026, 12, 31))
+        self._plan(source, date(2026, 4, 1))
+        target = self._season(date(2027, 1, 1), date(2027, 12, 31))
+        target.custom_label = 'Spring trial'
+        target.save()
+        removed_earlier = self._plan(target, date(2027, 3, 1))
+        self._plan(target, date(2027, 5, 1))
+        self._plan(target, date(2027, 6, 1))
+        self.client.delete(f'/openfarmplanner/api/planting-plans/{removed_earlier.pk}/')
+        self._delete(target.pk)
+        revisions = EntityRevision.objects.count()
+
+        options = self._options()
+
+        self.assertEqual(
+            options['restored_seasons']['adopt'],
+            {'label': 'Spring trial', 'planting_plan_count': 2},
+        )
+        self.assertEqual(EntityRevision.objects.count(), revisions)
+        self.assertFalse(Season.objects.filter(pk=target.pk).exists())
+        self.assertEqual(PlantingPlan.objects.exclude(season=source).count(), 0)
+
+        created = self.client.post(self.BASE, options['due_period'])
+
+        self.assertEqual(created.data['planting_plan_count'], 2)
+        self.assertEqual(self._dates_in(target.pk), [date(2027, 5, 1), date(2027, 6, 1)])
+
+    def test_copying_on_top_reports_both_numbers_and_creates_both(self) -> None:
+        source, target_id = self._deleted_next_season()
+
+        options = self._options()
+
+        self.assertEqual(
+            options['restored_seasons']['adopt'], {'label': '2027', 'planting_plan_count': 1},
+        )
+        self.assertEqual(options['copy_preview']['adopt']['copied'], 1)
+        created = self.client.post(f'{self.BASE}create-and-copy/', {
+            **options['due_period'], 'source_season_id': source.pk,
+        })
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data['planting_plan_count'], 2)
+        self.assertEqual(len(self._dates_in(target_id)), 2)
+
+    def test_a_period_without_a_deleted_season_announces_nothing(self) -> None:
+        source = self._season(date(2026, 1, 1), date(2026, 12, 31))
+        self._plan(source, date(2026, 4, 1))
+
+        options = self._options(manual_start_date='2027-03-01')
+
+        self.assertEqual(
+            options['restored_seasons'], {'adopt': None, 'transition': None, 'manual': None},
+        )
+
+    def test_manual_start_names_restored_plans_and_matches_the_result(self) -> None:
+        last = self._season(date(2025, 9, 1), date(2026, 8, 31))
+        self._plan(last, date(2025, 10, 15))
+        deleted = self._season(date(2026, 10, 1), date(2027, 12, 31))
+        self._plan(deleted, date(2026, 10, 15))
+        self._delete(deleted.pk)
+
+        options = self._options(manual_start_date='2026-10-01')
+
+        self.assertEqual(
+            options['restored_seasons']['manual'], {'label': '26/27', 'planting_plan_count': 1},
+        )
+        self.assertIsNone(options['restored_seasons']['adopt'])
+        copied = options['copy_preview']['manual']['copied']
+        created = self.client.post(f'{self.BASE}create-and-copy/', {
+            **options['manual_period'], 'source_season_id': last.pk,
+        })
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data['id'], deleted.pk)
+        self.assertEqual(created.data['planting_plan_count'], 1 + copied)
+
+    def test_transition_names_restored_plans_per_season_and_matches_the_result(self) -> None:
+        last = self._season(date(2025, 9, 1), date(2026, 8, 31))
+        for planting_date in (date(2025, 10, 15), date(2026, 3, 15), date(2026, 4, 15)):
+            self._plan(last, planting_date)
+        first = self.client.post(f'{self.BASE}create-transition/', {'copy': True})
+        self.assertEqual(first.status_code, 201, first.data)
+        transition_id = first.data['transition_season']['id']
+        followup_id = first.data['followup_season']['id']
+        self._delete(transition_id, followup_id)
+
+        options = self._options()
+
+        restored = options['restored_seasons']
+        self.assertEqual(restored['transition']['planting_plan_count'], 1)
+        self.assertEqual(restored['adopt']['planting_plan_count'], 2)
+        preview = options['copy_preview']
+        second = self.client.post(f'{self.BASE}create-transition/', {'copy': True})
+        self.assertEqual(second.status_code, 201, second.data)
+        self.assertEqual(
+            second.data['transition_season']['planting_plan_count'],
+            1 + preview['transition']['copied'],
+        )
+        self.assertEqual(
+            second.data['followup_season']['planting_plan_count'],
+            2 + preview['transition_followup']['copied'],
+        )
+
+    def _layout_fields(self) -> dict[str, Any]:
+        self.bed.width_m, self.bed.length_m, self.bed.area_sqm = 2, 5, Decimal('10')
+        self.bed.save()
+        return {
+            'area_usage_sqm': Decimal('6'),
+            'layout': {
+                'kind': 'rows', 'x_m': 0, 'y_m': 0, 'width_m': 2, 'length_m': 3,
+                'direction': 'along_width', 'margin_m': None,
+            },
+        }
+
+    def test_copies_that_do_not_fit_leave_the_season_deleted(self) -> None:
+        source, target_id = self._deleted_next_season(**self._layout_fields())
+
+        response = self.client.post(f'{self.BASE}create-and-copy/', {
+            'start_date': '2027-01-01', 'end_date': '2027-12-31', 'source_season_id': source.pk,
+        })
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data['code'], 'layout_overlapping_footprint')
+        self.assertFalse(Season.objects.filter(pk=target_id).exists())
+        self.assertEqual(PlantingPlan.objects.exclude(season=source).count(), 0)
+
+    def test_transition_copies_that_do_not_fit_leave_both_seasons_deleted(self) -> None:
+        # Future dates: the measured bed size applies from today on.
+        last = self._season(date(2090, 9, 1), date(2091, 8, 31))
+        self._plan(last, date(2090, 10, 15), **self._layout_fields())
+        first = self.client.post(f'{self.BASE}create-transition/', {'copy': True})
+        self.assertEqual(first.status_code, 201, first.data)
+        self._delete(first.data['transition_season']['id'], first.data['followup_season']['id'])
+
+        response = self.client.post(f'{self.BASE}create-transition/', {'copy': True})
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data['code'], 'layout_overlapping_footprint')
+        self.assertEqual(list(Season.objects.filter(project=self.project)), [last])
+        self.assertEqual(PlantingPlan.objects.exclude(season=last).count(), 0)
+
+    def test_creation_options_queries_do_not_grow_with_restored_plans(self) -> None:
+        self._season(date(2026, 1, 1), date(2026, 12, 31))
+        counts = []
+        for plan_count in (1, 8):
+            target, _ = Season.all_objects.update_or_create(
+                project=self.project, start_date=date(2027, 1, 1),
+                defaults={'end_date': date(2027, 12, 31), 'deleted_at': None},
+            )
+            PlantingPlan.objects.filter(season=target).delete()
+            for day in range(1, plan_count + 1):
+                self._plan(target, date(2027, 4, day))
+            self._delete(target.pk)
+            with CaptureQueriesContext(connection) as captured:
+                options = self._options()
+            self.assertEqual(
+                options['restored_seasons']['adopt']['planting_plan_count'], plan_count,
+            )
+            counts.append(len(captured))
+        self.assertEqual(counts[0], counts[1])

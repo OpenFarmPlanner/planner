@@ -80,6 +80,7 @@ import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import ContributionDecisionSummary from './ContributionDecisionSummary';
 import ContributionInternalNotes from './ContributionInternalNotes';
 import ContributionMessageThread from './ContributionMessageThread';
+import DiscardChangesConfirmation from './DiscardChangesConfirmation';
 import ModerationSortSelect from './ModerationSortSelect';
 import SortableTableCell from './SortableTableCell';
 import { dateSortValue, isSameSort, sortRows, useStoredTableSort, type SortValue, type TableSort } from '../moderationSort';
@@ -235,6 +236,9 @@ const REVIEW_STATUS_MESSAGES: Partial<Record<PublicCropProposalReview['status'],
   not_pending: 'library.moderation.contributions.groups.notPending',
 };
 
+/** What a moderator can decide from the review dialog. */
+type Decision = 'approve' | 'reject' | 'reopen';
+
 function OriginChips({ proposal, t }: { proposal: PublicCropChangeProposal; t: TFunction<'crops'> }) {
   const revision = proposal.revision ?? 1;
   const sourceCount = summarizeProposedProvenance(proposal.proposed_provenance).length;
@@ -326,6 +330,10 @@ function ChangeProposalQueue({
   const [messageDraftDirty, setMessageDraftDirty] = useState(false);
   const [internalNoteDraftDirty, setInternalNoteDraftDirty] = useState(false);
   const reviewNoteInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const messageInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const internalNoteInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const [textLossDecision, setTextLossDecision] = useState<Decision | null>(null);
+  const textLossAfterWarningRef = useRef<Decision | null>(null);
   const [filters, setFilters] = useState<QueueFilters>(EMPTY_QUEUE_FILTERS);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [bulkProposals, setBulkProposals] = useState<PublicCropChangeProposal[] | null>(null);
@@ -472,6 +480,7 @@ function ChangeProposalQueue({
     setDiscardConfirmOpen(false);
     setMessageDraftDirty(false);
     setInternalNoteDraftDirty(false);
+    setTextLossDecision(null);
   };
 
   const [openedRequest, setOpenedRequest] = useState<PublicCropChangeProposal | null>(null);
@@ -505,15 +514,26 @@ function ChangeProposalQueue({
     setDiscardConfirmOpen(false);
     setMessageDraftDirty(false);
     setInternalNoteDraftDirty(false);
+    setTextLossDecision(null);
+    textLossAfterWarningRef.current = null;
     setReviewNote('');
     setDecisions({});
     setProvenanceDrafts({});
     setReviewing(null);
   };
 
+  /** A decision or closing keeps neither an unsaved note nor an unsent message. */
+  const hasUnsavedText = messageDraftDirty || internalNoteDraftDirty;
+  // The confirmations hand the focus back to whatever held it when they opened.
+  const focusUnsavedText = (): void => {
+    if (messageDraftDirty) messageInputRef.current?.focus();
+    else if (internalNoteDraftDirty) internalNoteInputRef.current?.focus();
+  };
+
   const closeReview = (): void => {
     if (busyAction !== null) return;
     if (hasUnsavedReviewInput) {
+      focusUnsavedText();
       setDiscardConfirmOpen(true);
       return;
     }
@@ -540,12 +560,27 @@ function ChangeProposalQueue({
     return draft.trim() !== '' && reviewNote.trim() !== '' && reviewNote === draft;
   };
 
+  const askAboutText = (decision: Decision): void => {
+    focusUnsavedText();
+    setTextLossDecision(decision);
+  };
+
+  const decide = (decision: Decision): void => {
+    if (decision === 'reopen') void handleReopenFromDialog();
+    else void review(decision);
+  };
+
+  const requestDecision = (decision: Decision): void => {
+    if (hasUnsavedText) askAboutText(decision);
+    else decide(decision);
+  };
+
   const handleReviewClick = (action: 'approve' | 'reject'): void => {
     if (shouldConfirmOppositeNote(action)) {
       setPendingOppositeDecision(action);
       return;
     }
-    void review(action);
+    requestDecision(action);
   };
 
   const review = async (action: 'approve' | 'reject'): Promise<void> => {
@@ -1280,6 +1315,7 @@ function ChangeProposalQueue({
                 showDecision={false}
                 onChanged={onMessagesChanged}
                 onDirtyChange={setMessageDraftDirty}
+                inputRef={messageInputRef}
               />
               <ContributionInternalNotes
                 key={`notes-${reviewing.id}`}
@@ -1287,6 +1323,7 @@ function ChangeProposalQueue({
                 disabled={busyAction !== null}
                 onCountChange={onInternalNotesChanged}
                 onDirtyChange={setInternalNoteDraftDirty}
+                inputRef={internalNoteInputRef}
               />
               {isReviewingDecided ? (
                 <Alert severity="info">
@@ -1381,7 +1418,7 @@ function ChangeProposalQueue({
                 variant="contained"
                 startIcon={<ReplayOutlinedIcon />}
                 disabled={busyAction !== null}
-                onClick={() => { void handleReopenFromDialog(); }}
+                onClick={() => requestDecision('reopen')}
               >
                 {busyAction !== null
                   ? t('library.moderation.saving')
@@ -1418,17 +1455,28 @@ function ChangeProposalQueue({
         </DialogActions>
       </Dialog>
 
-      <ConfirmationDialog
+      <DiscardChangesConfirmation
         open={discardConfirmOpen}
-        title={t('form.discardChangesTitle')}
-        message={t('form.discardChangesMessage')}
+        onKeep={() => setDiscardConfirmOpen(false)}
+        onDiscard={finishCloseReview}
+      />
+
+      <ConfirmationDialog
+        open={textLossDecision !== null}
+        title={t('library.moderation.contributions.unsentText.title')}
+        message={t(`library.moderation.contributions.unsentText.${
+          messageDraftDirty && internalNoteDraftDirty ? 'both' : internalNoteDraftDirty ? 'note' : 'message'
+        }`)}
         cancelLabel={t('form.discardCancel')}
         confirmLabel={t('form.discardConfirm')}
         fullWidth
         actionsSx={{ flexWrap: 'wrap', gap: 1, '& > :not(style) ~ :not(style)': { ml: 0 } }}
         confirmButtonProps={{ color: 'error', variant: 'contained' }}
-        onCancel={() => setDiscardConfirmOpen(false)}
-        onConfirm={finishCloseReview}
+        onCancel={() => setTextLossDecision(null)}
+        onConfirm={() => {
+          setTextLossDecision(null);
+          if (textLossDecision) decide(textLossDecision);
+        }}
       />
 
       <Dialog
@@ -1438,6 +1486,10 @@ function ChangeProposalQueue({
         slotProps={{
           transition: {
             onExited: () => {
+              // One question after the other: the next one opens once this one is gone.
+              const next = textLossAfterWarningRef.current;
+              textLossAfterWarningRef.current = null;
+              if (next) askAboutText(next);
               if (returnFocusToNote) {
                 setReturnFocusToNote(false);
                 reviewNoteInputRef.current?.focus();
@@ -1466,7 +1518,9 @@ function ChangeProposalQueue({
             onClick={() => {
               const action = pendingOppositeDecision;
               setPendingOppositeDecision(null);
-              if (action) void review(action);
+              if (!action) return;
+              if (hasUnsavedText) textLossAfterWarningRef.current = action;
+              else decide(action);
             }}
           >
             {t('library.moderation.contributions.aiSuggestion.sendAnyway')}
