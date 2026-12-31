@@ -1,0 +1,28 @@
+id = "3316-growing-areas-empty-enter-row"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Enter ohne Namen hält neue Parzellen und Beete in den Anbauflächen mit Hinweis offen; nach Escape ändert Tippen die Zeile darüber nicht mehr."
+
+[text.en]
+summary = "Pressing Enter without a name keeps new fields and beds open in Growing areas with an error; typing after Escape no longer overwrites the row above."
+
+[text.fr]
+summary = "Appuyer sur Entrée sans nom garde les nouvelles parcelles et planches ouvertes avec une erreur ; après Échap, la saisie ne modifie plus la ligne au-dessus."
+
+[text.es]
+summary = "Pulsar Intro sin nombre mantiene abiertas las nuevas parcelas y bancales con un aviso; tras Escape, escribir ya no modifica la fila superior."
+
+[text.it]
+summary = "Premere Invio senza nome lascia aperti nuovi appezzamenti e aiuole con un avviso; dopo Esc, scrivere non modifica più la riga sopra."
+
+[text.pt]
+summary = "Premir Enter sem nome mantém abertos novos canteiros e parcelas com um aviso; após Esc, escrever deixa de alterar a linha acima."
+
+[text.nl]
+summary = "Enter zonder naam houdt nieuwe percelen en bedden open met een foutmelding; na Escape overschrijft typen de bovenliggende rij niet meer."
+
+[text.sv]
+summary = "Retur utan namn håller nya skiften och bäddar öppna med ett felmeddelande; efter Escape skriver text inte längre över raden ovanför."

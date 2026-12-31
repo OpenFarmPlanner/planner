@@ -100,6 +100,12 @@ interface UseHierarchyGridKeyboardParams {
    * error banner action so the edit stays open without re-sending the save.
    */
   onRejectedRowEdgeTab?: (rowId: GridRowId) => boolean;
+  /**
+   * Called on an explicit Enter or Ctrl/Cmd+Enter submit in an edited row.
+   * Return true when the row has no name so it stays in edit mode with its
+   * required-name error instead of being dropped or blocked silently.
+   */
+  onMissingNameSubmit?: (rowId: GridRowId) => boolean;
   stopEditingRow: (rowId: GridRowId) => void;
   tableWrapperRef?: React.RefObject<HTMLElement | null>;
   toggleExpand: (rowId: GridRowId) => void;
@@ -158,6 +164,7 @@ export function useHierarchyGridKeyboard({
   setTreeActive,
   spreadsheetMode,
   onRejectedRowEdgeTab,
+  onMissingNameSubmit,
   stopEditingRow,
   tableWrapperRef,
   toggleExpand,
@@ -204,11 +211,16 @@ export function useHierarchyGridKeyboard({
     gridApiRef.current?.getCellElement?.(rowId, field)?.focus({ preventScroll: true });
     void runWhenRowEditSettled(
       () => isRowEditProcessing(gridApiRef.current?.state?.editRows, rowId),
-      () => stopEditingRow(rowId),
+      () => {
+        if (onMissingNameSubmit?.(rowId)) {
+          return;
+        }
+        stopEditingRow(rowId);
+      },
     ).finally(() => {
       rowShortcutSaveInFlightRef.current.delete(rowKey);
     });
-  }, [gridApiRef, stopEditingRow]);
+  }, [gridApiRef, onMissingNameSubmit, stopEditingRow]);
 
   const navigateCell = useCallback((
     params: GridCellParams<HierarchyRow>,
@@ -505,6 +517,23 @@ export function useHierarchyGridKeyboard({
     }
 
     if (
+      keyboardEvent.key === "Enter"
+      && !keyboardEvent.shiftKey
+      && !keyboardEvent.ctrlKey
+      && !keyboardEvent.metaKey
+      && !keyboardEvent.altKey
+      && !keyboardEvent.nativeEvent?.isComposing
+      && isRowEditing(rowModesModel, params.id)
+      && !isSelectEditMenuInternalCloseTarget(keyboardEvent)
+      && onMissingNameSubmit?.(params.id)
+    ) {
+      keyboardEvent.preventDefault();
+      keyboardEvent.stopPropagation();
+      keyboardEvent.defaultMuiPrevented = true;
+      return;
+    }
+
+    if (
       (keyboardEvent.key === " " || keyboardEvent.key === "Spacebar")
       && params.field !== "notes"
       && !isRowEditing(rowModesModel, params.id)
@@ -554,6 +583,7 @@ export function useHierarchyGridKeyboard({
     navigateCell,
     navigateEdgeOrPage,
     notesEditor,
+    onMissingNameSubmit,
     openContextMenuForRow,
     rememberFocusedField,
     rowModesModel,

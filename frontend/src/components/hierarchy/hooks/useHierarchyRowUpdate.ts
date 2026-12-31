@@ -72,6 +72,8 @@ interface UseHierarchyRowUpdateParams {
   // but a cross-row click or a natural blur still land here) while it has
   // some field filled in but no name - opens the confirm dialog for that row.
   onUnsavedMissingName: (rowId: GridRowId) => void;
+  /** Called when a newly created draft row is discarded and removed from the grid. */
+  onNewRowDiscarded?: (rowId: GridRowId) => void;
   t: TFunction;
 }
 
@@ -116,6 +118,7 @@ export function useHierarchyRowUpdate({
   rowSnapshotRef,
   setRowModesModel,
   onUnsavedMissingName,
+  onNewRowDiscarded,
   setError,
   setDraftValidationWarning,
   setRowSaveErrorFields,
@@ -223,13 +226,14 @@ export function useHierarchyRowUpdate({
     (rowId: GridRowId, draftRow: HierarchyRow): void => {
       persistDraftValues(draftRow);
       clearRowSaveErrorFields?.(rowId);
+      setError("");
       rowSnapshotRef.current.delete(String(rowId));
       setRowModesModel((previousModel) => ({
         ...previousModel,
         [rowId]: { mode: GridRowModes.View, ignoreModifications: true },
       }));
     },
-    [clearRowSaveErrorFields, persistDraftValues, rowSnapshotRef, setRowModesModel],
+    [clearRowSaveErrorFields, persistDraftValues, rowSnapshotRef, setError, setRowModesModel],
   );
 
   const preservePartialNewBedDraft = useCallback(
@@ -274,6 +278,7 @@ export function useHierarchyRowUpdate({
           );
           setDraftValidationWarning("");
           rowSnapshotRef.current.delete(String(rowId));
+          onNewRowDiscarded?.(rowId);
           setRowModesModel((previousModel) => ({
             ...previousModel,
             [rowId]: { mode: GridRowModes.View, ignoreModifications: true },
@@ -290,6 +295,7 @@ export function useHierarchyRowUpdate({
             previousBeds.filter((bed) => String(bed.id) !== String(rowId)),
           );
           setDraftValidationWarning("");
+          onNewRowDiscarded?.(rowId);
         } else {
           preservePartialNewBedDraft(draftRow);
         }
@@ -305,6 +311,7 @@ export function useHierarchyRowUpdate({
       clearRowSaveErrorFields,
       getDraftRow,
       isUntouchedPrefilledDraft,
+      onNewRowDiscarded,
       preservePartialNewBedDraft,
       rowSnapshotRef,
       setBeds,

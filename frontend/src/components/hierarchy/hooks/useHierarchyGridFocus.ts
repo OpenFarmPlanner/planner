@@ -1,11 +1,16 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
-import { GridRowModes } from "@mui/x-data-grid";
+import { GridRowModes, type useGridApiRef } from "@mui/x-data-grid";
 import type { GridRowId, GridRowModesModel, GridRowsProp } from "@mui/x-data-grid";
 import type { HierarchyRow } from "../utils/types";
+
+type HierarchyGridState = NonNullable<ReturnType<typeof useGridApiRef>["current"]>["state"];
 
 interface HierarchyGridFocusApi {
   getCellElement?: (id: GridRowId, field: string) => HTMLElement | null;
   setCellFocus?: (id: GridRowId, field: string) => void;
+  setState?: (
+    state: HierarchyGridState | ((previousState: HierarchyGridState) => HierarchyGridState),
+  ) => boolean;
 }
 
 interface UseHierarchyGridFocusParams {
@@ -30,6 +35,8 @@ interface UseHierarchyGridFocusParams {
 
 interface UseHierarchyGridFocusResult {
   applyOrReapplyPostEditFocus: (sourceRowId: GridRowId) => void;
+  /** Suppresses post-edit focus restoration and clears grid focus when a new row is discarded. */
+  clearPostEditFocus: (discardedRowId?: GridRowId) => void;
   focusRow: (rowId: GridRowId, preferredField?: string) => void;
   /** Call immediately before setRowModesModel(View) to prevent a browser focus-fixup flash. */
   preFocusEditCell: (rowId: GridRowId) => void;
@@ -109,6 +116,7 @@ export function useHierarchyGridFocus({
   const prevRowModesModelRef = useRef<GridRowModesModel>({});
   const prevRowsRef = useRef(rows);
   const skipStaleSelectedFocusRef = useRef(false);
+  const skipNextPostEditFocusRef = useRef(false);
 
   const rememberFocusedField = useCallback((field: string): void => {
     focusedFieldRef.current = field || DEFAULT_FOCUS_FIELD;
@@ -146,6 +154,40 @@ export function useHierarchyGridFocus({
   const queuePostEditFocus = useCallback((rowId: GridRowId, preferredField?: string, sourceRowId?: GridRowId): void => {
     postEditFocusTargetRef.current = { rowId, preferredField, sourceRowId };
   }, []);
+
+  // When a newly created row is discarded and removed, both MUI's own
+  // rowsSet handler and our Edit->View effect would otherwise move focus onto
+  // the previous (parent) row's name cell, so typing next would overwrite it.
+  const clearPostEditFocus = useCallback((discardedRowId?: GridRowId): void => {
+    postEditFocusTargetRef.current = null;
+    lastPostEditFocusTargetRef.current = null;
+    if (hasEditingRow(prevRowModesModelRef.current)) {
+      skipNextPostEditFocusRef.current = true;
+    }
+    if (discardedRowId !== undefined && !isFocusOnOtherRowCell(discardedRowId)) {
+      const api = gridApiRef.current;
+      api?.setState?.((state) => (
+        state.focus.cell && String(state.focus.cell.id) === String(discardedRowId)
+          ? {
+              ...state,
+              focus: {
+                cell: null,
+                columnHeader: null,
+                columnHeaderFilter: null,
+                columnGroupHeader: null,
+              },
+            }
+          : state
+      ));
+      const activeElement = document.activeElement;
+      if (
+        activeElement instanceof HTMLElement
+        && activeElement.closest<HTMLElement>('[role="row"][data-id]')?.dataset.id === String(discardedRowId)
+      ) {
+        activeElement.blur();
+      }
+    }
+  }, [gridApiRef]);
 
   const focusSelectedCell = useCallback((): void => {
     if (selectedRowId != null) {
@@ -209,7 +251,15 @@ export function useHierarchyGridFocus({
     const prevModel = prevRowModesModelRef.current;
     prevRowModesModelRef.current = rowModesModel;
 
-    if (!hasEditingRow(prevModel) || hasEditingRow(rowModesModel)) {
+    if (hasEditingRow(rowModesModel)) {
+      skipNextPostEditFocusRef.current = false;
+      return;
+    }
+    if (!hasEditingRow(prevModel)) {
+      return;
+    }
+    if (skipNextPostEditFocusRef.current) {
+      skipNextPostEditFocusRef.current = false;
       return;
     }
 
@@ -260,6 +310,7 @@ export function useHierarchyGridFocus({
 
   return {
     applyOrReapplyPostEditFocus,
+    clearPostEditFocus,
     focusRow,
     preFocusEditCell,
     queuePostEditFocus,
