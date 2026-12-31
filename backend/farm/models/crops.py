@@ -45,6 +45,7 @@ from farm.seed_units import (
     SEED_RATE_UNIT_SEEDS_PER_PLANT,
     SEED_RATE_UNITS,
 )
+from farm.services.plan_free_seeding import is_plan_free
 from farm.sowing_depth import fill_missing_depth_bound, sowing_depth_errors
 
 from .base import TimestampedModel
@@ -1268,7 +1269,7 @@ class Crop(TimestampedModel):
         self._ensure_project_capacity()
         previous = None
         if self.pk:
-            previous = Crop.all_objects.filter(pk=self.pk).values().first()
+            previous = self._stored_row()
 
         self.light_requirement = normalize_crop_light(self.light_requirement)
         germination_changes = sync_germination_requirements(
@@ -1322,6 +1323,19 @@ class Crop(TimestampedModel):
         if record_history:
             self._record_save_revision(current, previous, changed_fields)
 
+    def _stored_row(self) -> dict[str, Any] | None:
+        """The stored row, as ``values()`` returns it.
+
+        Read through a model instance: for this many columns Django builds that
+        query noticeably faster than a ``values()`` one.
+        """
+        stored = next(iter(Crop.all_objects.filter(pk=self.pk).order_by()), None)
+        if stored is None:
+            return None
+        return {
+            field.attname: getattr(stored, field.attname) for field in self._meta.concrete_fields
+        }
+
     def _reconcile_growing_method_offers(
         self, changed_fields: list[str], extra_crop_ids: Sequence[int] = (),
     ) -> None:
@@ -1355,13 +1369,15 @@ class Crop(TimestampedModel):
         previous, check_recorded_starts = self._lock_crop_allocation_inputs(
             previous, kwargs.get('update_fields'),
         )
+        if is_plan_free(self.project_id):
+            check_recorded_starts = False
         previous_starts = crop_recorded_bed_starts(self, previous) if check_recorded_starts else {}
         previous_windows = self.timing_window_snapshot() if previous else []
         previous_methods = self.growing_method_snapshot() if previous else []
         super().save(*args, **kwargs)
         self.__dict__.pop('_resolved_general_crop', None)
 
-        current = Crop.all_objects.filter(pk=self.pk).values().first() or {}
+        current = self._stored_row() or {}
         current['timing_windows'] = self._save_pending_timing_windows(previous_windows)
         current['growing_methods'] = self._save_pending_growing_methods(previous_methods)
         if previous:
@@ -1400,6 +1416,8 @@ class Crop(TimestampedModel):
 
         from .planning import PlantingPlan
 
+        if is_plan_free(self.project_id):
+            return
         defaults = {
             'annual_harvest_window', 'first_harvest_delay_years',
             'cultivation_type', 'cultivation_types', 'crop_species_id', 'general_crop_id',
@@ -1611,6 +1629,8 @@ class Crop(TimestampedModel):
         reconciled_variety_ids: Sequence[int] = (),
     ) -> None:
         """Update stored planting-plan harvest dates after crop timing or inheritance changes."""
+        if is_plan_free(self.project_id):
+            return
         plans = self._planting_plans_affected_by_timing_change(
             previous, current, changed_fields, reconciled_variety_ids=reconciled_variety_ids,
         )

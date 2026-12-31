@@ -2,13 +2,15 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import date, timedelta
 from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -448,3 +450,20 @@ class GuestDemoApiTests(TestCase):
 
         self.assertNotEqual(first.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
         self.assertEqual(second.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+
+class GuestDemoStartQueryTests(TestCase):
+    """Visitors wait for every query of a demo start (#3397)."""
+
+    # A start took about 1,080 queries when this ceiling was set; the room above
+    # that is for small changes, not for new content saved row by row.
+    MAX_QUERIES = 1150
+
+    def test_demo_start_stays_below_the_query_ceiling(self) -> None:
+        # The last day of the year, when the demo records the most history.
+        with patch(
+            'farm.services.demo_project.timezone.localdate', return_value=date(2031, 12, 31),
+        ), CaptureQueriesContext(connection) as queries:
+            create_guest_demo_session(language_code='de')
+
+        self.assertLessEqual(len(queries), self.MAX_QUERIES)

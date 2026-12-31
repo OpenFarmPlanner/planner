@@ -17,7 +17,7 @@ from farm.models import (
     Task,
 )
 from farm.services.crop_companions import CompanionTarget, relation_kwargs
-from farm.services.tasks import generate_tasks_for_plans
+from farm.services.tasks import generate_tasks_in_bulk
 from farm.services.timing_windows import DECADE_BY_NUMBER
 
 FEATURE_TEXT = {
@@ -356,7 +356,7 @@ def populate_demo_tasks(
     beds: dict[str, Bed],
     language_code: str,
 ) -> None:
-    generate_tasks_for_plans(project.planting_plans.select_related("crop", "season").order_by("pk"))
+    generate_tasks_in_bulk(project.planting_plans.select_related("crop", "season").order_by("pk"))
     Task.objects.filter(project=project, due_date__lt=today).update(status="completed")
     season = Season.objects.get(project=project, start_date__year=today.year)
     text = FEATURE_TEXT[language_code]

@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -16,18 +17,22 @@ from farm.germination import GERMINATION_FIELDS
 from farm.history.records import _serialize_instance
 from farm.models import (
     BatchOperation,
+    Bed,
     Crop,
     CropLibraryUsageDay,
     CropRevision,
     EntityRevision,
+    Field,
     Location,
     MediaFile,
+    PlantingPlan,
     Project,
     ProjectMembership,
     ProjectRevision,
     RetainedUpload,
     Supplier,
 )
+from farm.services.plan_free_seeding import is_plan_free, seeding_before_plans
 from farm.tests.api_base import record_later_revision
 
 User = get_user_model()
@@ -2550,3 +2555,41 @@ class ImportOperationHistoryTests(TestCase):
         self.assertFalse(
             Supplier.objects.filter(project=self.project, name="Imported supplier").exists()
         )
+
+
+class CropSaveReadTests(TestCase):
+    """What a crop save reads and reconciles (#3397)."""
+
+    def setUp(self) -> None:
+        self.project = Project.objects.create(name='Save reads', slug='save-reads')
+
+    def test_stored_row_equals_the_values_row(self) -> None:
+        crop = Crop.objects.create(
+            project=self.project, name='Carrot', expected_yield=Decimal('4.5'),
+            row_spacing_m=0.25, germination_types=['dark'], tags=['storage'],
+        )
+        for name in ('Carrot', 'Parsnip'):
+            Crop.all_objects.filter(pk=crop.pk).update(name=name)
+            row = crop._stored_row()
+            expected = Crop.all_objects.filter(pk=crop.pk).values().get()
+            self.assertEqual(row, expected)
+            self.assertEqual(
+                {key: repr(value) for key, value in row.items()},
+                {key: repr(value) for key, value in expected.items()},
+            )
+
+    def test_seeding_before_plans_is_limited_to_the_project_and_block(self) -> None:
+        with seeding_before_plans(self.project.pk):
+            self.assertTrue(is_plan_free(self.project.pk))
+            self.assertFalse(is_plan_free(self.project.pk + 1))
+        self.assertFalse(is_plan_free(self.project.pk))
+        self.assertFalse(is_plan_free(None))
+
+    def test_seeding_before_plans_refuses_a_project_with_plans(self) -> None:
+        location = Location.objects.create(project=self.project, name='Site')
+        field = Field.objects.create(project=self.project, location=location, name='Parcel')
+        bed = Bed.objects.create(project=self.project, field=field, name='Bed')
+        PlantingPlan.objects.create(project=self.project, bed=bed, planting_date=date(2026, 5, 1))
+
+        with self.assertRaises(ValueError), seeding_before_plans(self.project.pk):
+            pass
