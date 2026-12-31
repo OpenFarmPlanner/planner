@@ -135,6 +135,8 @@
     "activeSeasonRequired": "Create a season first.",
     "rowsNeedRowCount": "Enter the number of rows to plan rows.",
     "rowsNotForIndividualPlants": "Individual plants are counted one by one; rows apply to area plans only.",
+    "rowPlantCountExceedsBed": "At most {{limit}} plants fit for these rows and bed dimensions.",
+    "rowPlantCountExceedsRows": "At most {{limit}} plants fit in these rows.",
     "growingMethodNotOffered": "This growing method does not belong to the selected crop.",
     "growingMethodCultivationTypeMismatch": "The cultivation type does not match the selected growing method."
   },
@@ -755,6 +757,9 @@
     "required": "Needed for the plant count",
     "rowSpacingForArea": "Needed for the occupied area",
     "areaChange": "{{from}} → {{to}} {{unit}}",
+    "countChange": "{{from}} → {{to}}",
+    "tooManyPlants_one": "At most {{max}} plants fit in {{count}} row at {{spacing}}.",
+    "tooManyPlants_other": "At most {{max}} plants fit in {{count}} rows at {{spacing}}.",
     "areaMismatch": "The occupied area does not match the rows.",
     "adjustArea": "Adjust area to the rows ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Not enough free bed area ({{requested}} needed, {{available}} free). Nothing was saved.",
