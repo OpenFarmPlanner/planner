@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
 import type { Crop } from '../api/types';
-import { areaPlanInput, planFormHarvestStart, planFormIssue, planFormProblem, planFormStartDates, plantingDateFromHarvestStart, plantsPerSqmOf, validatePlanForm } from '../pages/planFormRules';
+import { areaPlanInput, planFormAreaIntent, planFormHarvestStart, planFormIssue, planFormProblem, planFormStartDates, plantingDateFromHarvestStart, plantsPerSqmOf, validatePlanForm } from '../pages/planFormRules';
 import { createEmptyMobileCreateForm, type MobileCreateFormState } from '../pages/plantingPlansUtils';
 import { testMeasurements } from './helpers/measurements';
 
@@ -31,6 +31,7 @@ describe('planting-plan form rules shared by the plans page and Graphic (#1637)'
   it('rejects unreadable numbers but accepts the max keyword, except for individual plans', () => {
     expect(planFormProblem(form({ area_m2: 'viel' }), undefined, anySeason, 'de-DE', t)).toBe('plantingPlans:errors.save');
     expect(planFormProblem(form({ area_m2: 'max' }), undefined, anySeason, 'de-DE', t)).toBeNull();
+    expect(planFormProblem(form({ area_m2: 'maximum' }), undefined, anySeason, 'de-DE', t)).toBeNull();
     expect(planFormProblem(form({ area_m2: 'viel' }), undefined, anySeason, 'de-DE', t, { individual: true })).toBeNull();
   });
 
@@ -41,7 +42,32 @@ describe('planting-plan form rules shared by the plans page and Graphic (#1637)'
       .toEqual({ area_input_value: 40, area_input_unit: 'PLANTS' });
     expect(areaPlanInput(form({ plants_count: '40' }), null, testMeasurements(), t))
       .toEqual({ area_input_value: 40, area_input_unit: 'PLANTS' });
+    expect(areaPlanInput(form({ plants_count: '40' }), null, testMeasurements(), t, [], 10))
+      .toEqual({ area_input_value: 40, area_input_unit: 'PLANTS' });
+  });
+
+  it('uses the resolved free area for blank or max inputs, and stays empty when no bed area exists (#3310)', () => {
+    expect(areaPlanInput(form({ area_m2: '' }), null, testMeasurements(), t, [], 10))
+      .toEqual({ area_input_value: 10, area_input_unit: 'M2' });
+    expect(areaPlanInput(form({ area_m2: 'max' }), null, testMeasurements(), t, [], 10))
+      .toEqual({ area_input_value: 10, area_input_unit: 'M2' });
+    expect(areaPlanInput(form({ area_m2: ' MAX ' }), null, testMeasurements(), t, [], 4.5))
+      .toEqual({ area_input_value: 4.5, area_input_unit: 'M2' });
+    expect(areaPlanInput(form({ area_m2: '', plants_count: '40' }), 'area_m2', testMeasurements(), t, [], 7.5))
+      .toEqual({ area_input_value: 7.5, area_input_unit: 'M2' });
+    expect(areaPlanInput(form({ area_m2: 'max', plants_count: '40' }), null, testMeasurements(), t, [], 7.5))
+      .toEqual({ area_input_value: 7.5, area_input_unit: 'M2' });
     expect(areaPlanInput(form({ area_m2: 'max' }), null, testMeasurements(), t)).toEqual({});
+    expect(areaPlanInput(form({ area_m2: '' }), null, testMeasurements(), t)).toEqual({});
+
+    expect(planFormAreaIntent(form({ area_m2: '' }), null, testMeasurements(), t)).toEqual({ kind: 'auto' });
+    expect(planFormAreaIntent(form({ area_m2: 'max' }), null, testMeasurements(), t)).toEqual({ kind: 'auto' });
+    expect(planFormAreaIntent(form({ area_m2: '', plants_count: '40' }), null, testMeasurements(), t))
+      .toEqual({ kind: 'plants', plantsCount: 40 });
+    expect(planFormAreaIntent(form({ area_m2: '', plants_count: '40' }), null, testMeasurements(), t, [], { plantsFromRows: true }))
+      .toEqual({ kind: 'auto' });
+    expect(planFormAreaIntent(form({ area_m2: '', plants_count: '40' }), 'area_m2', testMeasurements(), t))
+      .toEqual({ kind: 'auto' });
   });
 
   it('sends an area in square feet exactly (#3231)', () => {
@@ -49,6 +75,8 @@ describe('planting-plan form rules shared by the plans page and Graphic (#1637)'
     expect(areaPlanInput(form({ area_m2: '50' }), null, us, t)).toEqual({ area_usage_sqm: 4.645152 });
     expect(areaPlanInput(form({ area_m2: '107.64' }), null, us, t, [10]))
       .toEqual({ area_input_value: 10, area_input_unit: 'M2' });
+    expect(areaPlanInput(form({ area_m2: '' }), null, us, t, [], 23.22576))
+      .toEqual({ area_usage_sqm: 23.22576 });
     expect(areaPlanInput(form({ plants_count: '900' }), null, us, t))
       .toEqual({ area_input_value: 900, area_input_unit: 'PLANTS' });
   });

@@ -1,5 +1,20 @@
-import { expect, test } from '@playwright/test';
-import { loginWithDeterministicProject } from './utils';
+import { expect, test, type Locator } from '@playwright/test';
+import { apiRequest, loginWithDeterministicProject } from './utils';
+
+const expectDialogFitsViewport = async (dialog: Locator, viewportWidth: number) => {
+  const metrics = await dialog.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    return {
+      left: rect.left,
+      right: rect.right,
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    };
+  });
+  expect(metrics.left).toBeGreaterThanOrEqual(0);
+  expect(metrics.right).toBeLessThanOrEqual(viewportWidth + 1);
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+};
 
 test('mobile planting plan dialog shows a planting-date picker button', async ({ page, request }) => {
   await page.setViewportSize({ width: 375, height: 800 });
@@ -41,4 +56,152 @@ test('mobile planting plan dialog shows a planting-date picker button', async ({
   expect(metrics.buttonLeft).toBeGreaterThanOrEqual(metrics.fieldLeft);
   expect(metrics.buttonRight).toBeLessThanOrEqual(metrics.fieldRight);
   expect(metrics.fieldWidth).toBeGreaterThan(0);
+});
+
+test('mobile plan form fills free bed area for blank/max and blocks double-booking (#3310)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await loginWithDeterministicProject(page, request, 'planting-plans-mobile-area-bed-check', {
+    loginAsAdmin: true,
+  });
+  await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: '2026-01-01',
+    end_date: '2026-12-31',
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Hofgarten' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name: 'Nordfeld', location: location.id });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Beet 1',
+    field: field.id,
+    area_sqm: 10,
+  });
+  await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Salat',
+    cultivation_type: 'pre_cultivation',
+    cultivation_types: ['pre_cultivation'],
+    row_spacing_m: 0.4,
+    distance_within_row_m: 0.25,
+    propagation_duration_days: 21,
+    growth_duration_days: 40,
+    harvest_duration_days: 20,
+    seed_rate_pre_cultivation_value: 2,
+    seed_rate_pre_cultivation_unit: 'seeds_per_plant',
+    thousand_kernel_weight_g: 1.5,
+  });
+
+  await page.goto('/app/planting-plans');
+  await expect(page.getByRole('heading', { name: 'Anbaupläne' })).toBeVisible();
+
+  // 1. Free 10 m² bed + blank Area -> saves with 10 m².
+  await page.getByRole('button', { name: /Anbauplan (hinzufügen|erstellen)/ }).first().click();
+  const createDialog = page.getByRole('dialog', { name: 'Anbauplan hinzufügen' });
+  await expect(createDialog).toBeVisible();
+  await createDialog.getByRole('combobox', { name: /Kultur/ }).click();
+  await page.getByRole('option', { name: 'Salat' }).click();
+  await createDialog.getByRole('combobox', { name: 'Beet' }).click();
+  await page.getByRole('option', { name: /^Nordfeld \| Beet 1/ }).click();
+  await createDialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill('10.05.2026');
+  const firstCreated = page.waitForResponse(
+    (res) => res.url().endsWith('/api/planting-plans/') && res.request().method() === 'POST',
+  );
+  await createDialog.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+  const firstPlan = await (await firstCreated).json();
+  expect(Number(firstPlan.area_usage_sqm)).toBe(10);
+  await expect(createDialog).toBeHidden();
+  await expect(page.getByText(/Maximal verfügbare Fläche übernommen:\s*10,00\s*m²/)).toBeVisible();
+
+  // Seed Demand sees the saved area and reports an amount (not missing area).
+  const seedDemand = await apiRequest<{
+    results?: Array<{ crop_name?: string; required_amount_value?: number | null; calculation_blockers?: string[] }>;
+  }>(page, 'GET', '/seed-demand/');
+  const salatRow = (seedDemand.results ?? []).find((row) => row.crop_name === 'Salat');
+  expect(salatRow).toBeDefined();
+  expect(salatRow?.required_amount_value).toBeGreaterThan(0);
+  expect(salatRow?.calculation_blockers ?? []).not.toContain('missing_area');
+  expect(salatRow?.calculation_blockers ?? []).not.toContain('missing_plant_quantity');
+
+  // 2. Same full bed in the same period -> AreaValidationDialog blocks save and keeps user entries.
+  await page.getByRole('button', { name: /^Anbauplan hinzufügen/ }).first().click();
+  await expect(createDialog).toBeVisible();
+  await createDialog.getByRole('combobox', { name: /Kultur/ }).click();
+  await page.getByRole('option', { name: 'Salat' }).click();
+  await createDialog.getByRole('combobox', { name: 'Beet' }).click();
+  await page.getByRole('option', { name: /^Nordfeld \| Beet 1/ }).click();
+  await createDialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill('15.05.2026');
+  await createDialog.getByRole('textbox', { name: 'Notizen' }).fill('Zweiter Satz');
+  await createDialog.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+
+  const fullDialog = page.getByRole('dialog', {
+    name: 'Für dieses Beet ist im gewählten Zeitraum keine freie Fläche verfügbar.',
+  });
+  await expect(fullDialog).toBeVisible();
+  await expectDialogFitsViewport(fullDialog, 375);
+  await expect(fullDialog.getByText(/Beetfläche:\s*10,00\s*m²/)).toBeVisible();
+  await expect(fullDialog.getByText(/Bereits belegt:\s*10,00\s*m²/)).toBeVisible();
+
+  // Nothing was saved.
+  const plansAfterBlock = await apiRequest<{ results: Array<{ id: number }> }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
+  expect(plansAfterBlock.results).toHaveLength(1);
+
+  // Cancel closes only the capacity dialog and preserves all entries in the phone form.
+  await fullDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(fullDialog).toBeHidden();
+  await expect(createDialog).toBeVisible();
+  await expect(createDialog.getByRole('textbox', { name: 'Pflanztermin', exact: true })).toHaveValue('15.05.2026');
+  await expect(createDialog.getByRole('textbox', { name: 'Notizen' })).toHaveValue('Zweiter Satz');
+  await createDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(createDialog).toBeHidden();
+
+  // 3. Edit the first plan to 6 m² -> 4 m² remains free.
+  await page.locator(`[data-mobile-card-id="${firstPlan.id}"]`).getByRole('button', { name: /^Aktionen/ }).click();
+  await page.getByRole('menuitem', { name: /Bearbeiten/ }).click();
+  const editDialog = page.getByRole('dialog', { name: 'Anbauplan bearbeiten' });
+  await expect(editDialog).toBeVisible();
+  await editDialog.getByRole('textbox', { name: /Fläche/ }).fill('6');
+  const firstUpdated = page.waitForResponse(
+    (res) => res.url().includes(`/api/planting-plans/${firstPlan.id}/`) && ['PUT', 'PATCH'].includes(res.request().method()),
+  );
+  await editDialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  expect(Number((await (await firstUpdated).json()).area_usage_sqm)).toBe(6);
+  await expect(editDialog).toBeHidden();
+
+  // 4. Partly occupied bed (4 m² free): explicit 7 m² shows remaining-limit dialog; confirming saves 4 m².
+  await page.getByRole('button', { name: /^Anbauplan hinzufügen/ }).first().click();
+  await expect(createDialog).toBeVisible();
+  await createDialog.getByRole('combobox', { name: /Kultur/ }).click();
+  await page.getByRole('option', { name: 'Salat' }).click();
+  await createDialog.getByRole('combobox', { name: 'Beet' }).click();
+  await page.getByRole('option', { name: /^Nordfeld \| Beet 1/ }).click();
+  await createDialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill('15.05.2026');
+  await createDialog.getByRole('textbox', { name: /Fläche/ }).fill('7');
+  await createDialog.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+
+  const remainingDialog = page.getByRole('dialog', {
+    name: 'Die angegebene Fläche überschreitet die verfügbare Restfläche dieses Beets.',
+  });
+  await expect(remainingDialog).toBeVisible();
+  await expectDialogFitsViewport(remainingDialog, 375);
+  await expect(remainingDialog.getByText(/Verfügbare Restfläche:\s*4,00\s*m²/)).toBeVisible();
+
+  const secondCreated = page.waitForResponse(
+    (res) => res.url().endsWith('/api/planting-plans/') && res.request().method() === 'POST',
+  );
+  await remainingDialog.getByRole('button', { name: 'Restfläche übernehmen', exact: true }).click();
+  const secondPlan = await (await secondCreated).json();
+  expect(Number(secondPlan.area_usage_sqm)).toBe(4);
+  await expect(remainingDialog).toBeHidden();
+  await expect(createDialog).toBeHidden();
+
+  // 5. Delete second plan and edit first plan with 'max' -> reclaims the full 10 m² (excluding itself).
+  await apiRequest(page, 'DELETE', `/planting-plans/${secondPlan.id}/`);
+  await page.reload();
+  await page.locator(`[data-mobile-card-id="${firstPlan.id}"]`).getByRole('button', { name: /^Aktionen/ }).click();
+  await page.getByRole('menuitem', { name: /Bearbeiten/ }).click();
+  await expect(editDialog).toBeVisible();
+  await editDialog.getByRole('textbox', { name: /Fläche/ }).fill('max');
+  const maxUpdated = page.waitForResponse(
+    (res) => res.url().includes(`/api/planting-plans/${firstPlan.id}/`) && ['PUT', 'PATCH'].includes(res.request().method()),
+  );
+  await editDialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  expect(Number((await (await maxUpdated).json()).area_usage_sqm)).toBe(10);
+  await expect(editDialog).toBeHidden();
 });

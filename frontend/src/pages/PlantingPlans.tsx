@@ -190,6 +190,7 @@ import {
   areaPlanInput,
   findPlanCrop,
   planFormAreaAndPlants,
+  planFormAreaIntent,
   planFormHarvestStart,
   planFormSavedPlanningType,
   planFormStartDates,
@@ -239,7 +240,7 @@ import { individualPlantGraphicPath } from "../planting-plans/individualPlantRou
 import { explicitRowFields, hasExplicitRows, type ExplicitRowFields } from "../planting-plans/explicitRows";
 import {
   derivePlanAreaSqm, enteredPlanArea, fittingPlanArea, getLinkedAreaOrPlants, PLAN_AREA_INPUT_FORMAT, planAreaInput,
-  readPlanArea, type AreaPlantsField,
+  type AreaPlantsField,
 } from "../planting-plans/planAreaPlants";
 import { planPlantDensity, type PlantDensity } from "../planting-plans/plantDensity";
 import { isDirectAreaPlacement } from "../planting-plans/cropLayoutPlacement";
@@ -3197,29 +3198,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     }
   };
 
-  /** The phone form's area input, with an entry that reads like the bed's free area as exactly that area. */
-  const withMatchingFreeArea = async (areaPayload: Partial<PlantingPlan>): Promise<Partial<PlantingPlan>> => {
-    const requestedArea = areaPayload.area_usage_sqm
-      ?? (areaPayload.area_input_unit === "M2" ? areaPayload.area_input_value : undefined);
-    if (measurements.system === "metric" || typeof requestedArea !== "number"
-      || (mobileEditRow && requestedArea === getDerivedAreaFromRow(mobileEditRow))) return areaPayload;
-    const capacity = await fetchCapacityForRow({
-      ...(mobileEditRow ?? { id: 0, isNew: true }),
-      crop: Number(mobileCreateForm.crop),
-      bed: Number(mobileCreateForm.bed),
-      planting_date: toIsoDateString(parseEditableDateText(mobileCreateForm.planting_date, uiLanguage)),
-      cultivation_type: mobileCreateForm.cultivation_type,
-      growing_method: toGrowingMethodId(mobileCreateForm.growing_method),
-    } as PlantingPlanRow);
-    const freeArea = capacity && matchingFreeArea(capacity, requestedArea, measurements.system);
-    if (freeArea === null) return areaPayload;
-    const freeAreaPayload = { ...areaPayload };
-    delete freeAreaPayload.area_usage_sqm;
-    delete freeAreaPayload.area_input_value;
-    delete freeAreaPayload.area_input_unit;
-    return { ...freeAreaPayload, ...planAreaInput(freeArea, true) };
-  };
-
   const buildAreaAndPlantsDraft = (
     row: Pick<PlantingPlanRow, "crop" | "plants_count" | "growing_method" | "quantity"> | undefined,
     nextArea: number,
@@ -3244,28 +3222,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     }
 
     return buildAreaAndPlantsDraft(row, fittingPlanArea(capacity.availableArea, measurements.system));
-  };
-
-  const commitAreaValidationDialogValue = async (dialog: AreaValidationDialogState): Promise<void> => {
-    const nextArea = fittingPlanArea(areaValidationAcceptedArea(dialog), measurements.system);
-    const row = mobileRows.find((item) => item.id === dialog.rowId);
-    const draftValues = buildAreaAndPlantsDraft(row, nextArea, dialog.cropId, dialog.plantsCount);
-
-    lastEditedFieldRef.current = "area_m2";
-    areaValidationDialogRef.current = null;
-    clearAreaValidationCloseTimer();
-    suppressAreaValidationSaveRef.current = false;
-
-    await gridCommandApiRef.current?.commitDraftValues(dialog.rowId, draftValues);
-    setMobileRows((previousRows) => previousRows.map((item) =>
-      item.id === dialog.rowId
-        ? {
-          ...item,
-          ...draftValues,
-        }
-        : item,
-    ));
-    setAreaValidationDialog(null);
   };
 
   // The edited plan's own removed bed stays its current value, shown but not selectable.
@@ -3415,8 +3371,140 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     card?.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus({ preventScroll: true });
   }, [mobileListRows]);
 
-  const handleMobileCreate = async (): Promise<void> => {
-    if (mobileSaveRef.current || !validateMobileForm()) {
+  type MobileAreaResolution =
+    | { proceed: true; areaPayload: Partial<PlantingPlan>; appliedAutoArea?: number }
+    | { proceed: false };
+
+  /**
+   * Resolves the phone form's area/plants input against the bed's capacity,
+   * reusing the table's shared capacity check (`fetchCapacityForRow`,
+   * `areaValidationMode`, `AreaValidationDialog`).
+   */
+  const resolveMobileAreaForSave = async (
+    isEdit: boolean,
+    acceptedAreaSqm?: number,
+  ): Promise<MobileAreaResolution> => {
+    if (mobileDirectArea?.layout) {
+      return { proceed: true, areaPayload: {} };
+    }
+    const extraRows = !isEdit && mobileFormRows ? mobileFormRows : {};
+    if (acceptedAreaSqm !== undefined) {
+      return { proceed: true, areaPayload: { ...planAreaInput(acceptedAreaSqm, true), ...extraRows } };
+    }
+
+    const areaForm = mobileFormRows ? { ...mobileCreateForm, plants_count: "" } : mobileCreateForm;
+    const areaLastEdited = mobileFormRows ? "area_m2" : mobileLastEditedField;
+    const intent = planFormAreaIntent(
+      areaForm,
+      areaLastEdited,
+      measurements,
+      t,
+      mobileKnownAreasSqm,
+      { plantsFromRows: mobileFormRows !== null },
+    );
+    if (intent.kind === "none") {
+      return { proceed: true, areaPayload: extraRows };
+    }
+
+    const density = intent.kind === "plants"
+      ? getPlantDensityForCrop(mobileCreateForm.crop, mobileCreateForm.growing_method)
+      : null;
+    if (intent.kind === "plants" && !density) {
+      // Plant-count-only for a crop without spacing keeps its meaning without taking free bed area.
+      return {
+        proceed: true,
+        areaPayload: { area_input_value: intent.plantsCount, area_input_unit: "PLANTS" },
+      };
+    }
+
+    const capacity = await fetchCapacityForRow({
+      ...(isEdit && mobileEditRow ? mobileEditRow : { id: 0, isNew: true }),
+      crop: Number(mobileCreateForm.crop) || null,
+      bed: mobileDirectArea ? null : (Number(mobileCreateForm.bed) || null),
+      planting_date: toIsoDateString(parseEditableDateText(mobileCreateForm.planting_date, uiLanguage)),
+      cultivation_type: mobileCreateForm.cultivation_type,
+      growing_method: toGrowingMethodId(mobileCreateForm.growing_method),
+      ...(mobileCreateForm.planning_type ? { planning_type: mobileCreateForm.planning_type } : {}),
+    } as PlantingPlanRow);
+
+    if (!capacity) {
+      return {
+        proceed: true,
+        areaPayload: {
+          ...areaPlanInput(areaForm, areaLastEdited, measurements, t, mobileKnownAreasSqm),
+          ...extraRows,
+        },
+      };
+    }
+
+    if (intent.kind === "auto") {
+      if (!capacity.areaCapacityKnown) {
+        setAreaNotice({ severity: "warning", message: t("plantingPlans:areaValidation.maxAreaUnknown") });
+        return { proceed: false };
+      }
+      const appliedArea = fittingPlanArea(capacity.availableArea, measurements.system);
+      if (appliedArea > 0) {
+        return {
+          proceed: true,
+          areaPayload: {
+            ...areaPlanInput(areaForm, areaLastEdited, measurements, t, mobileKnownAreasSqm, appliedArea),
+            ...extraRows,
+          },
+          appliedAutoArea: capacity.availableArea,
+        };
+      }
+      openAreaValidationDialog({
+        rowId: isEdit && mobileEditId !== null ? mobileEditId : 0,
+        source: "mobile",
+        requestedArea: 0,
+        availableArea: capacity.availableArea,
+        bedArea: capacity.bedArea,
+        occupiedArea: capacity.occupiedArea,
+        areaCapacityKnown: capacity.areaCapacityKnown,
+        cropId: Number(mobileCreateForm.crop) || undefined,
+        plantsCount: parseLocalizedNumber(mobileCreateForm.plants_count, numberLocale),
+        mode: "noRemainingArea",
+        successionLimit: capacity.successionLimit,
+      });
+      return { proceed: false };
+    }
+
+    const requestedArea = intent.kind === "area" ? intent.areaSqm : density!.areaFor(intent.plantsCount);
+    const mode = areaValidationMode(capacity, requestedArea);
+    if (mode === null) {
+      return {
+        proceed: true,
+        areaPayload: {
+          ...areaPlanInput(areaForm, areaLastEdited, measurements, t, mobileKnownAreasSqm),
+          ...extraRows,
+        },
+      };
+    }
+    const freeArea = matchingFreeArea(capacity, requestedArea, measurements.system);
+    if (freeArea !== null) {
+      return {
+        proceed: true,
+        areaPayload: { ...planAreaInput(freeArea, true), ...extraRows },
+      };
+    }
+    openAreaValidationDialog({
+      rowId: isEdit && mobileEditId !== null ? mobileEditId : 0,
+      source: "mobile",
+      requestedArea,
+      availableArea: capacity.availableArea,
+      bedArea: capacity.bedArea,
+      occupiedArea: capacity.occupiedArea,
+      areaCapacityKnown: capacity.areaCapacityKnown,
+      cropId: Number(mobileCreateForm.crop) || undefined,
+      plantsCount: parseLocalizedNumber(mobileCreateForm.plants_count, numberLocale),
+      mode,
+      ...(mode === "bedLimit" ? {} : { successionLimit: capacity.successionLimit }),
+    });
+    return { proceed: false };
+  };
+
+  const handleMobileCreate = async (acceptedAreaSqm?: number): Promise<void> => {
+    if (mobileSaveRef.current || areaValidationDialogRef.current || !validateMobileForm()) {
       return;
     }
     const parent = readIndividualPlacementChoice(mobileCreateForm.bed);
@@ -3472,14 +3560,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       }
       return;
     }
-    const areaPayload = mobileFormRows
-      ? { ...areaPlanInput({ ...mobileCreateForm, plants_count: "" }, "area_m2", measurements, t, mobileKnownAreasSqm), ...mobileFormRows }
-      : areaPlanInput(mobileCreateForm, mobileLastEditedField, measurements, t, mobileKnownAreasSqm);
 
     mobileSaveRef.current = true;
     setSavingMobile(true);
     let createdPlanId: number | undefined;
     try {
+      const areaResolution = await resolveMobileAreaForSave(false, acceptedAreaSqm);
+      if (!areaResolution.proceed) {
+        return;
+      }
       // The grid's write handlers also offer the season of a recorded start (#2371).
       const response = await plantingPlanGridAPI.create({
         crop: Number(mobileCreateForm.crop),
@@ -3490,11 +3579,19 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         growing_method: toGrowingMethodId(mobileCreateForm.growing_method),
         ...mobilePlanningTypeChange(mobileCreateForm),
         notes: mobileCreateForm.notes || "",
-        ...await withMatchingFreeArea(areaPayload),
+        ...areaResolution.areaPayload,
         ...getRotationAcceptancePayload(mobileRotationKey),
       } as PlantingPlanRow);
       if (typeof response.data.id === "number") {
         createdPlanId = response.data.id;
+      }
+      if (areaResolution.appliedAutoArea !== undefined) {
+        setAreaNotice({
+          severity: "info",
+          message: t("plantingPlans:areaValidation.maxAreaApplied", {
+            area: formatPlanArea(areaResolution.appliedAutoArea, measurements),
+          }),
+        });
       }
       closeMobileCreateDialog();
     } catch (error) {
@@ -3651,30 +3748,18 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     setIsMobileCreateOpen(true);
   };
 
-  const handleMobileUpdate = async (): Promise<void> => {
-    if (!mobileEditId || mobileSaveRef.current || !validateMobileForm()) {
+  const handleMobileUpdate = async (acceptedAreaSqm?: number): Promise<void> => {
+    if (!mobileEditId || mobileSaveRef.current || areaValidationDialogRef.current || !validateMobileForm()) {
       return;
-    }
-    const hasAreaInput = mobileCreateForm.area_m2.trim() !== "";
-    const hasPlantsInput = mobileCreateForm.plants_count.trim() !== "";
-    const parsedArea = readPlanArea(mobileCreateForm.area_m2, mobileKnownAreasSqm, measurements);
-    const parsedPlants = parseLocalizedNumber(mobileCreateForm.plants_count, numberLocale);
-    const usePlantsInput = !mobileFormRows && (
-      mobileLastEditedField === "plants_count" ||
-      (!mobileLastEditedField && !hasAreaInput && hasPlantsInput));
-    let areaPayload: Partial<PlantingPlan> = {};
-    if (!mobileDirectArea?.layout && (hasAreaInput || (hasPlantsInput && usePlantsInput))) {
-      areaPayload = !usePlantsInput && parsedArea !== null ? planAreaInput(
-        parsedArea, measurements.system !== "metric" || mobileKnownAreasSqm.includes(parsedArea),
-      ) : {
-        area_input_value: usePlantsInput ? parsedPlants ?? undefined : undefined,
-        area_input_unit: usePlantsInput ? "PLANTS" : "M2",
-      };
     }
 
     mobileSaveRef.current = true;
     setSavingMobile(true);
     try {
+      const areaResolution = await resolveMobileAreaForSave(true, acceptedAreaSqm);
+      if (!areaResolution.proceed) {
+        return;
+      }
       const { data: savedPlan } = await plantingPlanGridAPI.update(mobileEditId, {
         crop: Number(mobileCreateForm.crop),
         bed: mobileDirectArea ? undefined : Number(mobileCreateForm.bed),
@@ -3684,11 +3769,19 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         growing_method: toGrowingMethodId(mobileCreateForm.growing_method),
         ...mobilePlanningTypeChange(mobileCreateForm),
         notes: mobileCreateForm.notes || "",
-        ...await withMatchingFreeArea(areaPayload),
+        ...areaResolution.areaPayload,
         ...getRotationAcceptancePayload(mobileRotationKey),
       } as PlantingPlanRow);
       // Reopening the plan before the refresh arrives must show the saved values.
       gridCommandApiRef.current?.applySavedRowValues?.(mobileEditId, mapPlanToRow({ ...savedPlan, id: mobileEditId }));
+      if (areaResolution.appliedAutoArea !== undefined) {
+        setAreaNotice({
+          severity: "info",
+          message: t("plantingPlans:areaValidation.maxAreaApplied", {
+            area: formatPlanArea(areaResolution.appliedAutoArea, measurements),
+          }),
+        });
+      }
       closeMobileCreateDialog();
     } catch (error) {
       showMobileSaveError(error);
@@ -3698,6 +3791,48 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       setSavingMobile(false);
     }
     await reloadPlans();
+  };
+
+  const commitAreaValidationDialogValue = async (dialog: AreaValidationDialogState): Promise<void> => {
+    const nextArea = fittingPlanArea(areaValidationAcceptedArea(dialog), measurements.system);
+    areaValidationDialogRef.current = null;
+    clearAreaValidationCloseTimer();
+    suppressAreaValidationSaveRef.current = false;
+
+    if (dialog.source === "mobile") {
+      const density = getPlantDensityForCrop(mobileCreateForm.crop, mobileCreateForm.growing_method);
+      setAreaValidationDialog(null);
+      setMobileCreateForm((previous) => ({
+        ...previous,
+        area_m2: measurements.input(nextArea, "area", PLAN_AREA_INPUT_FORMAT),
+        plants_count:
+          mobileFormRows === null && density
+            ? formatLocalizedNumberForInput(density.plantsFor(nextArea), numberLocale, { maximumFractionDigits: 0 })
+            : previous.plants_count,
+      }));
+      setMobileLastEditedField("area_m2");
+      if (mobileEditId !== null) {
+        await handleMobileUpdate(nextArea);
+      } else {
+        await handleMobileCreate(nextArea);
+      }
+      return;
+    }
+
+    const row = mobileRows.find((item) => item.id === dialog.rowId);
+    const draftValues = buildAreaAndPlantsDraft(row, nextArea, dialog.cropId, dialog.plantsCount);
+
+    lastEditedFieldRef.current = "area_m2";
+    await gridCommandApiRef.current?.commitDraftValues(dialog.rowId, draftValues);
+    setMobileRows((previousRows) => previousRows.map((item) =>
+      item.id === dialog.rowId
+        ? {
+          ...item,
+          ...draftValues,
+        }
+        : item,
+    ));
+    setAreaValidationDialog(null);
   };
   const hasFields = fields.length > 0;
   const hasCrops = crops.length > 0;
