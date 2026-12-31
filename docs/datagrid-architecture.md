@@ -618,8 +618,8 @@ also when it is opened from a crop: `cultivationForNewPlan()` in
 `frontend/src/pages/plantingPlansUtils.ts` gives the crop's effective default
 (a Sorte its Kultur's), never bought-in plants. A type the user picked (kept as
 `picked_cultivation_type` in the form state; a duplicate counts as picked)
-stays while the form offers it for the new crop, bought-in plants for every
-crop. Without a crop the type is empty and the sowing date is disabled without
+stays while the new crop allows it (`getAllowedCultivationTypesForCrop()`):
+bought-in plants only with a crop that can be transplanted. Without a crop the type is empty and the sowing date is disabled without
 a message. Editing a plan never changes its type by itself, and the table does
 not fill in a type.
 

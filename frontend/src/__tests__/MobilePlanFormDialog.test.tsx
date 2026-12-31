@@ -809,12 +809,14 @@ describe("MobilePlanFormDialog", () => {
       expect(typeField()).toHaveTextContent("Vorkultur");
     });
 
-    it("keeps picked bought-in plants with a crop that is only sown directly", async () => {
+    it("keeps picked bought-in plants until the crop is only sown directly", async () => {
       const user = userEvent.setup();
       renderDialog(emptyForm);
       await choose(user, "Anbauart", "Pflanzung mit gekauften Pflanzen");
-      await choose(user, "Kultur (Sorte)", "Karotte");
+      await choose(user, "Kultur (Sorte)", "Zwiebel");
       expect(typeField()).toHaveTextContent("Pflanzung mit gekauften Pflanzen");
+      await choose(user, "Kultur (Sorte)", "Karotte");
+      expect(typeField()).toHaveTextContent("Direktsaat");
     });
 
     it("leaves the stored type of a plan being edited when its crop changes", async () => {

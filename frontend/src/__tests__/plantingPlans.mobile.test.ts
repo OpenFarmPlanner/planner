@@ -46,8 +46,10 @@ describe("PlantingPlans mobile create helpers", () => {
       .toEqual({ cultivation_type: "pre_cultivation", picked_cultivation_type: undefined });
   });
 
-  it("keeps picked bought-in plants with every crop (#3311)", () => {
-    expect(cultivationForNewPlan(carrot, "purchased_transplant").cultivation_type).toBe("purchased_transplant");
+  it("keeps picked bought-in plants exactly with crops that can be transplanted (#3311)", () => {
+    expect(cultivationForNewPlan(onion, "purchased_transplant").cultivation_type).toBe("purchased_transplant");
+    expect(cultivationForNewPlan(carrot, "purchased_transplant"))
+      .toEqual({ cultivation_type: "direct_sowing", picked_cultivation_type: undefined });
   });
 
   it("filters draft rows from mobile card rendering", () => {

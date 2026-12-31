@@ -108,15 +108,14 @@ export function normalizeCultivationType(
 }
 
 /**
- * The type a new plan has with `crop` (#3311): the picked one if the phone form
- * offers it (bought-in plants always), else the crop's default, else none
- * without a crop.
+ * The type a new plan has with `crop` (#3311): the picked one if the crop allows
+ * it, else the crop's default, else none without a crop.
  */
 export function cultivationForNewPlan(
   crop: Crop | null | undefined, picked?: PlanCultivationType,
 ): Pick<MobileCreateFormState, 'cultivation_type' | 'picked_cultivation_type'> {
   const allowed = getAllowedCultivationTypesForCrop(crop);
-  if (picked && (!crop || picked === 'purchased_transplant' || allowed.includes(picked))) {
+  if (picked && (!crop || allowed.includes(picked))) {
     return { cultivation_type: picked, picked_cultivation_type: picked };
   }
   const stored = normalizeCultivationType(getEffectiveCropValue(crop, 'cultivation_type'));
