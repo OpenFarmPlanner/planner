@@ -719,8 +719,8 @@ test('quick import dialog keeps its desktop split view without a back control', 
   }
 });
 
-test('my contributions shows status, field diff, moderator comment, withdraw, and admin-only project scope', async ({ page, browser, request }) => {
-  test.setTimeout(180_000);
+test('my contributions shows status, field diff, moderator comment, withdraw, and admin-only project scope', async ({ page, browser, request }, testInfo) => {
+  test.setTimeout(240_000);
   const scenarioId = `my-contributions-${Date.now()}`;
   const memberContext = await browser.newContext({ locale: 'de-DE' });
   const memberPage = await memberContext.newPage();
@@ -839,6 +839,40 @@ test('my contributions shows status, field diff, moderator comment, withdraw, an
     await page.goto(`/app/public-library-moderation?contributionId=${syncProposalId}`);
     await waitForPageStable(page);
     const questionDialog = page.getByRole('dialog', { name: 'Beitrag prüfen' });
+
+    // An unsaved note is discarded only on request, never dropped by a decision (#3390).
+    const discardNote = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
+    const dropText = page.getByRole('dialog', { name: 'Nicht gespeicherten Text verwerfen?' });
+    const noteField = page.getByTestId('contribution-internal-note-input');
+    const cancelNote = page.getByTestId('contribution-internal-notes').getByRole('button', { name: 'Abbrechen' });
+    for (const [width, height] of [[375, 800], [844, 390], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.getByTestId('contribution-internal-note-open').click();
+      await noteField.fill('Quelle noch offen');
+      await page.screenshot({ path: testInfo.outputPath(`discard-field-${width}x${height}.png`), animations: 'disabled' });
+
+      await cancelNote.focus();
+      await page.keyboard.press('Enter');
+      await expect(discardNote).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath(`discard-question-${width}x${height}.png`), animations: 'disabled' });
+      await page.keyboard.press('Escape');
+      await expect(discardNote).toBeHidden();
+      await expect(noteField).toBeFocused();
+      await expect(noteField).toHaveValue('Quelle noch offen');
+
+      await questionDialog.getByRole('button', { name: 'Ablehnen', exact: true }).click();
+      await expect(dropText).toContainText('Die nicht gespeicherte interne Notiz geht verloren.');
+      await page.screenshot({ path: testInfo.outputPath(`discard-decision-${width}x${height}.png`), animations: 'disabled' });
+      await dropText.getByRole('button', { name: 'Weiter bearbeiten' }).press('Enter');
+      await expect(dropText).toBeHidden();
+      await expect(noteField).toBeFocused();
+
+      await cancelNote.click();
+      await discardNote.getByRole('button', { name: 'Verwerfen' }).click();
+      await expect(noteField).toHaveCount(0);
+      await expect(page.getByTestId('contribution-internal-note-open')).toBeFocused();
+    }
+
     await questionDialog.getByRole('button', { name: 'Rückfrage stellen' }).click();
     await questionDialog.getByRole('textbox', { name: 'Rückfrage an die einreichende Person' })
       .fill('Woher stammen die 58 Tage?');
@@ -906,6 +940,43 @@ test('my contributions shows status, field diff, moderator comment, withdraw, an
     // The question comes before the decision note; the contributor replies afterwards (#2753).
     await expect(memberDialog.getByTestId('contribution-message').first()).toContainText('Woher stammen die 58 Tage?');
     await memberDialog.getByRole('button', { name: 'Antworten' }).click();
+    // An unsent reply survives a click beside the dialog; every other way out asks first (#3390).
+    const replyField = memberPage.getByTestId('contribution-message-input');
+    const discardReply = memberPage.getByRole('dialog', { name: 'Änderungen verwerfen?' });
+    await replyField.fill('Noch nicht gesendet');
+    await memberPage.mouse.click(10, 450);
+    await expect(replyField).toHaveValue('Noch nicht gesendet');
+    await expect(discardReply).toHaveCount(0);
+    for (const [width, height] of [[375, 800], [844, 390], [1440, 900]]) {
+      await memberPage.setViewportSize({ width, height });
+      await replyField.blur();
+      await replyField.focus();
+      await memberPage.screenshot({ path: testInfo.outputPath(`reply-field-${width}x${height}.png`), animations: 'disabled' });
+      // Keeping the text closes the question and returns to the field, whichever way led to it.
+      const keep = discardReply.getByRole('button', { name: 'Weiter bearbeiten' });
+      const expectKept = async (): Promise<void> => {
+        await expect(discardReply).toBeHidden();
+        await expect(replyField).toBeFocused();
+        await expect(replyField).toHaveValue('Noch nicht gesendet');
+      };
+      await memberPage.keyboard.press('Escape');
+      await expect(keep).toBeFocused();
+      await memberPage.screenshot({ path: testInfo.outputPath(`reply-question-${width}x${height}.png`), animations: 'disabled' });
+      await keep.press('Enter');
+      await expectKept();
+      await memberDialog.getByTestId('contribution-open-library-entry').click();
+      await keep.click();
+      await expectKept();
+      await memberDialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+      await keep.click();
+      await expectKept();
+    }
+    await memberDialog.getByRole('button', { name: 'Abbrechen' }).click();
+    await discardReply.getByRole('button', { name: 'Verwerfen' }).click();
+    await expect(replyField).toHaveCount(0);
+
+    await memberDialog.getByRole('button', { name: 'Antworten' }).click();
+    await expect(replyField).toHaveValue('');
     await memberDialog.getByRole('textbox', { name: 'Antwort an die Moderation' })
       .fill('Aus dem Saatgutkatalog <b>2026</b>.');
     await memberDialog.getByRole('button', { name: 'Antwort senden' }).click();

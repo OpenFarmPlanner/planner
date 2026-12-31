@@ -536,10 +536,10 @@ class PublicCropProposalFeedbackTest(DRFAPITestCase):
 
         from django.utils import timezone
 
-        from farm.services.public_crop_proposals import REJECTION_UNDO_WINDOW_SECONDS
+        from farm.services.public_crop_proposals import REJECTION_UNDO_ACCEPTED_SECONDS
 
         if after_undo_window:
-            future = timezone.now() + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS + 1)
+            future = timezone.now() + timedelta(seconds=REJECTION_UNDO_ACCEPTED_SECONDS + 1)
             with mock.patch('django.utils.timezone.now', return_value=future):
                 response = client.get('/openfarmplanner/api/notifications/')
         else:
@@ -1979,10 +1979,10 @@ class PublicCropProposalRejectionUndoTest(ProposalReviewCase):
 
         from django.utils import timezone
 
-        from farm.services.public_crop_proposals import REJECTION_UNDO_WINDOW_SECONDS
+        from farm.services.public_crop_proposals import REJECTION_UNDO_ACCEPTED_SECONDS
 
         if after_undo_window:
-            future = timezone.now() + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS + 2)
+            future = timezone.now() + timedelta(seconds=REJECTION_UNDO_ACCEPTED_SECONDS + 2)
             with mock.patch('django.utils.timezone.now', return_value=future):
                 response = self.contributor_client.get('/openfarmplanner/api/notifications/')
         else:
@@ -2085,20 +2085,43 @@ class PublicCropProposalRejectionUndoTest(ProposalReviewCase):
             notification['context']['status'], PublicCropChangeProposal.STATUS_APPROVED,
         )
 
+    def test_undo_just_after_the_offered_time_succeeds_with_the_notice_still_held(self):
+        from datetime import timedelta
+        from unittest import mock
+
+        from farm.services.public_crop_proposals import REJECTION_UNDO_WINDOW_SECONDS
+
+        proposal = self._submit(self._entry(), {'notes': 'Clicked at the last moment.'})
+        reject_response = self._reject(proposal, review_note='Mistake.')
+        proposal.refresh_from_db()
+        late = proposal.reviewed_at + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS + 1)
+
+        with mock.patch('django.utils.timezone.now', return_value=late):
+            self.assertEqual(self._notifications(), [])
+            undo_response = self._undo(proposal, {
+                'undo_token': reject_response.data['rejection_undo']['token'],
+                'expected_proposal_updated_at': reject_response.data['updated_at'],
+                'expected_proposal_revision': reject_response.data['revision'],
+            })
+
+        self.assertEqual(undo_response.status_code, status.HTTP_200_OK, undo_response.data)
+        self.assertEqual(undo_response.data['status'], PublicCropChangeProposal.STATUS_PENDING)
+        self.assertEqual(self._notifications(after_undo_window=True), [])
+
     def test_rejection_stands_after_window_expires_and_late_undo_is_refused(self):
         from datetime import timedelta
         from unittest import mock
 
         from django.utils import timezone
 
-        from farm.services.public_crop_proposals import REJECTION_UNDO_WINDOW_SECONDS
+        from farm.services.public_crop_proposals import REJECTION_UNDO_ACCEPTED_SECONDS
 
         entry = self._entry()
         proposal = self._submit(entry, {'notes': 'Will stay rejected.'})
         reject_response = self._reject(proposal, review_note='Needs a source.')
         self.assertEqual(reject_response.status_code, status.HTTP_200_OK, reject_response.data)
 
-        expired_at = timezone.now() + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS + 1)
+        expired_at = timezone.now() + timedelta(seconds=REJECTION_UNDO_ACCEPTED_SECONDS + 1)
         with mock.patch('django.utils.timezone.now', return_value=expired_at):
             late_undo = self._undo(proposal, {
                 'undo_token': reject_response.data['rejection_undo']['token'],

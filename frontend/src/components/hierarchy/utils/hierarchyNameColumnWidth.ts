@@ -24,12 +24,18 @@ export function hierarchyNameText(row: HierarchyRow, value: unknown, t: TFunctio
   return [String(value ?? ''), countLabel, pendingLabel].filter(Boolean).join(' · ');
 }
 
-export function measureHierarchyName(row: HierarchyRow, t: TFunction, showInlineCount: boolean): ColumnText {
+export function measureHierarchyName(
+  row: HierarchyRow,
+  t: TFunction,
+  showInlineCount: boolean,
+  showPersistentContextMenuButton: boolean,
+): ColumnText {
+  const action = showPersistentContextMenuButton ? HIERARCHY_TOUCH_ACTION_PX : 0;
   const leading = row.type === 'plantingPlan' ? 24 : 0;
   const labelPadding = row.type === 'bed' ? 8 : 0;
   return {
     text: hierarchyNameText(row, row.name, t, showInlineCount),
-    extra: getHierarchyNameTextOffsetPx(row.level) + HIERARCHY_NAME_GAP_PX + leading + labelPadding,
+    extra: getHierarchyNameTextOffsetPx(row.level) + HIERARCHY_NAME_GAP_PX + leading + labelPadding + action,
     fontSize: row.type === 'location' ? 16.32 : row.type === 'bed' ? 15.2 : 16,
     fontWeight: row.type === 'location' ? 600 : 400,
   };

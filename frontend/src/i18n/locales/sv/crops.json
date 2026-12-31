@@ -1115,7 +1115,8 @@
         "withdrawn": "Posten har dragits tillbaka och finns inte längre i grödbiblioteket.",
         "removed": "Posten har tagits bort och finns inte längre i grödbiblioteket.",
         "openCropToRepublish": "Öppna grödan för att publicera den igen",
-        "openSuccessor": "Öppna {{name}}"
+        "openSuccessor": "Öppna {{name}}",
+        "reason": "Orsak: {{reason}}"
       },
       "sections": {
         "general": "Allmän information",
@@ -1824,7 +1825,13 @@
         "contributorLanguage": "Språkinställning: {{language}}",
         "contributorLanguageUnknown": "okänt",
         "reviewNoteLanguageKnownHint": "Skriv på det här språket om du kan det, annars på engelska.",
-        "reviewNoteLanguageUnknownHint": "Engelska är det bästa valet."
+        "reviewNoteLanguageUnknownHint": "Engelska är det bästa valet.",
+        "unsentText": {
+          "title": "Vill du förkasta den osparade texten?",
+          "note": "Den osparade interna anteckningen går förlorad.",
+          "message": "Det oskickade meddelandet går förlorat.",
+          "both": "Den osparade interna anteckningen och det oskickade meddelandet går förlorade."
+        }
       },
       "speciesList": {
         "title": "Växtarter",
@@ -1850,7 +1857,8 @@
         "restore": "Återställ",
         "restoreSuccess": "”{{name}}” har återställts och är publicerad igen.",
         "restoreError": "Det gick inte att återställa grödan.",
-        "restoreSpeciesRejected": "Växtarten har avvisats. Posten kan inte publiceras under denna växtart.",
+        "restoreSpeciesRejected": "Växtarten har avvisats. Posten kan inte publiceras under denna växtart. Det går igen när växtarten har föreslagits på nytt.",
+        "speciesRejected": "Växtarten är fortfarande avvisad",
         "restoreSpeciesRetired": "Grödan kan inte återställas eftersom växtarten har slagits ihop med en annan art eller ersatts.",
         "loadError": "Det gick inte att läsa in de borttagna grödorna.",
         "reason": "Orsak",
@@ -2642,7 +2650,7 @@
       "localTarget": "Befintlig gröda i projektet",
       "publicTarget": "Post i grödbiblioteket",
       "confirm": "Koppla och använd valda värden",
-      "inheritance": "Sorterna ärver allmänna värden. Lokala värden och sorter publiceras inte. Enskilda anpassningar behålls. Du får granska senare ändringar i biblioteket.",
+      "inheritance": "Sorterna ärver allmänna värden. Lokala värden och sorter publiceras inte. Du får granska senare ändringar i biblioteket.",
       "alreadyLinked": "Redan kopplad",
       "failed": "Det gick inte att spara kopplingen. Granska målet och värdena igen.",
       "success": "Grödan har kopplats.",

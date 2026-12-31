@@ -1,6 +1,6 @@
 {% autoescape off %}Bonjour,
 
-{{ invited_by }} vous a invité à rejoindre OpenFarmPlanner.
+{% if invited_by %}{{ invited_by }} vous a invité à rejoindre OpenFarmPlanner.{% else %}Vous avez reçu une invitation à rejoindre OpenFarmPlanner.{% endif %}
 
 Projet : {{ project_name }}
 Rôle : {{ role_label }}

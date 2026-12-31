@@ -14,17 +14,33 @@ describe('fields-beds hierarchy name column width', () => {
   };
 
   it('measures indentation, expand slots and leading icons without allocating action space', () => {
-    expect(measureHierarchyName(bed, t, false)).toMatchObject({ text: bed.name, extra: 100 });
-    expect(measureHierarchyName({ ...bed, level: 1 }, t, false)).toMatchObject({ text: bed.name, extra: 76 });
-    expect(measureHierarchyName({ ...bed, bedId: undefined }, t, false)).toEqual(measureHierarchyName(bed, t, false));
-    expect(measureHierarchyName(plan, t, true)).toMatchObject({ text: 'Karotten · Geplante Pflanzen 3', extra: 140 });
+    expect(measureHierarchyName(bed, t, false, false)).toMatchObject({ text: bed.name, extra: 100 });
+    expect(measureHierarchyName({ ...bed, level: 1 }, t, false, false)).toMatchObject({ text: bed.name, extra: 76 });
+    expect(measureHierarchyName({ ...bed, bedId: undefined }, t, false, false)).toEqual(measureHierarchyName(bed, t, false, false));
+    expect(measureHierarchyName(plan, t, true, false)).toMatchObject({ text: 'Karotten · Geplante Pflanzen 3', extra: 140 });
+  });
+
+  it('adds the permanent actions button to every row, within the same default cap', () => {
+    const location: HierarchyRow = { id: 'location-1', name: 'Lindenhof', level: 0, type: 'location' };
+    const field: HierarchyRow = { id: 'field-1', name: 'Nordfeld', level: 1, type: 'field' };
+    for (const row of [location, field, bed, plan]) {
+      const covered = measureHierarchyName(row, t, false, false);
+      expect(measureHierarchyName(row, t, false, true)).toEqual({ ...covered, extra: (covered.extra ?? 0) + 40 });
+    }
+
+    const longBed = { ...bed, name: 'Lang'.repeat(30) };
+    const column = { field: 'name', headerName: 'Name' };
+    const measure = ({ text }: { text: string }) => text.length * 8;
+    const content = { cell: (row: HierarchyRow) => measureHierarchyName(row, t, false, true), defaultMax: 420 };
+    expect(measureGridColumn(column, [longBed], content, measure, true)).toBe(420);
+    expect(measureGridColumn(column, [longBed], content, measure, false)).toBe(22 + 140 + 960);
   });
 
   it('caps defaults and uses the widest complete row for an explicit fit', () => {
     const longPlan = { ...plan, name: 'Lang'.repeat(30) };
     const deeperBed = { ...bed, level: 5 };
     const column = { field: 'name', headerName: 'Name' };
-    const content = { cell: (row: HierarchyRow) => measureHierarchyName(row, t, false), defaultMax: 420 };
+    const content = { cell: (row: HierarchyRow) => measureHierarchyName(row, t, false, false), defaultMax: 420 };
     const measure = ({ text }: { text: string }) => text.length * 8;
     expect(measureGridColumn(column, [deeperBed, longPlan], content, measure, true)).toBe(420);
     expect(measureGridColumn(column, [deeperBed, longPlan], content, measure, false)).toBe(1122);

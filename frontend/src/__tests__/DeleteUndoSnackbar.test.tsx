@@ -140,6 +140,50 @@ describe('DeleteUndoSnackbar', () => {
     });
   });
 
+  describe('how long hovering and focus extend the offer', () => {
+    it('keeps waiting while the pointer rests on it, unless it has a deadline', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const { onClose } = renderSnackbar();
+
+      await user.hover(screen.getByRole('status'));
+      act(() => {
+        vi.advanceTimersByTime(DELETE_UNDO_DURATION_MS * 2);
+      });
+
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['left alone', false, () => undefined],
+      ['focused', true, () => undoButton().focus()],
+      ['in a window that lost focus', false, () => window.dispatchEvent(new Event('blur'))],
+    ])('ends at its deadline when %s', (_case, hadFocus, interact) => {
+      vi.useFakeTimers();
+      const onClose = vi.fn();
+      const onCloseWhileFocused = vi.fn();
+      render(
+        <DeleteUndoSnackbar
+          open
+          message="Beitrag abgelehnt."
+          undoLabel="Rückgängig"
+          expiresAt={Date.now() + 12_000}
+          onClose={onClose}
+          onCloseWhileFocused={onCloseWhileFocused}
+          onUndo={vi.fn()}
+        />,
+      );
+      act(() => { interact(); });
+
+      act(() => { vi.advanceTimersByTime(11_999); });
+      expect(onClose).not.toHaveBeenCalled();
+      act(() => { vi.advanceTimersByTime(1); });
+
+      expect(onClose).toHaveBeenCalledExactlyOnceWith('timeout');
+      expect(onCloseWhileFocused).toHaveBeenCalledTimes(hadFocus ? 1 : 0);
+    });
+  });
+
   describe('when several deletions stack', () => {
     it('sits at the bottom when it is the only one', () => {
       renderSnackbar({ offsetIndex: 0 });

@@ -1115,7 +1115,8 @@
         "withdrawn": "Dit item is ingetrokken en staat niet meer in de gewassenbibliotheek.",
         "removed": "Dit item is verwijderd en staat niet meer in de gewassenbibliotheek.",
         "openCropToRepublish": "Gewas openen om opnieuw te publiceren",
-        "openSuccessor": "{{name}} openen"
+        "openSuccessor": "{{name}} openen",
+        "reason": "Reden: {{reason}}"
       },
       "sections": {
         "general": "Algemene informatie",
@@ -1824,7 +1825,13 @@
         "contributorLanguage": "Taalinstelling: {{language}}",
         "contributorLanguageUnknown": "onbekend",
         "reviewNoteLanguageKnownHint": "Schrijf in deze taal als je die beheerst, anders in het Engels.",
-        "reviewNoteLanguageUnknownHint": "Engels is de beste keuze."
+        "reviewNoteLanguageUnknownHint": "Engels is de beste keuze.",
+        "unsentText": {
+          "title": "Niet-opgeslagen tekst verwerpen?",
+          "note": "De niet-opgeslagen interne notitie gaat verloren.",
+          "message": "Het niet-verzonden bericht gaat verloren.",
+          "both": "De niet-opgeslagen interne notitie en het niet-verzonden bericht gaan verloren."
+        }
       },
       "speciesList": {
         "title": "Gewassoorten",
@@ -1850,7 +1857,8 @@
         "restore": "Herstellen",
         "restoreSuccess": "‘{{name}}’ is hersteld en opnieuw gepubliceerd.",
         "restoreError": "Het gewas kon niet worden hersteld.",
-        "restoreSpeciesRejected": "De gewassoort is afgewezen. Het item kan niet onder deze gewassoort worden gepubliceerd.",
+        "restoreSpeciesRejected": "De gewassoort is afgewezen. Het item kan niet onder deze gewassoort worden gepubliceerd. Dat kan weer zodra de gewassoort opnieuw is voorgesteld.",
+        "speciesRejected": "Gewassoort nog steeds afgewezen",
         "restoreSpeciesRetired": "Het gewas hoort bij een samengevoegde of vervangen gewassoort en kan niet worden hersteld.",
         "loadError": "De verwijderde gewassen konden niet worden geladen.",
         "reason": "Reden",
@@ -2642,7 +2650,7 @@
       "localTarget": "Bestaand projectgewas",
       "publicTarget": "Bibliotheekitem",
       "confirm": "Koppelen en gekozen waarden toepassen",
-      "inheritance": "Algemene waarden worden door rassen overgenomen. Lokale waarden en rassen worden niet gepubliceerd. Afzonderlijke overschrijvingen blijven behouden. Latere bibliotheekwijzigingen worden ter beoordeling aangeboden.",
+      "inheritance": "Algemene waarden worden door rassen overgenomen. Lokale waarden en rassen worden niet gepubliceerd. Latere bibliotheekwijzigingen worden ter beoordeling aangeboden.",
       "alreadyLinked": "Al gekoppeld",
       "failed": "De koppeling kon niet worden opgeslagen. Bekijk het doel en de waarden opnieuw.",
       "success": "Gewas gekoppeld.",

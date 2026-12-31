@@ -1,0 +1,28 @@
+id = "3390-discard-unsaved-contribution-text"
+category = "fixed"
+highlight = false
+link = "/app/crop-library?view=contributions"
+
+[text.de]
+summary = "Ungesendete Nachrichten und Notizen zu Bibliotheksbeiträgen gehen nicht mehr ungefragt verloren. „Abbrechen“ unter dem Feld verwirft sie nun nach Rückfrage."
+
+[text.en]
+summary = "Unsent messages and notes on library contributions are no longer lost without asking. “Cancel” below the field now discards them after confirmation."
+
+[text.fr]
+summary = "Les messages et notes non envoyés sur les contributions ne sont plus perdus sans question. « Annuler » sous le champ les abandonne après confirmation."
+
+[text.es]
+summary = "Los mensajes y notas sin enviar sobre contribuciones ya no se pierden sin preguntar. «Cancelar» bajo el campo los descarta tras confirmarlo."
+
+[text.it]
+summary = "Messaggi e note non inviati sui contributi non vanno più persi senza chiedere. “Annulla” sotto il campo ora li scarta dopo conferma."
+
+[text.pt]
+summary = "Mensagens e notas não enviadas sobre contribuições já não se perdem sem perguntar. «Cancelar» sob o campo descarta-as após confirmação."
+
+[text.nl]
+summary = "Niet-verzonden berichten en notities bij bijdragen gaan niet meer ongevraagd verloren. „Annuleren” onder het veld verwerpt ze na bevestiging."
+
+[text.sv]
+summary = "Oskickade meddelanden och anteckningar om bidrag går inte längre förlorade utan fråga. ”Avbryt” under fältet förkastar dem efter bekräftelse."

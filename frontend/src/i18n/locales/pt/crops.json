@@ -1155,7 +1155,8 @@
         "withdrawn": "Este registo foi retirado e já não está na biblioteca de culturas.",
         "removed": "Este registo foi removido e já não está na biblioteca de culturas.",
         "openCropToRepublish": "Abrir cultura para publicar novamente",
-        "openSuccessor": "Abrir {{name}}"
+        "openSuccessor": "Abrir {{name}}",
+        "reason": "Motivo: {{reason}}"
       },
       "sections": {
         "general": "Informações gerais",
@@ -1880,7 +1881,13 @@
         "contributorLanguage": "Idioma definido: {{language}}",
         "contributorLanguageUnknown": "desconhecido",
         "reviewNoteLanguageKnownHint": "Escreva neste idioma se o dominar; caso contrário, em inglês.",
-        "reviewNoteLanguageUnknownHint": "O inglês é a melhor opção."
+        "reviewNoteLanguageUnknownHint": "O inglês é a melhor opção.",
+        "unsentText": {
+          "title": "Descartar o texto não guardado?",
+          "note": "A nota interna não guardada será perdida.",
+          "message": "A mensagem não enviada será perdida.",
+          "both": "A nota interna não guardada e a mensagem não enviada serão perdidas."
+        }
       },
       "speciesList": {
         "title": "Espécies cultivadas",
@@ -1906,7 +1913,8 @@
         "restore": "Restaurar",
         "restoreSuccess": "«{{name}}» foi restaurada e está novamente publicada.",
         "restoreError": "Não foi possível restaurar a cultura.",
-        "restoreSpeciesRejected": "A espécie cultivada foi rejeitada. O registo não pode ser publicado sob esta espécie.",
+        "restoreSpeciesRejected": "A espécie cultivada foi rejeitada. O registo não pode ser publicado sob esta espécie. Volta a ser possível quando a espécie cultivada for proposta novamente.",
+        "speciesRejected": "Espécie cultivada ainda rejeitada",
         "restoreSpeciesRetired": "A cultura pertence a uma espécie cultivada juntada ou substituída e não pode ser restaurada.",
         "loadError": "Não foi possível carregar as culturas removidas.",
         "reason": "Motivo",
@@ -2715,7 +2723,7 @@
       "localTarget": "Cultura existente no projeto",
       "publicTarget": "Registo da biblioteca de culturas",
       "confirm": "Ligar e aplicar valores selecionados",
-      "inheritance": "Os valores gerais são herdados pelas variedades. Os valores locais e as variedades não são publicados; as substituições individuais são mantidas. As alterações posteriores da biblioteca são apresentadas para análise.",
+      "inheritance": "Os valores gerais são herdados pelas variedades. Os valores locais e as variedades não são publicados. As alterações posteriores da biblioteca são apresentadas para análise.",
       "alreadyLinked": "Já ligada",
       "failed": "Não foi possível guardar a ligação. Reveja novamente o destino e os valores.",
       "success": "Cultura ligada.",

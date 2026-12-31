@@ -1,5 +1,5 @@
-import { useId } from 'react';
-import { Link as RouterLink } from 'react-router';
+import { useId, useRef, useState, type MouseEvent } from 'react';
+import { Link as RouterLink, useNavigate } from 'react-router';
 import {
   Alert,
   Box,
@@ -32,6 +32,7 @@ import ChangeProposalGroupReview from './ChangeProposalGroupReview';
 import ContributionDecisionSummary from './ContributionDecisionSummary';
 import ContributionMessageThread from './ContributionMessageThread';
 import { contributionStatusColor } from './contributionStatus';
+import DiscardChangesConfirmation from './DiscardChangesConfirmation';
 
 export interface ContributionDetailDialogProps {
   open: boolean;
@@ -66,6 +67,34 @@ export function ContributionDetailDialog({
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const titleId = useId();
+  const navigate = useNavigate();
+  const replyInputRef = useRef<HTMLTextAreaElement>(null);
+  const [replyDirty, setReplyDirty] = useState(false);
+  const [pendingLeave, setPendingLeave] = useState<{ run: () => void } | null>(null);
+
+  /** Leaves the shown contribution, asking first while a reply is unsent (#3390). */
+  const leave = (run: () => void): void => {
+    if (!replyDirty) {
+      run();
+      return;
+    }
+    replyInputRef.current?.focus();
+    setPendingLeave({ run });
+  };
+
+  const openLibraryEntry = (event: MouseEvent, path: string): void => {
+    if (!replyDirty) {
+      onClose();
+      return;
+    }
+    // A new tab or window leaves this dialog and its text where they are.
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    leave(() => {
+      onClose();
+      navigate(path);
+    });
+  };
 
   const canOpenLibraryEntry = detail?.public_crop.status === 'published';
   const showWithdrawButton = Boolean(detail && !isProjectView && detail.can_withdraw);
@@ -79,7 +108,10 @@ export function ContributionDetailDialog({
   return (
     <Dialog
       open={open}
-      onClose={withdrawing ? undefined : onClose}
+      onClose={(_event, reason) => {
+        if (withdrawing || (reason === 'backdropClick' && replyDirty)) return;
+        leave(onClose);
+      }}
       fullWidth
       maxWidth="md"
       fullScreen={isMobile}
@@ -92,7 +124,7 @@ export function ContributionDetailDialog({
           : t('library.contributions.detailTitle')}
         <IconButton
           aria-label={t('common:actions.close')}
-          onClick={onClose}
+          onClick={() => leave(onClose)}
           disabled={withdrawing}
           sx={{ position: 'absolute', right: 8, top: 8 }}
         >
@@ -227,7 +259,7 @@ export function ContributionDetailDialog({
                   <Button
                     color="inherit"
                     size="small"
-                    onClick={() => onOpenContribution(detail.paired_contribution!.id)}
+                    onClick={() => leave(() => onOpenContribution(detail.paired_contribution!.id))}
                   >
                     {t('library.contributions.openPaired')}
                   </Button>
@@ -256,7 +288,7 @@ export function ContributionDetailDialog({
                   <Button
                     color="inherit"
                     size="small"
-                    onClick={() => onOpenContribution(detail.merged_into!.id)}
+                    onClick={() => leave(() => onOpenContribution(detail.merged_into!.id))}
                   >
                     {t('library.contributions.openMergedTarget')}
                   </Button>
@@ -294,6 +326,8 @@ export function ContributionDetailDialog({
                 role="contributor"
                 contributionId={detail.id}
                 disabled={withdrawing}
+                onDirtyChange={setReplyDirty}
+                inputRef={replyInputRef}
               />
             )}
 
@@ -323,7 +357,7 @@ export function ContributionDetailDialog({
           <Button
             component={RouterLink}
             to={`/app/crop-library?cropId=${detail.public_crop.id}`}
-            onClick={onClose}
+            onClick={(event) => openLibraryEntry(event, `/app/crop-library?cropId=${detail.public_crop.id}`)}
             size="small"
             variant="outlined"
             startIcon={<OpenInNewOutlinedIcon fontSize="small" />}
@@ -346,10 +380,18 @@ export function ContributionDetailDialog({
             {t('library.contributions.withdrawAction')}
           </Button>
         ) : null}
-        <Button onClick={onClose} disabled={withdrawing} size="small">
+        <Button onClick={() => leave(onClose)} disabled={withdrawing} size="small">
           {t('common:actions.close')}
         </Button>
       </DialogActions>
+      <DiscardChangesConfirmation
+        open={pendingLeave !== null}
+        onKeep={() => setPendingLeave(null)}
+        onDiscard={() => {
+          setPendingLeave(null);
+          pendingLeave?.run();
+        }}
+      />
     </Dialog>
   );
 }

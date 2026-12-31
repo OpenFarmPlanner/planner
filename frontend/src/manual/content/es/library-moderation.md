@@ -140,6 +140,8 @@ Aun así, en las notas internas atente a los hechos: se pueden entregar si algui
 
 Con **Hacer una pregunta** consultas antes de decidir. La fila muestra **Pregunta pendiente** y, tras la respuesta, **Respuesta recibida**. La vista **Respuestas nuevas** reúne esas contribuciones. Puedes volver a responder o marcar la respuesta con **Marcar como resuelto**. Una respuesta no cambia el estado ni los valores. Los mensajes tienen como máximo 2000 caracteres y no se pueden editar ni borrar.
 
+**Cancelar** debajo de un campo de texto descarta la nota o el mensaje; si hay texto, la aplicación pregunta antes. **Aprobar**, **Aprobar en parte**, **Rechazar** y **Reabrir** también preguntan mientras haya una nota sin guardar o un mensaje sin enviar.
+
 ## Corregir una decisión
 
 ### Deshacer una aprobación
@@ -150,7 +152,7 @@ Justo después de aprobar una sola contribución, el mensaje ofrece **Deshacer**
 - Pestaña **Versiones**, **Restaurar**: volver a un estado anterior.
 - Menú **Moderación**: **Fuentes y protección**, **Asignar otra especie de cultivo** o **Retirar de la biblioteca** (con motivo).
 
-Una ficha retirada se recupera en la pestaña **Publicado y eliminado**, en **Cultivos eliminados**, con **Restaurar**. Mientras su especie de cultivo esté rechazada o ya no se pueda seleccionar, la ficha no se puede restaurar — en el caso de una especie de cultivo rechazada, solo cuando vuelva a proponerse o se apruebe.
+Una ficha retirada se recupera en la pestaña **Publicado y eliminado**, en **Cultivos eliminados**, con **Restaurar**. Mientras su especie de cultivo esté rechazada o ya no se pueda seleccionar, la ficha no se puede restaurar — en el caso de una especie de cultivo rechazada, solo cuando vuelva a proponerse o se apruebe. En la lista, una ficha así indica **Especie de cultivo aún rechazada**. Si abres una ficha retirada en la biblioteca de cultivos, el aviso nombra el cultivo, la variedad y el motivo.
 
 ### Deshacer o reabrir un rechazo
 

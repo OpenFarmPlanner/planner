@@ -1494,10 +1494,10 @@ class CropSpeciesRejectionUndoTests(DRFAPITestCase):
 
         from django.utils import timezone
 
-        from crops.services import REJECTION_UNDO_WINDOW_SECONDS
+        from crops.services import REJECTION_UNDO_ACCEPTED_SECONDS
 
         if after_window:
-            future = timezone.now() + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS + 2)
+            future = timezone.now() + timedelta(seconds=REJECTION_UNDO_ACCEPTED_SECONDS + 2)
             with mock.patch('django.utils.timezone.now', return_value=future):
                 response = client.get('/openfarmplanner/api/notifications/')
         else:
@@ -1552,6 +1552,41 @@ class CropSpeciesRejectionUndoTests(DRFAPITestCase):
         # Even after the undo window expires, no rejection notification exists.
         self.assertEqual(self._visible_notifications(self.proposer_client, after_window=True), [])
         self.assertFalse(Notification.objects.filter(recipient=self.proposer).exists())
+
+    def test_undo_just_after_the_offered_time_succeeds_with_notices_still_held(self) -> None:
+        from datetime import timedelta
+        from unittest import mock
+
+        from crops.services import REJECTION_UNDO_WINDOW_SECONDS
+
+        proposal = CropSpecies.objects.create(
+            name='Cardoon', status=CropSpecies.STATUS_PROPOSED, proposed_by=self.proposer,
+        )
+        PublicCrop.objects.create(
+            name='Cardoon',
+            variety='Plein Blanc',
+            status=PublicCrop.STATUS_PUBLISHED,
+            version=1,
+            created_by=self.contributor,
+            crop_species=proposal,
+        )
+        token = self._reject(proposal).data['rejection_undo']['token']
+        proposal.refresh_from_db()
+        late = proposal.reviewed_at + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS + 1)
+
+        with mock.patch('django.utils.timezone.now', return_value=late):
+            self.assertEqual(self._visible_notifications(self.proposer_client), [])
+            self.assertEqual(self._visible_notifications(self.contributor_client), [])
+            undo_resp = self._undo(proposal, {'undo_token': token})
+
+        self.assertEqual(undo_resp.status_code, status.HTTP_200_OK, undo_resp.data)
+        self.assertEqual(undo_resp.data['status'], CropSpecies.STATUS_PROPOSED)
+        self.assertEqual(
+            self._visible_notifications(self.proposer_client, after_window=True), [],
+        )
+        self.assertEqual(
+            self._visible_notifications(self.contributor_client, after_window=True), [],
+        )
 
     def test_undo_with_entries_restores_only_entries_removed_by_this_rejection(self) -> None:
         from datetime import UTC, datetime
@@ -1706,7 +1741,7 @@ class CropSpeciesRejectionUndoTests(DRFAPITestCase):
 
         from django.utils import timezone
 
-        from crops.services import REJECTION_UNDO_WINDOW_SECONDS
+        from crops.services import REJECTION_UNDO_ACCEPTED_SECONDS
         from farm.models import PublicCropSpeciesRelinkRequest
 
         existing_species = CropSpecies.objects.create(
@@ -1750,7 +1785,7 @@ class CropSpeciesRejectionUndoTests(DRFAPITestCase):
         self.assertEqual(self._visible_notifications(self.contributor_client), [])
         self.assertEqual(self._visible_notifications(self.relink_moderator_client), [])
 
-        expired_at = timezone.now() + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS + 1)
+        expired_at = timezone.now() + timedelta(seconds=REJECTION_UNDO_ACCEPTED_SECONDS + 1)
         notifications_url = '/openfarmplanner/api/notifications/'
         with mock.patch('django.utils.timezone.now', return_value=expired_at):
             late_undo = self._undo(proposal, {'undo_token': token})

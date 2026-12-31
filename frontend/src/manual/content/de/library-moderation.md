@@ -140,6 +140,8 @@ Trotzdem gilt für interne Notizen: sachlich bleiben, sie können bei einer Date
 
 Mit **Rückfrage stellen** fragst du nach, bevor du entscheidest. Die Zeile zeigt **Rückfrage offen**, nach der Antwort **Antwort erhalten**. Die Ansicht **Neue Antworten** sammelt diese Beiträge. Du kannst weiter antworten oder die Antwort mit **Als erledigt markieren** abhaken. Eine Antwort ändert weder Status noch Werte. Nachrichten haben höchstens 2000 Zeichen und lassen sich nicht bearbeiten oder löschen.
 
+**Abbrechen** unter einem Textfeld verwirft die Notiz oder Nachricht; steht Text darin, fragt die App vorher. Auch **Annehmen**, **Teilweise annehmen**, **Ablehnen** und **Wieder öffnen** fragen nach, solange eine Notiz nicht gespeichert oder eine Nachricht nicht gesendet ist.
+
 ## Eine Entscheidung korrigieren
 
 ### Freigabe rückgängig machen
@@ -150,7 +152,7 @@ Direkt nach dem Annehmen eines einzelnen Beitrags zeigt die Meldung etwa 12 Seku
 - Reiter **Versionen**, **Wiederherstellen**: auf einen früheren Stand zurückgehen.
 - Menü **Moderation**: **Quellen & Schutz**, **Andere Kulturart zuordnen** oder **Aus Bibliothek entfernen** (mit Grund).
 
-Einen entfernten Eintrag holst du im Reiter **Veröffentlicht & entfernt** unter **Entfernte Kulturen** mit **Wiederherstellen** zurück. Solange seine Kulturart abgelehnt oder nicht mehr wählbar ist, lässt sich der Eintrag nicht wiederherstellen — bei einer abgelehnten Kulturart erst wieder, wenn sie erneut vorgeschlagen oder angenommen wurde.
+Einen entfernten Eintrag holst du im Reiter **Veröffentlicht & entfernt** unter **Entfernte Kulturen** mit **Wiederherstellen** zurück. Solange seine Kulturart abgelehnt oder nicht mehr wählbar ist, lässt sich der Eintrag nicht wiederherstellen — bei einer abgelehnten Kulturart erst wieder, wenn sie erneut vorgeschlagen oder angenommen wurde. In der Liste steht bei einem solchen Eintrag **Kulturart noch abgelehnt**. Öffnest du einen entfernten Eintrag in der Kulturbibliothek, nennt der Hinweis Kultur, Sorte und Grund.
 
 ### Ablehnung rückgängig machen oder wieder öffnen
 

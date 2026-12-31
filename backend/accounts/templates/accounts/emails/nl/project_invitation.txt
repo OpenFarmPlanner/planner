@@ -1,6 +1,6 @@
 {% autoescape off %}Hallo,
 
-{{ invited_by }} heeft je uitgenodigd voor OpenFarmPlanner.
+{% if invited_by %}{{ invited_by }} heeft je uitgenodigd voor OpenFarmPlanner.{% else %}Je bent uitgenodigd voor OpenFarmPlanner.{% endif %}
 
 Project: {{ project_name }}
 Rol: {{ role_label }}

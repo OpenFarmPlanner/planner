@@ -52,11 +52,13 @@ if TYPE_CHECKING:
 
     from .models import CropSpecies, PublicLibraryModeratorRequest
 
-# Short grace window during which a single rejection (contribution or crop
-# species proposal) can be undone and its notifications are held before
-# becoming visible (#2380, #3400). Slightly longer than the 10 s snackbar so a
-# click right before auto-hide still succeeds.
+# How long the moderation page offers Undo for a single rejection (contribution
+# or crop species proposal), sent as ``window_seconds`` (#2380, #3400).
 REJECTION_UNDO_WINDOW_SECONDS = 12
+# How long the server accepts that Undo and holds the notifications. Longer than
+# offered, because the page starts counting when the response arrives and a
+# last-moment click still has to travel back (#3475).
+REJECTION_UNDO_ACCEPTED_SECONDS = REJECTION_UNDO_WINDOW_SECONDS + 5
 
 SEARCH_ALIASES = {
     'paradeis': 'tomate',
@@ -1037,7 +1039,7 @@ def reject_crop_species_proposal(
         )
 
     now = timezone.now()
-    undo_expires_at = now + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS)
+    undo_expires_at = now + timedelta(seconds=REJECTION_UNDO_ACCEPTED_SECONDS)
     undo_token = secrets.token_urlsafe(32)
     species.status = CropSpecies.STATUS_REJECTED
     species.reviewed_by = moderator
