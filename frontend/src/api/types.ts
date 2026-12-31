@@ -256,12 +256,13 @@ export interface Crop {
   /** The user's own tags; project data, never published. */
   tags?: string[];
   
-  growth_duration_days?: number;
-  harvest_duration_days?: number;
+  /** Null means not set; a variety then inherits the crop's value. */
+  growth_duration_days?: number | null;
+  harvest_duration_days?: number | null;
   /** One inclusive yearless interval as MM-DD/MM-DD, or blank. */
   annual_harvest_window?: string;
   first_harvest_delay_years?: number | null;
-  propagation_duration_days?: number;
+  propagation_duration_days?: number | null;
   germination_temperature_optimal_min_c?: number | null;
   germination_temperature_optimal_max_c?: number | null;
   germination_temperature_min_c?: number | null;
@@ -796,11 +797,14 @@ export interface PublicCropSyncFieldChange {
   moderator_note?: string;
 }
 
-/** `identity`: the fixed name or a variety this user may not rename; `empty`: no local value. */
-export type PublicCropSyncPushBlockedReason = 'identity' | 'empty';
+/**
+ * `identity`: the fixed name or a variety this user may not rename; `empty`: no local value;
+ * `own_names`: only own pest names, which are never shared (#3490).
+ */
+export type PublicCropSyncPushBlockedReason = 'identity' | 'empty' | 'own_names';
 
-/** `identity`: name/variety; `species_invariant`: a linked Sorte's species fields; `empty`: no local value. */
-export type PublicCropSyncPinBlockedReason = 'identity' | 'species_invariant' | 'empty';
+/** `identity`: name/variety; `species_invariant`: a linked Sorte's species fields; `empty` and `own_names` as above. */
+export type PublicCropSyncPinBlockedReason = 'identity' | 'species_invariant' | 'empty' | 'own_names';
 
 /** `library_value_out_of_range`: the library holds a number outside the allowed crop range (#1252). */
 export type PublicCropSyncPullBlockedReason = 'library_value_out_of_range';
@@ -4261,6 +4265,12 @@ export interface SeasonCopyCounts {
 
 export type SeasonCreationCopyTarget = 'adopt' | 'transition' | 'manual';
 
+/** A deleted season that creating the period brings back, with its planting plans. */
+export interface RestoredSeason {
+  label: string;
+  planting_plan_count: number;
+}
+
 export interface SeasonCreationOptions {
   start_day: number;
   start_month: number;
@@ -4276,6 +4286,7 @@ export interface SeasonCreationOptions {
   copy_sources: Record<SeasonCreationCopyTarget, { id: number; label: string }[]>;
   copy_is_preceding_source: Record<SeasonCreationCopyTarget, boolean>;
   preferred_active_season_id?: number | null;
+  restored_seasons?: Record<SeasonCreationCopyTarget, RestoredSeason | null>;
   parcel_rotation?: Record<SeasonCreationCopyTarget, ParcelRotationSummary | null>;
   copy_preview: {
     adopt: SeasonCopyCounts | null;

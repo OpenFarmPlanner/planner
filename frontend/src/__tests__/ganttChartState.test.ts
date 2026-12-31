@@ -203,14 +203,13 @@ describe('dates', () => {
   });
 
   it('uses a stored reference date inside the season', () => {
-    // ISO dates parse to UTC midnight (parseIsoDate); a local-midnight
-    // expectation only matched where the test ran in UTC.
+    // The bounds are local column dates, so the stored day is read as one too.
     expect(getStoredReferenceDate({ referenceDate: '2026-06-01' }, start, end))
-      .toEqual(new Date(Date.UTC(2026, 5, 1)));
+      .toEqual(new Date(2026, 5, 1));
   });
 
   it('restores the first calendar day against local column boundaries', () => {
-    expect(getStoredReferenceDate({ referenceDate: '2026-01-01' }, start, end, true)).toEqual(start);
+    expect(getStoredReferenceDate({ referenceDate: '2026-01-01' }, start, end)).toEqual(start);
   });
 
   it('falls back to today, clamped into the season', () => {

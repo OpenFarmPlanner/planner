@@ -351,9 +351,24 @@ return 400 without changing the crop. Project tokens still cannot propose or
 read global catalogue entries. There is no automatic retry of a stale mapping.
 
 Publishing skips unresolved/unreviewed entries and reports the count in preview;
-they stay intact in the project. Every non-null selection retains its explicit
-override wrapper even when no approved references remain, so an intentionally
-empty variety never starts inheriting the general culture on publication. UUID sets, independent of order, language and
+they stay intact in the project.
+
+**Own names alone are nothing to share** (#3490, `holds_only_own_names` in
+`crops/plant_health_values.py`). For such a crop the comparison shows no local
+value, so the field can be neither shared nor pinned (blocked reason
+`own_names`), a sync push is refused
+like any empty field (`public_crop_sync_field_empty`), and publication leaves the
+field out: an existing entry keeps its value, a new general entry stays unset and
+a new variety entry inherits the general entry. Against an entry without
+catalogue references both sides read the same. Taking the library value adds its
+references next to the own names and counts no replaced own value.
+
+An explicitly empty selection is different: it keeps its override wrapper on
+publication and can be shared, so an intentionally empty variety never starts
+inheriting the general culture. A selection with catalogue references shares only
+those; if none of them is approved, the wrapper is published empty.
+
+UUID sets, independent of order, language and
 snapshot spelling, participate in the existing four-case library comparison.
 Private-name and snapshot-spelling edits within the same override do not mark a
 crop as divergent. Null inheritance remains distinct from any explicit override,

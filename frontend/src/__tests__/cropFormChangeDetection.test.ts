@@ -47,6 +47,12 @@ describe('hasEffectiveCropFormChanges', () => {
     expect(unchanged({ name: 'Tomate', crop_species: null }, { name: 'Tomate', crop_species: 7 })).toBe(true);
   });
 
+  it('reports a changed library link even when no value differs', () => {
+    expect(unchanged({ name: 'Rucola', source_public_crop: null }, { name: 'Rucola', source_public_crop: 50 })).toBe(true);
+    expect(unchanged({ name: 'Rucola', source_public_crop: 60 }, { name: 'Rucola', source_public_crop: 50 })).toBe(true);
+    expect(unchanged({ name: 'Rucola' }, { name: 'Rucola', source_public_crop: null })).toBe(false);
+  });
+
   describe('edits that only look like edits', () => {
     it('ignores surrounding whitespace', () => {
       expect(unchanged({ name: 'Salat' }, { name: '  Salat  ' })).toBe(false);

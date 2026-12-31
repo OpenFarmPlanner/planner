@@ -80,6 +80,11 @@ interface SeasonCreateSuggestionDialogProps {
   onEditSeasonPattern: () => void;
 }
 
+/** Codes of `CropLayoutCapacityConflict`: the copies have no room on the growing area. */
+const LAYOUT_CONFLICT_CODES = new Set([
+  'layout_overlapping_footprint', 'layout_bed_capacity', 'layout_parent_capacity',
+]);
+
 function getSeasonCreateErrorMessage(
   error: unknown,
   fallbackMessage: string,
@@ -146,7 +151,8 @@ function SuggestedSeasonDialog({
     dueSuggestion, seasonCreationOptions,
     switchSeason, createSeason, createTransitionSeasons, reload,
   } = controller;
-  const [copyFromPrevious, setCopyFromPrevious] = useState(true);
+  // null until the user decides; the default depends on the period (#3350).
+  const [copyChoice, setCopyChoice] = useState<boolean | null>(null);
   const [selectedSourceId, setSelectedSourceId] = useState<number | null>(null);
   const [rotateParcelsChoice, setRotateParcelsChoice] = useState<boolean | null>(null);
   const [useActualDates, setUseActualDates] = useState(false);
@@ -211,11 +217,17 @@ function SuggestedSeasonDialog({
   const choosingCopy = !needsGapDecision || gapChoice === 'adopt' || gapChoice === 'transition'
     || (gapChoice === 'manual' && manualValid);
   const previewStart = gapChoice === 'manual' && manualValid ? manualStartDate : '';
-  const actualDateBasis = copyFromPrevious && useActualDates;
   const previewChoice = !needsGapDecision ? 'adopt' : gapChoice;
   const eligibilityOptions = previewStart
     ? (remoteCopyOptions?.start === previewStart ? remoteCopyOptions.lastSuccessfulOptions : null)
     : seasonCreationOptions;
+  // The transition option also creates the follow-up season, which is the "adopt" period.
+  const restoredSeasons = (previewChoice === 'transition' ? ['transition', 'adopt'] as const
+    : previewChoice ? [previewChoice] : [])
+    .flatMap(choice => eligibilityOptions?.restored_seasons?.[choice] ?? []);
+  const restoredPlanCount = restoredSeasons.reduce((sum, season) => sum + season.planting_plan_count, 0);
+  const copyFromPrevious = copyChoice ?? restoredSeasons.length === 0;
+  const actualDateBasis = copyFromPrevious && useActualDates;
   const availableSources = previewChoice ? eligibilityOptions?.copy_sources?.[previewChoice] ?? [] : [];
   const selectedSource = selectedSourceId === null ? availableSources[0]
     : availableSources.find(source => source.id === selectedSourceId);
@@ -294,7 +306,7 @@ function SuggestedSeasonDialog({
 
   const resetTransientState = () => {
     setCreateError(null);
-    setCopyFromPrevious(true);
+    setCopyChoice(null);
     setSelectedSourceId(null);
     setRotateParcelsChoice(null);
     setUseActualDates(false);
@@ -380,12 +392,13 @@ function SuggestedSeasonDialog({
   // The transition option creates two seasons: the gap-filling transition
   // season plus the regular follow-up season the pattern computes next.
   const isTransitionTwoSeason = needsGapDecision && gapChoice === 'transition';
-  const previewBlocking = copyFromPrevious && (
+  // A manual start must not be submitted before it is known what comes back with it.
+  const previewBlocking = (checkingCopyOptions && !eligibilityOptions) || (copyFromPrevious && (
     checkingCopyOptions
     || copyPreviewError
     || Boolean(selectedSource && !activeCopyPreview)
     || (rotateParcels && !rotationFingerprint)
-  );
+  ));
   const missingTransitionPrerequisite = isTransitionTwoSeason && (!seamlessPeriod || !duePeriod);
   const submitDisabled = creatingSuggested || previewBlocking || missingTransitionPrerequisite;
   const submitDisabledTooltip = creatingSuggested
@@ -417,8 +430,8 @@ function SuggestedSeasonDialog({
     creatingSuggestedRef.current = true;
     setCreatingSuggested(true);
     setCreateError(null);
+    const copySourceId = copyFromPrevious && activeCopyPreview ? selectedSource?.id : undefined;
     try {
-      const copySourceId = copyFromPrevious && activeCopyPreview ? selectedSource?.id : undefined;
       const rotation: ParcelRotationConfirmation | undefined = rotationFingerprint
         ? { rotate_parcels: true, parcel_rotation_fingerprint: rotationFingerprint } : undefined;
       let seasonToActivate: Season;
@@ -464,12 +477,16 @@ function SuggestedSeasonDialog({
         setRemoteCopyOptions(null);
         setCopyPreviewRevision(current => current + 1);
       }
-      setCreateError(getSeasonCreateErrorMessage(
-        error,
-        t('navigation:seasonSwitcher.suggestion.createError'),
-        suggestedPeriod,
-        t,
-      ));
+      const copiesBesideRestored = copySourceId !== undefined && restoredPlanCount > 0
+        && code !== undefined && LAYOUT_CONFLICT_CODES.has(code);
+      setCreateError(copiesBesideRestored
+        ? t('navigation:seasonSwitcher.suggestion.restored.copyConflict')
+        : getSeasonCreateErrorMessage(
+          error,
+          t('navigation:seasonSwitcher.suggestion.createError'),
+          suggestedPeriod,
+          t,
+        ));
     } finally {
       creatingSuggestedRef.current = false;
       setCreatingSuggested(false);
@@ -621,6 +638,21 @@ function SuggestedSeasonDialog({
               </Stack>
             ) : null}
 
+            {restoredSeasons.length > 0 ? (
+              <Alert severity={copyFromPrevious && selectedSource && restoredPlanCount > 0 ? 'warning' : 'info'}
+                data-testid="season-restore-notice">
+                {restoredSeasons.map(season => (
+                  <Box key={season.label + season.planting_plan_count} component="span" sx={{ display: 'block' }}>
+                    {season.planting_plan_count > 0
+                      ? t('navigation:seasonSwitcher.suggestion.restored.withPlans', {
+                        label: season.label, count: season.planting_plan_count,
+                      })
+                      : t('navigation:seasonSwitcher.suggestion.restored.empty', { label: season.label })}
+                  </Box>
+                ))}
+              </Alert>
+            ) : null}
+
             {availableSources.length > 0 ? (
               <Stack
                 spacing={1}
@@ -638,7 +670,7 @@ function SuggestedSeasonDialog({
                       checked={copyFromPrevious}
                       disabled={creatingSuggested}
                       onChange={(event) => {
-                        setCopyFromPrevious(event.target.checked);
+                        setCopyChoice(event.target.checked);
                         if (!event.target.checked) setUseActualDates(false);
                         setCopyPreviewRevision(current => current + 1);
                       }}

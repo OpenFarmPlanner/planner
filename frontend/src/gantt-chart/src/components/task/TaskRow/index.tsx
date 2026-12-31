@@ -36,10 +36,7 @@ function setTaskLeft(element: HTMLElement, left: number) {
 const TaskRow: React.FC<TaskRowProps> = ({
   taskGroup,
   timelineAdornment,
-  timelineDateScale,
-  phaseDateScale,
-  startDate,
-  endDate,
+  dateScale,
   totalMonths,
   monthWidth,
   editMode = true,
@@ -80,10 +77,6 @@ const TaskRow: React.FC<TaskRowProps> = ({
   );
   const taskGroupId = taskGroup?.id || "invalid-task-group";
   const groupTasks = Array.isArray(taskGroup?.tasks) ? taskGroup.tasks : [];
-
-  // Ensure valid dates
-  const validStartDate = startDate instanceof Date ? startDate : new Date();
-  const validEndDate = endDate instanceof Date ? endDate : new Date();
 
   // Task interaction states
   const [hoveredTask, setHoveredTask] = useState<Task | null>(null);
@@ -266,83 +259,16 @@ const TaskRow: React.FC<TaskRowProps> = ({
       ? buildMovePreviewTasks(original, newStartDate, [])[0]
       : { ...original, startDate: newStartDate, endDate: newEndDate };
 
-  const getTaskDateScale = (task: Task) =>
-    timelineDateScale ?? (task.useCalendarDateScale || task.phaseBands ? phaseDateScale : undefined);
-
-  // Update dates based on visual position with special Day view handling
+  // Reads the dates under the bar from the columns that positioned it.
   const updateDatesFromPosition = (left: number, width: number) => {
     const task = draggingTaskRef.current;
-    if (!task) return;
+    if (!task || !dateScale) return;
 
-    try {
-      const taskDateScale = getTaskDateScale(task);
-      if (taskDateScale) {
-        const start = taskDateScale.dateAt(left);
-        const end = taskDateScale.dateAt(left + width, !task.endDateIsExclusive);
-        const boundedStart = new Date(Math.max(validStartDate.getTime(), start.getTime()));
-        const boundedEnd = new Date(Math.min(validEndDate.getTime(), end.getTime()));
-        updatePreviewTask(toPreviewTask(task, boundedStart, boundedEnd));
-        return;
-      }
-
-      // For day view, apply precise date calculation
-      if (viewMode === ViewMode.DAY) {
-        // Calculate days from start position
-        const daysFromStart = Math.round(left / monthWidth);
-
-        // Calculate exact days span
-        const daysSpan = Math.max(1, Math.round(width / monthWidth));
-
-        // Apply precise day calculations
-        const baseDate = new Date(validStartDate);
-        baseDate.setHours(0, 0, 0, 0);
-
-        const newStartDate = new Date(baseDate);
-        newStartDate.setDate(baseDate.getDate() + daysFromStart);
-        newStartDate.setHours(0, 0, 0, 0);
-
-        const newEndDate = new Date(newStartDate);
-        newEndDate.setDate(newStartDate.getDate() + daysSpan - 1);
-        newEndDate.setHours(23, 59, 59, 999);
-
-        // Ensure dates are within the timeline boundaries
-        const startTime = validStartDate.getTime();
-        const endTime = validEndDate.getTime();
-
-        const constrainedStartDate = new Date(
-          Math.max(startTime, newStartDate.getTime()),
-        );
-        const constrainedEndDate = new Date(
-          Math.min(endTime, newEndDate.getTime()),
-        );
-
-        updatePreviewTask(
-          toPreviewTask(
-            task,
-            constrainedStartDate,
-            constrainedEndDate,
-          ),
-        );
-      } else {
-        // Use TaskService for regular calculation
-        const { newStartDate, newEndDate } =
-          TaskService.calculateDatesFromPosition(
-            left,
-            width,
-            validStartDate,
-            validEndDate,
-            totalMonths,
-            monthWidth,
-            viewMode,
-          );
-
-        updatePreviewTask(
-          toPreviewTask(task, newStartDate, newEndDate),
-        );
-      }
-    } catch (error) {
-      console.error("Error updating dates:", error);
-    }
+    updatePreviewTask(toPreviewTask(
+      task,
+      dateScale.dateAt(left),
+      dateScale.dateAt(left + width, !task.endDateIsExclusive),
+    ));
   };
 
   // Auto-scroll functions
@@ -888,9 +814,6 @@ const TaskRow: React.FC<TaskRowProps> = ({
       taskElementRef.current.style.transition = transition;
       setTaskLeft(taskElementRef.current, finalLeft);
       taskElementRef.current.style.width = `${finalWidth}px`;
-
-      // Update dates from the snapped position
-      updateDatesFromPosition(finalLeft, finalWidth);
     }
     // Apply snapping for other modes if desired
     else if (!shouldUseSmoothDragging) {
@@ -898,31 +821,21 @@ const TaskRow: React.FC<TaskRowProps> = ({
       setTaskLeft(taskElementRef.current, finalLeft);
       taskElementRef.current.style.width = `${finalWidth}px`;
     }
-    if (draggingTaskRef.current && getTaskDateScale(draggingTaskRef.current) && viewMode !== ViewMode.DAY) {
-      updateDatesFromPosition(finalLeft, finalWidth);
-    }
+    updateDatesFromPosition(finalLeft, finalWidth);
 
-    // Calculate final dates
-    let finalTask = previewTaskRef.current;
+    const finalTask = previewTaskRef.current;
     if (!finalTask) return;
 
-    // Verify final task is within timeline bounds
-    const timelineStartTime = validStartDate.getTime();
-    const timelineEndTime = validEndDate.getTime();
-
-    // Ensure task dates are within bounds
-    if (finalTask.startDate.getTime() < timelineStartTime) {
-      finalTask = {
-        ...finalTask,
-        startDate: new Date(timelineStartTime),
-      };
-    }
-
-    if (finalTask.endDate.getTime() > timelineEndTime) {
-      finalTask = {
-        ...finalTask,
-        endDate: new Date(timelineEndTime),
-      };
+    // A click, or a drag too small to reach another day, changes nothing.
+    const original = draggingTaskRef.current;
+    if (finalTask.startDate.getTime() === original.startDate.getTime()
+      && finalTask.endDate.getTime() === original.endDate.getTime()) {
+      const initialState = initialTaskStateRef.current;
+      if (initialState) {
+        setTaskLeft(taskElementRef.current, initialState.left);
+        taskElementRef.current.style.width = `${initialState.width}px`;
+      }
+      return;
     }
 
     // Call update handler with the final task
@@ -1074,18 +987,9 @@ const TaskRow: React.FC<TaskRowProps> = ({
                 return null;
               }
 
-              const positionDate = getTaskDateScale(task)?.positionDate;
+              if (!dateScale) return null;
               const calculatePosition = (positionedTask: Task, minimumWidth?: number) =>
-                TaskService.calculateTaskPixelPosition(
-                  positionedTask,
-                  validStartDate,
-                  validEndDate,
-                  totalMonths,
-                  monthWidth,
-                  viewMode,
-                  positionDate,
-                  minimumWidth,
-                );
+                TaskService.calculateTaskPixelPosition(positionedTask, dateScale, viewMode, minimumWidth);
               const { leftPx, widthPx } = calculatePosition(task, task.useCalendarDateScale ? 0 : undefined);
               const phaseBands = task.phaseBands?.flatMap(({ startDate, endDate, color }) => {
                 const position = calculatePosition({ ...task, startDate, endDate, endDateIsExclusive: false }, 0);
@@ -1097,11 +1001,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
               const isHovered = hoveredTask?.id === task.id;
               const isDragging = draggingTaskIds.has(task.id);
               const topPx = rowIndex * laneHeight + 6;
-              const markerLeftPx = task.marker
-                ? calculatePosition({
-                  ...task, startDate: task.marker.date, endDate: task.marker.date, endDateIsExclusive: false,
-                }, 0).leftPx
-                : null;
+              const markerLeftPx = task.marker ? dateScale.positionDate(task.marker.date) : null;
 
               return (
                 <TaskItem
@@ -1153,10 +1053,6 @@ const TaskRow: React.FC<TaskRowProps> = ({
           position={hoveredTask || draggingTask ? tooltipPosition : focusedPreview?.position ?? tooltipPosition}
           dragType={dragType}
           taskId={draggingTask?.id}
-          startDate={validStartDate}
-          endDate={validEndDate}
-          totalMonths={totalMonths}
-          monthWidth={monthWidth}
           showProgress={showProgress}
           instanceId={instanceId.current}
           className={tooltipClassName}

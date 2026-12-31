@@ -59,4 +59,4 @@ Die meisten Seiten sind Tabellen, die du wie eine Tabellenkalkulation bearbeites
 
 ## Als App installieren
 
-OpenFarmPlanner läuft im Browser und lässt sich auf Computer, Tablet und Handy als App installieren. Wähle auf der Startseite **App installieren** oder nutze die Installationsfunktion deines Browsers. Für Änderungen brauchst du eine Internetverbindung.
+OpenFarmPlanner läuft im Browser und lässt sich auf Computer, Tablet und Handy als App installieren. Wähle auf dem Handy oder Tablet auf der Startseite **App installieren**; am Computer nutzt du die Installationsfunktion deines Browsers. Für Änderungen brauchst du eine Internetverbindung.

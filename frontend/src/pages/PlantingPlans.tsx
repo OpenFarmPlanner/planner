@@ -93,6 +93,7 @@ import {
 } from "../planting-plans/planRecordContext";
 import { showGlobalSnackbar } from "../utils/globalSnackbar";
 import { formatDateToAPI } from "../utils/isoDate";
+import { capacityArea } from "../utils/measurementConversion";
 import {
   formatLocalizedNumber,
   formatLocalizedNumberForInput,
@@ -3175,7 +3176,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const plantingDate = toPlanIsoDate(row.planting_date);
     if (!plantingDate) {
       // Without a period only the bed's own size limits the area.
-      const bedArea = toNumericValue(bedById.get(rowBedId)?.area_sqm);
+      const linkedBed = bedById.get(rowBedId);
+      const bedArea = capacityArea(linkedBed?.area_sqm, linkedBed?.length_m, linkedBed?.width_m);
       return bedArea === null ? null : { bedArea, occupiedArea: 0, availableArea: bedArea, areaCapacityKnown: true };
     }
     const endDate = getPlanOccupancyEndIso(row);

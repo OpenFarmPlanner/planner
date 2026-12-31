@@ -406,8 +406,8 @@
     "cascadeConfirmation_other": "”{{name}}” tas bort tillsammans med {{count}} sorter: {{varieties}}.",
     "groupOnlyConfirmation_one": "{{count}} sort tas bort: {{varieties}}.",
     "groupOnlyConfirmation_other": "{{count}} sorter tas bort: {{varieties}}.",
-    "planningDataWarning_one": "{{count}} planeringspost berörs.",
-    "planningDataWarning_other": "{{count}} planeringsposter berörs.",
+    "planningDataWarning_one": "{{count}} odlingsplan berörs.",
+    "planningDataWarning_other": "{{count}} odlingsplaner berörs.",
     "surplusGeneralConfirmation_one": "Endast ”{{name}}” tas bort. {{count}} sort av den här grödan behålls.",
     "surplusGeneralConfirmation_other": "Endast ”{{name}}” tas bort. {{count}} sorter av den här grödan behålls.",
     "inheritedValuesChange_one": "Sorten ärver sedan från ”{{name}}”. Dess ärvda värden ändras.",
@@ -3953,5 +3953,14 @@
       "idDuplicate": "Ett odlingssätt finns med två gånger. Läs in grödan igen.",
       "tooMany": "En gröda kan ha högst {{limit}} odlingssätt."
     }
+  },
+  "textChanges": {
+    "addedStart": "Början på tillagd text:",
+    "addedEnd": "Slut på tillagd text",
+    "removedStart": "Början på borttagen text:",
+    "removedEnd": "Slut på borttagen text",
+    "omitted": "Början utelämnad.",
+    "sameWords": "Bara formateringen eller länkarna skiljer sig.",
+    "tooLarge": "För många ändringar för att markera dem."
   }
 }

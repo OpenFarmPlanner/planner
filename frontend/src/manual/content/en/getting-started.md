@@ -59,4 +59,4 @@ Most pages are tables that you edit like a spreadsheet:
 
 ## Install as an app
 
-OpenFarmPlanner runs in the browser and can be installed as an app on computers, tablets and phones. Choose **Install app** on the home page or use your browser's install function. Saving changes needs an internet connection.
+OpenFarmPlanner runs in the browser and can be installed as an app on computers, tablets and phones. On a phone or tablet, choose **Install app** on the home page; on a computer, use your browser's install function. Saving changes needs an internet connection.

@@ -74,10 +74,9 @@ export interface TaskColorProps {
 // Component props
 export interface GanttChartProps {
   tasks: TaskGroup[];
+  /** Date-only UTC values, like the task dates of the day and coarser views. */
   startDate?: Date;
   endDate?: Date;
-  /** Read date-only axis bounds as calendar dates, independent of the visible tasks. */
-  calendarDateAxis?: boolean;
   title?: string;
   currentDate?: Date;
   showCurrentDateMarker?: boolean;
@@ -120,7 +119,7 @@ export interface GanttChartProps {
   // Custom rendering functions
   renderTaskList?: (props: TaskListRenderProps) => React.ReactNode;
   renderTask?: (props: TaskRenderProps) => React.ReactNode;
-  /** Use the date columns for UTC calendar dates in both task bars and the rendered row. */
+  /** Extra content of a row, positioned with the same date columns as its bars. */
   renderTimelineRow?: (group: TaskGroup, positionDate: (date: Date) => number) => React.ReactNode;
   renderTooltip?: (props: TooltipRenderProps) => React.ReactNode;
   renderTooltipInPortal?: boolean;
@@ -168,10 +167,7 @@ export interface GanttChartProps {
 export interface TaskRowProps {
   taskGroup: TaskGroup;
   timelineAdornment?: React.ReactNode;
-  timelineDateScale?: TimelineDateScale;
-  phaseDateScale?: TimelineDateScale;
-  startDate: Date;
-  endDate: Date;
+  dateScale: TimelineDateScale | null;
   totalMonths: number;
   monthWidth: number;
   editMode?: boolean; // Global master switch
@@ -300,10 +296,6 @@ export interface TooltipProps {
   position: { x: number; y: number };
   dragType: "move" | "resize-left" | "resize-right" | null;
   taskId?: string;
-  startDate: Date;
-  endDate: Date;
-  totalMonths: number;
-  monthWidth: number;
   showProgress?: boolean;
   instanceId: string;
   className?: string;
@@ -314,14 +306,11 @@ export interface TooltipProps {
 }
 
 export interface TodayMarkerProps {
-  currentMonthIndex: number;
+  position: number;
   height: number;
   label?: string;
-  dayOfMonth?: number;
   className?: string;
   markerClass?: string;
-  viewMode?: ViewMode;
-  unitWidth?: number;
 }
 
 // Interaction states for custom hooks

@@ -39,6 +39,8 @@ För att godkänna måste minst en grupp tillämpas. I en ny post tas namn och v
 
 Om exakt samma värde från samma person tidigare inte har godkänts för den här posten markerar dialogrutan fältet med **Tidigare inte godkänt**, datumet, eventuell återkoppling skriven för just det fältet och länken **Öppna tidigare bidrag** (med beslutet och meddelandena). En allmän återkoppling från ett tidigare beslut visas en gång ovanför listan med värden (med de berörda fälten när det finns flera olika återkopplingar eller när en återkoppling bara gäller en del av de markerade värdena). Hänvisningen visas inte för ett ändrat värde och inte heller efter ett ångrat godkännande eller ett återöppnat avslag.
 
+När ett bidrag förbättrar befintliga anteckningar är tillagda ord understrukna under **Föreslaget** och borttagna ord överstrukna under **Nuvarande**.
+
 När ett bidrag lägger till anteckningar på ett språk som posten ännu inte har visar gruppen också postens **Originalanteckningar** med språket som referens bredvid **Nuvarande** (**Ej angivet**); beslutet gäller bara den föreslagna språkversionen.
 
 ### När värden har ändrats under tiden

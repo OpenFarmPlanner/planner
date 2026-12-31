@@ -76,6 +76,7 @@ const PIN_BLOCKED_REASON_KEYS: Record<PublicCropSyncPinBlockedReason, string> = 
   identity: 'library.sync.notPinnableIdentity',
   species_invariant: 'library.sync.notPinnableSpeciesInvariant',
   empty: EMPTY_LOCAL_VALUE_KEY,
+  own_names: 'plantHealth.officialHelper',
 };
 
 const PULL_BLOCKED_REASON_KEYS: Record<PublicCropSyncPullBlockedReason, string> = {
@@ -90,6 +91,7 @@ const PULL_BLOCKED_REASON_KEYS: Record<PublicCropSyncPullBlockedReason, string> 
  */
 export function getSyncPushBlockedReasonKey(change: PublicCropSyncFieldChange): string | null {
   if (change.pushable) return null;
+  if (change.push_blocked_reason === 'own_names') return PIN_BLOCKED_REASON_KEYS.own_names;
   if (change.push_blocked_reason === 'empty' || isEmptyPublicValue(change.local_value)) {
     return EMPTY_LOCAL_VALUE_KEY;
   }

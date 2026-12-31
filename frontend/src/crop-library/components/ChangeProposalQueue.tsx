@@ -26,6 +26,7 @@ import {
   Typography,
   useMediaQuery,
   useTheme,
+  type Theme,
 } from '@mui/material';
 import CheckOutlinedIcon from '@mui/icons-material/CheckOutlined';
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
@@ -134,6 +135,15 @@ const DEFAULT_SORTS: Record<ChangeProposalQueueStatusView, TableSort<SortColumn>
   rejected: { column: 'date', direction: 'desc' },
   new_replies: { column: 'date', direction: 'asc' },
 };
+
+// Long words and chips wrap on phones instead of pushing the row's action out of the list (#3460).
+const entryCellSx = (theme: Theme) => ({
+  [theme.breakpoints.down('sm')]: {
+    overflowWrap: 'anywhere',
+    '& .MuiChip-root': { height: 'auto', minHeight: 24 },
+    '& .MuiChip-label': { whiteSpace: 'normal', py: 0.25 },
+  },
+});
 
 const entryLabel = (proposal: PublicCropChangeProposal): string => (
   proposal.public_crop_label || String(proposal.public_crop)
@@ -893,7 +903,7 @@ function ChangeProposalQueue({
                       />
                     </TableCell>
                   ) : null}
-                  <TableCell>
+                  <TableCell sx={entryCellSx}>
                     {entryLabel(proposal)}
                     {proposal.public_crop_original_name ? (
                       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', overflowWrap: 'anywhere' }}>
@@ -1194,6 +1204,17 @@ function ChangeProposalQueue({
                     <Alert
                       key={candidate.proposal_id}
                       severity={candidate.can_merge ? 'warning' : 'info'}
+                      // Beside the button, the text has no room left on phones (#3503).
+                      sx={{
+                        flexWrap: { xs: 'wrap', sm: 'nowrap' },
+                        '& .MuiAlert-message': { flex: { xs: '1 1 0', sm: '0 1 auto' }, minWidth: 0 },
+                        '& .MuiAlert-action': {
+                          flexBasis: { xs: '100%', sm: 'auto' },
+                          justifyContent: 'flex-end',
+                          pt: { xs: 0, sm: 0.5 },
+                          pl: { xs: 0, sm: 2 },
+                        },
+                      }}
                       action={candidate.can_merge && onMerge ? (
                         <Button
                           color="inherit"
@@ -1201,6 +1222,7 @@ function ChangeProposalQueue({
                           startIcon={<MergeTypeOutlinedIcon />}
                           disabled={busyAction !== null}
                           onClick={() => void handleMergeCandidate(candidate)}
+                          sx={{ px: { xs: 1, sm: 3 } }}
                         >
                           {t('library.moderation.contributions.mergeCandidates.mergeAction')}
                         </Button>

@@ -406,8 +406,8 @@
     "cascadeConfirmation_other": "\"{{name}}\" will be deleted with {{count}} varieties: {{varieties}}.",
     "groupOnlyConfirmation_one": "{{count}} variety will be deleted: {{varieties}}.",
     "groupOnlyConfirmation_other": "{{count}} varieties will be deleted: {{varieties}}.",
-    "planningDataWarning_one": "{{count}} planning record is affected.",
-    "planningDataWarning_other": "{{count}} planning records are affected.",
+    "planningDataWarning_one": "{{count}} planting plan is affected.",
+    "planningDataWarning_other": "{{count}} planting plans are affected.",
     "surplusGeneralConfirmation_one": "Only \"{{name}}\" will be deleted. {{count}} variety of this crop is kept.",
     "surplusGeneralConfirmation_other": "Only \"{{name}}\" will be deleted. {{count}} varieties of this crop are kept.",
     "inheritedValuesChange_one": "The variety then inherits from \"{{name}}\". Its inherited values change.",
@@ -3953,5 +3953,14 @@
       "idDuplicate": "A growing method is listed twice. Reload the crop.",
       "tooMany": "A crop can have at most {{limit}} growing methods."
     }
+  },
+  "textChanges": {
+    "addedStart": "Start of added text:",
+    "addedEnd": "End of added text",
+    "removedStart": "Start of removed text:",
+    "removedEnd": "End of removed text",
+    "omitted": "Beginning left out.",
+    "sameWords": "Only the formatting or links differ.",
+    "tooLarge": "Too many changes to mark them."
   }
 }

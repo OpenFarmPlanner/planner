@@ -17,6 +17,10 @@ export function toLocalCalendarDate(date: Date): Date {
   return new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 }
 
+export function toUtcCalendarDate(date: Date): Date {
+  return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+}
+
 /** Inclusive date-only bounds of the first and last rendered calendar columns. */
 export function getCalendarAxisBounds(start: Date, end: Date, mode: ViewMode): { start: Date; end: Date } {
   if (mode === ViewMode.WEEK) {
@@ -34,19 +38,25 @@ export function getCalendarAxisBounds(start: Date, end: Date, mode: ViewMode): {
     return { start, end };
   }
   const [floor, ceiling] = columnBounds[mode];
-  const toUtcDate = (date: Date) => new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
   return {
-    start: toUtcDate(floor(toLocalCalendarDate(start))),
-    end: toUtcDate(ceiling(toLocalCalendarDate(end))),
+    start: toUtcCalendarDate(floor(toLocalCalendarDate(start))),
+    end: toUtcCalendarDate(ceiling(toLocalCalendarDate(end))),
   };
 }
 
 export interface TimelineDateScale {
+  /** Width of all columns together. */
+  width: number;
+  /** Index of the column showing the date, or -1 outside the columns. */
+  columnOf: (date: Date) => number;
   positionDate: (date: Date, includeLastDay?: boolean) => number;
   dateAt: (position: number, includeLastDay?: boolean) => Date;
 }
 
-/** Map date-only UTC values to the calendar days printed on the rendered columns. */
+/**
+ * The one mapping between dates and pixels: date-only UTC values against the
+ * calendar days printed on the rendered columns.
+ */
 export function createTimelineDateScale(
   units: readonly Date[], mode: ViewMode, unitWidth: number, minuteStep: number,
 ): TimelineDateScale | null {
@@ -79,5 +89,11 @@ export function createTimelineDateScale(
     const time = boundaries[first] + (bounded - first) * (boundaries[first + 1] - boundaries[first]);
     return new Date(elapsedTime ? time : (Math.round(time / DAY_MS) - Number(includeLastDay)) * DAY_MS);
   };
-  return { positionDate, dateAt };
+  const width = units.length * unitWidth;
+  const columnOf = (date: Date): number => {
+    const requested = date.getTime();
+    if (requested < boundaries[0] || requested >= boundaries[units.length]) return -1;
+    return Math.floor(positionDate(date) / unitWidth);
+  };
+  return { width, columnOf, positionDate, dateAt };
 }
