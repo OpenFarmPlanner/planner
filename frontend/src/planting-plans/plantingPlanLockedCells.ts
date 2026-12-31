@@ -216,6 +216,10 @@ export function resolvePlantingPlanCellLock(
     }
   }
 
+  if (field === 'bed' && !row.isNew && row.layout) {
+    return { reason: t('fields:graphical.cropLayout.bedChanged'), originSeasonAction: false };
+  }
+
   if (field === 'plants_count' && hasExplicitRows(row as Pick<PlantingPlan, 'plant_count_method' | 'row_count' | 'row_length_m'>)) {
     return { reason: t('plantingPlans:rows.countFromRows'), originSeasonAction: false };
   }
