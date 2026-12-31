@@ -40,8 +40,9 @@ interface UseHierarchyGridFocusResult {
   focusRow: (rowId: GridRowId, preferredField?: string) => void;
   /**
    * Call when a new row's save replaces its temporary id, before the grid
-   * re-renders. Keeps the selection on the saved row and returns true when the
-   * caller has to focus it, because DOM focus was still on the draft row.
+   * re-renders. A selection still on the draft row moves to the saved row, any
+   * other one stays. Returns true when the caller has to focus the saved row,
+   * because DOM focus was still on the draft row; otherwise focus does not move.
    */
   followSavedRow: (draftRowId: GridRowId, savedRowId: GridRowId) => boolean;
   /** Call immediately before setRowModesModel(View) to prevent a browser focus-fixup flash. */
@@ -198,21 +199,6 @@ export function useHierarchyGridFocus({
     }
   }, [gridApiRef]);
 
-  const followSavedRow = useCallback((draftRowId: GridRowId, savedRowId: GridRowId): boolean => {
-    const hadFocus = isFocusOnRow(draftRowId);
-    const keepSelection = hadFocus
-      || (String(selectedRowId) === String(draftRowId) && !isFocusOnOtherRowCell(draftRowId));
-    // The draft row is about to vanish; MUI and the hidden-row fallback would
-    // otherwise move focus to a neighbouring row, where typing would rename it.
-    if (hadFocus) {
-      clearPostEditFocus(draftRowId);
-    }
-    if (keepSelection) {
-      selectRow(savedRowId);
-    }
-    return hadFocus;
-  }, [clearPostEditFocus, selectRow, selectedRowId]);
-
   const focusSelectedCell = useCallback((): void => {
     if (selectedRowId != null) {
       focusRow(selectedRowId);
@@ -262,6 +248,28 @@ export function useHierarchyGridFocus({
       applyFocusTarget(lastTarget);
     }
   }, [applyFocusTarget, applyPostEditFocus]);
+
+  // followSavedRow runs after an awaited save, from the render that started it.
+  const selectionStateRef = useRef({ selectedRowId, treeActive });
+  useLayoutEffect(() => {
+    selectionStateRef.current = { selectedRowId, treeActive };
+  });
+
+  const followSavedRow = useCallback((draftRowId: GridRowId, savedRowId: GridRowId): boolean => {
+    const hadFocus = isFocusOnRow(draftRowId);
+    const state = selectionStateRef.current;
+    // The draft row is about to vanish; MUI and the hidden-row fallback would
+    // otherwise move focus to a neighbouring row, where typing would rename it.
+    clearPostEditFocus(draftRowId);
+    if (hadFocus || String(state.selectedRowId) === String(draftRowId)) {
+      // Selecting a row focuses it, which must not happen once focus has left.
+      if (!hadFocus && state.treeActive) {
+        skipStaleSelectedFocusRef.current = true;
+      }
+      selectRow(savedRowId);
+    }
+    return hadFocus;
+  }, [clearPostEditFocus, selectRow]);
 
   // useLayoutEffect (not useEffect) fires synchronously before the browser paints,
   // so focus is always corrected within the same commit — no visible flash.

@@ -853,7 +853,10 @@ draft row before it disappears (otherwise MUI and the hidden-row fallback move
 focus to a neighbour, often the location, where typing renames it) and the page
 focuses the saved row. While the create request runs, the new row takes no
 edit, delete or typing keys: an edit started then would be lost or create the
-row a second time. A row the user moves to during the save keeps the focus.
+row a second time. A row the user moves to during the save keeps the focus, and
+focus that left the table stays out. That also needs MUI's own move after Enter
+or Tab (to the neighbouring cell, once the save resolves) off for new rows: the
+`rowEditStop` handler drops `params.field`, without which MUI only ends the edit.
 
 ### Account-wide discovery hints
 

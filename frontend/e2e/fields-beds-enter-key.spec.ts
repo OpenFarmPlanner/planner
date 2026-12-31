@@ -419,4 +419,66 @@ test.describe('fields-beds Enter key behavior', () => {
 
     await saveAndTypeOn(page, 'beds', 'Mittelbeet');
   });
+
+  const startParcelBetweenTwo = async (page: Page): Promise<void> => {
+    await createFieldWithoutDimensions(page, 'Acker');
+    await createFieldWithoutDimensions(page, 'Zelge');
+    // Working in the table first activates its arrow keys and selection focus.
+    await page.locator('[role="row"][data-id^="location-"] [data-field="name"]').first().click();
+    await startNewFieldFromLocationRow(page);
+    const nameInput = page.locator('.MuiDataGrid-row--editing input[type="text"]').first();
+    await expect(nameInput).toBeFocused();
+    await nameInput.fill('Mitte');
+    await page.waitForTimeout(100);
+  };
+
+  const nameCellOf = (page: Page, name: string) => (
+    page.locator('[role="row"][data-id]').filter({ hasText: name }).locator('[data-field="name"]')
+  );
+
+  test('a row reached with the arrow keys while a new parcel saves keeps selection and focus (#3453)', async ({ page }) => {
+    await startParcelBetweenTwo(page);
+    await delayCreate(page, 'fields');
+    const writes = collectGrowingAreaWrites(page);
+
+    await page.keyboard.press('Enter');
+    // The saving row is still an edit row, so the table's arrow keys do not leave it.
+    const draftRow = page.locator('.MuiDataGrid-row--editing');
+    await page.keyboard.press('ArrowDown');
+    await expect(draftRow.locator('[data-field="name"]')).toBeFocused();
+    // They work from a row clicked while the request is still running.
+    await nameCellOf(page, 'Zelge').click();
+    await page.keyboard.press('ArrowDown');
+    await expect(nameCellOf(page, 'Acker')).toBeFocused();
+    await expect(draftRow).toHaveCount(1);
+
+    await expect(draftRow).toHaveCount(0, { timeout: 5000 });
+    await page.waitForTimeout(500);
+    await expect(nameCellOf(page, 'Acker')).toBeFocused();
+
+    await page.keyboard.type('Umbenannt');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => writes.bodies.length).toBe(1);
+    expect(writes.bodies[0].name).toBe('Umbenannt');
+    await expect.poll(async () => (await rowNames(page)).slice(1).sort()).toEqual(['Mitte', 'Umbenannt', 'Zelge']);
+  });
+
+  for (const [way, leaveTable] of [
+    ['F6', (page: Page) => page.keyboard.press('F6')],
+    ['a click into the page search', (page: Page) => page.getByRole('searchbox', { name: 'Anbauflächen durchsuchen' }).click()],
+  ] as const) {
+    test(`focus moved out of the table with ${way} while a new parcel saves stays there (#3453)`, async ({ page }) => {
+      await startParcelBetweenTwo(page);
+      await delayCreate(page, 'fields');
+
+      await page.keyboard.press('Enter');
+      await leaveTable(page);
+      const focusedElement = await page.evaluateHandle(() => document.activeElement);
+      expect(await focusedElement.evaluate((element) => Boolean(element?.closest('[role="grid"]')))).toBe(false);
+
+      await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0, { timeout: 5000 });
+      await page.waitForTimeout(500);
+      expect(await focusedElement.evaluate((element) => element === document.activeElement)).toBe(true);
+    });
+  }
 });

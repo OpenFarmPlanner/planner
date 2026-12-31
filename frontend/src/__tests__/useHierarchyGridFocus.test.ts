@@ -367,7 +367,7 @@ describe('useHierarchyGridFocus', () => {
 });
 
 describe('followSavedRow', () => {
-  const focusCellOfRow = (rowId: string): void => {
+  const focusCellOfRow = (rowId: string): HTMLElement => {
     const row = document.createElement('div');
     row.setAttribute('role', 'row');
     row.dataset.id = rowId;
@@ -377,42 +377,77 @@ describe('followSavedRow', () => {
     row.appendChild(cell);
     document.body.appendChild(row);
     cell.focus();
+    return cell;
   };
 
-  const follow = (focusedRowId: string | null, selectedRowId: string) => {
-    if (focusedRowId) {
-      focusCellOfRow(focusedRowId);
-    }
-    const { result, selectRow } = renderFocusHook({ rowModesModel: {}, selectedRowId, treeActive: false });
+  // The save starts with the draft selected; `selectedWhileSaving` is what the
+  // user selected before it resolved.
+  const follow = ({ focusedRowId, selectedWhileSaving = 'field--1' }: {
+    focusedRowId?: string;
+    selectedWhileSaving?: string;
+  }) => {
+    const setCellFocus = vi.fn();
+    const selectRow = vi.fn();
+    const rows = [...ROWS, makeRow('field--1')];
+    const { result, rerender } = renderHook(
+      ({ selectedRowId }: { selectedRowId: string }) =>
+        useHierarchyGridFocus({
+          gridApiRef: { current: { setCellFocus } },
+          rowModesModel: {},
+          rows,
+          selectRow,
+          selectedRowId,
+          treeActive: true,
+        }),
+      { initialProps: { selectedRowId: 'location-1' } },
+    );
+    // The caller still holds the function from the render that started the save.
+    const { followSavedRow } = result.current;
+    act(() => {
+      rerender({ selectedRowId: selectedWhileSaving });
+    });
+    const focused = focusedRowId ? focusCellOfRow(focusedRowId) : null;
+    setCellFocus.mockClear();
+    selectRow.mockClear();
     let focusSavedRow: boolean | undefined;
     act(() => {
-      focusSavedRow = result.current.followSavedRow('field--1', 'field-4');
+      focusSavedRow = followSavedRow('field--1', 'field-3');
     });
-    const focusReleased = !document.activeElement?.closest('[data-id="field--1"]');
+    const keptFocus = focused !== null && document.activeElement === focused;
+    const selected = selectRow.mock.calls.map(([rowId]) => rowId as string);
+    act(() => {
+      rerender({ selectedRowId: selected[0] ?? selectedWhileSaving });
+    });
     document.body.innerHTML = '';
-    return { focusSavedRow, focusReleased, selectRow };
+    return { focusSavedRow, keptFocus, selected, setCellFocus };
   };
 
   it('moves selection and focus from the draft row to the saved row', () => {
-    const { focusSavedRow, focusReleased, selectRow } = follow('field--1', 'field--1');
+    const { focusSavedRow, keptFocus, selected } = follow({ focusedRowId: 'field--1' });
 
     expect(focusSavedRow).toBe(true);
-    expect(focusReleased).toBe(true);
-    expect(selectRow).toHaveBeenCalledWith('field-4');
+    expect(keptFocus).toBe(false);
+    expect(selected).toEqual(['field-3']);
   });
 
   it('leaves selection and focus on a row the user moved to while saving', () => {
-    const { focusSavedRow, selectRow } = follow('field-2', 'field--1');
+    const { focusSavedRow, keptFocus, selected, setCellFocus } = follow({
+      focusedRowId: 'field-2',
+      selectedWhileSaving: 'field-2',
+    });
 
     expect(focusSavedRow).toBe(false);
-    expect(selectRow).not.toHaveBeenCalled();
+    expect(keptFocus).toBe(true);
+    expect(selected).toEqual([]);
+    expect(setCellFocus).not.toHaveBeenCalled();
   });
 
-  it('keeps the saved row selected without taking focus from outside the table', () => {
-    const { focusSavedRow, selectRow } = follow(null, 'field--1');
+  it('selects the saved row without taking focus from outside the table', () => {
+    const { focusSavedRow, selected, setCellFocus } = follow({});
 
     expect(focusSavedRow).toBe(false);
-    expect(selectRow).toHaveBeenCalledWith('field-4');
+    expect(selected).toEqual(['field-3']);
+    expect(setCellFocus).not.toHaveBeenCalled();
   });
 });
 

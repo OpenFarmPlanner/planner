@@ -1295,6 +1295,16 @@ function FieldsBedsHierarchy({
       params.reason === GridRowEditStopReasons.shiftTabKeyDown
     ) {
       preFocusEditCell(params.id);
+      // A click on another cell of this row asked to keep editing there; the
+      // key press that ends the edit now overrides it.
+      pendingSameRowEditTargetRef.current = null;
+      // Once the save resolves, MUI moves to the cell next to `params.field`,
+      // wherever the focus is by then. A new row's create request leaves time to
+      // move elsewhere, so it gets no such move: without a field, MUI's default
+      // handler (which receives this same object) only ends the edit.
+      if (rowsByIdRef.current.get(String(params.id))?.isNew) {
+        params.field = undefined;
+      }
     }
   }, [discardRowEdit, preFocusEditCell]);
 
