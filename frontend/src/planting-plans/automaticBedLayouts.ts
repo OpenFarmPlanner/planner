@@ -75,13 +75,20 @@ export function automaticBedLayouts(plans: readonly PlantingPlan[], beds: readon
         if (y + depth <= block.start + 1e-9) break;
         y = Math.max(y, Number(block.end.toFixed(9)));
       }
-      if (y + depth > length + 1e-9) {
-        result.set(plan.id, { reason: 'fragmented' });
-        continue;
+      const remaining = Number((length - y).toFixed(9));
+      const roundingSlack = Math.max(0, capacity - width * length);
+      let placedDepth = depth;
+      if (y + placedDepth > length + 1e-9) {
+        if (remaining > 1e-9 && area - width * remaining <= roundingSlack + 1e-9) {
+          placedDepth = remaining;
+        } else {
+          result.set(plan.id, { reason: 'fragmented' });
+          continue;
+        }
       }
-      const layout: PlantLayout = { kind: 'area', x_m: 0, y_m: y, width_m: width, length_m: depth };
+      const layout: PlantLayout = { kind: 'area', x_m: 0, y_m: y, width_m: width, length_m: placedDepth };
       result.set(plan.id, { layout });
-      blocks.push({ start: y, end: y + depth, period });
+      blocks.push({ start: y, end: y + placedDepth, period });
     }
   }
   return result;
