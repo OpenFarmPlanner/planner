@@ -5,8 +5,13 @@ import type { HierarchyRow } from "../utils/types";
 import { getHierarchyKeyboardAction } from "../utils/hierarchyKeyboardNavigation";
 import { isTypingInEditableElement } from "../../../hooks/useKeyboardShortcuts";
 import { isPrimaryModifierOnly } from "../../../utils/platform";
-import { findListboxPopupOpener } from "../../data-grid/domEventTargets";
+import {
+  findListboxPopupOpener,
+  isDialogInteractionTarget,
+  isGridViewControlTarget,
+} from "../../data-grid/domEventTargets";
 import { isSelectEditMenuCloseOutsideElement } from "../../data-grid/selectEditMenuClose";
+import { isGeometryChangeOpen } from "../geometryChange/geometryChangeBridge";
 
 /**
  * An edit cell's select renders its menu in a portal outside the table. A
@@ -100,8 +105,10 @@ export function useHierarchyKeyboard({
     if (tableWrapper?.contains(event.target as Node)) return;
     if (tableWrapper && isInsideOwnSelectMenu(event, tableWrapper)) return;
     if (
-      event.target instanceof Element
-      && event.target.closest('[data-grid-view-control], .MuiDialog-root, .MuiPickersPopper-root')
+      isGeometryChangeOpen()
+      || isDialogInteractionTarget(event.target)
+      || isGridViewControlTarget(event.target)
+      || (event.target instanceof Element && event.target.closest('.MuiPickersPopper-root') !== null)
     ) {
       return;
     }
