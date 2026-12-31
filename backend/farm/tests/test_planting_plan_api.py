@@ -2563,6 +2563,57 @@ def test_layouts_are_rejected_with_a_stable_code_instead_of_guessed():
         'layout_rows_follow_layout'
     )
 
+    wide_crop = Crop.objects.create(
+        name='Kürbis',
+        project=project,
+        cultivation_type='direct_sowing',
+        row_spacing_m=2.0,
+        distance_within_row_m=2.0,
+    )
+    assert code(client.patch(f"{url}{placed['id']}/", {'crop': wide_crop.id}, format='json')) == (
+        'layout_does_not_fit'
+    )
+
+
+def test_every_layout_error_code_is_registered_for_localization():
+    import json
+    from pathlib import Path
+
+    from farm.common import save_diagnostics
+    from farm.planning.serializers import LAYOUT_ERRORS
+
+    diagnostics_path = Path(save_diagnostics.__file__).with_suffix('.json')
+    localized_messages: dict[str, str] = json.loads(
+        diagnostics_path.read_text(encoding='utf-8'),
+    )['localized_messages']
+
+    missing = sorted(set(LAYOUT_ERRORS) - set(localized_messages))
+    assert missing == [], f'LAYOUT_ERRORS missing from save_diagnostics.json: {missing}'
+
+    repo_root = Path(__file__).resolve().parents[3]
+    de_locales = repo_root / 'frontend' / 'src' / 'i18n' / 'locales' / 'de'
+    if not de_locales.is_dir():
+        return
+
+    bundles: dict[str, object] = {}
+    for code in sorted(LAYOUT_ERRORS):
+        translation_key = localized_messages[code]
+        assert ':' in translation_key, f'{code} key must be namespaced: {translation_key!r}'
+        namespace, dotted_key = translation_key.split(':', 1)
+        if namespace not in bundles:
+            bundles[namespace] = json.loads(
+                (de_locales / f'{namespace}.json').read_text(encoding='utf-8'),
+            )
+        current: object = bundles[namespace]
+        for segment in dotted_key.split('.'):
+            assert isinstance(current, dict) and segment in current, (
+                f'Missing German translation {translation_key!r} for LAYOUT_ERRORS[{code!r}]'
+            )
+            current = current[segment]
+        assert isinstance(current, str) and current.strip(), (
+            f'Empty German translation {translation_key!r} for LAYOUT_ERRORS[{code!r}]'
+        )
+
 
 @pytest.mark.django_db
 def test_individual_plants_take_no_explicit_rows():

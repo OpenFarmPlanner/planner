@@ -401,6 +401,13 @@
       "overlap": "Un’altra coltura occupa parte di questo spazio nello stesso periodo.",
       "capacity": "La superficie dell’aiuola non basta per questa disposizione e gli altri piani nello stesso periodo.",
       "areaFollowsLayout": "Modifica il tracciato per cambiare la superficie oppure rimuovi il posizionamento grafico.",
+      "needsBed": "Uno schema di impianto può essere posizionato solo nell’aiuola di una serie a superficie.",
+      "needsMeasuredBed": "Inserisci lunghezza e larghezza dell’aiuola prima di posizionare uno schema di impianto.",
+      "needsSpacing": "Le file generate richiedono una distanza sulla fila e una distanza tra le file.",
+      "doesNotFit": "Con le distanze e il margine scelti non entra alcuna fila completa in questa superficie.",
+      "areaNeedsAreaPlan": "Una serie con file definite viene posizionata a file. Rimuovi le file per posizionarla come superficie.",
+      "bedChanged": "Rimuovi prima il posizionamento nella vista grafica per spostare la serie in un’altra aiuola.",
+      "rowsFollowLayout": "Le file di uno schema posizionato dipendono dalla sua superficie. Modifica lo schema o rimuovi il posizionamento grafico.",
       "unavailable": "Questo piano non può essere posizionato nella vista grafica.",
       "corrections": {
         "title": "Correggere il piano di coltivazione?",

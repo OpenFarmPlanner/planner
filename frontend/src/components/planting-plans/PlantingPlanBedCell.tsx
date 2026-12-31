@@ -25,6 +25,8 @@ interface PlantingPlanBedCellProps {
   field: string;
   hasFocus: boolean;
   readOnly: boolean;
+  /** Disables accepting rotation warnings; defaults to `readOnly`. */
+  rotationReadOnly?: boolean;
   editing?: boolean;
   /** `historical` names the kind of a retained area removed in the selected season (#2130). */
   path: { locationName: string; fieldName: string; name: string; historical?: HistoricalAreaKind | null };
@@ -44,7 +46,7 @@ interface PlantingPlanBedCellProps {
 }
 
 export function PlantingPlanBedCell({
-  rowId, field, hasFocus, readOnly, editing = false, path, options, selected, historical, rotation,
+  rowId, field, hasFocus, readOnly, rotationReadOnly, editing = false, path, options, selected, historical, rotation,
   onSelect, onAccept, endAdornment, individualChoices,
 }: PlantingPlanBedCellProps) {
   const { t } = useTranslation('plantingPlans');
@@ -101,7 +103,8 @@ export function PlantingPlanBedCell({
   const isPlaceholder = !path.name && !prefix;
   const areaPath = [[prefix, path.name].filter(Boolean).join(BED_PATH_SEPARATOR), removedSuffix].filter(Boolean).join(' ');
   const status = getTableRotationStatus(rotation.status, rotation.findings);
-  const showRotation = !readOnly && !savingBed && (status === 'conflict' || status === 'accepted' || status === 'info');
+  const rotationLocked = rotationReadOnly ?? readOnly;
+  const showRotation = !rotationLocked && !savingBed && (status === 'conflict' || status === 'accepted' || status === 'info');
   const showEditChrome = Boolean((editing || isRowEditingInGrid) && !readOnly && !editor);
   const label = showRotation ? t(`bedPicker.rotation.${status}`) : '';
   const statusTooltip = status === 'info'
@@ -209,7 +212,7 @@ export function PlantingPlanBedCell({
             </Box>
           </AppTooltip>
           {endAdornment}
-          {readOnly && (status === 'conflict' || status === 'info') && (
+          {rotationLocked && (status === 'conflict' || status === 'info') && (
             <ReadOnlyRotationWarning status={status} findings={rotation.findings} cultureLabel={rotation.cultureLabel} tabIndex={hasFocus ? 0 : -1} />
           )}
           {showRotation && (
@@ -281,7 +284,7 @@ export function PlantingPlanBedCell({
               input={rotation}
               bedLabel={path.name}
               cultureLabel={rotation.cultureLabel}
-              acceptance={readOnly ? undefined : {
+              acceptance={rotationLocked ? undefined : {
                 accepted: pendingAcceptance ?? (status === 'accepted'),
                 persisted: null,
                 disabled: pendingAcceptance !== null,

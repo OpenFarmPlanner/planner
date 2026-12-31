@@ -165,6 +165,15 @@ describe('locked-cell reason completeness', () => {
       expect(lock?.reason).not.toBe('Pflanzmuster bearbeiten');
     }
 
+    // Bed-placed plan drawn in Graphic (area or row layout) locks the bed cell until placement is removed (#3309).
+    const bedLayoutReason = t('fields:graphical.cropLayout.bedChanged');
+    for (const kind of ['area', 'rows'] as const) {
+      const bedPlaced = { id: 20, bed: 10, placement_mode: 'area' as const, layout: { kind, x_m: 0, y_m: 0, width_m: 1, length_m: 2 } };
+      expect(resolve(bedPlaced, 'bed')).toEqual({ reason: bedLayoutReason, originSeasonAction: false });
+      expect(resolve({ ...bedPlaced, isNew: true }, 'bed')).toBeNull();
+    }
+    expect(resolve({ id: 20, bed: 10, placement_mode: 'area' as const, layout: null }, 'bed')).toBeNull();
+
     // Continued plan (including overwintering annuals)
     const continued = {
       id: 3,
@@ -255,6 +264,7 @@ describe('locked-cell reason completeness', () => {
     callPlan({ id: 2, carried_over: true }, 'crop');
     callPlan({ id: 3, placement_mode: 'area', parcel: 1, layout: { kind: 'area', x_m: 0, y_m: 0, width_m: 1, length_m: 2 } }, 'bed');
     callPlan({ id: 3, placement_mode: 'area', parcel: 1, layout: { kind: 'area', x_m: 0, y_m: 0, width_m: 1, length_m: 2 } }, 'area_m2');
+    callPlan({ id: 30, placement_mode: 'area', bed: 1, layout: { kind: 'rows', x_m: 0, y_m: 0, width_m: 1, length_m: 2 } }, 'bed');
     callPlan({ id: 4, placement_mode: 'individual_parcel', parcel: 1 }, 'area_m2');
     callPlan({ id: 4, placement_mode: 'individual_parcel', parcel: 1 }, 'bed_metres');
     callPlan({ id: 4, placement_mode: 'individual_parcel', parcel: 1 }, 'bed');

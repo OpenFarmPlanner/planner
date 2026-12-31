@@ -385,6 +385,13 @@
       "overlap": "En annan gröda upptar en del av den här ytan under samma period.",
       "capacity": "Bäddens yta räcker inte för både det här mönstret och övriga planer under perioden.",
       "areaFollowsLayout": "Ändra den inritade formen för att justera ytan eller ta bort placeringen i grafiken.",
+      "needsBed": "Ett planteringsmönster kan bara placeras i bädden för en odlingsplan med yta.",
+      "needsMeasuredBed": "Ange bäddens längd och bredd innan du placerar ett planteringsmönster.",
+      "needsSpacing": "Genererade rader kräver både plantavstånd och radavstånd.",
+      "doesNotFit": "Ingen hel rad får plats på den här ytan med valt avstånd och marginal.",
+      "areaNeedsAreaPlan": "En odlingsplan med angivna rader placeras som rader. Ta bort raderna för att placera den som yta.",
+      "bedChanged": "Ta först bort placeringen i den grafiska vyn innan du flyttar odlingsplanen till en annan bädd.",
+      "rowsFollowLayout": "Raderna i ett placerat planteringsmönster följer ytan. Ändra mönstret eller ta bort placeringen i grafiken.",
       "unavailable": "Planen kan inte placeras i grafiken.",
       "corrections": {
         "title": "Vill du rätta den här odlingsplanen?",
