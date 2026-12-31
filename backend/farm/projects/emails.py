@@ -4,6 +4,7 @@ import logging
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AbstractUser
 from django.core.mail import send_mail
 from rest_framework.request import Request
 
@@ -13,6 +14,7 @@ from accounts.email_templates import (
     render_project_role_label,
 )
 from accounts.operator_alerts import report_mail_failure
+from accounts.public_identity import get_account_identity_label
 from config.frontend_urls import build_public_frontend_url
 from config.languages import resolve_email_language
 from farm.models import ProjectInvitation
@@ -35,7 +37,7 @@ def _send_project_invitation_email(
     *,
     invitation: ProjectInvitation,
     project_name: str,
-    invited_by: object,
+    invited_by: AbstractUser,
     language: str,
 ) -> tuple[bool, str]:
     """Send invitation email and return delivery result plus diagnostic message."""
@@ -44,7 +46,8 @@ def _send_project_invitation_email(
         'project_name': project_name,
         'role_label': render_project_role_label(invitation.role, language),
         'invite_link': build_public_frontend_url(f'/invite/accept?token={invitation.token}'),
-        'invited_by': invited_by,
+        # A display name is free text: keep it from adding lines to the body.
+        'invited_by': ' '.join(get_account_identity_label(invited_by).split()),
     })
 
     non_delivery_backends = {
