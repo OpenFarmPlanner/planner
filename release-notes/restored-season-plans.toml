@@ -1,0 +1,27 @@
+id = "restored-season-plans"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Beim erneuten Anlegen einer gelöschten Saison nennt der Dialog die wiederhergestellten Anbaupläne und kopiert nichts ungefragt dazu."
+
+[text.en]
+summary = "Creating a deleted season again now announces the restored planting plans and no longer copies on top unless you choose to."
+
+[text.fr]
+summary = "Recréer une saison supprimée annonce désormais les séries restaurées et n’en copie plus par-dessus sans votre choix."
+
+[text.es]
+summary = "Al volver a crear una temporada eliminada, se anuncian las series restauradas y ya no se copian otras encima sin que lo elijas."
+
+[text.it]
+summary = "Ricreando una stagione eliminata, ora vengono annunciate le serie ripristinate e non se ne copiano altre senza una tua scelta."
+
+[text.pt]
+summary = "Ao voltar a criar uma época eliminada, são indicadas as séries restauradas e já não são copiadas outras sem essa escolha."
+
+[text.nl]
+summary = "Maak je een verwijderd seizoen opnieuw, dan zie je de herstelde teelten en wordt er niets meer ongevraagd bij gekopieerd."
+
+[text.sv]
+summary = "När en borttagen säsong skapas igen visas nu de återställda odlingsplanerna, och inget kopieras dit utan att du väljer det."

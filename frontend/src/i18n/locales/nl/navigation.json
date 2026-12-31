@@ -159,6 +159,12 @@
         "copyPreviewSome_other": "{{copied}} van {{count}} teelten uit {{label}} worden gekopieerd.",
         "copyPreviewFollowup_one": "Volgend seizoen ‘{{label}}’ ontvangt {{copied}} van {{count}} teelt.",
         "copyPreviewFollowup_other": "Volgend seizoen {{label}}: {{copied}} van {{count}} teelten worden gekopieerd."
+      },
+      "restored": {
+        "withPlans_one": "Het verwijderde seizoen {{label}} wordt hersteld met {{count}} teelt.",
+        "withPlans_other": "Het verwijderde seizoen {{label}} wordt hersteld met {{count}} teelten.",
+        "empty": "Het verwijderde seizoen {{label}} wordt hersteld.",
+        "copyConflict": "De gekopieerde teelten passen niet naast de herstelde, daarom is er niets gemaakt. Schakel ‘Teeltplannen kopiëren’ uit."
       }
     },
     "renameDialog": {

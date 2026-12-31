@@ -42,6 +42,8 @@ Planting plans always belong to a season. Regular seasons last twelve months and
 
 If the pattern does not follow on seamlessly from the last season, choose whether to keep the gap or overlap, create a transition season or pick the start yourself.
 
+If a season for this period was deleted earlier, **Create** restores it with its planting plans. The dialog names the number, and **Copy planting plans** starts turned off. If you turn it on, the copied plans come on top.
+
 ### Copy data from an earlier season
 
 **Copy season data** in a season's menu copies planting plans from an earlier season:

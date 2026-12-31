@@ -601,8 +601,15 @@ erDiagram
   entering a row length afterwards adapts in-row spacing rounded down to 1 mm
   (0.01 in in US projects) so all plants fit; entering an in-row spacing or row
   count adapts row length again; clearing the plant count returns to automatic
-  counting (`row_plant_count: null`). Adapted fields show their previous value
-  while they differ. Choosing **Specify rows** on an area plan whose plant count
+  counting (`row_plant_count: null`). Clearing also undoes the adaptation
+  (#3467): row length and in-row spacing go back to the last value entered in
+  the open editor, else to the value from opening it (a deleted row length is no
+  entry), so an inherited spacing
+  stays inherited; switching the row direction and restoring the defaults set
+  new starting values. The occupied area goes back with them, including a
+  deliberate one (#3355), unless rows, row length or row spacing were changed in
+  between; then it follows the rows rule. Adapted fields show their previous
+  value while they differ. Choosing **Specify rows** on an area plan whose plant count
   was entered in the table (`quantity`) keeps that count and suggests the
   smallest row count fitting on the bed length (outer rows may lie closer to the
   bed edge than half a row spacing as long as all rows lie within the bed width)

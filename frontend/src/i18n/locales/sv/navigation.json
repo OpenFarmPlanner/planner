@@ -159,6 +159,12 @@
         "copyPreviewSome_other": "{{copied}} av {{count}} odlingsplaner från ”{{label}}” kopieras.",
         "copyPreviewFollowup_one": "Till nästa säsong ”{{label}}” kopieras {{copied}} av {{count}} odlingsplan.",
         "copyPreviewFollowup_other": "Till nästa säsong ”{{label}}” kopieras {{copied}} av {{count}} odlingsplaner."
+      },
+      "restored": {
+        "withPlans_one": "Den borttagna säsongen {{label}} återställs med {{count}} odlingsplan.",
+        "withPlans_other": "Den borttagna säsongen {{label}} återställs med {{count}} odlingsplaner.",
+        "empty": "Den borttagna säsongen {{label}} återställs.",
+        "copyConflict": "De kopierade odlingsplanerna får inte plats bredvid de återställda, så inget skapades. Avmarkera ”Kopiera odlingsplaner”."
       }
     },
     "renameDialog": {
