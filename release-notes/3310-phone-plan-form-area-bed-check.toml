@@ -1,0 +1,28 @@
+id = "3310-phone-plan-form-area-bed-check"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Im mobilen Anbauplan-Formular nutzen eine leere Fläche oder „max“ jetzt die freie Beetfläche und prüfen wie in der Tabelle, ob das Beet frei ist."
+
+[text.en]
+summary = "In the mobile planting-plan form, leaving Area blank or entering “max” now uses the bed’s free area and checks bed availability just like the table."
+
+[text.fr]
+summary = "Dans le formulaire mobile de planification, laisser la surface vide ou saisir « max » utilise la surface libre de la planche et vérifie sa disponibilité."
+
+[text.es]
+summary = "En el formulario móvil del plan de cultivos, dejar la superficie vacía o escribir «max» usa el espacio libre del bancal y comprueba si está libre."
+
+[text.it]
+summary = "Nel modulo mobile del piano di coltivazione, lasciare vuota la superficie o inserire «max» usa la superficie libera dell’aiuola e ne verifica lo spazio."
+
+[text.pt]
+summary = "No formulário móvel do plano de cultivo, deixar a área vazia ou escrever «max» usa a área livre do canteiro e verifica se há espaço disponível."
+
+[text.nl]
+summary = "In het mobiele teeltplanformulier gebruiken een leeg oppervlakteveld of ‘max’ nu de vrije oppervlakte van het bed en controleren of het bed vrij is."
+
+[text.sv]
+summary = "I det mobila odlingsplanformuläret använder en tom yta eller ”max” nu bäddens lediga yta och kontrollerar om bädden är ledig precis som i tabellen."

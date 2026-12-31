@@ -83,13 +83,15 @@ function Harness({
   moderatorNotes,
   requiresModeration = false,
   allowLocal = false,
+  preferOwnValues = false,
 }: {
   changes?: PublicCropSyncFieldChange[] | null;
   moderatorNotes?: PublicCropModeratorNote[];
   requiresModeration?: boolean;
   allowLocal?: boolean;
+  preferOwnValues?: boolean;
 }) {
-  const [choices, setChoices] = useState(() => buildDefaultSyncChoices(changes ?? [], { allowLocal }));
+  const [choices, setChoices] = useState(() => buildDefaultSyncChoices(changes ?? [], { allowLocal, preferOwnValues }));
   return (
     <PublicCropSyncPanel
       changes={changes}
@@ -98,6 +100,7 @@ function Harness({
       onChoicesChange={setChoices}
       requiresModeration={requiresModeration}
       allowLocal={allowLocal}
+      preferOwnValues={preferOwnValues}
     />
   );
 }
@@ -937,6 +940,79 @@ describe('PublicCropSyncPanel', () => {
       );
 
       expect(screen.getByText(longNote)).toHaveStyle({ overflowWrap: 'anywhere' });
+    });
+  });
+
+  describe('contributing on an already-linked crop (`preferOwnValues`, #3365)', () => {
+    const CONTRIBUTE_CHANGES: PublicCropSyncFieldChange[] = [
+      { field: 'growth_duration_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
+      { field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: true, pinnable: true },
+      {
+        field: 'propagation_duration_days', local_value: null, public_value: 14,
+        pushable: false, push_blocked_reason: 'empty', pinnable: false, pin_blocked_reason: 'empty',
+      },
+      { field: 'notes', local_value: 'Eigene Notiz', public_value: 'Text', pushable: false, pinnable: true },
+    ];
+    const row = (field: string) => screen.getByTestId(`public-crop-sync-row-${field}`);
+
+    it('preselects own values for sharing or pinning, keeps empty values on library and warns when replacing own values (singular & plural)', () => {
+      render(<Harness changes={CONTRIBUTE_CHANGES} allowLocal preferOwnValues />);
+
+      expect(within(row('growth_duration_days')).getByRole('radio', { name: 'Meinen Wert übernehmen' })).toBeChecked();
+      expect(within(row('harvest_duration_days')).getByRole('radio', { name: 'Meinen Wert übernehmen' })).toBeChecked();
+      expect(within(row('notes')).getByRole('radio', { name: 'Nur lokal behalten' })).toBeChecked();
+      expect(within(row('propagation_duration_days')).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).toBeChecked();
+      expect(within(row('propagation_duration_days')).getByRole('radio', { name: 'Meinen Wert übernehmen' })).toBeDisabled();
+      expect(within(row('propagation_duration_days')).getByRole('radio', { name: 'Nur lokal behalten' })).toBeDisabled();
+
+      // Pulling only the empty field does not warn about replacing own values.
+      expect(summary()).toHaveTextContent(
+        '1 Wert wird in deine Kultur übernommen, 2 Werte werden in der Kulturbibliothek aktualisiert, 1 Wert bleibt nur lokal.',
+      );
+      expect(summary()).not.toHaveTextContent('davon ersetzt');
+
+      // Choosing Bibliothek for 1 own value adds the singular warning.
+      fireEvent.click(within(row('growth_duration_days')).getByRole('radio', { name: 'Aus Bibliothek übernehmen' }));
+      expect(summary()).toHaveTextContent(
+        '2 Werte werden in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert. 1 Wert wird in der Kulturbibliothek aktualisiert. 1 Wert bleibt nur lokal.',
+      );
+
+      // Choosing Bibliothek for a second own value switches to the plural warning.
+      fireEvent.click(within(row('harvest_duration_days')).getByRole('radio', { name: 'Aus Bibliothek übernehmen' }));
+      expect(summary()).toHaveTextContent(
+        '3 Werte werden in deine Kultur übernommen, davon ersetzen 2 deine eigenen Werte. 1 Wert bleibt nur lokal.',
+      );
+
+      // Taking every library value reports all 3 replaced own values.
+      fireEvent.click(screen.getByRole('button', { name: 'Alle aus Bibliothek' }));
+      expect(summary()).toHaveTextContent(
+        '4 Werte werden in deine Kultur übernommen, davon ersetzen 3 deine eigenen Werte.',
+      );
+    });
+
+    it('shows the singular replaced-own warning for a single changed value in German and French', async () => {
+      const single: PublicCropSyncFieldChange[] = [
+        { field: 'growth_duration_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
+      ];
+      const { unmount } = render(<Harness changes={single} allowLocal preferOwnValues />);
+      expect(summary()).toHaveTextContent('1 Wert wird in der Kulturbibliothek aktualisiert.');
+
+      fireEvent.click(within(row('growth_duration_days')).getByRole('radio', { name: 'Aus Bibliothek übernehmen' }));
+      expect(summary()).toHaveTextContent(
+        '1 Wert wird in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert.',
+      );
+      unmount();
+
+      try {
+        await i18n.changeLanguage('fr');
+        render(<Harness changes={single} allowLocal preferOwnValues />);
+        fireEvent.click(within(row('growth_duration_days')).getByRole('radio', { name: 'Utiliser la valeur de la bibliothèque' }));
+        expect(summary()).toHaveTextContent(
+          '1 valeur sera reprise dans votre culture, dont 1 remplace votre propre valeur.',
+        );
+      } finally {
+        await i18n.changeLanguage('de');
+      }
     });
   });
 });

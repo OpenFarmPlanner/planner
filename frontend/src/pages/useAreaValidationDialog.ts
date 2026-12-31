@@ -19,6 +19,8 @@ const AREA_VALIDATION_CLOSE_SUPPRESSION_MS = 250;
 
 export interface AreaValidationDialogState {
   rowId: number;
+  /** Where the dialog was opened from; omitted or "grid" commits back to the table. */
+  source?: "grid" | "mobile";
   requestedArea: number;
   availableArea: number;
   areaCapacityKnown?: boolean;

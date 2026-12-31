@@ -195,7 +195,7 @@ export function propagationChange(
 }
 
 const isMaxKeyword = (value: string, t: TFunction) =>
-  value.trim().toLowerCase() === t('plantingPlans:placeholders.maxKeyword').toLowerCase();
+  isAutoAreaRequest(value, t('plantingPlans:placeholders.maxKeyword'));
 
 const issue = (message: string, recordableStart = false): PlanFormIssue => ({ message, recordableStart });
 
@@ -348,26 +348,66 @@ export function planFormStartDates(
     : { planting_date: text };
 }
 
+export type PlanFormAreaIntent =
+  | { kind: 'plants'; plantsCount: number }
+  | { kind: 'auto' }
+  | { kind: 'area'; areaSqm: number }
+  | { kind: 'none' };
+
+/**
+ * Classifies the area/plants inputs of the planting-plan form so capacity
+ * validation and API payload building apply the same precedence rules (#3310).
+ */
+export function planFormAreaIntent(
+  form: MobileCreateFormState,
+  lastEdited: LinkedPlanField | null,
+  measurements: Measurements,
+  t: TFunction,
+  knownAreasSqm: readonly number[] = [],
+  { plantsFromRows = false }: { plantsFromRows?: boolean } = {},
+): PlanFormAreaIntent {
+  const trimmedArea = form.area_m2.trim();
+  const autoArea = isMaxKeyword(form.area_m2, t);
+  const parsedPlants = plantsFromRows ? null : parseLocalizedNumber(form.plants_count, measurements.locale);
+  const hasPlants = parsedPlants !== null;
+  const usePlants = hasPlants && (
+    lastEdited === 'plants_count'
+    || (!lastEdited && trimmedArea === '')
+  );
+  if (usePlants) {
+    return { kind: 'plants', plantsCount: parsedPlants };
+  }
+  if (autoArea) {
+    return { kind: 'auto' };
+  }
+  const areaSqm = readPlanArea(form.area_m2, knownAreasSqm, measurements);
+  return areaSqm === null ? { kind: 'none' } : { kind: 'area', areaSqm };
+}
+
 /**
  * The area input of an area plan: the field edited last wins, as in the table.
  * `knownAreasSqm`: see `readPlanArea`.
+ * `resolvedAutoAreaSqm`: the bed's free area to send when the field is blank or `max`.
  */
 export function areaPlanInput(
   form: MobileCreateFormState, lastEdited: LinkedPlanField | null, measurements: Measurements, t: TFunction,
   knownAreasSqm: readonly number[] = [],
+  resolvedAutoAreaSqm?: number | null,
 ): Partial<PlantingPlan> {
-  const maxArea = isMaxKeyword(form.area_m2, t);
-  const hasArea = form.area_m2.trim() !== '' && !maxArea;
-  const hasPlants = form.plants_count.trim() !== '';
-  if (!hasArea && !hasPlants) return {};
-  const usePlants = lastEdited === 'plants_count' || (!lastEdited && !hasArea && hasPlants);
-  if (usePlants) {
-    return {
-      area_input_value: parseLocalizedNumber(form.plants_count, measurements.locale) ?? undefined,
-      area_input_unit: 'PLANTS',
-    };
+  const intent = planFormAreaIntent(form, lastEdited, measurements, t, knownAreasSqm);
+  if (intent.kind === 'plants') {
+    return { area_input_value: intent.plantsCount, area_input_unit: 'PLANTS' };
   }
-  const area = maxArea ? null : readPlanArea(form.area_m2, knownAreasSqm, measurements);
-  return area === null
-    ? { area_input_value: undefined, area_input_unit: 'M2' } : planAreaInput(area, measurements.system !== 'metric' || knownAreasSqm.includes(area));
+  if (intent.kind === 'auto') {
+    return typeof resolvedAutoAreaSqm === 'number' && resolvedAutoAreaSqm > 0
+      ? planAreaInput(resolvedAutoAreaSqm, true)
+      : {};
+  }
+  if (intent.kind === 'area') {
+    return planAreaInput(
+      intent.areaSqm,
+      measurements.system !== 'metric' || knownAreasSqm.includes(intent.areaSqm),
+    );
+  }
+  return {};
 }
