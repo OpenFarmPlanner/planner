@@ -1,13 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../tests/fixtures/explicit_rows.json';
+import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
 import {
-  compatibleRowSettings, hasExplicitRows, plantsInRows, roundAreaSqm, rowsAreaSqm, suggestNumericRows, toPositiveNumber,
+  compatibleRowSettings, explicitRowFields, hasExplicitRows, inRowSpacingForPlantCount,
+  plantsInFullestRow, plantsInRows, roundAreaSqm, rowLengthForPlantCount, rowsAreaSqm,
+  suggestNumericRows, suggestRowsForPlantCount, toPositiveNumber, US_IN_ROW_SPACING_STEP_M,
 } from '../planting-plans/explicitRows';
 
 describe('explicit rows (shared fixture)', () => {
   it.each(cases.plantsInRows)('counts $row_count × $row_length_m m at $in_row_spacing_m m like the backend', (item) => {
     expect(plantsInRows(item.row_count, Number(item.row_length_m), Number(item.in_row_spacing_m))).toBe(item.plants);
     expect(item.row_count * Number(item.row_length_m)).toBeCloseTo(Number(item.row_metres), 9);
+  });
+
+  it.each(cases.rowLengthForPlantCount)('computes row length for $plant_count plants in $row_count rows at $in_row_spacing_m m like the backend (#3407)', (item) => {
+    expect(plantsInFullestRow(item.plant_count, item.row_count)).toBe(item.plants_in_fullest_row);
+    const length = rowLengthForPlantCount(item.plant_count, item.row_count, Number(item.in_row_spacing_m));
+    expect(length).toBeCloseTo(Number(item.row_length_m), 6);
+    expect(plantsInRows(item.row_count, length!, Number(item.in_row_spacing_m))).toBeGreaterThanOrEqual(item.plant_count);
+  });
+
+  it.each(cases.inRowSpacingForPlantCount)('computes in-row spacing for $plant_count plants in $row_count × $row_length_m m (step $step_m) like the backend (#3407)', (item) => {
+    expect(plantsInFullestRow(item.plant_count, item.row_count)).toBe(item.plants_in_fullest_row);
+    const spacing = inRowSpacingForPlantCount(
+      item.plant_count, item.row_count, Number(item.row_length_m), Number(item.step_m),
+    );
+    if (item.in_row_spacing_m === null) {
+      expect(spacing).toBeNull();
+    } else {
+      expect(spacing).toBeCloseTo(Number(item.in_row_spacing_m), 6);
+      expect(plantsInRows(item.row_count, Number(item.row_length_m), spacing!)).toBeGreaterThanOrEqual(item.plant_count);
+    }
   });
 
   it('reads the plan representation from the server, never from the view', () => {
@@ -21,6 +44,16 @@ describe('explicit rows (shared fixture)', () => {
     expect(toPositiveNumber(0)).toBeNull();
     expect(toPositiveNumber('')).toBeNull();
     expect(toPositiveNumber(null)).toBeNull();
+  });
+
+  it('copies row_plant_count with explicitRowFields (#3407)', () => {
+    expect(explicitRowFields({
+      plant_count_method: 'rows', row_count: 3, row_length_m: '25.05',
+      row_spacing_m: null, in_row_spacing_m: '0.15', row_plant_count: 500,
+    })).toEqual({
+      row_count: 3, row_length_m: '25.05', row_spacing_m: null,
+      in_row_spacing_m: '0.15', row_plant_count: 500,
+    });
   });
 });
 
@@ -70,6 +103,53 @@ describe('suggesting rows for an allocation', () => {
     expect(bed('along_length', null, 0.15)).toEqual({ length: 30, count: null });
     expect(bed('along_length', 1.8, null)).toEqual({ length: 2, count: null });
     expect(bed('across_width', 1.8, 0.15, 30, null)).toEqual({ length: null, count: null });
+  });
+});
+
+describe('suggesting rows for an entered plant count (#3407)', () => {
+  it('suggests the smallest row count fitting on the bed and allows outer rows closer than half spacing', () => {
+    // 0.75 m × 30 m bed, 30 cm row spacing, 15 cm in-row spacing, 500 plants -> 3 rows of 25.05 m.
+    expect(suggestRowsForPlantCount(30, 0.75, 'along_length', 500, 0.30, 0.15)).toEqual({
+      count: 3, length: 25.05,
+    });
+    // 100 plants fit in 1 row of 15 m.
+    expect(suggestRowsForPlantCount(30, 0.75, 'along_length', 100, 0.30, 0.15)).toEqual({
+      count: 1, length: 15,
+    });
+    // Across the width: 5 plants per 0.75 m row -> 100 rows of 0.75 m.
+    expect(suggestRowsForPlantCount(30, 0.75, 'across_width', 500, 0.30, 0.15)).toEqual({
+      count: 100, length: 0.75,
+    });
+  });
+
+  it('caps row count to bed width so too-many-plants leaves the row length longer than the bed', () => {
+    expect(suggestRowsForPlantCount(30, 0.75, 'along_length', 700, 0.30, 0.15)).toEqual({
+      count: 3, length: 35.1,
+    });
+  });
+
+  it('supports US units and beds without dimensions or row spacing', () => {
+    expect(suggestRowsForPlantCount(30.48, 0.762, 'along_length', 500, 0.3048, 0.1524)).toEqual({
+      count: 3, length: 25.4508,
+    });
+    expect(inRowSpacingForPlantCount(500, 3, 30.48, US_IN_ROW_SPACING_STEP_M)).toBe(0.182372);
+    expect(suggestRowsForPlantCount(30, null, 'along_length', 500, null, 0.15)).toEqual({
+      count: 3, length: 25.05,
+    });
+    expect(suggestRowsForPlantCount(null, null, 'along_length', 500, 0.30, 0.15)).toEqual({
+      count: null, length: null,
+    });
+  });
+
+  it('preserves row_plant_count via plant_limit and tight across margin in proposeCropLayout', () => {
+    const layout = proposeCropLayout({
+      row_count: 3, row_length_m: '25.05', row_plant_count: 500, plants_count: 500,
+      layout_spacing: { in_row_m: 0.15, row_m: 0.30 },
+    }, { widthM: 0.75, lengthM: 30 });
+    expect(layout).toMatchObject({
+      kind: 'rows', direction: 'along_length', width_m: 0.75, length_m: 25.05,
+      margin_width_m: 0.075, plant_limit: 500,
+    });
   });
 });
 

@@ -3644,18 +3644,20 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   /** Season-clipped perennial harvest, with an empty list before eligibility. */
   seasonal_harvest?: PlantingPlanSeasonalHarvest | null;
   harvest_actual_occurrences?: HarvestActualOccurrence[] | null;
-  quantity?: number;
+  quantity?: number | null;
   plants_count?: number | null;
   /** Read-only: what decides plants_count; never the current view (#961). */
   plant_count_method?: PlantCountMethod;
   /**
-   * Optional explicit rows (#961): their count, common length and plan-local
-   * spacings in metres (decimal strings; null spacing = the crop's value).
+   * Optional explicit rows (#961, #3407): their count, common length, plan-local
+   * spacings in metres (decimal strings; null spacing = the crop's value), and
+   * optional fixed total plant count (null calculates from the rows).
    */
   row_count?: number | null;
   row_length_m?: string | number | null;
   row_spacing_m?: string | number | null;
   in_row_spacing_m?: string | number | null;
+  row_plant_count?: number | null;
   /** Read-only: row count × row length for a plan with explicit rows. */
   planned_row_metres?: number | null;
   /** Optional graphical placement in the bed (#1582); null when unplaced or to remove it. */

@@ -34,6 +34,7 @@ _COPIED_FORECAST_FIELDS = (
     'copied_from_plan_id', 'season_id', 'crop_id', 'bed_id', 'parcel_id', 'cultivation_type',
     'planting_date', 'planned_propagation_start_date', 'planned_sowing_date',
     'harvest_date', 'harvest_end_date', 'clearing_date', 'area_usage_sqm', 'quantity',
+    'row_count', 'row_length_m', 'row_plant_count',
     'individual_bed', 'site_id', 'individual_count', 'operational_start_date',
     'operational_harvest_start_date', 'operational_harvest_end_date',
 )

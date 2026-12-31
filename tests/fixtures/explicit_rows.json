@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared cases for counting plants in explicit rows (#961). Read by backend/farm/tests/test_plant_count.py and frontend/src/__tests__/explicitRows.test.ts so both implementations stay equivalent. Lengths and spacings are metres as the API writes them.",
+  "_comment": "Shared cases for counting plants in explicit rows (#961, #3407). Read by backend/farm/tests/test_plant_count.py and frontend/src/__tests__/explicitRows.test.ts so both implementations stay equivalent. Lengths and spacings are metres as the API writes them.",
   "plantsInRows": [
     { "row_count": 3, "row_length_m": "5", "in_row_spacing_m": "0.25", "plants": 60, "row_metres": "15" },
     { "row_count": 3, "row_length_m": "5", "in_row_spacing_m": "0.3", "plants": 48, "row_metres": "15" },
@@ -9,5 +9,23 @@
     { "row_count": 4, "row_length_m": "10", "in_row_spacing_m": "0.05", "plants": 800, "row_metres": "40" },
     { "row_count": 1, "row_length_m": "0.2", "in_row_spacing_m": "0.3", "plants": 0, "row_metres": "0.2" },
     { "row_count": 6, "row_length_m": "12.35", "in_row_spacing_m": "0.035", "plants": 2112, "row_metres": "74.1" }
+  ],
+  "rowLengthForPlantCount": [
+    { "plant_count": 500, "row_count": 3, "in_row_spacing_m": "0.15", "plants_in_fullest_row": 167, "row_length_m": "25.05" },
+    { "plant_count": 600, "row_count": 3, "in_row_spacing_m": "0.15", "plants_in_fullest_row": 200, "row_length_m": "30" },
+    { "plant_count": 60, "row_count": 3, "in_row_spacing_m": "0.25", "plants_in_fullest_row": 20, "row_length_m": "5" },
+    { "plant_count": 49, "row_count": 3, "in_row_spacing_m": "0.3", "plants_in_fullest_row": 17, "row_length_m": "5.1" },
+    { "plant_count": 1, "row_count": 3, "in_row_spacing_m": "0.15", "plants_in_fullest_row": 1, "row_length_m": "0.15" },
+    { "plant_count": 500, "row_count": 3, "in_row_spacing_m": "0.035", "plants_in_fullest_row": 167, "row_length_m": "5.845" },
+    { "plant_count": 500, "row_count": 3, "in_row_spacing_m": "0.1524", "plants_in_fullest_row": 167, "row_length_m": "25.4508" }
+  ],
+  "inRowSpacingForPlantCount": [
+    { "plant_count": 500, "row_count": 3, "row_length_m": "30", "step_m": "0.001", "plants_in_fullest_row": 167, "in_row_spacing_m": "0.179" },
+    { "plant_count": 600, "row_count": 3, "row_length_m": "30", "step_m": "0.001", "plants_in_fullest_row": 200, "in_row_spacing_m": "0.15" },
+    { "plant_count": 60, "row_count": 3, "row_length_m": "5", "step_m": "0.001", "plants_in_fullest_row": 20, "in_row_spacing_m": "0.25" },
+    { "plant_count": 50, "row_count": 3, "row_length_m": "5", "step_m": "0.001", "plants_in_fullest_row": 17, "in_row_spacing_m": "0.294" },
+    { "plant_count": 10000, "row_count": 1, "row_length_m": "5", "step_m": "0.001", "plants_in_fullest_row": 10000, "in_row_spacing_m": null },
+    { "plant_count": 500, "row_count": 3, "row_length_m": "30.48", "step_m": "0.000254", "plants_in_fullest_row": 167, "in_row_spacing_m": "0.182372" },
+    { "plant_count": 600, "row_count": 3, "row_length_m": "30.48", "step_m": "0.000254", "plants_in_fullest_row": 200, "in_row_spacing_m": "0.1524" }
   ]
 }

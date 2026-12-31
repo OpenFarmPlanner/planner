@@ -50,6 +50,7 @@ const FALLBACK_LABEL_FIELDS = [
   'row_length_m',
   'row_spacing_m',
   'in_row_spacing_m',
+  'row_plant_count',
   'planned_harvest_start_date',
   'notes',
   'expires_at',
@@ -254,6 +255,9 @@ const standaloneCodes: Record<string, string> = {
   bed_larger_than_parcel: 'hierarchy:validation.bedLargerThanParcel',
   parcel_larger_than_location: 'hierarchy:validation.parcelLargerThanLocation',
   area_too_large: 'hierarchy:validation.areaTooLarge',
+  // Fixed row plant count exceeds measured bed or row length (`farm/planning/serializers.py`, #3407).
+  row_plant_count_exceeds_bed: 'plantingPlans:validation.rowPlantCountExceedsBed',
+  row_plant_count_exceeds_rows: 'plantingPlans:validation.rowPlantCountExceedsRows',
   // A name already used at the location or in the parcel (`farm/structure/serializers.py`, #3011).
   field_name_taken: 'hierarchy:validation.duplicateFieldName',
   bed_name_taken: 'hierarchy:validation.duplicateBedName',

@@ -305,6 +305,7 @@
     {"key": "row_length_m", "type": "number", "target": null},
     {"key": "row_spacing_m", "type": "number", "target": null},
     {"key": "in_row_spacing_m", "type": "number", "target": null},
+    {"key": "row_plant_count", "type": "number", "target": null},
     {"key": "layout", "type": "json", "target": null},
     {"key": "parcel_rotation_basis", "type": "json", "target": null},
     {"key": "notes", "type": "string", "target": null},

@@ -2,7 +2,7 @@ import { GRAPHIC_PLANNING_PATH } from '../components/hierarchy/details/hierarchy
 import type { PlantLayout, PlantingPlan } from '../api/types';
 import type { PlacementParent } from '../pages/individualPlantGeometry';
 import { METRIC_GRID, type MetreGrid } from '../utils/metreGrid';
-import { generateRows, preferredRowDirection, rectanglesArea, type RowDirection } from './plantLayouts';
+import { fitRowCount, generateRows, preferredRowDirection, rectanglesArea, type RowDirection } from './plantLayouts';
 
 export type EditableCropLayoutPlan = PlantingPlan & { id: number; updated_at: string; layout_location_id: number };
 
@@ -44,16 +44,34 @@ export function proposeCropLayout(
   if (plan.row_count && spacing) {
     const rowLength = Number(plan.row_length_m) || length;
     const totalWidth = plan.row_count * spacing.row_m;
+    const plantLimit = typeof plan.row_plant_count === 'number' && plan.row_plant_count > 0
+      ? plan.row_plant_count : undefined;
     const candidate = (direction: RowDirection, targetWidth: number, targetLength: number) => {
       const widthM = fit(grid.ceil(targetWidth), width);
       const lengthM = fit(grid.ceil(targetLength), length);
-      const rows = generateRows({ widthM, lengthM, direction, rowSpacingM: spacing.row_m, inRowSpacingM: spacing.in_row_m });
-      const layout: PlantLayout = { ...origin, kind: 'rows', width_m: widthM, length_m: lengthM, direction };
-      return { layout, plants: rows.rowCount * rows.plantsPerRow, rowMetres: rows.rowCount * rows.rowLengthM };
+      const across = direction === 'along_length' ? widthM : lengthM;
+      const tightAcrossMargin = plan.row_count! > 1
+        && fitRowCount(across, spacing.row_m) < plan.row_count!
+        && fitRowCount(across, spacing.row_m, 0) >= plan.row_count!
+        ? Math.max(0, Math.floor(((across - (plan.row_count! - 1) * spacing.row_m) / 2) * 1000 + 1e-8) / 1000)
+        : undefined;
+      const marginWidthM = direction === 'along_length' ? tightAcrossMargin : undefined;
+      const marginLengthM = direction === 'across_width' ? tightAcrossMargin : undefined;
+      const rows = generateRows({
+        widthM, lengthM, direction, rowSpacingM: spacing.row_m, inRowSpacingM: spacing.in_row_m,
+        marginWidthM, marginLengthM, plantLimit,
+      });
+      const layout: PlantLayout = {
+        ...origin, kind: 'rows', width_m: widthM, length_m: lengthM, direction,
+        ...(marginWidthM !== undefined ? { margin_width_m: marginWidthM } : {}),
+        ...(marginLengthM !== undefined ? { margin_length_m: marginLengthM } : {}),
+        ...(plantLimit !== undefined ? { plant_limit: plantLimit } : {}),
+      };
+      return { layout, plants: rows.plantCount, rowMetres: rows.rowCount * rows.rowLengthM };
     };
     const along = candidate('along_length', totalWidth, rowLength);
     const across = candidate('across_width', rowLength, totalWidth);
-    const plannedPlants = plan.plants_count ?? plan.row_count * Math.floor(rowLength / spacing.in_row_m + 1e-9);
+    const plannedPlants = plantLimit ?? plan.plants_count ?? plan.row_count * Math.floor(rowLength / spacing.in_row_m + 1e-9);
     const plannedMetres = plan.row_count * rowLength;
     const plantDifference = Math.abs(across.plants - plannedPlants) - Math.abs(along.plants - plannedPlants);
     const metreDifference = Math.abs(across.rowMetres - plannedMetres) - Math.abs(along.rowMetres - plannedMetres);
