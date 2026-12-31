@@ -1569,6 +1569,148 @@ describe('CropsPublishingWizardDialog', () => {
       expect(screen.getByRole('button', { name: 'Abgleichen' })).toBeDisabled();
       expect(screen.queryByRole('button', { name: 'Alle aus Bibliothek' })).not.toBeInTheDocument();
     });
+
+    it('preselects and submits improving the fallback language when fallback notes were only corrected (#3393)', async () => {
+      publicSyncPreviewMock.mockResolvedValue({
+        data: {
+          public_crop_id: 55,
+          public_version: 6,
+          requires_moderation: false,
+          notes_language_code: 'en',
+          changes: [
+            {
+              field: 'notes',
+              local_value: 'Prefers sunny spots and well-drained soil. Water regularly during dry spells.',
+              public_value: 'Prefers sunny locations and well-drained soil. Water regularly during dry spells.',
+              pushable: true,
+              pinnable: true,
+            },
+          ],
+        },
+      });
+      const onSyncPublicCrop = vi.fn().mockResolvedValue({ success: true });
+      renderWizard({ ...CROP, variety: '', source_public_crop: 55 }, { onSyncPublicCrop });
+
+      const group = await screen.findByTestId('public-crop-sync-notes-language-choice');
+      const addRadio = within(group).getByRole('radio', { name: 'Als Version auf Deutsch hinzufügen' });
+      const improveRadio = within(group).getByRole('radio', { name: 'Version auf Englisch verbessern' });
+      expect(improveRadio).toBeChecked();
+      expect(addRadio).not.toBeChecked();
+
+      const submit = screen.getByRole('button', { name: 'Abgleichen' });
+      await waitFor(() => expect(submit).toBeEnabled());
+      fireEvent.click(submit);
+
+      await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledWith(expect.objectContaining({
+        pushFields: ['notes'],
+        notesLanguageCode: 'en',
+      })));
+    });
+
+    it('preselects and submits adding the UI language when fallback notes were replaced with a translation (#3393)', async () => {
+      publicSyncPreviewMock.mockResolvedValue({
+        data: {
+          public_crop_id: 55,
+          public_version: 6,
+          requires_moderation: false,
+          notes_language_code: 'en',
+          changes: [
+            {
+              field: 'notes',
+              local_value: 'Bevorzugt sonnige Standorte und durchlässigen Boden. Bei Trockenheit regelmäßig gießen.',
+              public_value: 'Prefers sunny locations and well-drained soil. Water regularly during dry spells.',
+              pushable: true,
+              pinnable: true,
+            },
+          ],
+        },
+      });
+      const onSyncPublicCrop = vi.fn().mockResolvedValue({ success: true });
+      renderWizard({ ...CROP, variety: '', source_public_crop: 55 }, { onSyncPublicCrop });
+
+      const group = await screen.findByTestId('public-crop-sync-notes-language-choice');
+      const addRadio = within(group).getByRole('radio', { name: 'Als Version auf Deutsch hinzufügen' });
+      const improveRadio = within(group).getByRole('radio', { name: 'Version auf Englisch verbessern' });
+      expect(addRadio).toBeChecked();
+      expect(improveRadio).not.toBeChecked();
+
+      const submit = screen.getByRole('button', { name: 'Abgleichen' });
+      await waitFor(() => expect(submit).toBeEnabled());
+      fireEvent.click(submit);
+
+      await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledWith(expect.objectContaining({
+        pushFields: ['notes'],
+        notesLanguageCode: 'de',
+      })));
+    });
+
+    it('keeps a manual fallback-notes language choice while the dialog stays open (#3393)', async () => {
+      publicSyncPreviewMock.mockResolvedValue({
+        data: {
+          public_crop_id: 55,
+          public_version: 6,
+          requires_moderation: false,
+          notes_language_code: 'en',
+          changes: [
+            {
+              field: 'notes',
+              local_value: 'Prefers sunny spots and well-drained soil. Water regularly during dry spells.',
+              public_value: 'Prefers sunny locations and well-drained soil. Water regularly during dry spells.',
+              pushable: true,
+              pinnable: true,
+            },
+          ],
+        },
+      });
+      const onSyncPublicCrop = vi.fn().mockResolvedValue({ success: true });
+      renderWizard({ ...CROP, variety: '', source_public_crop: 55 }, { onSyncPublicCrop });
+
+      const group = await screen.findByTestId('public-crop-sync-notes-language-choice');
+      const addRadio = within(group).getByRole('radio', { name: 'Als Version auf Deutsch hinzufügen' });
+      expect(within(group).getByRole('radio', { name: 'Version auf Englisch verbessern' })).toBeChecked();
+
+      // Switch manually to "Add as German", toggle notes away and back, and verify the manual choice persists.
+      fireEvent.click(addRadio);
+      expect(addRadio).toBeChecked();
+      const notesRow = screen.getByTestId('public-crop-sync-row-notes');
+      fireEvent.click(within(notesRow).getByRole('radio', { name: 'Nur lokal behalten' }));
+      expect(screen.queryByTestId('public-crop-sync-notes-language-choice')).not.toBeInTheDocument();
+      fireEvent.click(within(notesRow).getByRole('radio', { name: 'Meinen Wert übernehmen' }));
+      expect(within(screen.getByTestId('public-crop-sync-notes-language-choice'))
+        .getByRole('radio', { name: 'Als Version auf Deutsch hinzufügen' })).toBeChecked();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Abgleichen' }));
+      await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledWith(expect.objectContaining({
+        pushFields: ['notes'],
+        notesLanguageCode: 'de',
+      })));
+    });
+
+    it('shows no notes language choice when notes match the UI language or have no loaded language (#3393)', async () => {
+      for (const notesLanguageCode of ['de', '']) {
+        publicSyncPreviewMock.mockResolvedValue({
+          data: {
+            public_crop_id: 55,
+            public_version: 6,
+            requires_moderation: false,
+            notes_language_code: notesLanguageCode,
+            changes: [
+              {
+                field: 'notes',
+                local_value: 'Sonniger Standort, regelmäßig gießen.',
+                public_value: 'Sonniger Standort.',
+                pushable: true,
+                pinnable: true,
+              },
+            ],
+          },
+        });
+        const { unmount } = renderWizard({ ...CROP, variety: '', source_public_crop: 55 });
+        await screen.findByTestId('public-crop-sync-row-notes');
+        expect(screen.queryByTestId('public-crop-sync-notes-language-choice')).not.toBeInTheDocument();
+        unmount();
+      }
+    });
   });
 
   it('offers publishing or linking again after the library link was removed', async () => {
