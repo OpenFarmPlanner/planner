@@ -490,7 +490,7 @@ def generate_tasks_in_bulk(plans: Iterable[PlantingPlan]) -> None:
     """
     from farm.models import CropTaskTemplate
 
-    plan_list = [plan for plan in plans if _can_generate_tasks(plan)]
+    plan_list = list({plan.pk: plan for plan in plans if _can_generate_tasks(plan)}.values())
     if not plan_list:
         return
     project_id = plan_list[0].project_id

@@ -609,3 +609,10 @@ class BulkTaskGenerationTest(TaskTimingFixture):
             sorted(row[1] for row in per_plan[0] if row[7] == perennial.pk and row[1]),
             [2026, 2027],
         )
+
+    def test_a_plan_listed_twice_gets_its_tasks_once(self) -> None:
+        plan = self.plan(cultivation_type='pre_cultivation')
+
+        generate_tasks_in_bulk([plan, plan])
+
+        self.assertEqual(Task.objects.filter(planting_plan=plan).count(), 3)

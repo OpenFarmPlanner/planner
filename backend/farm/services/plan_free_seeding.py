@@ -26,6 +26,6 @@ def seeding_before_plans(project_id: int) -> Iterator[None]:
         _plan_free_project_id.reset(token)
 
 
-def is_plan_free(project_id: int) -> bool:
+def is_plan_free(project_id: int | None) -> bool:
     """Whether the current block declared that the project has no planting plans."""
-    return _plan_free_project_id.get() == project_id
+    return project_id is not None and _plan_free_project_id.get() == project_id

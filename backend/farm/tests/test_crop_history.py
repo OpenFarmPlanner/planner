@@ -2583,6 +2583,7 @@ class CropSaveReadTests(TestCase):
             self.assertTrue(is_plan_free(self.project.pk))
             self.assertFalse(is_plan_free(self.project.pk + 1))
         self.assertFalse(is_plan_free(self.project.pk))
+        self.assertFalse(is_plan_free(None))
 
     def test_seeding_before_plans_refuses_a_project_with_plans(self) -> None:
         location = Location.objects.create(project=self.project, name='Site')
