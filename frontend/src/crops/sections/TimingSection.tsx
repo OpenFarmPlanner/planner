@@ -119,7 +119,8 @@ export function TimingSection({
     : (formData.cultivation_type ? [formData.cultivation_type as CultivationType] : []);
   const isDirectSowingOnly = selectedCultivationTypes.length === 1 && selectedCultivationTypes[0] === 'direct_sowing';
   const propagationTooLong = !effectivePerennial && !isDirectSowingOnly
-    && (formData.propagation_duration_days ?? 0) > (formData.growth_duration_days ?? 0);
+    && formData.propagation_duration_days != null && formData.growth_duration_days != null
+    && formData.propagation_duration_days > formData.growth_duration_days;
   const cultivationTypePin = getFieldPinProps?.('cultivation_types');
   const growthDurationPin = getFieldPinProps?.('growth_duration_days');
   const harvestDurationPin = getFieldPinProps?.('harvest_duration_days');

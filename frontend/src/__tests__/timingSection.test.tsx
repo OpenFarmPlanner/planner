@@ -130,6 +130,19 @@ describe('timing section', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Bei Direktsaat ist keine Anzuchtdauer erforderlich.');
   });
 
+  it.each([null, undefined])('does not call the propagation too long while the growth duration is not set (%s)', (growth) => {
+    render(
+      <TimingSection
+        formData={{ ...PRE_CULTIVATION, growth_duration_days: growth, propagation_duration_days: 30 }}
+        errors={{}}
+        onChange={vi.fn()}
+        t={t}
+      />,
+    );
+
+    expect(screen.queryByText('form.propagationDurationDaysTooLong')).not.toBeInTheDocument();
+  });
+
   it('uses fallback values and direct sowing behavior', () => {
     const onChange = vi.fn();
 
