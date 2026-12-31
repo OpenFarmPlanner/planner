@@ -10,8 +10,10 @@ def get_account_identity_label(user: Any) -> str:
     """How people who may know the account see it: display name, else email address.
 
     Never the username: it is generated from the email address and means
-    nothing to a reader. Empty when the account has neither.
+    nothing to a reader. Empty when the account has neither or is gone.
     """
+    if user is None:
+        return ''
     return get_account_full_name(user) or user.email
 
 

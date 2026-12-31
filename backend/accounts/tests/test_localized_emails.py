@@ -22,6 +22,7 @@ from accounts.email_templates import (
     render_project_role_label,
 )
 from accounts.models import UserProjectSettings
+from accounts.public_identity import get_account_identity_label
 from config.languages import SUPPORTED_LANGUAGE_CODES, resolve_email_language
 from farm.models import Project, ProjectInvitation, ProjectMembership
 
@@ -375,3 +376,6 @@ class ProjectInvitationInviterNameTests(APITestCase):
         body = self._invitation_body('en', 'invitee@example.com')
 
         self.assertIn('\nYou have been invited to OpenFarmPlanner.\n', body)
+
+    def test_missing_account_has_no_label(self) -> None:
+        self.assertEqual(get_account_identity_label(None), '')
