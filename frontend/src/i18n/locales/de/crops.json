@@ -1115,7 +1115,8 @@
         "withdrawn": "Dieser Eintrag wurde zurückgezogen und ist nicht mehr in der Kulturbibliothek.",
         "removed": "Dieser Eintrag wurde entfernt und ist nicht mehr in der Kulturbibliothek.",
         "openCropToRepublish": "Kultur zum Wiederveröffentlichen öffnen",
-        "openSuccessor": "{{name}} öffnen"
+        "openSuccessor": "{{name}} öffnen",
+        "reason": "Grund: {{reason}}"
       },
       "sections": {
         "general": "Allgemeine Informationen",
@@ -1856,7 +1857,8 @@
         "restore": "Wiederherstellen",
         "restoreSuccess": "„{{name}}“ wurde wiederhergestellt und ist wieder veröffentlicht.",
         "restoreError": "Die Kultur konnte nicht wiederhergestellt werden.",
-        "restoreSpeciesRejected": "Die Kulturart wurde abgelehnt. Der Eintrag kann unter dieser Kulturart nicht veröffentlicht werden.",
+        "restoreSpeciesRejected": "Die Kulturart wurde abgelehnt. Der Eintrag kann unter dieser Kulturart nicht veröffentlicht werden. Das geht wieder, sobald die Kulturart erneut vorgeschlagen wurde.",
+        "speciesRejected": "Kulturart noch abgelehnt",
         "restoreSpeciesRetired": "Die Kultur gehört zu einer zusammengeführten oder ersetzten Kulturart und kann nicht wiederhergestellt werden.",
         "loadError": "Die entfernten Kulturen konnten nicht geladen werden.",
         "reason": "Grund",

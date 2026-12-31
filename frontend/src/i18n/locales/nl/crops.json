@@ -1115,7 +1115,8 @@
         "withdrawn": "Dit item is ingetrokken en staat niet meer in de gewassenbibliotheek.",
         "removed": "Dit item is verwijderd en staat niet meer in de gewassenbibliotheek.",
         "openCropToRepublish": "Gewas openen om opnieuw te publiceren",
-        "openSuccessor": "{{name}} openen"
+        "openSuccessor": "{{name}} openen",
+        "reason": "Reden: {{reason}}"
       },
       "sections": {
         "general": "Algemene informatie",
@@ -1856,7 +1857,8 @@
         "restore": "Herstellen",
         "restoreSuccess": "‘{{name}}’ is hersteld en opnieuw gepubliceerd.",
         "restoreError": "Het gewas kon niet worden hersteld.",
-        "restoreSpeciesRejected": "De gewassoort is afgewezen. Het item kan niet onder deze gewassoort worden gepubliceerd.",
+        "restoreSpeciesRejected": "De gewassoort is afgewezen. Het item kan niet onder deze gewassoort worden gepubliceerd. Dat kan weer zodra de gewassoort opnieuw is voorgesteld.",
+        "speciesRejected": "Gewassoort nog steeds afgewezen",
         "restoreSpeciesRetired": "Het gewas hoort bij een samengevoegde of vervangen gewassoort en kan niet worden hersteld.",
         "loadError": "De verwijderde gewassen konden niet worden geladen.",
         "reason": "Reden",

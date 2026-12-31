@@ -1115,7 +1115,8 @@
         "withdrawn": "Posten har dragits tillbaka och finns inte längre i grödbiblioteket.",
         "removed": "Posten har tagits bort och finns inte längre i grödbiblioteket.",
         "openCropToRepublish": "Öppna grödan för att publicera den igen",
-        "openSuccessor": "Öppna {{name}}"
+        "openSuccessor": "Öppna {{name}}",
+        "reason": "Orsak: {{reason}}"
       },
       "sections": {
         "general": "Allmän information",
@@ -1856,7 +1857,8 @@
         "restore": "Återställ",
         "restoreSuccess": "”{{name}}” har återställts och är publicerad igen.",
         "restoreError": "Det gick inte att återställa grödan.",
-        "restoreSpeciesRejected": "Växtarten har avvisats. Posten kan inte publiceras under denna växtart.",
+        "restoreSpeciesRejected": "Växtarten har avvisats. Posten kan inte publiceras under denna växtart. Det går igen när växtarten har föreslagits på nytt.",
+        "speciesRejected": "Växtarten är fortfarande avvisad",
         "restoreSpeciesRetired": "Grödan kan inte återställas eftersom växtarten har slagits ihop med en annan art eller ersatts.",
         "loadError": "Det gick inte att läsa in de borttagna grödorna.",
         "reason": "Orsak",

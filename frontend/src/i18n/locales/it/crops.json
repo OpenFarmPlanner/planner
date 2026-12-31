@@ -1155,7 +1155,8 @@
         "withdrawn": "Questa voce è stata ritirata e non è più nella biblioteca delle colture.",
         "removed": "Questa voce è stata rimossa e non è più nella biblioteca delle colture.",
         "openCropToRepublish": "Apri coltura per pubblicare di nuovo",
-        "openSuccessor": "Apri {{name}}"
+        "openSuccessor": "Apri {{name}}",
+        "reason": "Motivo: {{reason}}"
       },
       "sections": {
         "general": "Informazioni generali",
@@ -1912,7 +1913,8 @@
         "restore": "Ripristina",
         "restoreSuccess": "«{{name}}» è stata ripristinata ed è nuovamente pubblicata.",
         "restoreError": "Impossibile ripristinare la coltura.",
-        "restoreSpeciesRejected": "La specie coltivata è stata rifiutata. La voce non può essere pubblicata sotto questa specie.",
+        "restoreSpeciesRejected": "La specie coltivata è stata rifiutata. La voce non può essere pubblicata sotto questa specie. Sarà di nuovo possibile quando la specie coltivata sarà riproposta.",
+        "speciesRejected": "Specie coltivata ancora rifiutata",
         "restoreSpeciesRetired": "La coltura appartiene a una specie coltivata unita o sostituita e non può essere ripristinata.",
         "loadError": "Impossibile caricare le colture rimosse.",
         "reason": "Motivo",

@@ -3215,13 +3215,22 @@ The status-change API lives on `/api/public-crops/<id>/`:
   metadata (`source_crop_id` in the active project, `can_restore`) so the
   library page can deselect the stale entry once and offer the republish link
   or restore action without exposing unpublished entries to other users.
+- The same payload lets the notice say which entry it means (#3474):
+  `display_name` (request language), `variety` (original name) and
+  `removal_reason`. `unavailable_entry_details()` limits them: moderators get
+  all three, the contributor gets the name and variety of an entry they
+  withdrew, and everyone else gets `null`, including readers who only see a
+  `replaced_by` pointer. API tokens and MCP connections never get them in this
+  404, a superuser's direct-edit token included.
 - `restore/` is the inverse of a moderator removal: it puts a `withdrawn` or
   `removed` entry back into `published`. It is the action behind the "removed
   entries" table on `/app/public-library-moderation` and the unavailable-entry
   view on `/app/crop-library`, so a wrong removal does not need a database fix.
   It refuses entries on a rejected species (400 `crop_species_rejected`, until
   the species is proposed again or approved, #3399) or on a retired species
-  (400 `crop_species_retired`, #2762).
+  (400 `crop_species_retired`, #2762). The removed list says so under the
+  reason while the row's `crop_species_status` is `rejected` (#3474); a row
+  with a `replaced_by` pointer shows the pointer instead.
 - `hard-delete/` is staff-only and intentionally narrow. It is blocked when
   the public entry has imported project copies or source-project provenance;
   ordinary cleanup and moderation should use `removed` instead.

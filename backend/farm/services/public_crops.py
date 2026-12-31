@@ -7367,6 +7367,31 @@ def is_public_crop_contributor(*, public_crop: PublicCrop, user: User | None) ->
     return bool(user and user.is_authenticated and public_crop.created_by_id == user.id)
 
 
+def unavailable_entry_details(
+    *,
+    public_crop: PublicCrop,
+    is_moderator: bool,
+    is_contributor: bool,
+    language_code: str,
+    region: str,
+) -> dict[str, str | None]:
+    """What the caller may learn about an unpublished entry, so a notice can name it.
+
+    Moderators see the name and why the entry was removed; the contributor sees
+    the name of an entry they withdrew. Everyone else gets nulls.
+    """
+    may_see_name = is_moderator or (
+        is_contributor and public_crop.status == PublicCrop.STATUS_WITHDRAWN
+    )
+    return {
+        'display_name': (
+            public_crop.display_name(language_code, region)[0] if may_see_name else None
+        ),
+        'variety': public_crop.variety if may_see_name else None,
+        'removal_reason': (public_crop.removal_reason or None) if is_moderator else None,
+    }
+
+
 def remove_public_crop(
     *,
     public_crop: PublicCrop,

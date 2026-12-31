@@ -152,7 +152,7 @@ Right after approving a single contribution, the message shows **Undo** for abou
 - Tab **Versions**, **Restore**: go back to an earlier state.
 - **Moderation** menu: **Sources & protection**, **Assign a different crop species** or **Remove from library** (with a reason).
 
-You bring a removed entry back in the tab **Published & removed** under **Removed crops** with **Restore**. As long as its crop species is rejected or no longer selectable, the entry cannot be restored — for a rejected crop species, only again once it has been proposed again or approved.
+You bring a removed entry back in the tab **Published & removed** under **Removed crops** with **Restore**. As long as its crop species is rejected or no longer selectable, the entry cannot be restored — for a rejected crop species, only again once it has been proposed again or approved. In the list, such an entry says **Crop species still rejected**. When you open a removed entry in the crop library, the notice names the crop, variety and reason.
 
 ### Undoing or reopening a rejection
 
