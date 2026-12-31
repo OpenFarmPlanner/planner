@@ -64,16 +64,17 @@ function readSegments(tree: TreeNode): { segments: Segment[]; text: string } {
   return { segments, text };
 }
 
-export const NOTE_REMARK_PLUGINS = [remarkGfm];
-
-/** The text a reader sees for `markdown`, as the offsets of the marks count it. */
+/**
+ * The text a reader sees for `markdown`, as the offsets of the marks count it.
+ * Parses with the same extension as `RichTextViewer`.
+ */
 export function readVisibleText(markdown: string): string {
   let visible = '';
   const capture = () => (tree: TreeNode) => {
     visible = readSegments(tree).text;
   };
   // `ReactMarkdown` is synchronous and free of hooks; only the parsed tree is needed.
-  ReactMarkdown({ children: markdown.trim(), remarkPlugins: NOTE_REMARK_PLUGINS, rehypePlugins: [capture] });
+  ReactMarkdown({ children: markdown.trim(), remarkPlugins: [remarkGfm], rehypePlugins: [capture] });
   return visible;
 }
 

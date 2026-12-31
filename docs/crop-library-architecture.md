@@ -3080,9 +3080,8 @@ visible there and marked).
 
 The panel compares the text a grower reads, not the Markdown source. The marks
 are added to the parsed tree by `crops/noteChangeMarkup.ts` (never as an HTML
-string), and `crops/MarkedRichText.tsx` renders with the same elements, URL
-filter and raw-HTML handling as `RichTextViewer`; its styles are a copy that a
-test pins to the viewer's. When the first change would be hidden by the line
+string), and `RichTextViewer` renders it, so its elements, URL filter and
+raw-HTML handling apply to marked notes too. When the first change would be hidden by the line
 clamp, `crops/useChangeExcerpt.ts` starts the shortened text near it, with "…"
 for the left-out beginning, moving closer only as far as a narrow column needs.
 The cut never falls inside a link, emphasis, code or table row. Short values and
