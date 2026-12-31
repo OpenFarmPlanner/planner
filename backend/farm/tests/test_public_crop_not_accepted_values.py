@@ -743,7 +743,7 @@ class ReviewEarlierDeclinedValuesTest(NotAcceptedValuesCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
 
-    def test_partial_approval_marks_only_declined_fields_with_group_or_general_note(self) -> None:
+    def test_partial_approval_separates_field_notes_from_general_note(self) -> None:
         first = self._propose()
         self._approve(
             first,
@@ -763,14 +763,16 @@ class ReviewEarlierDeclinedValuesTest(NotAcceptedValuesCase):
             'proposal_id': first.pk,
             'reviewed_at': first.reviewed_at.isoformat(),
             'note': 'Bitte Quelle angeben.',
+            'general_note': 'Allgemeine Rückmeldung',
         })
         self.assertEqual(earlier['row_spacing_m'], {
             'proposal_id': first.pk,
             'reviewed_at': first.reviewed_at.isoformat(),
-            'note': 'Allgemeine Rückmeldung',
+            'note': '',
+            'general_note': 'Allgemeine Rückmeldung',
         })
 
-    def test_complete_rejection_marks_every_reproposed_value_with_general_note(self) -> None:
+    def test_complete_rejection_keeps_general_note_out_of_field_notes(self) -> None:
         first = self._propose()
         self._reject(first, note='Bitte erst prüfen.')
         first.refresh_from_db()
@@ -783,8 +785,60 @@ class ReviewEarlierDeclinedValuesTest(NotAcceptedValuesCase):
             self.assertEqual(earlier[field], {
                 'proposal_id': first.pk,
                 'reviewed_at': first.reviewed_at.isoformat(),
-                'note': 'Bitte erst prüfen.',
+                'note': '',
+                'general_note': 'Bitte erst prüfen.',
             })
+
+    def test_several_earlier_contributions_keep_each_general_note_with_its_field(self) -> None:
+        first = self._propose(SPACINGS)
+        self._reject(first, note='Bitte Quelle für Abstände nennen.')
+        first.refresh_from_db()
+
+        second = self._propose(['growth_duration_days'])
+        self._reject(second, note='Wachstumsdauer bitte nochmal prüfen.')
+        second.refresh_from_db()
+
+        reproposed = self._propose()
+        earlier = self._review_data(reproposed)['earlier_declined_values']
+
+        self.assertEqual(set(earlier), set(OWN_VALUES))
+        for field in SPACINGS:
+            self.assertEqual(earlier[field], {
+                'proposal_id': first.pk,
+                'reviewed_at': first.reviewed_at.isoformat(),
+                'note': '',
+                'general_note': 'Bitte Quelle für Abstände nennen.',
+            })
+        self.assertEqual(earlier['growth_duration_days'], {
+            'proposal_id': second.pk,
+            'reviewed_at': second.reviewed_at.isoformat(),
+            'note': '',
+            'general_note': 'Wachstumsdauer bitte nochmal prüfen.',
+        })
+
+    def test_earlier_decision_without_general_note_returns_empty_general_note(self) -> None:
+        first = self._propose()
+        self._approve(
+            first,
+            rejected={'distance_within_row_m': 'Bitte Quelle angeben.', 'row_spacing_m': ''},
+            review_note='',
+        )
+        first.refresh_from_db()
+        reproposed = self._propose(SPACINGS)
+
+        earlier = self._review_data(reproposed)['earlier_declined_values']
+        self.assertEqual(earlier['distance_within_row_m'], {
+            'proposal_id': first.pk,
+            'reviewed_at': first.reviewed_at.isoformat(),
+            'note': 'Bitte Quelle angeben.',
+            'general_note': '',
+        })
+        self.assertEqual(earlier['row_spacing_m'], {
+            'proposal_id': first.pk,
+            'reviewed_at': first.reviewed_at.isoformat(),
+            'note': '',
+            'general_note': '',
+        })
 
     def test_changed_value_is_not_marked(self) -> None:
         self._reject(self._propose(), note='Zu weit.')
@@ -806,7 +860,8 @@ class ReviewEarlierDeclinedValuesTest(NotAcceptedValuesCase):
         third = self._propose(['row_spacing_m'])
         earlier = self._review_data(third)['earlier_declined_values']
         self.assertEqual(earlier['row_spacing_m']['proposal_id'], second.pk)
-        self.assertEqual(earlier['row_spacing_m']['note'], 'Zweite Begründung')
+        self.assertEqual(earlier['row_spacing_m']['note'], '')
+        self.assertEqual(earlier['row_spacing_m']['general_note'], 'Zweite Begründung')
         self.assertEqual(earlier['row_spacing_m']['reviewed_at'], second.reviewed_at.isoformat())
 
         # Approving the value later supersedes the earlier declines; even if
@@ -873,6 +928,7 @@ class ReviewEarlierDeclinedValuesTest(NotAcceptedValuesCase):
         earlier = self._review_data(reproposed)['earlier_declined_values']
         self.assertEqual(earlier['row_spacing_m']['proposal_id'], first.pk)
         self.assertEqual(earlier['row_spacing_m']['note'], 'Bei neuem Eintrag nicht übernommen')
+        self.assertEqual(earlier['row_spacing_m']['general_note'], '')
 
     def test_api_token_moderation_detail_omits_earlier_declined_values(self) -> None:
         from farm.models import ProjectApiToken

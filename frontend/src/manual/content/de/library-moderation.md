@@ -37,7 +37,7 @@ In den **Kontoeinstellungen** wählst du **Moderatorrolle abgeben** und bestäti
 
 Zum Annehmen muss mindestens eine Gruppe übernommen werden. Bei einem neuen Eintrag werden Name und Zuordnung immer mit übernommen; stimmen sie nicht, lehne den ganzen Beitrag ab.
 
-Wurde genau dieser Wert derselben Person für diesen Eintrag schon einmal nicht übernommen, markiert der Dialog das Feld mit **Schon einmal nicht übernommen**, dem Datum, der früheren Rückmeldung und dem Link **Früheren Beitrag öffnen** (mit dessen Entscheidung und Nachrichten). Bei einem geänderten Wert, nach einer rückgängig gemachten Freigabe oder einer wieder geöffneten Ablehnung erscheint der Hinweis nicht.
+Wurde genau dieser Wert derselben Person für diesen Eintrag schon einmal nicht übernommen, markiert der Dialog das Feld mit **Schon einmal nicht übernommen**, dem Datum, einer für dieses Feld geschriebenen Rückmeldung und dem Link **Früheren Beitrag öffnen** (mit dessen Entscheidung und Nachrichten). Eine allgemeine Rückmeldung aus der früheren Entscheidung steht einmal über der Werteliste (bei mehreren verschiedenen Hinweisen oder Teilbereichen mit den betroffenen Feldern). Bei einem geänderten Wert, nach einer rückgängig gemachten Freigabe oder einer wieder geöffneten Ablehnung erscheint der Hinweis nicht.
 
 Fügt ein Beitrag Notizen in einer Sprache hinzu, die der Eintrag noch nicht hat, zeigt die Gruppe neben **Aktuell** (**Nicht gesetzt**) zusätzlich die **Originalnotizen** des Eintrags mit ihrer Sprache als Referenz; die Entscheidung betrifft nur die vorgeschlagene Sprachversion.
 

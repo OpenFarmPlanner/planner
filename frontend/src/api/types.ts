@@ -1213,11 +1213,14 @@ export interface PublicCropEntryReference {
   label: string;
 }
 
-/** Earlier declined decision of the same contributor for the same proposed value (#3360). */
+/** Earlier declined decision of the same contributor for the same proposed value (#3360, #3432). */
 export interface PublicCropEarlierDeclinedDecision {
   proposal_id: number;
   reviewed_at: string | null;
+  /** Note written specifically for this field's group; empty when there was none. */
   note: string;
+  /** General review note of the earlier contribution, shown once above the field list (#3432). */
+  general_note?: string;
 }
 
 /** The moderator-only field-group review of a proposal (#2414, #2415, #2416). */
