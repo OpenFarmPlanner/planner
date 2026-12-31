@@ -37,7 +37,7 @@ In **Impostazioni account** scegli **Lascia il ruolo di moderatore** e conferma.
 
 Per approvare deve essere applicato almeno un gruppo. In una nuova voce il nome e la specie coltivata vengono sempre ripresi; se sono sbagliati, rifiuta tutto il contributo.
 
-Se esattamente lo stesso valore della stessa persona non è già stato accettato per questa voce, la finestra contrassegna il campo con **Già non accettato**, la data, il riscontro precedente e il link **Apri contributo precedente** (con la sua decisione e i suoi messaggi). L’avviso non compare se il valore è cambiato, né dopo un’approvazione annullata o un rifiuto riaperto.
+Se esattamente lo stesso valore della stessa persona non è già stato accettato per questa voce, la finestra contrassegna il campo con **Già non accettato**, la data, l’eventuale nota scritta per quel campo e il link **Apri contributo precedente** (con la sua decisione e i suoi messaggi). L’eventuale nota generale di una decisione precedente compare una sola volta sopra l’elenco dei valori (indicando i campi interessati quando ci sono più note diverse o una nota riguarda solo alcuni valori contrassegnati). L’avviso non compare se il valore è cambiato, né dopo un’approvazione annullata o un rifiuto riaperto.
 
 Quando un contributo aggiunge note in una lingua che la voce non ha ancora, il gruppo mostra anche le **Note originali** della voce con la relativa lingua come riferimento accanto a **Attuale** (**Non impostato**); la decisione riguarda solo la versione nella lingua proposta.
 

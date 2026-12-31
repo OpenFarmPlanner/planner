@@ -1691,7 +1691,8 @@
           "earlierDeclined": {
             "labelWithDate": "Déjà non accepté · {{date}}",
             "label": "Déjà non accepté",
-            "openContribution": "Ouvrir la contribution précédente"
+            "openContribution": "Ouvrir la contribution précédente",
+            "generalNoteLabel": "Retour précédent de la modération"
           }
         },
         "revisionChip": "Rév. {{revision}}",

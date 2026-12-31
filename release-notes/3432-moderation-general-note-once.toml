@@ -1,0 +1,28 @@
+id = "3432-moderation-general-note-once"
+category = "improved"
+highlight = false
+audience = "moderators"
+
+[text.de]
+summary = "Im Prüfdialog erscheint eine frühere allgemeine Rückmeldung der Moderation einmal über der Werteliste statt an jedem erneut vorgeschlagenen Wert."
+
+[text.en]
+summary = "In the review dialog, an earlier general moderator note now appears once above the list of values instead of repeating at every re-proposed value."
+
+[text.fr]
+summary = "Dans la fenêtre d’examen, un retour général précédent de la modération apparaît une fois au-dessus de la liste au lieu de se répéter sur chaque valeur."
+
+[text.es]
+summary = "En el diálogo de revisión, el comentario general anterior de moderación aparece una vez arriba en lugar de repetirse en cada valor vuelto a proponer."
+
+[text.it]
+summary = "Nella finestra di revisione, la nota generale precedente della moderazione compare una sola volta sopra l’elenco anziché ripetersi su ogni valore."
+
+[text.pt]
+summary = "Na janela de revisão, o comentário geral anterior da moderação aparece uma vez acima da lista em vez de se repetir em cada valor novamente proposto."
+
+[text.nl]
+summary = "In het beoordelingsvenster staat eerdere algemene moderatiefeedback eenmaal boven de lijst in plaats van bij elke opnieuw voorgestelde waarde."
+
+[text.sv]
+summary = "I granskningsdialogen visas tidigare allmän återkoppling från moderator en gång ovanför listan i stället för att upprepas vid varje föreslaget värde."

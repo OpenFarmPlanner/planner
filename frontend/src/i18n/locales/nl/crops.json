@@ -1639,7 +1639,8 @@
           "earlierDeclined": {
             "labelWithDate": "Eerder niet overgenomen · {{date}}",
             "label": "Eerder niet overgenomen",
-            "openContribution": "Eerdere bijdrage openen"
+            "openContribution": "Eerdere bijdrage openen",
+            "generalNoteLabel": "Eerdere feedback van moderatie"
           }
         },
         "revisionChip": "Rev. {{revision}}",
