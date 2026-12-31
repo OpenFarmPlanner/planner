@@ -35,6 +35,7 @@ from .matching import format_bed_path
 from .resolution import (
     PreviewPlan,
     _estimate_harvest_dates,
+    _estimate_harvest_end,
     build_preview_plan,
     suggested_clearing_date,
 )
@@ -159,18 +160,24 @@ def _build_prospective_plan(
     parsed = item.parsed
     cultivation = item.effective_cultivation_type
     crop = plan.target.crops_by_id.get(item.crop_id) if item.crop_id else None
+    planning_type = item.effective_planning_type or PlantingPlan.PLANNING_TYPE_SINGLE_CYCLE
     est_start, est_end = _estimate_harvest_dates(
         crop, parsed.planned_planting_date, plan.target, item.growing_method,
     )
     h_start = (
         parsed.planned_harvest_start if parsed.planned_harvest_start is not None else est_start
     )
-    h_end = parsed.planned_harvest_end if parsed.planned_harvest_end is not None else est_end
     h_start_explicit = (
         parsed.planned_harvest_start is not None and parsed.planned_harvest_start != est_start
     )
+    expected_end = (
+        _estimate_harvest_end(crop, h_start, plan.target, item.growing_method)
+        if h_start_explicit and planning_type != PlantingPlan.PLANNING_TYPE_PERENNIAL
+        else est_end
+    )
+    h_end = parsed.planned_harvest_end if parsed.planned_harvest_end is not None else expected_end
     h_end_explicit = (
-        parsed.planned_harvest_end is not None and parsed.planned_harvest_end != est_end
+        parsed.planned_harvest_end is not None and parsed.planned_harvest_end != expected_end
     )
     actual_sowing = parsed.actual_sowing_date
     actual_transplanting = parsed.actual_transplanting_date
@@ -188,7 +195,7 @@ def _build_prospective_plan(
         bed_id=item.bed_id,
         cultivation_type=cultivation,
         growing_method=item.growing_method,
-        planning_type=item.effective_planning_type or PlantingPlan.PLANNING_TYPE_SINGLE_CYCLE,
+        planning_type=planning_type,
         planting_date=parsed.planned_planting_date,
         harvest_date=h_start,
         harvest_end_date=h_end,

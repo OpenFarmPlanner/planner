@@ -1710,7 +1710,7 @@ class SeasonApiTest(ProjectApiTestCase):
         self.assertEqual(actual_copy.planned_sowing_date, date(2025, 3, 1))
         self.assertEqual(actual_copy.planting_date, date(2025, 3, 8))
         self.assertEqual(actual_copy.harvest_date, date(2025, 3, 13))
-        self.assertEqual(actual_copy.harvest_end_date, date(2025, 3, 14))
+        self.assertEqual(actual_copy.harvest_end_date, date(2025, 3, 15))
         sowing = Task.objects.get(planting_plan=actual_copy, source_key__endswith=':event:sowing')
         self.assertEqual(sowing.title, 'Sowing')
         self.assertEqual(sowing.due_date, date(2025, 3, 1))

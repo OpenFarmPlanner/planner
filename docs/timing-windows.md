@@ -487,7 +487,10 @@ the session (`sowingEnvironment`; older sessions without it read as all).
 
 Open the non-perennial planting plan's details and choose **Edit harvest dates**.
 Enter a start and end for this plan. A blank date uses the existing duration
-calculation if the inputs are available. When no exact date is available,
+calculation if the inputs are available: when the harvest start is fixed and
+the end is not, the end follows the fixed harvest start plus the effective
+harvest duration (growing method, else crop) rather than the planting date;
+clearing the fixed start recalculates both from the planting date. When no exact date is available,
 the existing missing-duration hint remains visible. A start entered in the
 table or the plan form is different: it moves the planting date and never fixes
 the harvest date ([planning from the harvest start](datagrid-architecture.md#planning-from-the-harvest-start-3212)).

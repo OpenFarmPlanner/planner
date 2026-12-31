@@ -1,0 +1,28 @@
+id = "3370-harvest-end-follow-fixed-start"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Ein berechnetes Ernteende folgt nun einem festen Erntebeginn zuzüglich der Erntedauer, statt vom Pflanztermin auszugehen."
+
+[text.en]
+summary = "A calculated harvest end now follows a fixed harvest start plus the harvest duration, instead of counting from the planting date."
+
+[text.fr]
+summary = "Une fin de récolte calculée suit désormais un début de récolte fixe augmenté de la durée de récolte, au lieu de partir de la plantation."
+
+[text.es]
+summary = "Un fin de cosecha calculado ahora sigue al inicio de cosecha fijo más la duración de la cosecha, en lugar de partir de la fecha de trasplante."
+
+[text.it]
+summary = "Una fine della raccolta calcolata ora segue l’inizio della raccolta fisso più la durata della raccolta, anziché partire dalla data di trapianto."
+
+[text.pt]
+summary = "Um fim da colheita calculado segue agora o início da colheita fixo acrescido da duração da colheita, em vez de partir da data de transplantação."
+
+[text.nl]
+summary = "Een berekend einde van de oogst volgt nu een vast begin van de oogst plus de oogstduur, in plaats van te rekenen vanaf de plantdatum."
+
+[text.sv]
+summary = "Ett beräknat slut på skörden följer nu en fast skördestart plus skördens längd, i stället för att räknas från planteringsdatumet."
