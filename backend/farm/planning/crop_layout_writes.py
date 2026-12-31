@@ -59,7 +59,9 @@ from .individual_removal import has_recorded_outcomes
 from .position_history import current_position_revision, position_fingerprint
 
 SPACING_FIELDS = ('in_row_spacing_m', 'row_spacing_m')
-LAYOUT_FIELDS = ('layout', 'area_usage_sqm', 'row_count', 'row_length_m', *SPACING_FIELDS)
+LAYOUT_FIELDS = (
+    'layout', 'area_usage_sqm', 'row_count', 'row_length_m', 'row_plant_count', *SPACING_FIELDS,
+)
 CONVERSION_FIELDS = (*LAYOUT_FIELDS, 'individual_bed', 'direct_area', 'individual_positions',
                      'estimated_canopy_diameter_m')
 DECIMAL_FIELDS = {'area_usage_sqm', 'row_length_m', 'estimated_canopy_diameter_m', *SPACING_FIELDS}

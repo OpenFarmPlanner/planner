@@ -4,7 +4,7 @@ import { inchSideArea, isInchLength } from './plantDensity';
 import { fitRowCount, preferredRowDirection, type RowDirection } from './plantLayouts';
 
 /**
- * Explicit rows of a planting plan (#961, #3177). The backend's
+ * Explicit rows of a planting plan (#961, #3177, #3407). The backend's
  * `farm/services/plant_count.py` is authoritative; this twin previews the
  * editor's result and is pinned to it by `tests/fixtures/explicit_rows.json`.
  */
@@ -12,16 +12,99 @@ export const hasExplicitRows = (plan: Pick<PlantingPlan, 'plant_count_method'>):
   plan.plant_count_method === 'rows'
 );
 
+const ROW_TOLERANCE = 1e-9;
+const MIN_IN_ROW_SPACING_M = 0.001;
+export const METRIC_IN_ROW_SPACING_STEP_M = 0.001;
+/** 0.01 in in metres: the display step of `smallLength` in US customary projects. */
+export const US_IN_ROW_SPACING_STEP_M = 0.000254;
+const MAX_EXPLICIT_ROW_COUNT = 32767;
+
 /** Whole plants in equal rows; each takes one in-row spacing, half of it at each end. */
 export function plantsInRows(rowCount: number, rowLengthM: number, inRowSpacingM: number): number {
   // The tolerance keeps 0.7 m at 0.1 m spacing at 7 plants despite binary floats.
-  return rowCount * Math.floor(rowLengthM / inRowSpacingM + 1e-9);
+  return rowCount * Math.floor(rowLengthM / inRowSpacingM + ROW_TOLERANCE);
+}
+
+/** Plants in the fullest row when `plantCount` is spread across `rowCount` rows (#3407). */
+export function plantsInFullestRow(plantCount: number, rowCount: number): number {
+  return Math.ceil(plantCount / rowCount);
+}
+
+/**
+ * Row length in metres holding `plantCount` across `rowCount` rows at `inRowSpacingM` (#3407).
+ * Pinned to `farm/services/plant_count.py` by `tests/fixtures/explicit_rows.json`.
+ */
+export function rowLengthForPlantCount(
+  plantCount: number,
+  rowCount: number,
+  inRowSpacingM: number,
+): number | null {
+  if (!Number.isInteger(plantCount) || plantCount < 1
+      || !Number.isInteger(rowCount) || rowCount < 1
+      || !Number.isFinite(inRowSpacingM) || inRowSpacingM <= 0) {
+    return null;
+  }
+  return Number((plantsInFullestRow(plantCount, rowCount) * inRowSpacingM).toFixed(6));
+}
+
+/**
+ * Largest spacing (multiple of `stepM`) that fits `plantCount` in `rowCount` rows on `rowLengthM` (#3407).
+ * Rounded down so all plants fit; null below the 1 mm minimum. Pinned to `tests/fixtures/explicit_rows.json`.
+ */
+export function inRowSpacingForPlantCount(
+  plantCount: number,
+  rowCount: number,
+  rowLengthM: number,
+  stepM = METRIC_IN_ROW_SPACING_STEP_M,
+): number | null {
+  if (!Number.isInteger(plantCount) || plantCount < 1
+      || !Number.isInteger(rowCount) || rowCount < 1
+      || !Number.isFinite(rowLengthM) || rowLengthM <= 0
+      || !Number.isFinite(stepM) || stepM <= 0) {
+    return null;
+  }
+  const perRow = plantsInFullestRow(plantCount, rowCount);
+  const steps = Math.floor((rowLengthM / perRow) / stepM + ROW_TOLERANCE);
+  if (steps < 1) return null;
+  const spacing = Number((steps * stepM).toFixed(6));
+  return spacing >= MIN_IN_ROW_SPACING_M - ROW_TOLERANCE ? spacing : null;
 }
 
 export const toPositiveNumber = (value: string | number | null | undefined): number | null => {
   const numeric = value === null || value === undefined || value === '' ? NaN : Number(value);
   return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
 };
+
+/**
+ * Suggested rows for a plan with an entered plant count (#3407): the smallest
+ * number of rows holding `plantCount` on the bed side along the rows, with the
+ * row length adapted. Outer rows may be closer to the edge than half a row
+ * spacing as long as all rows lie within the bed width (`margin = 0`).
+ */
+export function suggestRowsForPlantCount(
+  lengthM: number | null,
+  widthM: number | null,
+  direction: RowDirection,
+  plantCount: number | null,
+  rowSpacingM: number | null,
+  inRowSpacingM: number | null,
+): { length: number | null; count: number | null } {
+  if (plantCount === null || !Number.isInteger(plantCount) || plantCount < 1 || inRowSpacingM === null) {
+    return { length: null, count: null };
+  }
+  const [along, across] = direction === 'along_length' ? [lengthM, widthM] : [widthM, lengthM];
+  if (along === null) return { length: null, count: null };
+  const maxPerRow = plantsInRows(1, along, inRowSpacingM);
+  if (maxPerRow < 1) return { length: null, count: null };
+  const neededRows = Math.ceil(plantCount / maxPerRow);
+  let count = Math.min(neededRows, MAX_EXPLICIT_ROW_COUNT);
+  if (across !== null && rowSpacingM !== null) {
+    const maxRows = fitRowCount(across, rowSpacingM, 0);
+    if (maxRows < 1) return { length: null, count: 0 };
+    count = Math.min(count, maxRows);
+  }
+  return { length: rowLengthForPlantCount(plantCount, count, inRowSpacingM), count };
+}
 
 /**
  * Suggested rows for an allocation (#2863). A partial allocation is a
@@ -122,7 +205,9 @@ export function rowsAreaSqm(
   return measuredBedArea !== null ? Math.min(rounded, measuredBedArea) : rounded;
 }
 
-export type ExplicitRowFields = Required<Pick<PlantingPlan, 'row_count' | 'row_length_m' | 'row_spacing_m' | 'in_row_spacing_m'>>;
+export type ExplicitRowFields = Required<
+  Pick<PlantingPlan, 'row_count' | 'row_length_m' | 'row_spacing_m' | 'in_row_spacing_m' | 'row_plant_count'>
+>;
 
 /** The explicit rows a copy of the plan carries over, or null for any other plan. */
 export const explicitRowFields = (plan: PlantingPlan): ExplicitRowFields | null => (
@@ -131,6 +216,7 @@ export const explicitRowFields = (plan: PlantingPlan): ExplicitRowFields | null 
     row_length_m: plan.row_length_m ?? null,
     row_spacing_m: plan.row_spacing_m ?? null,
     in_row_spacing_m: plan.in_row_spacing_m ?? null,
+    row_plant_count: plan.row_plant_count ?? null,
   } : null
 );
 

@@ -2915,27 +2915,42 @@ same readers as in "Beiträge aus diesem Projekt"
 and an empty `moderator_notes` list. A pinned field is not marked: that
 decision is already made.
 
-Preselection (`getDefaultSyncChoice` in `crops/publicCropSync.ts`), the same
-when linking and in the sync of a linked crop: only the library has a value
--> library; only the local crop has one -> mine; both set and different ->
-library (library entries are reviewed data, #730, which replaced an earlier
-link/update mode that preselected mine in the update flow); an already
-pinned field -> "Nur lokal"; in the sync of a linked crop also a value a
-moderator did not accept, unless it cannot be pinned. A field the user may not push (`name`, a
-foreign `variety`, an empty local value) always starts on, and stays on, the
-library side with a tooltip on the disabled option. Whenever a link is
-recorded for values that differ from the entry (a link without
-`pull_fields`, or the general Kultur linked alongside a Sorte publish to the
-entry created from the Sorte's values), the baseline is withheld, the pull
-case 2 opens instead, and the library values are what that dialog applies. "Alle aus Bibliothek" / "Alle meine Werte" sit as text
-buttons under the column headings and set every row at once, and a live summary below counts both directions with i18n plurals
-("… werden in deine Kultur übernommen, … werden in der Kulturbibliothek
-aktualisiert.", a part is dropped when its count is 0; for a moderated
-contributor the push part reads "… werden zur Prüfung eingereicht"). Without
-differences it shows "Keine Abweichungen zum öffentlichen Eintrag." and no
-choice UI. "Nur lokal" (above) is the "linked but intentionally different"
-state: a pinned field is excluded from every later diff, so it never leaves a
-standing push or pull action.
+Preselection (`getDefaultSyncChoice` in `crops/publicCropSync.ts`):
+- Initial linking and importing (`preferOwnValues: false`): only the library
+  has a value -> library; only the local crop has one -> mine (or "Nur lokal"
+  when `keepPrivateValuesLocally` is set during initial linking); both set and
+  different -> library (library entries are reviewed data, #730).
+- Syncing / contributing on an already-linked crop (`preferOwnValues: true`,
+  opened via **Zur Bibliothek beitragen**, #3365): both set and different ->
+  "Meine Kultur" (share) when `pushable`, otherwise "Nur lokal" where
+  `pinnable`, otherwise library. Only the library has a value (empty local
+  value) -> library with the other two options disabled and the empty-value
+  tooltip. A value a variety only inherits from its private general crop
+  (`local_inherited`) stays on the library side so it is never shared by
+  accident (#2417). An already pinned field and a value a moderator did not
+  accept (`not_accepted`, #3232) stay on "Nur lokal" where pinnable (otherwise
+  library, never preselected for re-proposing).
+- A field the user may not push (`name`, a foreign `variety`, an empty local
+  value) disables "Meine Kultur" with a tooltip on the disabled option. Whenever
+  a link is recorded for values that differ from the entry (a link without
+  `pull_fields`, or the general Kultur linked alongside a Sorte publish to the
+  entry created from the Sorte's values), the baseline is withheld, the pull
+  case 2 opens instead, and the library values are what that dialog applies.
+  "Alle aus Bibliothek" / "Alle meine Werte" (or "Alle teilen" / "Alle nur
+  lokal") sit as text buttons under the column headings and set every row at
+  once, and a live summary below counts the chosen directions with i18n plurals
+  ("… werden in deine Kultur übernommen, … werden in der Kulturbibliothek
+  aktualisiert.", a part is dropped when its count is 0; for a moderated
+  contributor the push part reads "… werden zur Prüfung eingereicht"). In the
+  linked-crop sync (`preferOwnValues: true`), when one or more chosen library
+  values replace a non-empty, non-inherited value of the crop, the pull part
+  adds the update dialog's count ("…, davon ersetzt 1 deinen eigenen Wert.",
+  reusing `library.publicUpdate.summaryApplyWithOwn` and
+  `library.publicUpdate.summaryReplacesOwn`, #3365). Without differences it
+  shows "Keine Abweichungen zum öffentlichen Eintrag." and no choice UI. "Nur
+  lokal" (above) is the "linked but intentionally different" state: a pinned
+  field is excluded from every later diff, so it never leaves a standing push
+  or pull action.
 
 On confirm the link runs in three steps. (1) `link-public-crop` with
 `pull_fields`: `link_project_crop_to_public_reference()` links the crop

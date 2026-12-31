@@ -292,6 +292,7 @@
     "row_length_m": "Radlängd",
     "row_spacing_m": "Radavstånd",
     "in_row_spacing_m": "Plantavstånd",
+    "row_plant_count": "Antal plantor",
     "planned_harvest_start_date": "Skördestart",
     "notes": "Anteckningar"
   },

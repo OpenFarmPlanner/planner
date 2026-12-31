@@ -1,0 +1,28 @@
+id = "3407-fixed-plant-count-for-rows"
+category = "new"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Für Anbaupläne mit Reihen kannst du jetzt eine feste Pflanzenanzahl eingeben; Reihenlänge, Abstand in der Reihe und belegte Fläche passen sich an."
+
+[text.en]
+summary = "You can now enter a fixed plant count for planting plans with rows; row length, in-row spacing and occupied area adapt automatically."
+
+[text.fr]
+summary = "Vous pouvez désormais saisir un nombre fixe de plants pour une série en rangs ; la longueur, l’espacement sur le rang et la surface occupée s’adaptent."
+
+[text.es]
+summary = "Ahora puedes introducir un número fijo de plantas en los planes con filas; la longitud, la distancia entre plantas y la superficie ocupada se adaptan."
+
+[text.it]
+summary = "Ora puoi inserire un numero fisso di piante nei piani con file; la lunghezza, la distanza sulla fila e la superficie occupata si adattano."
+
+[text.pt]
+summary = "Agora é possível introduzir um número fixo de plantas nos planos com linhas; o comprimento, a distância entre plantas e a área ocupada adaptam-se."
+
+[text.nl]
+summary = "Voor teeltplannen met rijen kun je nu een vast aantal planten invoeren; rijlengte, plantafstand in de rij en bezet oppervlak passen zich automatisch aan."
+
+[text.sv]
+summary = "För odlingsplaner med rader kan du nu ange ett fast antal plantor; radlängd, plantavstånd i raden och upptagen yta anpassas automatiskt."

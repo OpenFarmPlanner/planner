@@ -251,6 +251,13 @@ class PlantingPlan(TimestampedModel):
             'null uses the crop value.'
         ),
     )
+    row_plant_count = models.PositiveIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1)],
+        help_text=(
+            'Optional fixed total plant count for explicit rows; '
+            'null calculates from rows × floor(row length / in-row spacing).'
+        ),
+    )
     # Optional graphical placement in the bed (#1582); farm/services/plant_layouts.py.
     layout = models.JSONField(
         default=dict, blank=True,

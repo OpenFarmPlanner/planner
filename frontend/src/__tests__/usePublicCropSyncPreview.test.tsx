@@ -43,4 +43,37 @@ describe('usePublicCropSyncPreview', () => {
     expect(state.preview?.changes).toHaveLength(2);
     expect(state.roundingFields).toEqual([]);
   });
+
+  it('preselects own values in contribute mode without changing linking defaults (#3365)', async () => {
+    const changes: PublicCropSyncFieldChange[] = [
+      { field: 'growth_duration_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
+      { field: 'notes', local_value: 'Eigene Notiz', public_value: 'Bibliothek', pushable: false, pinnable: true },
+      { field: 'propagation_duration_days', local_value: null, public_value: 14, pushable: false, push_blocked_reason: 'empty', pinnable: false, pin_blocked_reason: 'empty' },
+      { field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: true, pinned: true, pinnable: true },
+      { field: 'row_spacing_m', local_value: 0.4, public_value: 0.3, pushable: true, not_accepted: true, pinnable: true },
+      { field: 'sowing_depth_m', local_value: 0.02, public_value: 0.015, pushable: true, pinnable: true, local_inherited: true },
+    ];
+    vi.spyOn(cropAPI, 'publicSyncPreview').mockResolvedValue({ data: { changes } as CropPublicSyncPreview } as never);
+
+    const contribute = renderHook(() => usePublicCropSyncPreview(1, 2, true, true, undefined, undefined, false, false, true));
+    await waitFor(() => expect(contribute.result.current.preview).not.toBeNull());
+    expect(contribute.result.current.choices).toEqual({
+      growth_duration_days: 'mine',
+      notes: 'local',
+      propagation_duration_days: 'library',
+      harvest_duration_days: 'local',
+      row_spacing_m: 'local',
+      sowing_depth_m: 'library',
+    });
+    expect(contribute.result.current.selection).toEqual({
+      pullFields: ['propagation_duration_days', 'sowing_depth_m'],
+      pushFields: ['growth_duration_days'],
+      pinFields: ['notes', 'harvest_duration_days', 'row_spacing_m'],
+    });
+
+    const initialLink = renderHook(() => usePublicCropSyncPreview(1, 2, true, true, undefined, undefined, true, false, false));
+    await waitFor(() => expect(initialLink.result.current.preview).not.toBeNull());
+    expect(initialLink.result.current.choices.growth_duration_days).toBe('library');
+    expect(initialLink.result.current.choices.notes).toBe('library');
+  });
 });

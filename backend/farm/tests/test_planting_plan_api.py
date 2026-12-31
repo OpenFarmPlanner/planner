@@ -2817,3 +2817,191 @@ def test_drawn_layout_idempotency_security_guards():
     assert multipart.status_code == 400, multipart.content
 
 
+@pytest.mark.django_db
+def test_fixed_row_plant_count_validation_consumers_graphic_and_saved_plans():
+    """Issue #3407: exact fixed plant count for explicit rows across every consumer."""
+    from farm.projects.tabular_export import build_project_dataset
+    from farm.services.seed_demand import compute_plan_requirement
+    from farm.services.yield_calendar import compute_plan_expected_yield
+    from farm.services.young_plant_demand import build_young_plant_demand_rows
+
+    client, project, crop, bed = _inheritance_fixture('fixed-row-count')
+    crop.row_spacing_m = 0.30
+    crop.distance_within_row_m = 0.15
+    crop.cultivation_types = ['pre_cultivation', 'direct_sowing']
+    crop.seed_rate_direct_value = Decimal('2')
+    crop.seed_rate_direct_unit = 'seeds_per_plant'
+    crop.harvest_method = 'per_plant'
+    crop.expected_yield = Decimal('0.5')
+    crop.save()
+    today = timezone.localdate()
+    season = Season.objects.create(
+        project=project, start_date=today, end_date=today + timedelta(days=364),
+    )
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
+    _measured_bed(bed, '0.75', '30')
+    root = '/openfarmplanner/api/planting-plans/'
+
+    # Existing saved row plan with legacy quantity=500 and row_plant_count=None stays at 600.
+    legacy = PlantingPlan.objects.create(
+        project=project, season=season, crop=crop, bed=bed,
+        planting_date=today, cultivation_type='purchased_transplant',
+        quantity=500, area_usage_sqm=Decimal('22.50'),
+        row_count=3, row_length_m=Decimal('30.000'),
+    )
+    legacy_resp = client.get(f'{root}{legacy.pk}/')
+    assert legacy_resp.status_code == 200
+    assert legacy_resp.json()['plants_count'] == 600
+    assert legacy_resp.json()['row_plant_count'] is None
+
+    # Enter 500 fixed plants on 3 rows of 25.05 m (18.79 m²): exact 500 everywhere.
+    saved = client.patch(f'{root}{legacy.pk}/', {
+        'row_count': 3, 'row_length_m': '25.05', 'row_plant_count': 500,
+        'area_usage_sqm': '18.79',
+    }, format='json')
+    assert saved.status_code == 200, saved.content
+    assert saved.json()['plants_count'] == 500
+    assert saved.json()['row_plant_count'] == 500
+
+    # Remaining free bed area (22.50 - 18.79 = 3.71 m²) fits another plan in the same period.
+    second = client.post(f'{root}?check_bed_area=true', {
+        'crop': crop.pk, 'bed': bed.pk, 'planting_date': today.isoformat(),
+        'cultivation_type': 'direct_sowing', 'area_usage_sqm': '3.71',
+    }, format='json')
+    assert second.status_code == 201, second.content
+    assert client.delete(f'{root}{second.json()["id"]}/').status_code == 204
+
+    # Consumers: young-plant demand (500 + 10% = 550), seed demand (1000), yield (250 kg).
+    legacy.refresh_from_db()
+    demand_rows = build_young_plant_demand_rows(
+        project=project, language_code='en', season_id=season.pk, reserve_percent=Decimal('10'),
+    )
+    assert len(demand_rows) == 1
+    assert demand_rows[0]['plant_count'] == 500
+    assert demand_rows[0]['plant_count_with_reserve'] == 550
+    legacy.cultivation_type = 'direct_sowing'
+    assert compute_plan_requirement(legacy).value == Decimal('1000')
+    assert compute_plan_expected_yield(legacy).kilograms == Decimal('250.0')
+    legacy.cultivation_type = 'purchased_transplant'
+
+    # Tabular project export includes row_plant_count=500.
+    exported = build_project_dataset(project)['domains']['planting_plan']
+    col_names = [col['key'] for col in exported['columns']]
+    exported_rows = [dict(zip(col_names, row, strict=True)) for row in exported['rows']]
+    exported_row = next(row for row in exported_rows if row['id'] == str(legacy.pk))
+    assert exported_row['row_plant_count'] == 500
+
+    # Season copy via API preserves row_plant_count=500 and exact plants_count=500.
+    next_season_resp = client.post('/openfarmplanner/api/seasons/', {
+        'start_date': (season.end_date + timedelta(days=1)).isoformat(),
+        'end_date': (season.end_date + timedelta(days=365)).isoformat(),
+    }, format='json')
+    assert next_season_resp.status_code == 201, next_season_resp.content
+    next_season_id = next_season_resp.json()['id']
+    copy_resp = client.post(
+        f'/openfarmplanner/api/seasons/{next_season_id}/copy-from/',
+        {'source_season_id': season.pk}, format='json',
+    )
+    assert copy_resp.status_code == 200, copy_resp.content
+    copied = PlantingPlan.objects.get(project=project, season_id=next_season_id)
+    assert copied.row_plant_count == 500
+    client.defaults['HTTP_X_SEASON_ID'] = str(next_season_id)
+    assert client.get(f'{root}{copied.pk}/').json()['plants_count'] == 500
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
+
+    # Entering 30 m row length with adapted 17.9 cm in-row spacing keeps 500 plants.
+    adapted = client.patch(f'{root}{legacy.pk}/', {
+        'row_count': 3, 'row_length_m': '30', 'in_row_spacing_m': '0.179',
+        'row_plant_count': 500, 'area_usage_sqm': '22.50',
+    }, format='json')
+    assert adapted.status_code == 200, adapted.content
+    assert adapted.json()['plants_count'] == 500
+    assert adapted.json()['in_row_spacing_m'] == '0.179'
+
+    # Entering 700 plants (rows exceed 30 m bed at 15 cm) fails with limit 600 and saves nothing.
+    too_many = client.patch(f'{root}{legacy.pk}/', {
+        'row_count': 3, 'row_length_m': '35.10', 'in_row_spacing_m': None,
+        'row_plant_count': 700,
+    }, format='json')
+    assert too_many.status_code == 400, too_many.content
+    assert too_many.json()['field_errors']['row_plant_count'] == [
+        {'code': 'row_plant_count_exceeds_bed', 'limit': 600},
+    ]
+    legacy.refresh_from_db()
+    assert legacy.row_plant_count == 500 and legacy.in_row_spacing_m == Decimal('0.179')
+
+    # Graphic placement with plant_limit=500 preserves 500; unplacing restores row_plant_count=500.
+    reset_rows = client.patch(f'{root}{legacy.pk}/', {
+        'row_count': 3, 'row_length_m': '25.05', 'in_row_spacing_m': None,
+        'row_plant_count': 500, 'area_usage_sqm': '18.79',
+    }, format='json')
+    assert reset_rows.status_code == 200, reset_rows.content
+    placed_layout = {
+        'kind': 'rows', 'x_m': 0, 'y_m': 0, 'width_m': 0.75, 'length_m': 25.05,
+        'direction': 'along_length', 'margin_width_m': 0.075, 'plant_limit': 500,
+    }
+    place_payload = {
+        'layout': placed_layout, 'expected_updated_at': reset_rows.json()['updated_at'],
+    }
+    preview = client.post(f'{root}{legacy.pk}/layout-placement/', place_payload, format='json')
+    assert preview.status_code == 200, preview.content
+    assert preview.json()['before']['plants'] == 500
+    assert preview.json()['after']['plants'] == 500
+    placed = client.post(f'{root}{legacy.pk}/layout-placement/', {
+        **place_payload, 'confirmed_allocation': preview.json()['after'],
+    }, format='json')
+    assert placed.status_code == 200, placed.content
+    assert placed.json()['plants_count'] == 500
+    assert placed.json()['layout']['plant_limit'] == 500
+
+    remove_payload = {'layout': None, 'expected_updated_at': placed.json()['updated_at']}
+    rm_preview = client.post(f'{root}{legacy.pk}/layout-placement/', remove_payload, format='json')
+    assert rm_preview.status_code == 200, rm_preview.content
+    assert rm_preview.json()['before']['plants'] == 500
+    assert rm_preview.json()['after']['plants'] == 500
+    unplaced = client.post(f'{root}{legacy.pk}/layout-placement/', {
+        **remove_payload, 'confirmed_allocation': rm_preview.json()['after'],
+    }, format='json')
+    assert unplaced.status_code == 200, unplaced.content
+    assert unplaced.json()['plants_count'] == 500
+    assert unplaced.json()['row_plant_count'] == 500
+
+    # Clearing row_plant_count returns to automatic calculation; clearing row_count clears it.
+    cleared = client.patch(f'{root}{legacy.pk}/', {
+        'row_count': 3, 'row_length_m': '30', 'row_plant_count': None,
+    }, format='json')
+    assert cleared.status_code == 200, cleared.content
+    assert cleared.json()['plants_count'] == 600 and cleared.json()['row_plant_count'] is None
+
+    # Orphan row_plant_count without row_count is rejected.
+    no_rows = client.patch(f'{root}{legacy.pk}/', {'row_count': None}, format='json')
+    assert no_rows.status_code == 200
+    orphan = client.patch(f'{root}{legacy.pk}/', {'row_plant_count': 500}, format='json')
+    assert orphan.status_code == 400 and 'row_plant_count' in orphan.json()
+
+    # Without bed dimensions: no bed-length cap (700 on 35.10 m passes; 700 on 30 m fails rows).
+    unmeasured_resp = client.post('/openfarmplanner/api/beds/', {
+        'field': bed.field_id, 'name': 'Unmeasured',
+    }, format='json')
+    assert unmeasured_resp.status_code == 201, unmeasured_resp.content
+    unmeasured_plan_resp = client.post(root, {
+        'crop': crop.pk, 'bed': unmeasured_resp.json()['id'],
+        'planting_date': today.isoformat(), 'cultivation_type': 'direct_sowing',
+        'area_usage_sqm': '10.00',
+    }, format='json')
+    assert unmeasured_plan_resp.status_code == 201, unmeasured_plan_resp.content
+    unmeasured_id = unmeasured_plan_resp.json()['id']
+    ok = client.patch(f'{root}{unmeasured_id}/', {
+        'row_count': 3, 'row_length_m': '35.10', 'row_plant_count': 700,
+    }, format='json')
+    assert ok.status_code == 200 and ok.json()['plants_count'] == 700
+    bad = client.patch(f'{root}{unmeasured_id}/', {
+        'row_count': 3, 'row_length_m': '30', 'row_plant_count': 700,
+    }, format='json')
+    assert bad.status_code == 400
+    assert bad.json()['field_errors']['row_plant_count'] == [
+        {'code': 'row_plant_count_exceeds_rows', 'limit': 600},
+    ]
+
+
+

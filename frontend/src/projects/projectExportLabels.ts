@@ -85,6 +85,7 @@ export const fieldLabels: Readonly<Record<string, string>> = {
   rotation_break_years: 'crops:form.rotationBreakYears',
   row_count: 'plantingPlans:rows.fields.rowCount',
   row_length_m: 'plantingPlans:rows.fields.rowLength',
+  row_plant_count: 'plantingPlans:rows.plants',
   row_spacing_m: 'crops:library.publishWizard.comparison.fields.row_spacing_m',
   season_id: 'crops:history.objectTypes.season',
   seed_rate_by_cultivation: 'projectInvitations:tabular.field.seed_rate_by_cultivation',
