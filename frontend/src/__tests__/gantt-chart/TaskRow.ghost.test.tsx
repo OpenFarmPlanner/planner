@@ -2,26 +2,30 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TaskRow } from "../../gantt-chart/src/components/task";
 import { ViewMode, type Task } from "../../gantt-chart/src";
+import { createTimelineDateScale } from "../../gantt-chart/src/utils/timelineDatePosition";
 
 const DAY_WIDTH = 10;
+const may = (day: number) => new Date(Date.UTC(2026, 4, day));
+const dateScale = createTimelineDateScale(
+  Array.from({ length: 31 }, (_, index) => new Date(2026, 4, index + 1)), ViewMode.DAY, DAY_WIDTH, 5,
+);
 
 const task = (planned: number, actual: number): Task => ({
   id: "plan-1-growth",
   name: "Salat",
-  startDate: new Date(2026, 4, actual),
-  endDate: new Date(2026, 4, 25),
+  startDate: may(actual),
+  endDate: may(25),
   linkGroupId: "plan-1",
   positionLocked: true,
   color: "rgb(10, 120, 30)",
-  marker: { date: new Date(2026, 4, planned), label: "Geplanter Beginn" },
+  marker: { date: may(planned), label: "Geplanter Beginn" },
 });
 
 const renderRow = (bar: Task, onTaskClick = vi.fn(), onTaskContextMenu = vi.fn()) => {
   render(
     <TaskRow
       taskGroup={{ id: "bed-1", name: "Beet 1", tasks: [bar] }}
-      startDate={new Date(2026, 4, 1)}
-      endDate={new Date(2026, 4, 31)}
+      dateScale={dateScale}
       totalMonths={31}
       monthWidth={DAY_WIDTH}
       viewMode={ViewMode.DAY}

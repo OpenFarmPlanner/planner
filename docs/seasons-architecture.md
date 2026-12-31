@@ -206,7 +206,9 @@ description), one level down:
 - The Anbaukalender's Gantt/occupancy timeline
   (`frontend/src/pages/GanttChart.tsx`) does **not** anchor its visible time
   axis to a calendar year. The axis follows the actual data range of the
-  season's plans: `startDate` = the earliest `planting_date`, `endDate` = the
+  season's plans: `startDate` = the earliest start of a bar (the operational
+  planting date) or planned start of a late bar's ghost (#3349, clipped to the
+  season for carried-over and actual-only plans), `endDate` = the
   latest relevant date (harvest end, falling back to the harvest date), even
   when that reaches past the season's end. Carried-over bars begin at the
   first visible day and label their source season. A far-off perennial removal

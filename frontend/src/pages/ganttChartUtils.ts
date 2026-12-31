@@ -270,7 +270,7 @@ function extendRange(
 
 /**
  * Visible time axis for the occupancy (Belegungs) calendar: the earliest
- * planting date and the latest relevant date (harvest end, falling back to the
+ * planting date (or the planned one, where an outline starts there) and the latest relevant date (harvest end, falling back to the
  * harvest date) across every scheduled plan of the active season. Computed
  * globally so all rows share the same columns. The planting date itself stays
  * clamped to the season boundary elsewhere; only the end of the axis may reach
@@ -294,18 +294,21 @@ export function getOccupancyCalendarRange(
       return;
     }
     const occupancyStart = parseIsoDate(plan.seasonal_harvest?.occupancy_start_date) ?? plantingDate;
+    // A later actual start draws an outline from the planned one (#2597).
+    const plannedStart = parseIsoDate(plannedStartDeviation(plan));
     const end = plan.clearing_date || (plan.carried_over || plan.seasonal_harvest ? plan.occupancy_end_date : undefined);
     const harvestEndDate = parseDateString(end || plan.harvest_end_date || plan.harvest_date || '');
     const rangeEnd = !Number.isNaN(harvestEndDate.getTime()) && harvestEndDate > plantingDate
       ? harvestEndDate
       : plantingDate;
     const clipsToSeason = plan.carried_over || plan.seasonal_harvest || isRecordedOnly(plan);
-    const visibleStart = clipsToSeason && startOfSeason && occupancyStart < startOfSeason
-      ? startOfSeason : occupancyStart;
+    const clipToSeason = (date: Date) => (clipsToSeason && startOfSeason && date < startOfSeason ? startOfSeason : date);
+    const barStart = clipToSeason(occupancyStart);
     const visibleEnd = (plan.clearing_date || plan.seasonal_harvest) && endOfSeason && endOfSeason < rangeEnd
       ? endOfSeason : rangeEnd;
-    if (visibleEnd < visibleStart) return;
-    range = extendRange(range, visibleStart, visibleEnd);
+    if (visibleEnd < barStart) return;
+    const hasOutline = plannedStart !== null && plannedStart < occupancyStart;
+    range = extendRange(range, hasOutline ? clipToSeason(plannedStart) : barStart, visibleEnd);
   });
   return range;
 }
