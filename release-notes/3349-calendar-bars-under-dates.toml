@@ -1,0 +1,28 @@
+id = "3349-calendar-bars-under-dates"
+category = "fixed"
+highlight = false
+link = "/app/gantt-chart"
+
+[text.de]
+summary = "Im Anbaukalender stehen Balken jetzt unter ihren Daten, auch beim Verschieben. Der Rahmen eines verspäteten Beginns ist vollständig zu sehen."
+
+[text.en]
+summary = "Calendar bars now sit under their dates, also when you move them. The outline of a late start is shown in full."
+
+[text.fr]
+summary = "Les barres du calendrier sont sous leurs dates, aussi après un déplacement. Le contour d’un début tardif s’affiche en entier."
+
+[text.es]
+summary = "Las barras del calendario están bajo sus fechas, también al moverlas. El contorno de un inicio tardío se ve entero."
+
+[text.it]
+summary = "Le barre del calendario stanno sotto le loro date, anche dopo averle spostate. Il contorno di un inizio tardivo si vede per intero."
+
+[text.pt]
+summary = "As barras do calendário ficam sob as suas datas, também ao movê-las. O contorno de um início tardio aparece completo."
+
+[text.nl]
+summary = "Balken in de kalender staan nu onder hun datums, ook na het verschuiven. De omtrek van een late start is volledig te zien."
+
+[text.sv]
+summary = "Kalenderns staplar ligger nu under sina datum, även när du flyttar dem. Konturen för en sen start visas i sin helhet."

@@ -159,3 +159,52 @@ test.describe('calendar move respects bed capacity (#1519)', () => {
     });
   });
 });
+
+// The default view, with a season that neither starts nor ends on a month boundary.
+test('a drop stores the date under which the bar is dropped, and a click stores nothing (#3349)', async ({ page, request }) => {
+  await loginWithDeterministicProject(page, request, 'gantt-move-dates', { loginAsAdmin: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const create = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
+  const season = await create('/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  const location = await create('/locations/', { name: 'Hof' });
+  const field = await create('/fields/', { name: 'Feld', location: location.id });
+  const bed = await create('/beds/', { name: 'Beet', field: field.id, area_sqm: 30 });
+  const crop = await create('/crops/', {
+    name: 'Testsalat', growth_duration_days: 40, harvest_duration_days: 20,
+    cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing'],
+  });
+  const plan = await create('/planting-plans/', {
+    bed: bed.id, crop: crop.id, season: season.id, cultivation_type: 'direct_sowing',
+    planting_date: '2026-04-15', area_usage_sqm: 5,
+  });
+  const storedStart = async () => (await apiRequest<PlanResponse>(page, 'GET', `/planting-plans/${plan.id}/`)).planting_date;
+  let writes = 0;
+  page.on('request', (sent) => {
+    if (sent.method() === 'PUT' && sent.url().includes(`/planting-plans/${plan.id}/`)) writes += 1;
+  });
+
+  await page.goto('/app/gantt-chart?view=field');
+  const bar = taskBar(page, plan.id);
+  await expect(bar).toBeVisible({ timeout: 15_000 });
+  await page.locator('h1').first().click();
+  await page.keyboard.press('Alt+e');
+  await expect(page.getByRole('button', { name: 'Zeitraum verschieben' })).toHaveAttribute('aria-pressed', 'true');
+
+  await bar.click();
+  /** Drags the bar's left edge to the day `day` of the month column named `month`. */
+  const dropUnder = async (month: string, day: number, daysInMonth: number) => {
+    const column = await page.locator('[data-rmg-component="timeline-unit"]').filter({ hasText: month }).boundingBox();
+    if (!column) throw new Error(`no column for ${month}`);
+    const target = column.x + ((day - 1) / daysInMonth) * column.width;
+    await startDrag(page, bar, target - await barLeft(bar));
+    await page.mouse.up();
+  };
+
+  await dropUnder('Mai', 6, 31);
+  await expect.poll(storedStart).toBe('2026-05-06');
+  // Before the first date of the calendar's range, inside its first column.
+  await expect(bar).toBeVisible();
+  await dropUnder('Mai', 2, 31);
+  await expect.poll(storedStart).toBe('2026-05-02');
+  expect(writes).toBe(2);
+});

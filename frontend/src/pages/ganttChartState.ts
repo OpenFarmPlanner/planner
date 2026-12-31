@@ -206,15 +206,15 @@ export function clampDate(date: Date, startDate: Date, endDate: Date): Date {
   return date;
 }
 
+/** `startDate` and `endDate` are local column dates; the stored day is read as one too. */
 export function getStoredReferenceDate(
-  state: StoredGanttState | null, startDate: Date, endDate: Date, localCalendarDates = false,
+  state: StoredGanttState | null, startDate: Date, endDate: Date,
 ): Date | null {
   if (!state?.referenceDate) {
     return null;
   }
 
-  const storedDate = parseDateString(state.referenceDate);
-  const date = localCalendarDates ? toLocalCalendarDate(storedDate) : storedDate;
+  const date = toLocalCalendarDate(parseDateString(state.referenceDate));
   if (!isValidDate(date) || date < startDate || date > endDate) {
     return null;
   }
@@ -226,9 +226,9 @@ export function getStoredTimelineViewModeFromState(state: StoredGanttState | nul
 }
 
 export function getInitialTimelineReferenceDate(
-  state: StoredGanttState | null, startDate: Date, endDate: Date, localCalendarDates = false,
+  state: StoredGanttState | null, startDate: Date, endDate: Date,
 ): Date {
-  return getStoredReferenceDate(state, startDate, endDate, localCalendarDates)
+  return getStoredReferenceDate(state, startDate, endDate)
     ?? clampDate(new Date(), startDate, endDate);
 }
 
