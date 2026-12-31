@@ -156,6 +156,40 @@ test('upload CSV with ambiguous crop and missing season, resolve in preview, imp
   await loginWithDeterministicProject(page, request, 'plan-import-ambiguity', { loginAsAdmin: true });
   await apiRequest(page, 'POST', '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
   await seedAreasAndCrops(page);
+  const { results: speciesList } = await apiRequest<{
+    results: Array<{
+      id: number;
+      translations: Array<{ language_code: string; common_name: string }>;
+    }>;
+  }>(page, 'GET', '/crop-species/?page_size=200');
+  const ambiguousSpecies = speciesList.find(species => {
+    const deName = species.translations.find(tr => tr.language_code === 'de')?.common_name;
+    const enName = species.translations.find(tr => tr.language_code === 'en')?.common_name;
+    return Boolean(
+      deName
+      && enName
+      && !deName.includes(',')
+      && !enName.includes(',')
+      && deName.toLowerCase() !== enName.toLowerCase()
+      && deName !== 'Karotte'
+      && deName !== 'Tomate',
+    );
+  });
+  expect(ambiguousSpecies).toBeDefined();
+  const ambiguousDeName = ambiguousSpecies!.translations.find(tr => tr.language_code === 'de')!.common_name;
+  const ambiguousEnName = ambiguousSpecies!.translations.find(tr => tr.language_code === 'en')!.common_name;
+  // Two distinct general crops share the direct import key `ambiguousEnName`:
+  // the species-linked German crop (via its English translation) and a free-text
+  // crop with the English name (#3387 always creates a general crop for varieties).
+  await apiRequest(page, 'POST', '/crops/', {
+    name: ambiguousDeName,
+    crop_species: ambiguousSpecies!.id,
+    cultivation_types: ['pre_cultivation'],
+  });
+  await apiRequest(page, 'POST', '/crops/', {
+    name: ambiguousEnName,
+    cultivation_types: ['pre_cultivation'],
+  });
 
   await page.goto('/app/planting-plans');
   await page.getByRole('button', { name: plantingPlans.import.action, exact: true }).first().click();
@@ -168,12 +202,12 @@ test('upload CSV with ambiguous crop and missing season, resolve in preview, imp
 
   // Prepare CSV with:
   // - missing historical season 2025
-  // - two rows with ambiguous crop "Tomate" (matches both Cherry & Ochsenherz)
+  // - two rows with ambiguous crop `ambiguousEnName` (matches both general crops)
   // - equal bed names "Beet 1" under different parcels (Parzelle A vs Parzelle B)
   const csvContent = [
     'Saison,Standort,Parzelle,Beet,Kultur,Sorte,Anbauart,Geplantes Pflanz-/Saatdatum,Ist-Pflanz-/Saatdatum,Fläche (m²),Notizen',
-    '2025,Nordhof,Parzelle A,Beet 1,Tomate,,Vorkultur,,2025-05-10,6,Historischer Satz 1',
-    '2025,Nordhof,Parzelle B,Beet 1,Tomate,,Vorkultur,,2025-05-12,6,Historischer Satz 2',
+    `2025,Nordhof,Parzelle A,Beet 1,${ambiguousEnName},,Vorkultur,,2025-05-10,6,Historischer Satz 1`,
+    `2025,Nordhof,Parzelle B,Beet 1,${ambiguousEnName},,Vorkultur,,2025-05-12,6,Historischer Satz 2`,
     '2026,Nordhof,Parzelle A,Beet 1,Karotte,Napoli,Direktsaat,2026-04-15,,12,Frühjahr',
   ].join('\n');
   const csvPath = info.outputPath('onboarding-plans.csv');
@@ -181,15 +215,15 @@ test('upload CSV with ambiguous crop and missing season, resolve in preview, imp
 
   await dialog.locator('input[type="file"]').setInputFiles(csvPath);
 
-  // Preview shows missing season 2025 AND ambiguous reference "Tomate"
-  await expect(dialog.getByText('Kultur: Tomate', { exact: true })).toBeVisible();
+  // Preview shows missing season 2025 AND ambiguous reference `ambiguousEnName`
+  await expect(dialog.getByText(`Kultur: ${ambiguousEnName}`, { exact: true })).toBeVisible();
   await expect(dialog.getByText('2025', { exact: true })).toBeVisible();
   await page.waitForTimeout(200);
   await page.screenshot({ path: info.outputPath('desktop-1440-import-preview-unresolved.png') });
 
-  // Resolve ambiguous "Tomate" -> "Tomate (Cherry)" (applies to both rows!)
+  // Resolve ambiguous crop -> `ambiguousDeName` (applies to both rows!)
   await dialog.getByRole('combobox').first().click();
-  await page.getByRole('option', { name: /Tomate.*Cherry/i }).click();
+  await page.getByRole('option', { name: ambiguousDeName, exact: true }).click();
 
   // Confirm creating missing season 2025
   const confirmSeasonCheckbox = dialog.getByRole('checkbox');
@@ -223,7 +257,7 @@ test('upload CSV with ambiguous crop and missing season, resolve in preview, imp
   const snapshot = await fetchSemanticPlans(page);
   expect(snapshot).toHaveLength(3);
   expect(snapshot.filter(p => p.season === '2025')).toHaveLength(2);
-  expect(snapshot.filter(p => p.season === '2025').every(p => p.variety === 'Cherry')).toBe(true);
+  expect(snapshot.filter(p => p.season === '2025').every(p => p.crop === ambiguousDeName && p.variety === '')).toBe(true);
   expect(snapshot.filter(p => p.season === '2025').map(p => p.parcel).sort()).toEqual(['Parzelle A', 'Parzelle B']);
   expect(snapshot.filter(p => p.season === '2025').every(p => p.planned_planting_date === null)).toBe(true);
 
@@ -232,7 +266,7 @@ test('upload CSV with ambiguous crop and missing season, resolve in preview, imp
   await expect(dialog).toBeVisible();
   await dialog.locator('input[type="file"]').setInputFiles(csvPath);
   await dialog.getByRole('combobox').first().click();
-  await page.getByRole('option', { name: /Tomate.*Cherry/i }).click();
+  await page.getByRole('option', { name: ambiguousDeName, exact: true }).click();
   await expect(dialog.getByText(/3 Duplikate/).first()).toBeVisible();
   await expect(dialog.getByRole('button', { name: '0 importieren', exact: true })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Abbrechen' }).click();

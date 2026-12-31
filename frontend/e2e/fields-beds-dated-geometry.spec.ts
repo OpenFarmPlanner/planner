@@ -93,7 +93,7 @@ test('corrects a declared bed area without adding dimensions', async ({ page, re
   await detail.getByRole('button', { name: 'Weitere Aktionen' }).click();
   await page.getByRole('menuitem', { name: 'Falsche Maße berichtigen' }).click();
   const area = detail.getByRole('textbox', { name: 'Fläche (m²)' });
-  await expect(area).toHaveValue('10.0');
+  await expect(area).toHaveValue('10');
   await area.fill('12,5');
   await detail.getByRole('button', { name: 'Speichern', exact: true }).click();
   const correction = page.getByRole('dialog', { name: 'Falsche Maße berichtigen' });

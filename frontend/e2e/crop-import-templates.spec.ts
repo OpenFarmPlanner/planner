@@ -124,11 +124,9 @@ for (const [language, { text, navigation, common }] of Object.entries(languages)
           packaging_sizes: [{ size_value: 5, size_unit: 'g', price: '6.0000' }] }),
       ]));
       expect(variety?.plant_health).toEqual({ entries: [{ name: text.plantHealth.templateEntry }] });
-      // Only a catalog-linked variety creates an automatic general crop.
-      expect(crops.count).toBe(variety?.crop_species ? 5 : 4);
-      if (variety?.crop_species) {
-        expect(crops.results.some(crop => crop.crop_species === variety.crop_species && !crop.variety)).toBe(true);
-      }
+      // Every imported variety creates an automatic general crop (#3387).
+      expect(crops.count).toBe(5);
+      expect(crops.results.some(crop => crop.id === variety?.general_crop && !crop.variety)).toBe(true);
       const potato = crops.results.find(crop => crop.specific_property_profile === 'solanum_tuberosum');
       expect(potato?.specific_properties).toEqual({ cooking_type: 'waxy', maturity_group: 'early' });
       expect(potato?.stratification_days_min).toBe(28);
