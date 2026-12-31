@@ -115,6 +115,17 @@ right-clicking them does what the bar does. The bar's tooltip gives the planned
 start with the deviation in days; the line has an accessible name but no
 tooltip of its own. A deviation too small to draw shows the line alone.
 
+### Dates and pixels
+
+Bars, ghosts, planned-start lines, the today line, the capacity band and the
+drop position of a dragged bar use one date scale
+(`createTimelineDateScale`): a day stands at its share of the column that shows
+it, in every view. A bar covers its last day. Do not add a second calculation,
+such as spreading the data range evenly over the columns: whole columns are
+wider than that range, so bars would leave their dates (#3349). Only the
+minimum bar width of the month, quarter and year views may make a short bar
+wider than its dates.
+
 A plan recorded before its first season (#2700) keeps its historical start;
 its growing area is checked from the first day of its season, and views clip
 it to the selected season

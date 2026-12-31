@@ -383,13 +383,13 @@ function GanttChartPage() {
     const dataStart = calendarDataRange?.start;
     const seasonStart = showBedCapacity ? parseIsoDate(seasonStartText) : null;
     const start = seasonStart && (!dataStart || seasonStart < dataStart) ? seasonStart : dataStart;
-    return start ?? new Date(displayYear, 0, 1);
+    return start ?? new Date(Date.UTC(displayYear, 0, 1));
   }, [calendarDataRange, displayYear, seasonStartText, showBedCapacity]);
   const taskRangeEnd = useMemo(() => {
     const dataEnd = calendarDataRange?.end;
     const capacityEnd = showBedCapacity ? seasonEnd : null;
     const end = capacityEnd && (!dataEnd || capacityEnd > dataEnd) ? capacityEnd : dataEnd;
-    return end ?? new Date(displayYear, 11, 31);
+    return end ?? new Date(Date.UTC(displayYear, 11, 31));
   }, [calendarDataRange, displayYear, seasonEnd, showBedCapacity]);
   const occupancyAxis = useMemo(
     () => getCalendarAxisBounds(taskRangeStart, taskRangeEnd, timelineViewMode),
@@ -485,14 +485,9 @@ function GanttChartPage() {
     />
   ), [showUtilization, t, toggleUtilization]);
 
-  const calendarDateAxis = showBedCapacity || (calendarMode === 'occupancy' && plantingPlans.some(
-    plan => (plan.bed || plan.parcel || plan.site) && plan.planting_date && (plan.clearing_date || plan.seasonal_harvest),
-  ));
   // The scroll helpers use local column dates while tasks retain their UTC dates.
-  const startDate = useMemo(() => calendarDateAxis ? toLocalCalendarDate(taskRangeStart) : taskRangeStart,
-    [calendarDateAxis, taskRangeStart]);
-  const endDate = useMemo(() => calendarDateAxis ? toLocalCalendarDate(taskRangeEnd) : taskRangeEnd,
-    [calendarDateAxis, taskRangeEnd]);
+  const startDate = useMemo(() => toLocalCalendarDate(taskRangeStart), [taskRangeStart]);
+  const endDate = useMemo(() => toLocalCalendarDate(taskRangeEnd), [taskRangeEnd]);
   const {
     width: activeGanttLeftColumnWidth,
     widthRef: activeGanttLeftColumnWidthRef,
@@ -592,11 +587,11 @@ function GanttChartPage() {
     }
     storeGanttState(ganttStateStorageKey, {
       timelineViewMode: nextViewMode,
-      referenceDate: formatDateToAPI(currentReferenceDate ?? getInitialTimelineReferenceDate(storedGanttState, startDate, endDate, calendarDateAxis)),
+      referenceDate: formatDateToAPI(currentReferenceDate ?? getInitialTimelineReferenceDate(storedGanttState, startDate, endDate)),
     });
     hasRestoredTimelineRef.current = false;
     applyViewModeChange(nextViewMode);
-  }, [activeGanttLeftColumnWidth, endDate, ganttStateStorageKey, calendarDateAxis, startDate, storedGanttState, timelineViewMode, timelineViewModeStorageKey]);
+  }, [activeGanttLeftColumnWidth, endDate, ganttStateStorageKey, startDate, storedGanttState, timelineViewMode, timelineViewModeStorageKey]);
 
   const getCurrentTimelineReferenceDate = useCallback((): Date => {
     const scrollContainer = ganttViewportRef.current?.querySelector<HTMLElement>('.rmg-container') ?? null;
@@ -612,8 +607,8 @@ function GanttChartPage() {
     }
 
     return latestReferenceDateRef.current
-      ?? getInitialTimelineReferenceDate(getStoredGanttState(ganttStateStorageKey), startDate, endDate, calendarDateAxis);
-  }, [activeGanttLeftColumnWidth, endDate, ganttStateStorageKey, calendarDateAxis, startDate, timelineViewMode]);
+      ?? getInitialTimelineReferenceDate(getStoredGanttState(ganttStateStorageKey), startDate, endDate);
+  }, [activeGanttLeftColumnWidth, endDate, ganttStateStorageKey, startDate, timelineViewMode]);
 
   const scrollToTimelineReferenceDate = useCallback((date: Date): void => {
     const referenceDate = clampDate(date, startDate, endDate);
@@ -1437,7 +1432,6 @@ function GanttChartPage() {
           getStoredGanttState(ganttStateStorageKey),
           startDate,
           endDate,
-          calendarDateAxis,
         );
         const nextScrollLeft = getTimelineScrollLeftForDate(
           referenceDate,
@@ -1487,7 +1481,6 @@ function GanttChartPage() {
     hasCalendarRequirements,
     hidesSeedlingCalendar,
     loading,
-    calendarDateAxis,
     startDate,
     timelineViewMode,
   ]);
@@ -1886,7 +1879,6 @@ function GanttChartPage() {
         rowHeight={GANTT_ROW_HEIGHT}
         startDate={taskRangeStart}
         endDate={taskRangeEnd}
-        calendarDateAxis={calendarDateAxis}
         focusMode={false}
         editMode={calendarMode === 'occupancy' ? editMode : false}
         allowTaskResize={false}
