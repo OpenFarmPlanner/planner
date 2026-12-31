@@ -1377,6 +1377,37 @@ entry's. So a draft the user edited before saving offers
 the version like the unlink action. Species-level prefill never overwrites a
 variety the user already typed (`preserveVariety`).
 
+**What a copy into the draft replaces** (`applyLibraryValues`,
+`crops/libraryValueFill.ts`; #3454). A value the entry does not have never
+replaces one of the crop.
+
+- *Empty* means missing, `null`, `''` or blank text, an empty list or object,
+  and a plant-health selection without catalogue entries. `0` and `false` are
+  values. The primary and possible cultivation types count as empty when the
+  entry names none; the draft's `pre_cultivation` default is not an entry value.
+- Values that belong together come from one side as a whole, the entry's as
+  soon as it has one of the leading values (its empty members then stay empty):
+  cultivation types with the primary one; each minimum/maximum pair
+  (germination days, optimal germination temperature, stratification days and
+  temperature, sowing depth); all seed-rate fields, led by the rate values;
+  seeding requirement with its type and expected yield with the harvest method,
+  each led by the number. Without a leading value on either side, a lone unit
+  is still copied.
+- Specific properties are merged per property; plant health keeps the crop's
+  selection when the entry has none, and otherwise keeps the project's own
+  names beside the entry's.
+- Name, variety, species, its specific-property profile and the provenance
+  markers always follow the picked entry.
+- A second pick in the same dialog first takes back what the previous pick
+  wrote and the user left unchanged (per group), so one species' values do not
+  stay on as the crop's own under another. Removing the species keeps the form
+  values as they are; a value the entry did replace is not restored by that.
+- `crop_family` / `nutrient_demand` on a species-linked Sorte still follow the
+  project's general Kultur (`syncSpeciesInvariantFieldsForLinkedVariety`).
+
+Linking a new Kultur (above) is planned by `planLibraryLink()`, which asks
+before replacing and does not use this rule.
+
 Right after such a pick — and only then, never for a crop that was already
 linked when the dialog opened — the form shows a neutral grey info (an
 `Alert` on `action.hover`; the theme's info Alert and the variety highlight
