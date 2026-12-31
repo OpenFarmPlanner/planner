@@ -140,6 +140,8 @@ Håll ändå interna anteckningar sakliga: de kan lämnas ut om någon begär si
 
 Med **Ställ en fråga** frågar du innan du bestämmer. Raden visar **Obesvarad fråga** och efter svaret **Svar mottaget**. Vyn **Nya svar** samlar de bidragen. Du kan svara igen eller bocka av svaret med **Markera som klar**. Ett svar ändrar varken status eller värden. Meddelanden har högst 2000 tecken och kan inte redigeras eller raderas.
 
+**Avbryt** under ett textfält förkastar anteckningen eller meddelandet; finns det text i fältet frågar appen först. Även **Godkänn**, **Godkänn delvis**, **Avvisa** och **Öppna igen** frågar så länge en anteckning inte är sparad eller ett meddelande inte är skickat.
+
 ## Rätta ett beslut
 
 ### Ångra ett godkännande

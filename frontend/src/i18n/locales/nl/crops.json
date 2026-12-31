@@ -1824,7 +1824,13 @@
         "contributorLanguage": "Taalinstelling: {{language}}",
         "contributorLanguageUnknown": "onbekend",
         "reviewNoteLanguageKnownHint": "Schrijf in deze taal als je die beheerst, anders in het Engels.",
-        "reviewNoteLanguageUnknownHint": "Engels is de beste keuze."
+        "reviewNoteLanguageUnknownHint": "Engels is de beste keuze.",
+        "unsentText": {
+          "title": "Niet-opgeslagen tekst verwerpen?",
+          "note": "De niet-opgeslagen interne notitie gaat verloren.",
+          "message": "Het niet-verzonden bericht gaat verloren.",
+          "both": "De niet-opgeslagen interne notitie en het niet-verzonden bericht gaan verloren."
+        }
       },
       "speciesList": {
         "title": "Gewassoorten",

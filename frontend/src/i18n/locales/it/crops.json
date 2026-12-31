@@ -1880,7 +1880,13 @@
         "contributorLanguage": "Lingua impostata: {{language}}",
         "contributorLanguageUnknown": "sconosciuta",
         "reviewNoteLanguageKnownHint": "Scrivi in questa lingua se la conosci, altrimenti in inglese.",
-        "reviewNoteLanguageUnknownHint": "È preferibile scrivere in inglese."
+        "reviewNoteLanguageUnknownHint": "È preferibile scrivere in inglese.",
+        "unsentText": {
+          "title": "Scartare il testo non salvato?",
+          "note": "La nota interna non salvata andrà persa.",
+          "message": "Il messaggio non inviato andrà perso.",
+          "both": "La nota interna non salvata e il messaggio non inviato andranno persi."
+        }
       },
       "speciesList": {
         "title": "Specie coltivate",

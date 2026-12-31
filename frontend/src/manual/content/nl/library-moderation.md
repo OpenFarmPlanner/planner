@@ -140,6 +140,8 @@ Houd interne notities toch zakelijk: ze kunnen worden verstrekt als iemand zijn 
 
 Met **Vraag stellen** vraag je iets na voordat je beslist. De regel toont **Vraag open** en na het antwoord **Antwoord ontvangen**. De weergave **Nieuwe antwoorden** verzamelt deze bijdragen. Je kunt opnieuw antwoorden of het antwoord afvinken met **Markeren als afgehandeld**. Een antwoord verandert status noch waarden. Berichten hebben hoogstens 2000 tekens en kunnen niet worden bewerkt of verwijderd.
 
+**Annuleren** onder een tekstveld verwerpt de notitie of het bericht; staat er tekst in, dan vraagt de app eerst om bevestiging. Ook **Goedkeuren**, **Gedeeltelijk goedkeuren**, **Afwijzen** en **Heropenen** vragen dat zolang een notitie niet is opgeslagen of een bericht niet is verzonden.
+
 ## Een beslissing corrigeren
 
 ### Een goedkeuring ongedaan maken

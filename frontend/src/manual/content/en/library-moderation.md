@@ -140,6 +140,8 @@ Still keep internal notes factual: they may be disclosed if someone requests the
 
 With **Ask a question** you ask before you decide. The row shows **Question open**, and after the answer **Reply received**. The view **New replies** collects these contributions. You can answer again or tick the reply off with **Mark as done**. A reply changes neither status nor values. Messages have at most 2000 characters and cannot be edited or deleted.
 
+**Cancel** below a text field discards the note or message; if it contains text, the app asks first. **Approve**, **Approve partially**, **Reject** and **Reopen** also ask while a note is unsaved or a message unsent.
+
 ## Correcting a decision
 
 ### Undoing an approval
