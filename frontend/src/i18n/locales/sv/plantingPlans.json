@@ -135,6 +135,8 @@
     "activeSeasonRequired": "Skapa först en säsong.",
     "rowsNeedRowCount": "Ange antalet rader för att planera rader.",
     "rowsNotForIndividualPlants": "Enskilda plantor räknas en och en. Rader används bara vid ytplanering.",
+    "rowPlantCountExceedsBed": "Med dessa rader och bäddmått får högst {{limit}} plantor plats.",
+    "rowPlantCountExceedsRows": "I dessa rader får högst {{limit}} plantor plats.",
     "growingMethodNotOffered": "Det här odlingssättet hör inte till den valda grödan.",
     "growingMethodCultivationTypeMismatch": "Odlingsmetoden passar inte med det valda odlingssättet."
   },
@@ -755,6 +757,9 @@
     "required": "Behövs för att beräkna antalet plantor",
     "rowSpacingForArea": "Behövs för den upptagna ytan",
     "areaChange": "{{from}} → {{to}} {{unit}}",
+    "countChange": "{{from}} → {{to}}",
+    "tooManyPlants_one": "I {{count}} rad med {{spacing}} avstånd får högst {{max}} plantor plats.",
+    "tooManyPlants_other": "I {{count}} rader med {{spacing}} avstånd får högst {{max}} plantor plats.",
     "areaMismatch": "Den upptagna ytan stämmer inte med raderna.",
     "adjustArea": "Anpassa ytan efter raderna ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Inte tillräckligt med ledig bäddyta ({{requested}} behövs, {{available}} ledigt). Inget sparades.",

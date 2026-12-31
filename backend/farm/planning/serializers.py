@@ -117,6 +117,8 @@ from farm.services.plant_count import (
     planned_row_metres,
     plant_count_method,
     planting_plan_display_count,
+    plants_in_rows,
+    row_length_for_plant_count,
 )
 from farm.services.plant_layouts import (
     DIRECTION_ALONG_LENGTH,
@@ -148,7 +150,7 @@ from farm.services.seasonal_harvest import (
 from farm.services.site_suitability import check_site_suitability
 from farm.services.timing_window_check import TimingWindowChecker
 
-ROW_DETAIL_FIELDS = ('row_length_m', 'row_spacing_m', 'in_row_spacing_m')
+ROW_DETAIL_FIELDS = ('row_length_m', 'row_spacing_m', 'in_row_spacing_m', 'row_plant_count')
 PROJECT_MISMATCH = 'project_mismatch'
 HARVEST_OUTSIDE_OCCUPANCY = 'Use a date within the crop’s occupancy.'
 OCCUPANCY_AFTER_RECORDED_HARVEST = 'Use a date on or before the recorded harvest.'
@@ -1295,6 +1297,82 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
                     coded(ROWS_NOT_FOR_INDIVIDUAL_PLANTS, 'rows_not_for_individual_plants'),
                 ],
             })
+        if not generated:
+            self._validate_row_plant_count(attrs, current)
+
+    def _bed_dimensions_m(
+        self, bed: Bed, attrs: dict[str, Any],
+    ) -> tuple[Decimal | None, Decimal | None]:
+        season = self._resolve_target_season(attrs)
+        view_day = geometry_view_date(self.context.get('harvest_season') or season)
+        day = attrs.get('planting_date', getattr(self.instance, 'planting_date', None)) or view_day
+        _, version = attribution_geometry(bed, day, view_day)
+        length_m = version.length_m if version and version.length_m else bed.length_m
+        width_m = version.width_m if version and version.width_m else bed.width_m
+        return (
+            Decimal(str(length_m)) if length_m and isfinite(length_m) and length_m > 0 else None,
+            Decimal(str(width_m)) if width_m and isfinite(width_m) and width_m > 0 else None,
+        )
+
+    def _validate_row_plant_count(
+        self, attrs: dict[str, Any], current: Callable[[str], Any],
+    ) -> None:
+        """Refuse a fixed row plant count that exceeds the measured bed or row length (#3407)."""
+        plant_count = current('row_plant_count')
+        if plant_count is None:
+            return
+        relevant = (
+            'row_plant_count', 'row_count', 'row_length_m', 'in_row_spacing_m',
+            'bed', 'crop', 'growing_method',
+        )
+        if not (attrs.keys() & set(relevant)):
+            return
+        row_count = current('row_count')
+        if not row_count:
+            return
+        crop = current('crop')
+        probe = PlantingPlan(
+            crop=crop,
+            project_id=crop.project_id if crop is not None else None,
+            growing_method=current('growing_method'),
+            in_row_spacing_m=current('in_row_spacing_m'),
+        )
+        crop_index = self._general_crop_index(probe) if crop is not None else None
+        spacing = effective_in_row_spacing_m(probe, crop_index)
+        if not spacing or spacing <= 0:
+            return
+        bed = current('bed')
+        if bed is not None:
+            sides = [side for side in self._bed_dimensions_m(bed, attrs) if side is not None]
+            if sides:
+                max_side = max(sides)
+                needed = row_length_for_plant_count(plant_count, row_count, spacing)
+                if needed > max_side + Decimal('1e-9'):
+                    max_plants = plants_in_rows(row_count, max_side, spacing)
+                    self.error_params = {
+                        **getattr(self, 'error_params', {}),
+                        'row_plant_count_exceeds_bed': {'limit': max_plants},
+                    }
+                    raise serializers.ValidationError({
+                        'row_plant_count': [coded(
+                            f'At most {max_plants} plants fit in {row_count} rows at {spacing} m.',
+                            'row_plant_count_exceeds_bed',
+                        )],
+                    })
+        row_length_m = current('row_length_m')
+        if row_length_m:
+            max_in_rows = plants_in_rows(row_count, Decimal(str(row_length_m)), spacing)
+            if plant_count > max_in_rows:
+                self.error_params = {
+                    **getattr(self, 'error_params', {}),
+                    'row_plant_count_exceeds_rows': {'limit': max_in_rows},
+                }
+                raise serializers.ValidationError({
+                    'row_plant_count': [coded(
+                        f'At most {max_in_rows} plants fit in {row_count} rows at {spacing} m.',
+                        'row_plant_count_exceeds_rows',
+                    )],
+                })
 
     def _apply_layout(self, attrs: dict[str, Any]) -> None:
         """Validate a crop layout and derive its footprint area and generated rows (#1582)."""
@@ -1331,6 +1409,7 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
         """
         if 'layout' in attrs:
             if attrs['layout'] is None:
+                self._preserve_removed_layout_plant_limit(attrs)
                 attrs['layout'] = {}
             return attrs['layout'] or None
         current = getattr(self.instance, 'layout', None) or {}
@@ -1340,12 +1419,34 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
             raise _layout_error('layout_bed_changed')
         if 'area_usage_sqm' in attrs and attrs['area_usage_sqm'] != self.instance.area_usage_sqm:
             raise _layout_error('layout_area_follows_layout')
-        if any(name in attrs for name in ('row_count', 'row_length_m')):
+        if any(name in attrs for name in ('row_count', 'row_length_m', 'row_plant_count')):
             raise _layout_error('layout_rows_follow_layout')
         regenerate = any(name in attrs for name in ('row_spacing_m', 'in_row_spacing_m', 'crop'))
         if current.get('kind') != LAYOUT_ROWS or not regenerate:
             return None
         return _decimal_layout(current)
+
+    def _preserve_removed_layout_plant_limit(self, attrs: dict[str, Any]) -> None:
+        """Carry a capped rows layout's plant limit into row_plant_count on unplace (#3407)."""
+        current = getattr(self.instance, 'layout', None) or {}
+        limit = current.get('plant_limit')
+        if (
+            self.instance is None
+            or not isinstance(limit, int)
+            or limit <= 0
+            or 'row_plant_count' in attrs
+        ):
+            return
+        row_count = attrs.get('row_count', self.instance.row_count)
+        row_length_m = attrs.get('row_length_m', self.instance.row_length_m)
+        if not row_count or not row_length_m:
+            return
+        crop_index = self._general_crop_index(self.instance) if self.instance.crop_id else None
+        spacing = effective_in_row_spacing_m(self.instance, crop_index)
+        if not spacing or spacing <= 0:
+            return
+        if limit < plants_in_rows(row_count, Decimal(str(row_length_m)), spacing):
+            attrs['row_plant_count'] = limit
 
     def check_layout_occupancy(
         self, project: Project, locked_bed: Bed | None = None, *, check_bed_area: bool = False,
@@ -1533,6 +1634,7 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
         # length, capped at the parts' exact plants, keep the count and row metres exact.
         attrs['row_count'] = sum(rows.row_count for rows in generated)
         attrs['row_length_m'] = max(rows.row_length_m for rows in generated)
+        attrs['row_plant_count'] = None
         if 'parts' in layout:
             layout['plant_limit'] = sum(rows.plant_count for rows in generated)
 

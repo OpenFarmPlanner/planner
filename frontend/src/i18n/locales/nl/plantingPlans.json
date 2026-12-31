@@ -135,6 +135,8 @@
     "activeSeasonRequired": "Maak eerst een seizoen aan.",
     "rowsNeedRowCount": "Voer het aantal rijen in om rijen te plannen.",
     "rowsNotForIndividualPlants": "Losse planten worden één voor één geteld; rijen gelden alleen voor oppervlakteplannen.",
+    "rowPlantCountExceedsBed": "Met deze rijen en bedafmetingen passen maximaal {{limit}} planten.",
+    "rowPlantCountExceedsRows": "In deze rijen passen maximaal {{limit}} planten.",
     "growingMethodNotOffered": "Deze teeltmethode hoort niet bij het geselecteerde gewas.",
     "growingMethodCultivationTypeMismatch": "De teeltwijze past niet bij de geselecteerde teeltmethode."
   },
@@ -755,6 +757,9 @@
     "required": "Nodig voor het aantal planten",
     "rowSpacingForArea": "Nodig voor het bezette oppervlak",
     "areaChange": "{{from}} → {{to}} {{unit}}",
+    "countChange": "{{from}} → {{to}}",
+    "tooManyPlants_one": "In {{count}} rij met {{spacing}} afstand passen maximaal {{max}} planten.",
+    "tooManyPlants_other": "In {{count}} rijen met {{spacing}} afstand passen maximaal {{max}} planten.",
     "areaMismatch": "Het bezette oppervlak komt niet overeen met de rijen.",
     "adjustArea": "Oppervlak aan de rijen aanpassen ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Te weinig vrije oppervlakte op het bed ({{requested}} nodig, {{available}} vrij). Er is niets opgeslagen.",

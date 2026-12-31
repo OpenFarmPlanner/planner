@@ -508,3 +508,240 @@ it('keeps the hint that no full row fits when the shown length of a side in inch
   fireEvent.change(length, { target: { value: '2,92' } });
   expect(form.getByText(/^Keine Reihe passt/)).toBeInTheDocument();
 });
+
+it('adapts row length, occupied area, and in-row spacing for a fixed plant count and moves the auto marker (#3407)', async () => {
+  const bedPlan: PlantingPlanDetail = {
+    ...rowPlan,
+    area_usage_sqm: 22.5,
+    bed_area_sqm: 22.5,
+    bed_dimensions: { length_m: 30, width_m: 0.75 },
+    crop_row_spacing_m: 0.3,
+    crop_in_row_spacing_m: 0.15,
+    row_count: 3,
+    row_length_m: '30.000',
+    in_row_spacing_m: null,
+    row_spacing_m: null,
+    row_plant_count: null,
+    plants_count: 600,
+    planned_row_metres: 90,
+  };
+  const { onSaved } = renderRows(bedPlan);
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  const plants = form.getByRole('textbox', { name: 'Pflanzen' });
+  const length = form.getByRole('textbox', { name: 'Reihenlänge (m)' });
+  const area = form.getByRole('textbox', { name: 'Belegte Fläche (m²)' });
+
+  // Initially no fixed plant count -> Plants carries the auto marker.
+  expect(plants).toHaveValue('600');
+  expect(form.getAllByText('auto')).toHaveLength(1);
+  expect(plants).toHaveAccessibleDescription('Wird automatisch berechnet');
+  expect(length).not.toHaveAccessibleDescription('Wird automatisch berechnet');
+
+  // Enter 500 plants -> row length adapts to 25.05 m (auto), area adapts to 18.79 m², previous values shown.
+  fireEvent.change(plants, { target: { value: '500' } });
+  fireEvent.blur(plants);
+  expect(length).toHaveValue('25,05');
+  expect(area).toHaveValue('18,79');
+  expect(form.getAllByText('auto')).toHaveLength(1);
+  expect(length).toHaveAccessibleDescription('30 → 25,05 m Wird automatisch berechnet');
+  expect(area).toHaveAccessibleDescription('22,5 → 18,79 m²');
+  expect(form.getByRole('status')).toHaveTextContent('75,15 m Reihen · 500 Pflanzen · bisher 600');
+
+  // Save 500 plants with adapted row length and area.
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(api.patch).toHaveBeenLastCalledWith(7, {
+    row_count: 3, row_length_m: 25.05, in_row_spacing_m: null, row_spacing_m: null,
+    row_plant_count: 500, area_usage_sqm: 18.79,
+  }, undefined);
+});
+
+it('adapts in-row spacing when row length is entered after plant count, then row length on spacing or row-count change (#3407)', async () => {
+  const savedFixed: PlantingPlanDetail = {
+    ...rowPlan,
+    area_usage_sqm: 18.79,
+    bed_area_sqm: 22.5,
+    bed_dimensions: { length_m: 30, width_m: 0.75 },
+    crop_row_spacing_m: 0.3,
+    crop_in_row_spacing_m: 0.15,
+    row_count: 3,
+    row_length_m: '25.050',
+    in_row_spacing_m: null,
+    row_spacing_m: null,
+    row_plant_count: 500,
+    plants_count: 500,
+    planned_row_metres: 75.15,
+  };
+  const { onSaved } = renderRows(savedFixed);
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  const plants = form.getByRole('textbox', { name: 'Pflanzen' });
+  const rows = form.getByRole('textbox', { name: 'Reihenanzahl' });
+  const length = form.getByRole('textbox', { name: 'Reihenlänge (m)' });
+  const inRow = form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' });
+
+  expect(plants).toHaveValue('500');
+  expect(length).toHaveAccessibleDescription('Wird automatisch berechnet');
+
+  // Enter 30 m as row length -> in-row spacing adapts to 17.9 cm (auto) and count stays 500.
+  fireEvent.change(length, { target: { value: '30' } });
+  fireEvent.blur(length);
+  expect(inRow).toHaveValue('17,9');
+  expect(plants).toHaveValue('500');
+  expect(inRow).toHaveAccessibleDescription('15 → 17,9 cm Wird automatisch berechnet');
+
+  // Changing in-row spacing or row count adapts row length again.
+  fireEvent.change(inRow, { target: { value: '15' } });
+  fireEvent.blur(inRow);
+  expect(length).toHaveValue('25,05');
+  expect(length).toHaveAccessibleDescription('Wird automatisch berechnet');
+
+  fireEvent.change(rows, { target: { value: '2' } });
+  expect(length).toHaveValue('37,5');
+
+  // Back to 3 rows, 30 m -> 17.9 cm, save.
+  fireEvent.change(rows, { target: { value: '3' } });
+  fireEvent.change(length, { target: { value: '30' } });
+  fireEvent.blur(length);
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(api.patch).toHaveBeenLastCalledWith(7, {
+    row_count: 3, row_length_m: 30, in_row_spacing_m: 0.179, row_spacing_m: null,
+    row_plant_count: 500, area_usage_sqm: 22.5,
+  }, undefined, { checkBedArea: true });
+});
+
+it('keeps an entered table plant count when choosing Specify rows and suggests 3 rows of 25.05 m (#3407)', async () => {
+  const tableEnteredPlan: PlantingPlanDetail = {
+    ...areaPlan,
+    quantity: 500,
+    plants_count: 500,
+    area_estimate_plants_count: 500,
+    area_usage_sqm: 22.5,
+    bed_area_sqm: 22.5,
+    bed_dimensions: { length_m: 30, width_m: 0.75 },
+    crop_row_spacing_m: 0.3,
+    crop_in_row_spacing_m: 0.15,
+  };
+  const { onSaved } = renderRows(tableEnteredPlan);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
+  expect(form.getByRole('textbox', { name: 'Reihenanzahl' })).toHaveValue('3');
+  expect(form.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('25,05');
+  expect(form.getByRole('textbox', { name: 'Pflanzen' })).toHaveValue('500');
+  expect(form.getByRole('textbox', { name: 'Belegte Fläche (m²)' })).toHaveValue('18,79');
+  expect(form.getByRole('status')).toHaveTextContent('75,15 m Reihen · 500 Pflanzen');
+
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(api.patch).toHaveBeenLastCalledWith(7, {
+    row_count: 3, row_length_m: 25.05, in_row_spacing_m: null, row_spacing_m: null,
+    row_plant_count: 500, area_usage_sqm: 18.79,
+  }, undefined);
+});
+
+it('rejects too many plants on a measured bed, clears back to auto, and allows any count without bed dimensions (#3407)', async () => {
+  const bedPlan: PlantingPlanDetail = {
+    ...rowPlan,
+    area_usage_sqm: 22.5,
+    bed_area_sqm: 22.5,
+    bed_dimensions: { length_m: 30, width_m: 0.75 },
+    crop_row_spacing_m: 0.3,
+    crop_in_row_spacing_m: 0.15,
+    row_count: 3,
+    row_length_m: '30.000',
+    in_row_spacing_m: null,
+    row_spacing_m: null,
+    row_plant_count: 500,
+    plants_count: 500,
+    planned_row_metres: 90,
+  };
+  const { onSaved } = renderRows(bedPlan);
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  const plants = form.getByRole('textbox', { name: 'Pflanzen' });
+  const inRow = form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' });
+
+  // Enter 700 plants -> spacing is NOT reduced, saving fails with field error naming 600.
+  fireEvent.change(plants, { target: { value: '700' } });
+  expect(inRow).toHaveValue('15');
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  expect(api.patch).not.toHaveBeenCalled();
+  expect(plants).toHaveFocus();
+  expect(plants).toHaveAccessibleDescription('In 3 Reihen mit 15 cm Abstand passen höchstens 600 Pflanzen.');
+
+  // Clearing plant count switches back to automatic calculation from rows and saves row_plant_count: null.
+  fireEvent.change(plants, { target: { value: '' } });
+  fireEvent.blur(plants);
+  expect(plants).toHaveAccessibleDescription(/Wird automatisch berechnet/);
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(api.patch).toHaveBeenLastCalledWith(7, {
+    row_count: 3, row_length_m: 35.1, in_row_spacing_m: null, row_spacing_m: null,
+    row_plant_count: null,
+  }, undefined);
+});
+
+it('imposes no bed-length limit when the bed has no recorded dimensions (#3407)', async () => {
+  const { onSaved } = renderRows({
+    ...rowPlan,
+    bed_dimensions: null,
+    bed_area_sqm: null,
+    crop_row_spacing_m: 0.3,
+    crop_in_row_spacing_m: 0.15,
+    row_count: 3,
+    row_length_m: '30.000',
+    in_row_spacing_m: null,
+    row_spacing_m: null,
+    row_plant_count: null,
+    plants_count: 600,
+    area_usage_sqm: 22.5,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  fireEvent.change(form.getByRole('textbox', { name: 'Pflanzen' }), { target: { value: '700' } });
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(api.patch).toHaveBeenLastCalledWith(7, {
+    row_count: 3, row_length_m: 35.1, in_row_spacing_m: null, row_spacing_m: null,
+    row_plant_count: 700, area_usage_sqm: 31.59,
+  }, undefined, { checkBedArea: true });
+});
+
+it('formats too-many-plants error in inches and adapts in-row spacing to 0.01 in for US customary projects (#3407)', () => {
+  render(<UsCustomaryProject><PlantingPlanRows locale="de-DE" editable onSaved={vi.fn()} onDirtyChange={vi.fn()} plan={{
+    ...rowPlan,
+    area_usage_sqm: 23.22576,
+    bed_area_sqm: 23.22576,
+    bed_dimensions: { length_m: 30.48, width_m: 0.762 },
+    crop_row_spacing_m: 0.3048,
+    crop_in_row_spacing_m: 0.1524,
+    row_count: 3,
+    row_length_m: '30.48',
+    in_row_spacing_m: null,
+    row_spacing_m: null,
+    row_plant_count: null,
+    plants_count: 600,
+    planned_row_metres: 91.44,
+  }} /></UsCustomaryProject>);
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  const plants = form.getByRole('textbox', { name: 'Pflanzen' });
+  const length = form.getByRole('textbox', { name: 'Reihenlänge (ft)' });
+  const inRow = form.getByRole('textbox', { name: 'Abstand in der Reihe (in)' });
+
+  fireEvent.change(plants, { target: { value: '500' } });
+  fireEvent.blur(plants);
+  expect(length).toHaveValue('83,5');
+  fireEvent.change(length, { target: { value: '100' } });
+  fireEvent.blur(length);
+  expect(inRow).toHaveValue('7,18');
+
+  fireEvent.change(inRow, { target: { value: '6' } });
+  fireEvent.blur(inRow);
+  fireEvent.change(plants, { target: { value: '700' } });
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  expect(api.patch).not.toHaveBeenCalled();
+  expect(plants).toHaveAccessibleDescription('In 3 Reihen mit 6 in Abstand passen höchstens 600 Pflanzen.');
+});

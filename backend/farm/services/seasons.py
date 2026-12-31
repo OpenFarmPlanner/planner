@@ -63,11 +63,12 @@ PLANTING_PLAN_COPY_FIELDS = (
     'clearing_date',
     'quantity',
     'area_usage_sqm',
-    # Explicit rows (#961) travel with the plan unchanged; nothing rescales them.
+    # Explicit rows (#961, #3407) travel with the plan unchanged; nothing rescales them.
     'row_count',
     'row_length_m',
     'row_spacing_m',
     'in_row_spacing_m',
+    'row_plant_count',
     'parcel_rotation_basis',
     'notes',
 )
