@@ -2642,7 +2642,7 @@
       "localTarget": "Bestaand projectgewas",
       "publicTarget": "Bibliotheekitem",
       "confirm": "Koppelen en gekozen waarden toepassen",
-      "inheritance": "Algemene waarden worden door rassen overgenomen. Lokale waarden en rassen worden niet gepubliceerd. Afzonderlijke overschrijvingen blijven behouden. Latere bibliotheekwijzigingen worden ter beoordeling aangeboden.",
+      "inheritance": "Algemene waarden worden door rassen overgenomen. Lokale waarden en rassen worden niet gepubliceerd. Latere bibliotheekwijzigingen worden ter beoordeling aangeboden.",
       "alreadyLinked": "Al gekoppeld",
       "failed": "De koppeling kon niet worden opgeslagen. Bekijk het doel en de waarden opnieuw.",
       "success": "Gewas gekoppeld.",

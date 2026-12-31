@@ -2717,7 +2717,7 @@
       "localTarget": "Culture existante du projet",
       "publicTarget": "Fiche du catalogue des cultures",
       "confirm": "Associer et appliquer les valeurs choisies",
-      "inheritance": "Les variétés héritent des valeurs générales. Les valeurs locales et les variétés ne sont pas publiées ; leurs valeurs propres sont conservées. Les changements ultérieurs du catalogue sont proposés pour vérification.",
+      "inheritance": "Les variétés héritent des valeurs générales. Les valeurs locales et les variétés ne sont pas publiées. Les changements ultérieurs du catalogue sont proposés pour vérification.",
       "alreadyLinked": "Déjà associée",
       "failed": "Impossible d’enregistrer l’association. Vérifiez à nouveau la cible et les valeurs.",
       "success": "Culture associée.",

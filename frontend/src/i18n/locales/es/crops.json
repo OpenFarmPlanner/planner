@@ -2717,7 +2717,7 @@
       "localTarget": "Cultivo existente del proyecto",
       "publicTarget": "Entrada de la biblioteca de cultivos",
       "confirm": "Vincular y aplicar los valores elegidos",
-      "inheritance": "Las variedades heredan los valores generales. Los valores locales y las variedades no se publican; se conservan sus valores propios. Los cambios posteriores de la biblioteca se ofrecen para su revisión.",
+      "inheritance": "Las variedades heredan los valores generales. Los valores locales y las variedades no se publican. Los cambios posteriores de la biblioteca se ofrecen para su revisión.",
       "alreadyLinked": "Ya vinculado",
       "failed": "No se ha podido guardar el vínculo. Revisa el destino y los valores de nuevo.",
       "success": "Cultivo vinculado.",
