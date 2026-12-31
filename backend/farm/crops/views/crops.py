@@ -468,7 +468,8 @@ class CropViewSet(
         return bool(_request_field_list(data.get('push_fields', [])))
 
     def perform_create(self, serializer):
-        instance = serializer.save(project=self.request.active_project)
+        with revision_actor(self.request.user):
+            instance = serializer.save(project=self.request.active_project)
         self._set_latest_revision_actor(instance)
         auto_general_crop = getattr(instance, '_auto_general_crop', None)
         if auto_general_crop is not None:
