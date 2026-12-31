@@ -333,10 +333,17 @@ class CropApiTest(ProjectApiTestCase):
         }
         response = self.client.post('/openfarmplanner/api/crops/', data)
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(Crop.objects.count(), 2)
-        # A free-text variety without a canonical parent still has a usable display color.
+        # Creating a variety without an existing general crop creates the general crop too (#3387).
+        self.assertEqual(Crop.objects.count(), 3)
+        self.assertIsNotNone(response.data['general_crop'])
+        general = Crop.objects.get(pk=response.data['general_crop'])
+        self.assertEqual(general.name, 'New Crop')
+        self.assertEqual(general.variety, '')
         self.assertEqual(response.data['display_color'], '')
-        self.assertEqual(response.data['effective_display_color'], '#3b82f6')
+        self.assertEqual(
+            response.data['effective_display_color'],
+            general.display_color or '#3b82f6',
+        )
 
     def _legacy_duplicate_group(self, *, varieties: int = 1) -> tuple[Crop, Crop, list[Crop]]:
         """Two general crops of one species, as legacy data still holds them (#3013)."""
@@ -1806,9 +1813,8 @@ class CropApiTest(ProjectApiTestCase):
         self.assertEqual(unrelated.name, 'Unrelated Crop')
 
     def test_crop_rename_cascades_to_siblings_grouped_by_crop_species(self):
-        """When rows are linked via crop_species, renaming groups by that
-        link instead of the (possibly stale) name, matching the frontend's
-        own grouping logic."""
+        """Renaming a general crop cascades to its linked varieties (with or without
+        crop_species) while leaving unrelated groups untouched."""
         species = CropSpecies.objects.create(name='Rename Species Test')
         self.crop.crop_species = species
         self.crop.save(update_fields=['crop_species'])
@@ -1816,8 +1822,14 @@ class CropApiTest(ProjectApiTestCase):
             name=self.crop.name, variety='Linked Variety', crop_species=species,
             project=self.project,
         )
-        same_name_unlinked = Crop.objects.create(
+        same_group_without_species = Crop.objects.create(
             name=self.crop.name, variety='Unlinked Same Name', project=self.project,
+        )
+        other_general = Crop.objects.create(
+            name='Other Group', variety='', project=self.project,
+        )
+        other_variety = Crop.objects.create(
+            name='Other Group', variety='Other Variety', project=self.project,
         )
 
         response = self.client.patch(
@@ -1828,9 +1840,13 @@ class CropApiTest(ProjectApiTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         linked_variety.refresh_from_db()
-        same_name_unlinked.refresh_from_db()
+        same_group_without_species.refresh_from_db()
+        other_general.refresh_from_db()
+        other_variety.refresh_from_db()
         self.assertEqual(linked_variety.name, 'Renamed Species Crop')
-        self.assertEqual(same_name_unlinked.name, 'API Test Crop')
+        self.assertEqual(same_group_without_species.name, 'Renamed Species Crop')
+        self.assertEqual(other_general.name, 'Other Group')
+        self.assertEqual(other_variety.name, 'Other Group')
 
     def test_crop_partial_update_persists_thousand_kernel_weight_on_crop(self):
         response = self.client.patch(
@@ -2741,14 +2757,49 @@ class CropInheritanceApiTest(ProjectApiTestCase):
         self.assertEqual(row['effective_values'], {})
         self.assertEqual(row['inherited_fields'], [])
 
-    def test_free_text_sorte_without_species_keeps_its_own_values_only(self):
+    def test_sorte_without_species_inherits_from_general_crop_and_keeps_editable_taxonomy(self):
+        general_free = Crop.objects.create(
+            name='Mangold',
+            variety='',
+            project=self.project,
+            growth_duration_days=55,
+            harvest_duration_days=25,
+            crop_family_id='Amaranthaceae',
+            nutrient_demand='medium',
+            rotation_break_years=3,
+        )
         free_text = Crop.objects.create(
-            name='Karotte', variety='Freitext', project=self.project,
+            name='Mangold',
+            variety='Freitext',
+            project=self.project,
+            crop_family_id='Fabaceae',
+            nutrient_demand='low',
         )
         row = self._row(free_text)
-        self.assertIsNone(row['general_crop'])
-        self.assertEqual(row['effective_values'], {})
-        self.assertEqual(row['inherited_fields'], [])
+        self.assertEqual(row['general_crop'], general_free.pk)
+        self.assertEqual(row['effective_values']['growth_duration_days'], 55)
+        self.assertEqual(row['effective_values']['harvest_duration_days'], 25)
+        self.assertEqual(row['effective_values']['rotation_break_years'], 3)
+        self.assertIn('growth_duration_days', row['inherited_fields'])
+        self.assertIn('rotation_break_years', row['inherited_fields'])
+        # Without crop_species, crop_family and nutrient_demand stay own-winning and editable.
+        self.assertEqual(row['effective_values']['crop_family'], 'Fabaceae')
+        self.assertEqual(row['effective_values']['nutrient_demand'], 'low')
+        self.assertNotIn('crop_family', row['inherited_fields'])
+        self.assertNotIn('nutrient_demand', row['inherited_fields'])
+
+        patch_response = self.client.patch(
+            f'/openfarmplanner/api/crops/{free_text.pk}/',
+            {'crop_family': 'Solanaceae', 'nutrient_demand': 'high', 'rotation_break_years': 5},
+            format='json',
+        )
+        self.assertEqual(patch_response.status_code, status.HTTP_200_OK, patch_response.data)
+        self.assertEqual(patch_response.data['crop_family'], 'Solanaceae')
+        self.assertEqual(patch_response.data['nutrient_demand'], 'high')
+        self.assertEqual(patch_response.data['rotation_break_years'], 5)
+        self.assertEqual(patch_response.data['effective_values']['crop_family'], 'Solanaceae')
+        self.assertEqual(patch_response.data['effective_values']['nutrient_demand'], 'high')
+        self.assertEqual(patch_response.data['effective_values']['rotation_break_years'], 5)
 
     def test_clearing_an_own_value_falls_back_to_the_general_value(self):
         response = self.client.patch(
@@ -3079,9 +3130,9 @@ class CropInheritanceApiTest(ProjectApiTestCase):
         )
         planting_date = date(2024, 4, 1)
 
-        # 1. Link an already-planned unlinked variety to self.species via PATCH.
-        unlinked_variety = Crop.objects.create(
-            name='Karotte',
+        # 1. Link an already-planned variety from another crop to self.species via PATCH.
+        other_free_variety = Crop.objects.create(
+            name='Möhre',
             variety='Rote Riesen',
             project=self.project,
         )
@@ -3089,7 +3140,7 @@ class CropInheritanceApiTest(ProjectApiTestCase):
             project=self.project,
             season=season,
             bed=bed,
-            crop=unlinked_variety,
+            crop=other_free_variety,
             planting_date=planting_date,
             quantity=100,
         )
@@ -3098,11 +3149,12 @@ class CropInheritanceApiTest(ProjectApiTestCase):
         self.assertEqual(plan.occupancy_end_date, planting_date)
 
         patch_response = self.client.patch(
-            f'/openfarmplanner/api/crops/{unlinked_variety.id}/',
+            f'/openfarmplanner/api/crops/{other_free_variety.id}/',
             {'crop_species': self.species.id},
             format='json',
         )
         self.assertEqual(patch_response.status_code, status.HTTP_200_OK, patch_response.data)
+        self.assertEqual(patch_response.data['general_crop'], self.general.pk)
 
         expected_start = planting_date + timedelta(days=70)
         expected_end = expected_start + timedelta(days=21)
@@ -3126,19 +3178,20 @@ class CropInheritanceApiTest(ProjectApiTestCase):
         )
         self.assertEqual(plan_payload['occupancy_end_date'], expected_end.isoformat())
 
-        # Unlinking via PATCH clears stored dates and returns occupancy to the planting date.
+        # Removing crop_species keeps general_crop and preserves inherited harvest dates (#3387).
         unlink_response = self.client.patch(
-            f'/openfarmplanner/api/crops/{unlinked_variety.id}/',
+            f'/openfarmplanner/api/crops/{other_free_variety.id}/',
             {'crop_species': None},
             format='json',
         )
         self.assertEqual(unlink_response.status_code, status.HTTP_200_OK, unlink_response.data)
+        self.assertEqual(unlink_response.data['general_crop'], self.general.pk)
         plan.refresh_from_db()
-        self.assertIsNone(plan.harvest_date)
-        self.assertIsNone(plan.harvest_end_date)
-        self.assertIsNone(plan.operational_harvest_start_date)
-        self.assertIsNone(plan.operational_harvest_end_date)
-        self.assertEqual(plan.occupancy_end_date, planting_date)
+        self.assertEqual(plan.harvest_date, expected_start)
+        self.assertEqual(plan.harvest_end_date, expected_end)
+        self.assertEqual(plan.operational_harvest_start_date, expected_start)
+        self.assertEqual(plan.operational_harvest_end_date, expected_end)
+        self.assertEqual(plan.occupancy_end_date, expected_end)
 
         # 2. Creating a general crop via POST updates plans of an existing linked variety.
         other_species = CropSpecies.objects.create(name='Brassica rapa')
@@ -3194,6 +3247,179 @@ class CropInheritanceApiTest(ProjectApiTestCase):
         self.assertEqual(turnip_plan.harvest_end_date, planting_date + timedelta(days=60))
         self.assertEqual(turnip_plan.operational_harvest_start_date, turnip_plan.harvest_date)
         self.assertEqual(turnip_plan.operational_harvest_end_date, turnip_plan.harvest_end_date)
+
+    def test_species_less_general_crop_durations_update_variety_plans_while_own_value_wins(self):
+        """AC1 & AC2: editing durations on a species-less crop updates inheriting variety plans
+        while a variety with its own growth duration keeps its own value."""
+        from farm.models import Bed, Field, Location
+
+        location = Location.objects.create(name='Farm', project=self.project)
+        field = Field.objects.create(name='East', location=location, project=self.project)
+        bed = Bed.objects.create(name='Bed 1', field=field, project=self.project)
+        season = Season.objects.create(
+            project=self.project, start_date=date(2025, 1, 1), end_date=date(2025, 12, 31),
+        )
+        general = Crop.objects.create(name='Mangold', variety='', project=self.project)
+        inheriting = Crop.objects.create(
+            name='Mangold', variety='Bright Lights', project=self.project,
+        )
+        override = Crop.objects.create(
+            name='Mangold', variety='Lucullus', growth_duration_days=90, project=self.project,
+        )
+        planting_date = date(2025, 4, 1)
+        inherited_plan = PlantingPlan.objects.create(
+            project=self.project, season=season, bed=bed, crop=inheriting,
+            planting_date=planting_date, quantity=50,
+        )
+        override_plan = PlantingPlan.objects.create(
+            project=self.project, season=season, bed=bed, crop=override,
+            planting_date=planting_date, quantity=50,
+        )
+        self.assertIsNone(inherited_plan.harvest_date)
+        self.assertEqual(override_plan.harvest_date, planting_date + timedelta(days=90))
+
+        response = self.client.patch(
+            f'/openfarmplanner/api/crops/{general.pk}/',
+            {'growth_duration_days': 50, 'harvest_duration_days': 20},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+        inherited_plan.refresh_from_db()
+        override_plan.refresh_from_db()
+        self.assertEqual(inherited_plan.harvest_date, planting_date + timedelta(days=50))
+        self.assertEqual(inherited_plan.harvest_end_date, planting_date + timedelta(days=70))
+        self.assertEqual(
+            inherited_plan.operational_harvest_start_date, planting_date + timedelta(days=50),
+        )
+        self.assertEqual(
+            inherited_plan.operational_harvest_end_date, planting_date + timedelta(days=70),
+        )
+        self.assertEqual(inherited_plan.occupancy_end_date, planting_date + timedelta(days=70))
+        self.assertEqual(override_plan.harvest_date, planting_date + timedelta(days=90))
+        self.assertEqual(override_plan.harvest_end_date, planting_date + timedelta(days=110))
+
+    def test_choosing_and_removing_species_keeps_group_and_inherited_values(self):
+        """AC5: setting crop_species on a general crop applies to its varieties, removing it
+        keeps varieties below it with inherited values; setting crop_species on a variety moves
+        it to an existing general crop or applies the species to its whole group."""
+        species_a = CropSpecies.objects.create(name='Beta vulgaris subsp. vulgaris')
+        species_b = CropSpecies.objects.create(name='Spinacia oleracea')
+
+        general = Crop.objects.create(
+            name='Mangold', variety='', growth_duration_days=55, project=self.project,
+        )
+        var_1 = Crop.objects.create(name='Mangold', variety='Bright Lights', project=self.project)
+        var_2 = Crop.objects.create(name='Mangold', variety='Lucullus', project=self.project)
+
+        # Choosing a species on the general crop propagates to its varieties.
+        resp_set = self.client.patch(
+            f'/openfarmplanner/api/crops/{general.pk}/',
+            {'crop_species': species_a.pk},
+            format='json',
+        )
+        self.assertEqual(resp_set.status_code, status.HTTP_200_OK, resp_set.data)
+        for variety in (var_1, var_2):
+            variety.refresh_from_db()
+            self.assertEqual(variety.crop_species_id, species_a.pk)
+            self.assertEqual(variety.general_crop_id, general.pk)
+
+        # Removing the species on the general crop keeps varieties below it and inheriting.
+        resp_clear = self.client.patch(
+            f'/openfarmplanner/api/crops/{general.pk}/',
+            {'crop_species': None},
+            format='json',
+        )
+        self.assertEqual(resp_clear.status_code, status.HTTP_200_OK, resp_clear.data)
+        for variety in (var_1, var_2):
+            variety.refresh_from_db()
+            self.assertIsNone(variety.crop_species_id)
+            self.assertEqual(variety.general_crop_id, general.pk)
+            row = self._row(variety)
+            self.assertEqual(row['general_crop'], general.pk)
+            self.assertEqual(row['effective_values']['growth_duration_days'], 55)
+
+        # Choosing a species on a variety with no existing general crop applies to whole group.
+        resp_group = self.client.patch(
+            f'/openfarmplanner/api/crops/{var_1.pk}/',
+            {'crop_species': species_b.pk},
+            format='json',
+        )
+        self.assertEqual(resp_group.status_code, status.HTTP_200_OK, resp_group.data)
+        general.refresh_from_db()
+        var_2.refresh_from_db()
+        self.assertEqual(general.crop_species_id, species_b.pk)
+        self.assertEqual(var_2.crop_species_id, species_b.pk)
+
+        # Choosing a species on a variety whose project already has a general crop moves only it.
+        resp_move = self.client.patch(
+            f'/openfarmplanner/api/crops/{var_1.pk}/',
+            {'crop_species': self.species.pk},
+            format='json',
+        )
+        self.assertEqual(resp_move.status_code, status.HTTP_200_OK, resp_move.data)
+        var_1.refresh_from_db()
+        general.refresh_from_db()
+        var_2.refresh_from_db()
+        self.assertEqual(var_1.general_crop_id, self.general.pk)
+        self.assertEqual(general.crop_species_id, species_b.pk)
+        self.assertEqual(var_2.general_crop_id, general.pk)
+
+    def test_publishing_species_less_variety_does_not_copy_inherited_values(self):
+        """Publishing a variety without crop_species must not copy inherited general values."""
+        from farm.services.public_crops import build_public_crop_payload
+
+        species = CropSpecies.objects.create(name='Beta vulgaris pub')
+        Crop.objects.create(
+            name='Mangold Pub',
+            variety='',
+            growth_duration_days=60,
+            harvest_duration_days=30,
+            row_spacing_m=0.4,
+            project=self.project,
+        )
+        variety = Crop.objects.create(
+            name='Mangold Pub',
+            variety='Rhubarb',
+            growth_duration_days=None,
+            harvest_duration_days=20,
+            project=self.project,
+        )
+        payload = build_public_crop_payload(
+            variety, crop_species=species, original_language_code='de',
+        )
+        # Inherited growth_duration_days and row_spacing_m must NOT be copied onto variety entry.
+        self.assertNotIn('growth_duration_days', payload)
+        self.assertNotIn('row_spacing_m', payload)
+        # Own value IS kept.
+        self.assertEqual(payload['harvest_duration_days'], 20)
+
+    def test_restore_pre_3387_crop_snapshot_assigns_general_crop(self):
+        """Restoring a historical snapshot without general_crop_id resolves the general crop."""
+        from farm.history.records import _serialize_instance
+        from farm.history.restore import restore_crop_from_revision
+        from farm.models import EntityRevision
+
+        general = Crop.objects.create(
+            name='Kürbis', variety='', growth_duration_days=100, project=self.project,
+        )
+        variety = Crop.objects.create(
+            name='Kürbis', variety='Hokkaido', project=self.project,
+        )
+        legacy_snapshot = _serialize_instance(variety)
+        legacy_snapshot.pop('general_crop_id', None)
+        rev = EntityRevision.objects.create(
+            project=self.project, entity_type='crop', object_id=variety.pk,
+            action=EntityRevision.ACTION_UPDATED, snapshot=legacy_snapshot,
+            display_name='Kürbis (Hokkaido)',
+        )
+        Crop.objects.filter(pk=variety.pk).update(general_crop_id=None)
+        variety.refresh_from_db()
+        self.assertIsNone(variety.general_crop_id)
+
+        restore_crop_from_revision(variety, rev)
+        variety.refresh_from_db()
+        self.assertEqual(variety.general_crop_id, general.pk)
 
 
 class LegacyCultureEndpointAliasTest(ProjectApiTestCase):

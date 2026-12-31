@@ -414,7 +414,11 @@ def relink_cleared_growing_methods(
     ).values('crop_species_id')
     plans = list(
         PlantingPlan.objects.filter(project_id=project_id, growing_method__isnull=True)
-        .filter(Q(crop_id__in=crop_ids) | Q(crop__crop_species_id__in=related_species))
+        .filter(
+            Q(crop_id__in=crop_ids)
+            | Q(crop__general_crop_id__in=crop_ids)
+            | Q(crop__crop_species_id__in=related_species)
+        )
         .annotate(cleared_method_id=Subquery(latest_cleared))
         .filter(cleared_method_id__isnull=False)
         .select_related('crop')

@@ -1806,10 +1806,14 @@ crops, not only a display cue.
 `backend/farm/services/crop_inheritance.py` owns the rule so the API, the
 planning calculations and the UI resolve it identically:
 
-- A Sorte (`variety` set) with a `crop_species` inherits from the general
-  Kultur — same project, same `crop_species`, empty `variety`, not soft-deleted.
-  A free-text Sorte without a `crop_species` has nothing to fall back to and
-  always resolves to its own values.
+- Every Sorte (`variety` set) belongs to a general Kultur of the same project,
+  stored directly on `Crop.general_crop` (nullable self-FK, `on_delete=SET_NULL`,
+  migrations `0235_crop_general_crop` and `0236_backfill_crop_general_crop`,
+  #3387). A Sorte therefore inherits from its general Kultur whether or not a
+  `crop_species` is set; `crop_species` stays optional and identifies the plant
+  (e.g. for the crop library) rather than gating inheritance. Legacy #3013
+  groups with several general crops of one species still fall back to the
+  lowest-ID active general crop when `general_crop` is archived or unset.
 - `CROP_INHERITABLE_FIELDS` lists the planning fields that participate. It
   mirrors the frontend's `VARIETY_INHERITABLE_FIELDS`
   (`frontend/src/crops/varietyValueSource.ts`), which prefills a *new*
@@ -1822,9 +1826,10 @@ planning calculations and the UI resolve it identically:
   empty collection. `0` and `False` are real values and are never replaced.
 - Nothing is copied onto the Sorte. Clearing a field removes the override, and
   the Sorte follows later edits of the general Kultur automatically.
-  `CropSerializer` therefore leaves `cultivation_types` empty when a new linked
-  Sorte is created without any (instead of the `pre_cultivation` default every
-  other new crop gets), so it inherits them.
+  `CropSerializer` therefore leaves `cultivation_types` empty when a new
+  Sorte is created without any (with or without `crop_species`, instead of the
+  `pre_cultivation` default a general crop gets), so it inherits them; existing
+  values already stored on older varieties remain own values.
 - Spreadsheet/JSON imports from the crops page identify in-file duplicates by
   normalized name and variety (case and whitespace are ignored; supplier is
   not part of the identity). Preview marks later occurrences as `duplicate`
@@ -1851,17 +1856,19 @@ planning calculations and the UI resolve it identically:
   `crop_family`, `nutrient_demand`, `rotation_break_years`; `crop_family` is a
   reference to the plant-family list, unset = `NULL`, see "Plant families"
   below) go further: on a
-  linked Sorte they are **not overridable at all**. They describe the crop
-  species, so `resolve_crop_field` / `build_effective_crop_values` return the
-  general Kultur's value whenever that inheritance source exists and ignore any
-  stale raw value the Sorte still carries. A linked orphan instead retains its
-  raw value as the effective value so its only copy stays visible. The form
-  renders the three fields read-only
-  for a linked Sorte (`speciesInvariantFieldsReadOnly`, with an info icon next
-  to the "Fruchtfolge-Eigenschaften" heading). On the write side
+  species-linked Sorte (`crop_species` set) they are **not overridable at all**.
+  They describe the crop species, so `resolve_crop_field` /
+  `build_effective_crop_values` return the general Kultur's value whenever that
+  inheritance source exists and ignore any stale raw value the Sorte still
+  carries. On a Sorte *without* `crop_species` (or a linked orphan without a
+  general Kultur), the three fields stay editable and the Sorte's own value
+  wins while an empty field still inherits from the general Kultur (#3387).
+  The form renders the three fields read-only only for a species-linked Sorte
+  (`speciesInvariantFieldsReadOnly`, with an info icon next to the
+  "Fruchtfolge-Eigenschaften" heading). On the write side
   `CropSerializer._validate_species_invariant_fields` routes a value sent for a
-  linked Sorte to the general Kultur instead of storing it on the Sorte: it is
-  accepted while it fills a gap on that Kultur (or repeats what the Kultur
+  species-linked Sorte to the general Kultur instead of storing it on the Sorte:
+  it is accepted while it fills a gap on that Kultur (or repeats what the Kultur
   already says) and **rejected with a field error** (`species_invariant_conflict`)
   when it would contradict the stored value, so the API neither drops the value
   silently nor overwrites
@@ -1873,68 +1880,67 @@ planning calculations and the UI resolve it identically:
   continues to use and edit its raw value until an explicit workflow creates
   its Kultur. Migration `0101_clear_variety_species_invariant_overrides`
   cleared the columns on existing linked Sorten only when a general Kultur
-  already held the inheritance source. A free-text Sorte or a linked orphan
-  without a general Kultur retains its raw values so no only copy is lost.
+  already held the inheritance source. A variety without `crop_species` or a
+  linked orphan without a general Kultur retains its raw values so no value
+  entered by the user is hidden or locked.
 - The same rule reaches the **public** side. `PublicCrop` only has
   `crop_family` and `nutrient_demand` (not `rotation_break_years`), and only
   the species-level (general) public entry carries them:
-  `build_public_crop_payload` omits them from a species-linked variety entry
-  (a create defaults to blank, an update keeps whatever a moderator curated)
-  and sources them for the general entry from the project's general Kultur,
-  not from the Sorte being published. `build_public_crop_update_status` drops
-  them from the pull diff for an imported linked Sorte, and
-  `buildPublicCropComparison` drops them from the publish diff. The library
-  detail view resolves a variety entry's blank value from its species entry
-  (`getPublicFieldValue` in `PublicCropLibraryPage`). Migration
+  `build_public_crop_payload` omits them from a variety entry whenever a
+  `crop_species` is assigned, omits any value the Sorte only inherited from its
+  private general Kultur (#2417, #3387), and sources species-invariant fields
+  for the general entry from the project's general Kultur, not from the Sorte
+  being published. `build_public_crop_update_status` drops them from the pull
+  diff for an imported linked Sorte, and `buildPublicCropComparison` drops them
+  from the publish diff. The library detail view resolves a variety entry's
+  blank value from its species entry (`getPublicFieldValue` in
+  `PublicCropLibraryPage`). Migration
   `0102_clear_public_variety_species_invariant_fields` blanked existing
   variety entries whose species already has a general entry.
-- Creating a linked Sorte ensures that its project has a general Kultur row for
-  the same species; editing one leaves a linked orphan as it is, so an ordinary
-  edit cannot conjure a Kultur the user never asked for. The species-invariant
-  fields a write sent fill empty general values (from the payload, before they
-  are cleared off the Sorte) because they describe the crop species, not a
-  variety.
+- Creating a Sorte via API or import ensures that its project has a general
+  Kultur row (`ensure_general_crop_for_variety`, with or without `crop_species`)
+  and links `Sorte.general_crop` to it. For a species-linked Sorte, the
+  species-invariant fields a write sent fill empty general values (from the
+  payload, before they are cleared off the Sorte) because they describe the
+  crop species, not a variety.
   Variety-variable timing, yield, spacing, and seed fields flow back only
   through the create API's optional `copy_values_to_crop` flag (default
   `false`), and then only into general fields that are still unset. Existing
   general values are never overwritten.
-- Publishing a Sorte to the public library, or linking one to an existing
-  public entry, records the chosen `crop_species` on the *whole* local Kultur
-  group rather than on that Sorte alone
-  (`sync_crop_species_across_crop_group`). A group whose rows are still
-  grouped by name alone would otherwise split in two the moment one of its
-  Sorten is published — the published Sorte under the species, the general
-  Kultur and the remaining Sorten under the name — which shows as two Kulturen
-  of the same name in the crop tree and cuts the published Sorte off from
-  its general Kultur's values. Rows that already carry a different species are
-  a separate group and stay untouched.
+- Choosing or removing `crop_species` keeps the crop group intact (#3387):
+  setting a species on a general Kultur applies it to its varieties
+  (`sync_crop_species_across_crop_group`), and removing it again clears it on
+  unlinked varieties (`clear_crop_species_on_group_varieties`) while keeping
+  their `general_crop` link and inherited values. Setting a species on a Sorte
+  moves that Sorte to the project's existing general Kultur of that species if
+  one exists; otherwise its whole group adopts the species. Publishing or
+  linking a Sorte to the public library uses the same group sync.
 
 Renaming any private crop row through PUT/PATCH cascades its name to active
-siblings in the original group: by species when linked, otherwise by normalized
-name among unlinked rows. Before saving, a target normalized name belonging to
-an active general crop outside that group in the same project is rejected with
-409 `crop_name_conflict`. The edited row, sibling updates and history share one
-transaction. A concurrent write that reaches the same general-name database
-constraint is translated to the same 409 after rollback; unrelated database
-errors are not converted. The form keeps the rejected edit open and uses its
-existing localized conflict hint.
+siblings in the original group (`crop_group_query`: linked via `general_crop`
+and/or `crop_species`, with normalized-name fallback for legacy orphans). Before
+saving, a target normalized name belonging to an active general crop outside
+that group in the same project is rejected with 409 `crop_name_conflict`. The
+edited row, sibling updates and history share one transaction. A concurrent
+write that reaches the same general-name database constraint is translated to
+the same 409 after rollback; unrelated database errors are not converted. The
+form keeps the rejected edit open and uses its existing localized conflict hint.
 
 `CropSerializer` exposes the raw and the resolved value side by side, so a
 client can tell them apart per field:
 
 | Field | Meaning |
 |---|---|
-| the plain crop fields | always the row's **own** stored values (for the three species-invariant fields on a linked Sorte this is a dead column — read `effective_values` instead) |
-| `general_crop` | id of the Kultur this Sorte inherits from, else `null` |
-| `inherited_fields` | API field names whose effective value comes from that Kultur; the species-invariant fields are always listed for a linked Sorte when the Kultur has a value, whatever the Sorte's own column holds |
+| the plain crop fields | always the row's **own** stored values (for the three species-invariant fields on a species-linked Sorte this is a dead column — read `effective_values` instead) |
+| `general_crop` | read-only id of the general Kultur this Sorte belongs to and inherits from, else `null` |
+| `inherited_fields` | API field names whose effective value comes from that Kultur; the species-invariant fields are always listed for a species-linked Sorte when the Kultur has a value, whatever the Sorte's own column holds |
 | `effective_values` | effective value per inheritable field, in the same API units as the plain fields (centimeters, normalized seed-rate units) |
 
 `effective_values` and `inherited_fields` are empty whenever `general_crop`
-is `null` — for a general Kultur or a free-text Sorte the plain fields already
-*are* the effective values. Resolving a whole list page costs **one** extra
-query: the serializer builds a per-request `crop_species → general Kultur` index
-for the active project (`build_general_crop_index`) instead of looking up a
-sibling per row.
+is `null` (general Kulturen or unattached legacy orphans). Resolving a whole
+list page costs **one** extra query: the serializer builds a per-request
+`GeneralCropIndex` (`by_id` and `by_species`, `build_general_crop_index`) for
+the active project instead of looking up a sibling per row.
 
 Public crop storage and update payloads keep SI units for distances
 (`*_m`) in the database. Read responses additionally expose read-only

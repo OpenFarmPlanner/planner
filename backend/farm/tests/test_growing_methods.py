@@ -629,32 +629,40 @@ class GrowingMethodOfferTest(GrowingMethodTestCase):
                 reconcile_offered_growing_methods(self.project.pk, {self.onion.pk})
         self.assertFalse(PlantingPlan.objects.filter(crop=leek, growing_method__isnull=False))
 
-    def test_a_kultur_moving_alone_clears_the_methods_of_its_sorten_plans_and_back(self):
-        # Only the Kultur is saved; its Sorte stays on the old species.
+    def test_a_kultur_moving_alone_keeps_the_methods_of_its_sorten_plans(self):
+        # Changing a general crop's species keeps its varieties below it (#3387).
         self.onion.crop_species = CropSpecies.objects.create(name='Allium fistulosum')
-        self.onion.save()
-        self.assertEqual(self.method_of(self.plan['id']), (None, None))
-        # Back on the Sorte's species, the Kultur offers the method again: the
-        # Sorte's plan is found through the shared species, not its crop.
-        self.onion.crop_species = self.species
         self.onion.save()
         self.assertEqual(
             self.method_of(self.plan['id']), (self.seed_onion.pk, self.seed_onion.pk),
         )
+        # Moving the Sorte to another general crop clears the method, and back relinks it.
+        other_general = Crop.objects.create(
+            project=self.project, name='Bunching onion', crop_species=self.onion.crop_species,
+        )
+        self.sorte.general_crop = other_general
+        self.sorte.save()
+        self.assertEqual(self.method_of(self.plan['id']), (None, None))
+        self.sorte.general_crop = self.onion
+        self.sorte.save()
+        self.assertEqual(
+            self.method_of(self.plan['id']), (self.seed_onion.pk, self.seed_onion.pk),
+        )
 
-    def test_the_crop_group_species_sync_relinks_the_sorten_plans(self):
+    def test_the_crop_group_species_sync_keeps_the_sorten_plans_linked(self):
         previous = self.onion.crop_species_id
         self.onion.crop_species = CropSpecies.objects.create(name='Allium fistulosum')
         self.onion.save()
-        self.assertEqual(self.method_of(self.plan['id'])[0], None)
-        # The sync moves the same-named Sorte along, so it offers the method again.
         sync_crop_species_across_crop_group(self.onion, previous_species_id=previous)
+        self.sorte.refresh_from_db()
+        self.assertEqual(self.sorte.crop_species_id, self.onion.crop_species_id)
         self.assertEqual(
             self.method_of(self.plan['id']), (self.seed_onion.pk, self.seed_onion.pk),
         )
 
     def test_a_cleared_plan_is_not_relinked_to_a_method_that_no_longer_fits_it(self):
         other = CropSpecies.objects.create(name='Allium fistulosum')
+        Crop.objects.create(project=self.project, name='Bunching onion', crop_species=other)
         self.client.patch(f'{CROPS_URL}{self.sorte.pk}/', {'crop_species': other.pk}, format='json')
         methods = self.client.get(f'{CROPS_URL}{self.onion.pk}/').data['growing_methods']
         methods[0]['cultivation_type'] = 'pre_cultivation'
@@ -670,7 +678,7 @@ class GrowingMethodOfferTest(GrowingMethodTestCase):
 
     def test_a_method_the_crop_does_not_offer_reads_as_null(self):
         # A write that bypasses the crop's save (no reconcile) still never reports it.
-        Crop.objects.filter(pk=self.sorte.pk).update(crop_species=None)
+        Crop.objects.filter(pk=self.sorte.pk).update(general_crop=None, crop_species=None)
         self.assertEqual(self.method_of(self.plan['id']), (self.seed_onion.pk, None))
 
 

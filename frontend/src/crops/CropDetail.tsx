@@ -69,9 +69,10 @@ import {
   type ProjectCropHierarchyItem,
   buildCropHierarchy,
   findSpeciesCrop,
-  getCropSpeciesKey,
+  getCropGroupKey,
   getFirstVarietyItem,
   getVarietyCropIdsByParent,
+  indexCropsById,
 } from './cropHierarchy';
 import {
   cropMatchesSearchQuery,
@@ -467,8 +468,9 @@ const detailSectionGridSx = {
   // confirmed yet — visible as a chip, and the library sync waits for it
   // (the badge-row action button disables itself in that case).
   const isPublishedUnderPendingSpecies = Boolean(selectedCrop?.public_crop_species_pending);
+  const cropsById = useMemo(() => indexCropsById(crops), [crops]);
   const selectedCropColor = getCropDisplayColor(selectedCrop);
-  const selectedCropSpeciesKey = selectedCrop ? getCropSpeciesKey(selectedCrop) : null;
+  const selectedCropSpeciesKey = selectedCrop ? getCropGroupKey(selectedCrop, cropsById) : null;
   const isSelectedSpeciesEntry = Boolean(selectedCrop && !(selectedCrop.variety || '').trim());
   const isSpeciesView = Boolean(
     selectedCrop
