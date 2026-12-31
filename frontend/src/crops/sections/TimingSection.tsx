@@ -153,7 +153,7 @@ export function TimingSection({
           label={t('form.growthDurationDays')}
           placeholder={t('form.growthDurationDaysPlaceholder')}
           value={formData.growth_duration_days ?? ''}
-          onChange={e => onChange('growth_duration_days', e.target.value === '' ? 0 : parseInt(e.target.value, 10))}
+          onChange={e => onChange('growth_duration_days', e.target.value === '' ? null : parseInt(e.target.value, 10))}
           error={Boolean(errors.growth_duration_days)}
           helperText={errors.growth_duration_days}
           slotProps={{
@@ -173,7 +173,7 @@ export function TimingSection({
           label={t('form.harvestDurationDays')}
           placeholder={t('form.harvestDurationDaysPlaceholder')}
           value={formData.harvest_duration_days ?? ''}
-          onChange={e => onChange('harvest_duration_days', e.target.value === '' ? 0 : parseInt(e.target.value, 10))}
+          onChange={e => onChange('harvest_duration_days', e.target.value === '' ? null : parseInt(e.target.value, 10))}
           error={Boolean(errors.harvest_duration_days)}
           helperText={errors.harvest_duration_days}
           slotProps={{
@@ -383,7 +383,7 @@ export function TimingSection({
           type="number"
           label={t('form.propagationDurationDays')}
           value={formData.propagation_duration_days ?? ''}
-          onChange={e => onChange('propagation_duration_days', e.target.value === '' ? undefined : parseInt(e.target.value, 10))}
+          onChange={e => onChange('propagation_duration_days', e.target.value === '' ? null : parseInt(e.target.value, 10))}
           disabled={isDirectSowingOnly}
           error={Boolean(errors.propagation_duration_days) || propagationTooLong}
           helperText={errors.propagation_duration_days || (propagationTooLong ? t('form.propagationDurationDaysTooLong') : undefined)}

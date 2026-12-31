@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CropForm } from '../crops/CropForm';
 import type { Crop } from '../api/types';
 import { buildCropSavePayload } from '../pages/cropsSaveUtils';
+import { buildPublicCropEditChanges } from '../crops/publicCropFormAdapter';
+import { testMeasurements } from './helpers/measurements';
 
 vi.mock('../i18n', () => ({
   useTranslation: () => ({
@@ -369,6 +371,94 @@ describe('CropForm variety override highlighting', () => {
 
       const payload = buildCropSavePayload(onSave.mock.calls[0][0]);
       expect(payload.cultivation_types).toEqual(['direct_sowing', 'pre_cultivation']);
+    });
+  });
+
+  describe('emptied durations (#3508)', () => {
+    const DURATION_LABELS = {
+      growth_duration_days: 'form.growthDurationDays',
+      harvest_duration_days: 'form.harvestDurationDays',
+      propagation_duration_days: 'form.propagationDurationDays',
+    } as const;
+    const DURATION_FIELDS = Object.keys(DURATION_LABELS) as (keyof typeof DURATION_LABELS)[];
+    const GENERAL: Crop = {
+      ...LINKED_SPECIES_CROP,
+      growth_duration_days: 40,
+      harvest_duration_days: 40,
+      propagation_duration_days: 20,
+    };
+    const VARIETY: Crop = {
+      ...INHERITING_VARIETY_CROP,
+      growth_duration_days: 90,
+      harvest_duration_days: 50,
+      propagation_duration_days: 30,
+    };
+
+    const emptyAndSave = async (crop: Crop, typed: Partial<Record<keyof typeof DURATION_LABELS, string>>) => {
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      render(
+        <CropForm
+          crop={crop}
+          crops={[GENERAL, VARIETY]}
+          formKind={crop.variety ? 'variety' : 'crop'}
+          onSave={onSave}
+          onCancel={() => {}}
+        />
+      );
+      await waitFor(() => expect(screen.getByRole('combobox', { name: /^form\.name/ })).toHaveFocus());
+      for (const field of DURATION_FIELDS) {
+        const value = typed[field];
+        if (value === undefined) continue;
+        const input = screen.getByLabelText(DURATION_LABELS[field]);
+        fireEvent.change(input, { target: { value } });
+        expect(input).toHaveDisplayValue(value);
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      return JSON.parse(JSON.stringify(buildCropSavePayload(onSave.mock.calls[0][0]))) as Record<string, unknown>;
+    };
+
+    it.each([
+      ['variety', VARIETY],
+      ['crop', GENERAL],
+    ])('keeps the fields of a %s blank and saves them as not set', async (_name, crop) => {
+      const payload = await emptyAndSave(crop, {
+        growth_duration_days: '', harvest_duration_days: '', propagation_duration_days: '',
+      });
+
+      expect(payload).toMatchObject({
+        growth_duration_days: null, harvest_duration_days: null, propagation_duration_days: null,
+      });
+    });
+
+    it('drops the own-value highlight of an emptied field', async () => {
+      render(<CropForm crop={VARIETY} crops={[GENERAL, VARIETY]} onSave={vi.fn()} onCancel={() => {}} />);
+      const growth = screen.getByLabelText('form.growthDurationDays');
+      const harvest = screen.getByLabelText('form.harvestDurationDays');
+      const highlight = backgroundOf(harvest);
+      expect(backgroundOf(growth)).toBe(highlight);
+
+      fireEvent.change(growth, { target: { value: '' } });
+
+      expect(backgroundOf(growth)).not.toBe(highlight);
+    });
+
+    it('keeps a typed 0 as the variety\'s own value', async () => {
+      const payload = await emptyAndSave(VARIETY, { harvest_duration_days: '0' });
+
+      expect(payload.harvest_duration_days).toBe(0);
+    });
+
+    it('removes the growth duration from a library entry instead of publishing 0', async () => {
+      const entry: Crop = { id: 9, name: 'Karotte', variety: '', growth_duration_days: 80 };
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      render(<CropForm crop={entry} variant="publicLibrary" onSave={onSave} onCancel={() => {}} />);
+      fireEvent.change(screen.getByLabelText('form.growthDurationDays'), { target: { value: '' } });
+      fireEvent.click(screen.getByRole('button', { name: 'library.page.edit.updateLibrary' }));
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+
+      expect(buildPublicCropEditChanges(entry, onSave.mock.calls[0][0], 1, testMeasurements()))
+        .toEqual({ growth_duration_days: null });
     });
   });
 

@@ -65,7 +65,7 @@ describe('timing section', () => {
     expect(onChange).toHaveBeenCalledWith('growth_duration_days', 30);
     expect(onChange).toHaveBeenCalledWith('propagation_duration_days', 8);
     expect(onChange).toHaveBeenCalledWith('harvest_duration_days', 12);
-    expect(onChange).toHaveBeenCalledWith('harvest_duration_days', 0);
+    expect(onChange).toHaveBeenCalledWith('harvest_duration_days', null);
   });
 
   it('keeps the help for the propagation, growth and harvest durations inside their fields (#1342)', async () => {
@@ -147,8 +147,8 @@ describe('timing section', () => {
     fireEvent.change(screen.getByPlaceholderText('form.growthDurationDaysPlaceholder'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Anzuchtdauer (Tage)'), { target: { value: '' } });
 
-    expect(onChange).toHaveBeenCalledWith('growth_duration_days', 0);
-    expect(onChange).toHaveBeenCalledWith('propagation_duration_days', undefined);
+    expect(onChange).toHaveBeenCalledWith('growth_duration_days', null);
+    expect(onChange).toHaveBeenCalledWith('propagation_duration_days', null);
 
     rerender(
       <TimingSection
