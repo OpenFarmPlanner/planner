@@ -886,7 +886,10 @@ describe('Crops action area', () => {
     expect(screen.getByRole('button', { name: 'Rückgängig: Kultur gelöscht' })).toBeInTheDocument();
   });
 
-  it('warns and removes sibling varieties when deleting a general crop', async () => {
+  it.each([
+    [1, '1 Anbauplan ist betroffen.'],
+    [2, '2 Anbaupläne sind betroffen.'],
+  ])('warns about %i affected planting plan(s) and removes sibling varieties when deleting a general crop', async (planCount, warning) => {
     listMock.mockResolvedValue({
       data: {
         count: 3,
@@ -904,7 +907,7 @@ describe('Crops action area', () => {
         crop_ids: [1, 2, 3],
         varieties: [{ id: 2, name: 'Nantaise 2' }, { id: 3, name: 'Milan' }],
         variety_count: 2,
-        planning_data_count: 2,
+        planning_data_count: planCount,
         deletes_general_crop: true,
         group_without_general: false,
       },
@@ -917,7 +920,7 @@ describe('Crops action area', () => {
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => {
       expect(dialog).toHaveTextContent('„Karotte“ wird mit 2 Sorten gelöscht: Nantaise 2, Milan.');
-      expect(dialog).toHaveTextContent('Davon sind 2 Planungsdaten betroffen.');
+      expect(dialog).toHaveTextContent(warning);
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
