@@ -37,9 +37,11 @@ from crops.permissions import (
 )
 from crops.plant_families import coerce_plant_family_key
 from crops.plant_health_values import (
+    holds_only_own_names,
     merge_official_plant_health,
     official_plant_health,
     plant_health_identities,
+    shareable_plant_health,
 )
 from crops.services import find_species_by_common_name
 from crops.specific_properties import crop_specific_property_errors, specific_property_errors
@@ -531,7 +533,7 @@ def is_species_level_entry(public_crop: PublicCrop) -> bool:
 
 def _copy_fields(instance: Any) -> dict[str, Any]:
     payload = {field: get_crop_field_value(instance, field) for field in CROP_COPY_FIELDS}
-    payload['plant_health'] = official_plant_health(payload['plant_health'])
+    payload['plant_health'] = shareable_plant_health(payload['plant_health'])
     payload['specific_properties'] = copy.deepcopy(payload.get('specific_properties') or {})
     payload['cultivation_types'] = list(payload.get('cultivation_types') or [])
     payload['seed_rate_by_cultivation'] = payload.get('seed_rate_by_cultivation') or None
@@ -557,19 +559,32 @@ def _resolved_copy_fields(
     for field in CROP_INHERITABLE_FIELDS:
         if field in payload and field not in CROP_SPECIES_INVARIANT_FIELDS:
             payload[field] = resolve_crop_field(crop, field, index)
-    payload['plant_health'] = official_plant_health(payload['plant_health'])
+    payload['plant_health'] = shareable_plant_health(payload['plant_health'])
     return payload
 
 
 def _resolved_comparison_fields(
-    crop: Crop, index: GeneralCropIndex | None = None,
+    crop: Crop,
+    index: GeneralCropIndex | None = None,
+    *,
+    public_crop: PublicCrop | None = None,
 ) -> dict[str, Any]:
-    """Compare effective UUIDs without mistaking an empty parent for an own override."""
+    """Compare effective UUIDs without mistaking an empty parent for an own override.
+
+    A crop with only own pest names has no value to share. Against an entry
+    (``public_crop``) without catalogue names there is nothing to take either,
+    so both sides then read the same.
+    """
     payload = _resolved_copy_fields(crop, index)
-    if get_crop_field_value(crop, 'plant_health') is None and not plant_health_identities(
-        payload['plant_health'],
-    ):
+    own_selection = get_crop_field_value(crop, 'plant_health')
+    if own_selection is None and not plant_health_identities(payload['plant_health']):
         payload['plant_health'] = None
+    elif (
+        public_crop is not None
+        and holds_only_own_names(own_selection)
+        and not plant_health_identities(public_crop.plant_health)
+    ):
+        payload['plant_health'] = official_plant_health(public_crop.plant_health)
     return payload
 
 
@@ -713,6 +728,7 @@ def library_pinnable_fields(crop: Crop) -> list[str]:
 PIN_BLOCKED_IDENTITY = 'identity'
 PIN_BLOCKED_SPECIES_INVARIANT = 'species_invariant'
 PIN_BLOCKED_EMPTY = 'empty'
+PIN_BLOCKED_OWN_NAMES = 'own_names'
 # Why a library value is not pulled into a project crop (#1252): the entry
 # holds a number the crop ranges refuse, so the project keeps its own value.
 PULL_BLOCKED_OUT_OF_RANGE = 'library_value_out_of_range'
@@ -730,7 +746,8 @@ def library_pin_blocked_reason(crop: Crop, field: str, local_value: Any) -> str 
     if forces_species_invariant_inheritance(crop, field):
         return PIN_BLOCKED_SPECIES_INVARIANT
     if field == 'plant_health' and not plant_health_identities(local_value):
-        return PIN_BLOCKED_EMPTY
+        only_own_names = holds_only_own_names(get_crop_field_value(crop, field))
+        return PIN_BLOCKED_OWN_NAMES if only_own_names else PIN_BLOCKED_EMPTY
     if is_unset_crop_value(local_value):
         return PIN_BLOCKED_EMPTY
     return None
@@ -1705,6 +1722,9 @@ def _public_payload_left_out_fields(
     explicit_fields: Collection[str],
 ) -> set[str]:
     left_out = set(effective_library_pinned_fields(crop))
+    # A new entry then stays unset, an existing one keeps its value.
+    if holds_only_own_names(resolve_crop_field(crop, 'plant_health')):
+        left_out.add('plant_health')
     if is_general_entry:
         return left_out
     # A variety entry does not own the species-invariant fields when a species
@@ -2981,6 +3001,7 @@ def _public_crop_sync_changes(
 # Why a compared field cannot be shared, as the sync preview reports it.
 PUSH_BLOCKED_IDENTITY = 'identity'
 PUSH_BLOCKED_EMPTY = 'empty'
+PUSH_BLOCKED_OWN_NAMES = 'own_names'
 
 
 def _sync_local_values(crop: Crop, public_crop: PublicCrop) -> dict[str, Any]:
@@ -3113,8 +3134,10 @@ def build_public_crop_sync_preview(
         )
         push_blocked_reason = (
             PUSH_BLOCKED_IDENTITY if field not in pushable
-            else PUSH_BLOCKED_EMPTY if is_unset_crop_value(local_value)
-            else None
+            else None if not is_unset_crop_value(local_value)
+            else PUSH_BLOCKED_OWN_NAMES
+            if field == 'plant_health' and holds_only_own_names(get_crop_field_value(crop, field))
+            else PUSH_BLOCKED_EMPTY
         )
         group_key = field_group_key(field)
         is_protected, protected_inherited = is_group_effectively_protected(
@@ -3289,7 +3312,7 @@ def _pull_public_crop_fields(
         remote['notes'], pulled_notes_lang = _resolve_pulled_notes(
             crop, public_crop, language_code=language_code,
         )
-    effective = _resolved_comparison_fields(crop, index)
+    effective = _resolved_comparison_fields(crop, index, public_crop=public_crop)
     pinned = effective_library_pinned_fields(crop)
     written = [
         field for field in fields
@@ -3795,7 +3818,7 @@ def _owned_entry_is_locally_modified(local_crop: Crop, entry: PublicCrop) -> boo
     public entry's name is derived from the species while the private crop
     keeps its own name, so a naming difference is not a local edit.
     """
-    local = _comparable_copy_fields(_resolved_comparison_fields(local_crop))
+    local = _comparable_copy_fields(_resolved_comparison_fields(local_crop, public_crop=entry))
     remote = _comparable_copy_fields(_copy_fields(entry))
     if local_crop.notes_language_code:
         remote['notes'], _ = public_crop_note_in_language(entry, local_crop.notes_language_code)
@@ -7889,7 +7912,9 @@ def public_crop_field_changes(
     serializer rendering that entry's rows) compares without dereferencing
     ``crop.source_public_crop`` once per row.
     """
-    local = _comparable_copy_fields(_resolved_comparison_fields(crop, index))
+    local = _comparable_copy_fields(
+        _resolved_comparison_fields(crop, index, public_crop=public_crop),
+    )
     remote = _comparable_copy_fields(_copy_fields(public_crop))
     if crop.notes_language_code:
         remote['notes'], _ = public_crop_note_in_language(public_crop, crop.notes_language_code)
@@ -8095,7 +8120,9 @@ def resolve_public_publish_block(
         return _linked_entry_publish_block(crop, index)
 
     pinned = effective_library_pinned_fields(crop)
-    local = _comparable_copy_fields(_resolved_comparison_fields(crop, index))
+    local = _comparable_copy_fields(
+        _resolved_comparison_fields(crop, index, public_crop=owned_public_crop),
+    )
     remote = _comparable_copy_fields(_copy_fields(owned_public_crop))
     if crop.notes_language_code:
         remote['notes'], _ = public_crop_note_in_language(
@@ -8212,6 +8239,9 @@ def public_update_local_changes(crop: Crop, public_crop: PublicCrop) -> set[str]
     if not crop.is_modified_from_source:
         return set()
     differing = {field for field, _local, _public in public_crop_field_changes(crop, public_crop)}
+    # An update adds library names next to own ones, so it replaces nothing of the crop's.
+    if holds_only_own_names(get_crop_field_value(crop, 'plant_health')):
+        differing.discard('plant_health')
     baseline = synced_snapshot(crop)
     if baseline is None:
         return differing

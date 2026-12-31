@@ -716,7 +716,7 @@ The public Crop Library follows an open-data model:
     entry now; without a baseline revision every differing field of a modified
     copy counts; the dialog's summary needs it), `pinnable` and, when it is
     not, `pin_blocked_reason` (the sync preview's `identity` / `species_invariant` /
-    `empty`, from `library_pin_blocked_reason()`; the frontend never derives it).
+    `empty` / `own_names`, from `library_pin_blocked_reason()`; the frontend never derives it).
     `pinnable` is true for every differing field the crop may pin that holds
     a value (`public_update_keepable_fields`). `can_keep_local` (a locally
     changed, pinnable field) is deprecated: the dialog no longer reads it; it
@@ -768,7 +768,8 @@ The public Crop Library follows an open-data model:
   - *Sync.* `GET public-sync/` lists pinned fields too (`pinned: true`), with
     `pinnable` (a pinnable field with a local value) and, when it is not,
     `pin_blocked_reason` (`identity` for `name`/`variety`,
-    `species_invariant` on a linked Sorte, `empty` without a local value —
+    `species_invariant` on a linked Sorte, `empty` without a local value,
+    `own_names` for a crop with only own pest names —
     `library_pin_blocked_reason()`, the one rule the panel's "Nur lokal"
     column and its tooltips read; the frontend never derives it). `POST`
     checks `pin_fields` against the same rule first (400

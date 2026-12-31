@@ -435,3 +435,55 @@ test.describe('plant-health hierarchy, order and contextual help', () => {
     } finally { await resetE2EScenario(request, scenario); }
   });
 });
+
+for (const width of [375, 1440]) {
+  test(`contributing a crop with only own pest names keeps the library entries at ${width}px`, async ({ page, request }, info) => {
+    test.setTimeout(120_000);
+    const scenario = `health-own-only-${width}-${Date.now()}`;
+    try {
+      await page.setViewportSize({ width, height: width === 375 ? 800 : 900 });
+      await loginWithDeterministicProject(page, request, scenario, { demoProject: true, loginAsAdmin: true, libraryModerator: true });
+      const speciesName = `Synthetic own names species ${scenario}`;
+      const species = await apiRequest<{ id: number }>(page, 'POST', '/crop-species/', { name: speciesName });
+      await apiRequest(page, 'POST', `/crop-species/${species.id}/approve/`, {
+        translations: SUPPORTED_LANGUAGES.map(({ code }) => ({ language_code: code, common_name: speciesName })),
+      });
+      const name = `Synthetic aphid ${scenario}`;
+      const entry = await apiRequest<PlantHealthEntry>(page, 'POST', '/plant-health/entries/', {
+        name, kind: 'group', sources: [{ url: 'https://example.org/synthetic-own-names', title: 'Synthetic test only' }],
+        translations: SUPPORTED_LANGUAGES.map(({ code }) => ({ language_code: code, preferred_name: name })),
+      });
+      await apiRequest(page, 'POST', `/plant-health/entries/${entry.id}/approve/`, {});
+      const official = { name, catalogue_identity: entry.identity_key };
+      const crop = await apiRequest<Crop>(page, 'POST', '/crops/', {
+        name: speciesName, crop_species: species.id, growth_duration_days: 42, harvest_duration_days: 14,
+        plant_health: { entries: [official] },
+      });
+      await apiRequest(page, 'POST', `/crops/${crop.id}/publish-public/`, {
+        accepted_public_library_terms: true, crop_species_id: species.id, original_language_code: 'de', publish_as_general: true,
+      });
+      const own = { name: 'Synthetic private leaf spot' };
+      await apiRequest(page, 'PATCH', `/crops/${crop.id}/`, { plant_health: { entries: [own] } });
+
+      await page.goto(`/app/crops?cropId=${crop.id}`);
+      await page.getByTestId('crop-detail-badge-row').getByRole('button', { name: de.library.libraryAction.pushUpdate, exact: true }).click();
+      const sync = page.getByRole('dialog');
+      const row = sync.getByTestId('public-crop-sync-row-plant_health');
+      await expect(row.getByRole('radio', { name: de.library.sync.chooseMine })).toBeDisabled();
+      await expect(row.getByRole('radio', { name: de.library.sync.chooseLibrary })).toBeChecked();
+      await expect(row).not.toContainText(de.plantHealth.emptySelection);
+      await row.scrollIntoViewIfNeeded();
+      await expectNoHorizontalPageOverflow(page);
+      await page.screenshot({ path: info.outputPath(`sync-own-names-only-${width}.png`), animations: 'disabled' });
+      await row.getByRole('radio', { name: de.library.sync.chooseMine }).locator('xpath=..').hover({ force: true });
+      await expect(page.getByRole('tooltip')).toHaveText(de.plantHealth.officialHelper);
+      await sync.getByRole('button', { name: de.library.sync.submit, exact: true }).click();
+      await expect(sync).toBeHidden();
+
+      const linked = await apiRequest<Crop>(page, 'GET', `/crops/${crop.id}/`);
+      expect(linked.plant_health?.entries).toEqual([own, official]);
+      const publicCrop = await apiRequest<PublicCrop>(page, 'GET', `/public-crops/${linked.source_public_crop}/`);
+      expect(publicCrop.plant_health?.entries).toEqual([official]);
+    } finally { await resetE2EScenario(request, scenario); }
+  });
+}
