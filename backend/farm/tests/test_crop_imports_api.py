@@ -1128,7 +1128,7 @@ class CropImportProjectBoundaryTest(DRFAPITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['created_count'], 1, response.data['errors'])
-        crop = Crop.objects.get(project=self.project, name='Boundary Probe')
+        crop = Crop.objects.get(project=self.project, name='Boundary Probe', variety__gt='')
         self.assertIsNone(crop.selected_seed_demand_supplier_id)
         self.assertFalse(
             Crop.all_objects.filter(selected_seed_demand_supplier=self.other_supplier).exists(),
@@ -1153,7 +1153,7 @@ class CropImportProjectBoundaryTest(DRFAPITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['created_count'], 1, response.data['errors'])
-        crop = Crop.objects.get(project=self.project, name='Boundary Probe')
+        crop = Crop.objects.get(project=self.project, name='Boundary Probe', variety__gt='')
         self.assertEqual(crop.supplier_id, own_supplier.id)
         self.assertEqual(crop.image_file_id, own_media.id)
 

@@ -789,8 +789,8 @@ function FieldsBedsHierarchy({
           name: row.name,
           field: row.field!,
           area_sqm: normalizeAreaValue(parsedArea),
-          length_m: parseDimensionValue(row.length_m),
-          width_m: parseDimensionValue(row.width_m),
+          length_m: parseDimensionValue(row.length_m, measurements.locale),
+          width_m: parseDimensionValue(row.width_m, measurements.locale),
           notes: value,
         });
 
@@ -804,8 +804,8 @@ function FieldsBedsHierarchy({
           name: row.name,
           location: row.locationId!,
           area_sqm: normalizeAreaValue(parsedArea),
-          length_m: parseDimensionValue(row.length_m),
-          width_m: parseDimensionValue(row.width_m),
+          length_m: parseDimensionValue(row.length_m, measurements.locale),
+          width_m: parseDimensionValue(row.width_m, measurements.locale),
           notes: value,
         });
 
@@ -2213,7 +2213,7 @@ function FieldsBedsHierarchy({
     if (value === null || value === undefined || value === "") {
       return "—";
     }
-    const metricValue = measurements.system === "metric" ? undefined : parseNumericValue(value);
+    const metricValue = measurements.system === "metric" ? undefined : parseNumericValue(value, measurements.locale);
     return String(metricValue === undefined ? value : measurements.toDisplay(metricValue, kind));
   }, [measurements]);
 

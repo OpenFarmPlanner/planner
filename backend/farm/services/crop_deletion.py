@@ -30,6 +30,7 @@ from farm.models import (
 )
 from farm.services.crop_display import resolve_crop_display_name
 from farm.services.crop_inheritance import (
+    GeneralCropIndex,
     build_effective_crop_values,
     inherits_from_general_crop,
     lock_crop_project,
@@ -69,10 +70,33 @@ class CropDeletionPlan:
 
 
 def crop_group_query(crop: Crop) -> Q:
+    if crop.variety_normalized is None:
+        if crop.crop_species_id is not None:
+            return Q(project_id=crop.project_id) & (
+                Q(pk=crop.pk)
+                | Q(general_crop_id=crop.pk)
+                | Q(crop_species_id=crop.crop_species_id)
+            )
+        return Q(project_id=crop.project_id) & (
+            Q(pk=crop.pk)
+            | Q(general_crop_id=crop.pk)
+            | Q(
+                crop_species_id__isnull=True,
+                general_crop_id__isnull=True,
+                name_normalized=crop.name_normalized,
+            )
+        )
+    if crop.general_crop_id is not None:
+        membership = Q(pk=crop.general_crop_id) | Q(general_crop_id=crop.general_crop_id)
+        if crop.crop_species_id is not None:
+            membership |= Q(crop_species_id=crop.crop_species_id)
+        return Q(project_id=crop.project_id) & membership
     if crop.crop_species_id is not None:
         return Q(project_id=crop.project_id, crop_species_id=crop.crop_species_id)
     return Q(
-        project_id=crop.project_id, crop_species_id__isnull=True,
+        project_id=crop.project_id,
+        crop_species_id__isnull=True,
+        general_crop_id__isnull=True,
         name_normalized=crop.name_normalized,
     )
 
@@ -129,8 +153,14 @@ def inherited_values_change(current: Crop, successor: Crop, varieties: list[Crop
         methods.get(successor.pk, []),
     ):
         return True
-    before = {current.crop_species_id: current}
-    after = {successor.crop_species_id: successor}
+    before = GeneralCropIndex(
+        by_id={current.pk: current},
+        by_species={current.crop_species_id: current} if current.crop_species_id else {},
+    )
+    after = GeneralCropIndex(
+        by_id={successor.pk: successor},
+        by_species={successor.crop_species_id: successor} if successor.crop_species_id else {},
+    )
     windows = load_timing_window_index([current.pk, successor.pk, *(row.pk for row in linked)])
     return any(
         build_effective_crop_values(variety, before) != build_effective_crop_values(variety, after)
@@ -140,9 +170,18 @@ def inherited_values_change(current: Crop, successor: Crop, varieties: list[Crop
     )
 
 
-def _group_key(crop: Crop) -> tuple[str, int | str]:
+def _group_key(
+    crop: Crop,
+    species_by_general: dict[int, int] | None = None,
+) -> tuple[str, int | str]:
     if crop.crop_species_id is not None:
         return "species", crop.crop_species_id
+    if crop.variety_normalized is None:
+        return "general", crop.pk
+    if crop.general_crop_id is not None:
+        if species_by_general and crop.general_crop_id in species_by_general:
+            return "species", species_by_general[crop.general_crop_id]
+        return "general", crop.general_crop_id
     return "name", crop.name_normalized
 
 
@@ -157,9 +196,10 @@ def _bounded_crops(queryset) -> list[Crop]:
 
 def _crop_groups(
     project: Project, selection: CropDeletionSelection,
-) -> tuple[list[Crop], dict[tuple[str, int | str], list[Crop]]]:
+) -> tuple[list[Crop], dict[tuple[str, int | str], list[Crop]], dict[int, int]]:
     active = Crop.objects.filter(project=project).only(
-        "name", "variety", "name_normalized", "variety_normalized", "crop_species", "updated_at",
+        "name", "variety", "name_normalized", "variety_normalized",
+        "crop_species", "general_crop", "updated_at",
     )
     selected = _bounded_crops(
         active if selection.scope == "all" else active.filter(pk__in=selection.crop_ids)
@@ -168,21 +208,42 @@ def _crop_groups(
         related = selected
     else:
         species = {crop.crop_species_id for crop in selected if crop.crop_species_id is not None}
-        names = {crop.name_normalized for crop in selected if crop.crop_species_id is None}
-        related = _bounded_crops(active.filter(
-            Q(crop_species_id__in=species)
-            | Q(crop_species_id__isnull=True, name_normalized__in=names)
-        ))
+        general_ids = {
+            crop.pk if crop.variety_normalized is None else crop.general_crop_id
+            for crop in selected
+            if crop.variety_normalized is None or crop.general_crop_id is not None
+        }
+        names = {
+            crop.name_normalized for crop in selected
+            if crop.crop_species_id is None and crop.general_crop_id is None
+        }
+        related_q = Q()
+        if species:
+            related_q |= Q(crop_species_id__in=species)
+        if general_ids:
+            related_q |= Q(pk__in=general_ids) | Q(general_crop_id__in=general_ids)
+        if names:
+            related_q |= Q(
+                crop_species_id__isnull=True, general_crop_id__isnull=True,
+                name_normalized__in=names,
+            )
+        related = _bounded_crops(active.filter(related_q)) if related_q else []
+    species_by_general = {
+        crop.pk: crop.crop_species_id
+        for crop in related
+        if crop.variety_normalized is None and crop.crop_species_id is not None
+    }
     groups = defaultdict(list)
     for crop in related:
-        groups[_group_key(crop)].append(crop)
-    return selected, groups
+        groups[_group_key(crop, species_by_general)].append(crop)
+    return selected, groups, species_by_general
 
 
 def _affected_crops(
     selected: list[Crop],
     groups: dict[tuple[str, int | str], list[Crop]],
     delete_varieties: bool,
+    species_by_general: dict[int, int],
 ) -> tuple[list[Crop], dict[str, set[int]], list[Crop]]:
     selected_ids = {crop.pk for crop in selected}
     affected = {crop.pk: crop for crop in selected}
@@ -190,7 +251,7 @@ def _affected_crops(
     required_varieties = []
     requested_groups = defaultdict(list)
     for crop in selected:
-        requested_groups[_group_key(crop)].append(crop)
+        requested_groups[_group_key(crop, species_by_general)].append(crop)
     for key, requested in requested_groups.items():
         group = groups[key]
         general_ids = {entry.pk for entry in _general_crops(group)}
@@ -235,11 +296,18 @@ def _crop_samples(crops: list[Crop], names: dict[int, str]) -> list[dict[str, An
 
 
 def _preview_records(
-    crops: list[Crop], parents: dict[tuple[str, int | str], Crop], names: dict[int, str],
+    crops: list[Crop],
+    parents: dict[tuple[str, int | str], Crop],
+    names: dict[int, str],
+    species_by_general: dict[int, int],
 ) -> list[dict[str, Any]]:
     records = []
     for crop in crops:
-        parent = parents.get(_group_key(crop)) if crop.variety_normalized is not None else None
+        parent = (
+            parents.get(_group_key(crop, species_by_general))
+            if crop.variety_normalized is not None
+            else None
+        )
         records.append({
             "id": crop.pk,
             "name": names[crop.pk],
@@ -263,7 +331,8 @@ def _preview_token(
         [
             (
                 crop.pk, crop.updated_at.isoformat(), crop.name, crop.variety,
-                crop.crop_species_id, crop.name_normalized, crop.variety_normalized,
+                crop.crop_species_id, crop.general_crop_id,
+                crop.name_normalized, crop.variety_normalized,
             )
             for crop in crops
         ],
@@ -277,9 +346,9 @@ def _build_plan(
     project: Project, actor_id: int, selection: CropDeletionSelection,
     *, language_code: str | None = None,
 ) -> CropDeletionPlan:
-    selected, groups = _crop_groups(project, selection)
+    selected, groups, species_by_general = _crop_groups(project, selection)
     affected, blocked, required_varieties = _affected_crops(
-        selected, groups, selection.delete_varieties,
+        selected, groups, selection.delete_varieties, species_by_general,
     )
     affected_ids = [crop.pk for crop in affected]
     plans = dict(
@@ -337,9 +406,12 @@ def _build_plan(
             general = _general_crops(group)
             if general:
                 parents[key] = general[0]
-        preview["affected_records"] = _preview_records(affected, parents, names)
+        preview["affected_records"] = _preview_records(
+            affected, parents, names, species_by_general,
+        )
         preview["required_varieties"] = _preview_records(
-            sorted(required_varieties, key=lambda crop: crop.pk), parents, names,
+            sorted(required_varieties, key=lambda crop: crop.pk),
+            parents, names, species_by_general,
         )
     return CropDeletionPlan(affected, preview)
 
@@ -447,8 +519,9 @@ def recover_crop_deletion(project: Project, batch_id: int, *, user, actor_label:
         project=project, operation_type=BatchOperation.TYPE_CROP_BULK_UNDELETE,
         user_name=actor_label, context={"restored_count": len(crops)},
     )
+    ordered_crops = sorted(crops, key=lambda item: (bool(item.variety_normalized), item.pk))
     with revision_actor(user), revision_batch(recovery):
-        for crop in crops:
+        for crop in ordered_crops:
             crop.deleted_at = None
             validate_crop_identity(crop, restored_from=deleted_at)
             crop._history_action = EntityRevision.ACTION_RESTORED

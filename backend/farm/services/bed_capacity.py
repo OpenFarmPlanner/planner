@@ -325,7 +325,7 @@ def crop_recorded_bed_starts(crop: Crop, previous: dict[str, Any] | None) -> dic
         species_ids.add(crop.crop_species_id)
     if previous and previous['crop_species_id'] and not previous['variety_normalized']:
         species_ids.add(previous['crop_species_id'])
-    relevant = Q(crop_id=crop.pk) | Q(
+    relevant = Q(crop_id=crop.pk) | Q(crop__general_crop_id=crop.pk) | Q(
         crop__crop_species_id__in=species_ids, crop__variety_normalized__isnull=False,
     )
     plans = PlantingPlan.objects.filter(

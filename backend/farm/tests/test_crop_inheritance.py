@@ -103,10 +103,31 @@ class CropInheritanceTest(TestCase):
     def test_general_crop_of_the_kultur_itself_is_none(self):
         self.assertIsNone(get_general_crop(self.general))
 
-    def test_free_text_variety_without_species_has_no_general_crop(self):
-        variety = self._variety(crop_species=None)
-        self.assertIsNone(get_general_crop(variety))
-        self.assertIsNone(resolve_crop_field(variety, 'growth_duration_days'))
+    def test_variety_without_species_inherits_from_general_crop(self):
+        general_free = Crop.objects.create(
+            name='Mangold',
+            variety='',
+            project=self.project,
+            crop_species=None,
+            growth_duration_days=55,
+            harvest_duration_days=25,
+            crop_family_id='Amaranthaceae',
+            nutrient_demand='medium',
+            rotation_break_years=3,
+        )
+        variety = Crop.objects.create(
+            name='Mangold',
+            variety='Bright Lights',
+            project=self.project,
+            crop_species=None,
+        )
+        self.assertEqual(variety.general_crop_id, general_free.pk)
+        self.assertEqual(get_general_crop(variety), general_free)
+        self.assertEqual(resolve_crop_field(variety, 'growth_duration_days'), 55)
+        self.assertEqual(resolve_crop_field(variety, 'harvest_duration_days'), 25)
+        self.assertEqual(resolve_crop_field(variety, 'crop_family'), 'Amaranthaceae')
+        self.assertEqual(resolve_crop_field(variety, 'nutrient_demand'), 'medium')
+        self.assertEqual(resolve_crop_field(variety, 'rotation_break_years'), 3)
 
     def test_general_crop_from_another_project_is_ignored(self):
         variety = self._variety(project=self.other_project)
@@ -205,7 +226,10 @@ class CropInheritanceTest(TestCase):
         self.assertNotIn('seeding_requirement', inherited)
 
     def test_inherited_values_are_empty_without_a_general_crop(self):
-        self.assertEqual(build_inherited_crop_values(self._variety(crop_species=None)), {})
+        orphan = Crop.objects.create(
+            name='Pastinake', variety='Halblange', project=self.project, crop_species=None,
+        )
+        self.assertEqual(build_inherited_crop_values(orphan), {})
         self.assertEqual(build_inherited_crop_values(self.general), {})
 
     def test_effective_values_cover_every_inheritable_field(self):
@@ -438,27 +462,49 @@ class LinkedVarietyCultivationTypesInheritanceTest(TestCase):
             self.assertEqual(reset.status_code, 200, reset.data)
             self._assert_inheriting_direct_sowing(reset.data)
 
-    def test_general_and_unlinked_crops_still_default_empty_to_pre_cultivation(self):
-        unlinked = Crop.objects.create(
+    def test_general_crop_defaults_empty_while_unlinked_variety_leaves_empty_to_inherit(self):
+        unlinked_general = Crop.objects.create(
             name='Radieschen',
-            variety='Sora',
+            variety='',
             project=self.project,
             crop_species=None,
             cultivation_types=['direct_sowing'],
             cultivation_type='direct_sowing',
         )
-        for crop_obj in (self.general, unlinked):
-            for empty_val in ([], None):
-                response = self.client.patch(
-                    f'/openfarmplanner/api/crops/{crop_obj.pk}/',
-                    {'cultivation_types': empty_val},
-                    format='json',
-                )
-                self.assertEqual(response.status_code, 200, response.data)
-                self.assertEqual(response.data['cultivation_types'], ['pre_cultivation'])
-                self.assertEqual(response.data['cultivation_type'], 'pre_cultivation')
+        unlinked = Crop.objects.create(
+            name='Radieschen',
+            variety='Sora',
+            project=self.project,
+            crop_species=None,
+            cultivation_types=['pre_cultivation'],
+            cultivation_type='pre_cultivation',
+        )
+        for empty_val in ([], None):
+            general_response = self.client.patch(
+                f'/openfarmplanner/api/crops/{self.general.pk}/',
+                {'cultivation_types': empty_val},
+                format='json',
+            )
+            self.assertEqual(general_response.status_code, 200, general_response.data)
+            self.assertEqual(general_response.data['cultivation_types'], ['pre_cultivation'])
+            self.assertEqual(general_response.data['cultivation_type'], 'pre_cultivation')
 
-    def test_model_clean_keeps_empty_on_linked_variety_and_defaults_otherwise(self):
+            variety_response = self.client.patch(
+                f'/openfarmplanner/api/crops/{unlinked.pk}/',
+                {'cultivation_types': empty_val},
+                format='json',
+            )
+            self.assertEqual(variety_response.status_code, 200, variety_response.data)
+            self.assertEqual(variety_response.data['general_crop'], unlinked_general.pk)
+            self.assertEqual(variety_response.data['cultivation_types'], [])
+            self.assertEqual(variety_response.data['cultivation_type'], '')
+            self.assertEqual(
+                variety_response.data['effective_values']['cultivation_types'],
+                ['direct_sowing'],
+            )
+            self.assertIn('cultivation_types', variety_response.data['inherited_fields'])
+
+    def test_model_clean_keeps_empty_on_any_variety_and_defaults_on_general(self):
         self.variety.growth_duration_days = 100
         self.variety.clean()
         self.assertEqual(self.variety.cultivation_types, [])
@@ -484,8 +530,8 @@ class LinkedVarietyCultivationTypesInheritanceTest(TestCase):
             cultivation_type='',
         )
         unlinked_clean.clean()
-        self.assertEqual(unlinked_clean.cultivation_types, ['pre_cultivation'])
-        self.assertEqual(unlinked_clean.cultivation_type, 'pre_cultivation')
+        self.assertEqual(unlinked_clean.cultivation_types, [])
+        self.assertEqual(unlinked_clean.cultivation_type, '')
 
     def test_seed_rate_validation_uses_effective_inherited_cultivation_types(self):
         url = f'/openfarmplanner/api/crops/{self.variety.pk}/'

@@ -76,12 +76,15 @@ from farm.services.crop_inheritance import (
     CROP_INHERITABLE_FIELDS,
     CROP_SPECIES_INVARIANT_FIELDS,
     CropNameConflict,
+    GeneralCropIndex,
     build_effective_crop_values,
     build_general_crop_index,
     build_inherited_crop_values,
+    clear_crop_species_on_group_varieties,
     clear_species_invariant_overrides,
     ensure_general_crop_for_variety,
     find_general_crop,
+    find_general_crop_for_variety,
     get_general_crop,
     has_variety_identity_conflict,
     inherits_from_general_crop,
@@ -95,6 +98,7 @@ from farm.services.crop_inheritance import (
     resolve_effective_rotation_break_years,
     resolve_effective_timing_windows,
     resolve_plants_per_m2,
+    sync_crop_species_across_crop_group,
     taxonomy_botanical_name_fallback,
     validate_crop_identity,
 )
@@ -403,10 +407,9 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
         allow_null=True,
         help_text=(
             "Allowed cultivation methods ('pre_cultivation', 'direct_sowing'). "
-            'On a variety linked to a crop species, omitting this field keeps an '
-            'empty list inheriting from its general crop, and sending [] or null '
-            'resets it to inherit. General and unlinked crops default an empty '
-            "list or null to ['pre_cultivation']."
+            'On a variety, omitting this field keeps an empty list inheriting '
+            'from its general crop, and sending [] or null resets it to inherit. '
+            "General crops default an empty list or null to ['pre_cultivation']."
         ),
     )
     seed_rate_by_cultivation = serializers.JSONField(required=False, allow_null=True)
@@ -494,7 +497,7 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
             "The crop's own named growing methods (#2912), each with a cultivation type, its "
             'own windows and optional durations and spacing that replace the crop values for '
             'plans that choose it. A write replaces the whole list; an item with the id of an '
-            'existing method updates it. A linked Sorte has none and offers its Kultur\'s '
+            'existing method updates it. A variety has none and offers its general crop\'s '
             '(see effective_growing_methods). Project data only: never published to or synced '
             'with the crop library.'
         ),
@@ -502,8 +505,8 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
     effective_growing_methods = serializers.SerializerMethodField(
         read_only=True,
         help_text=(
-            'The growing methods a plan of this crop can choose: its own, or for a linked '
-            "Sorte its general Kultur's, flagged inherited."
+            'The growing methods a plan of this crop can choose: its own, or for a '
+            "variety its general Kultur's, flagged inherited."
         ),
     )
     sowing_months = serializers.SerializerMethodField(
@@ -534,7 +537,7 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
         required=False,
         default=False,
         help_text=(
-            'When creating a linked variety, also fill currently empty timing, '
+            'When creating a variety, also fill currently empty timing, '
             'yield, and seed fields on its general crop from the variety values.'
         ),
     )
@@ -564,8 +567,8 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
     general_crop = serializers.SerializerMethodField(
         read_only=True,
         help_text=(
-            'ID of the general Kultur this Sorte inherits unset field values from '
-            '(same project, same crop species, no variety), or null.'
+            'ID of the general Kultur this Sorte belongs to and inherits unset '
+            'field values from, or null.'
         ),
     )
     inherited_fields = serializers.SerializerMethodField(
@@ -820,7 +823,7 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
             return []
         return species.search_names()
 
-    def _general_crop_index(self, obj: Crop) -> dict[int, Crop]:
+    def _general_crop_index(self, obj: Crop) -> GeneralCropIndex:
         """The active project's general Kulturen, built once per request.
 
         A list response would otherwise cost one sibling lookup per Sorte; the
@@ -1610,6 +1613,7 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
                 copy_values=copy_values_to_crop,
                 promote_fields=promote_fields,
                 creation_origin=crop.creation_origin,
+                record_link_revision=False,
             )
             if crop._auto_general_crop is not None:
                 clear_species_invariant_overrides(crop, fields=promote_fields)
@@ -1639,6 +1643,7 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
                 if not record_history:
                     self._before_crop = _serialize_instance(instance)
                 previous_identity = (instance.name_normalized, instance.variety_normalized)
+                previous_species_id = instance.crop_species_id
                 identity_fields = {'name', 'variety', 'crop_species', 'deleted_at'}
                 if identity_fields.intersection(validated_data):
                     prospective = copy.copy(instance)
@@ -1650,8 +1655,12 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
                     ):
                         validate_crop_identity(prospective)
                 self._save_implicit_supplier(validated_data)
-                self._save_updated_crop(instance, validated_data, record_history=record_history)
-                crop = instance
+                crop = self._save_and_sync_updated_crop(
+                    instance,
+                    validated_data,
+                    previous_species_id=previous_species_id,
+                    record_history=record_history,
+                )
                 self._promoted_species_changes = promote_species_invariant_values(
                     crop,
                     self._promotable_species_invariant_fields,
@@ -1666,6 +1675,53 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
         if (crop.name_normalized, crop.variety_normalized) != previous_identity:
             self._link_free_text_companions(crop)
         return crop
+
+    def _save_and_sync_updated_crop(
+        self,
+        instance: Crop,
+        validated_data: dict[str, Any],
+        *,
+        previous_species_id: int | None,
+        record_history: bool,
+    ) -> Crop:
+        target_species_id = (
+            getattr(validated_data['crop_species'], 'pk', None)
+            if 'crop_species' in validated_data
+            else previous_species_id
+        )
+        existing_target_general = (
+            find_general_crop(instance.project_id, target_species_id, exclude_pk=instance.pk)
+            if target_species_id is not None and target_species_id != previous_species_id
+            else None
+        )
+        will_be_variety = bool((validated_data.get('variety', instance.variety) or '').strip())
+        syncs_group = target_species_id != previous_species_id and (
+            not will_be_variety
+            or (target_species_id is not None and existing_target_general is None)
+        )
+        before_sync = _serialize_instance(instance) if record_history and syncs_group else None
+        self._save_updated_crop(
+            instance, validated_data, record_history=record_history and not syncs_group,
+        )
+        if instance.crop_species_id != previous_species_id:
+            if not instance.variety_normalized:
+                if instance.crop_species_id is not None:
+                    sync_crop_species_across_crop_group(
+                        instance, previous_species_id=previous_species_id,
+                    )
+                else:
+                    clear_crop_species_on_group_varieties(
+                        instance, previous_species_id=previous_species_id,
+                    )
+            elif instance.crop_species_id is not None and existing_target_general is None:
+                sync_crop_species_across_crop_group(
+                    instance, previous_species_id=previous_species_id,
+                )
+        if record_history and syncs_group:
+            current = _serialize_instance(instance)
+            changed_fields = instance._compute_changed_fields(before_sync, current)
+            instance._record_save_revision(current, before_sync, changed_fields)
+        return instance
 
     @staticmethod
     def _save_updated_crop(
@@ -2012,6 +2068,9 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
             **{field: attrs.get(field, getattr(self.instance, field, None)) for field in fields},
         )
         candidate.pk = getattr(self.instance, 'pk', None)
+        if self._is_variety(attrs):
+            general = self._resolve_validation_general_crop(attrs)
+            candidate.general_crop_id = general.pk if general is not None else None
         if resolve_crop_planning_type(candidate) == PERENNIAL and not resolve_crop_field(
             candidate, 'standing_time_years',
         ):
@@ -2123,12 +2182,7 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
         if not written:
             return ()
 
-        project = self._resolve_project(attrs, instance_first=True)
-        general = find_general_crop(
-            getattr(project, 'id', None),
-            crop_species.id,
-            exclude_pk=self.instance.pk if self.instance is not None else None,
-        )
+        general = self._resolve_validation_general_crop(attrs)
 
         promotable: list[str] = []
         for field in written:
@@ -2207,19 +2261,61 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
     def _raise_identity_conflict_if_named_constraint(exc: IntegrityError) -> None:
         raise_crop_identity_conflict(exc)
 
-    def _is_linked_variety(self, attrs: dict[str, Any]) -> bool:
-        crop_species = attrs.get(
-            'crop_species',
-            getattr(self.instance, 'crop_species', None) if self.instance is not None else None,
-        )
+    def _is_variety(self, attrs: dict[str, Any]) -> bool:
         variety = attrs.get(
             'variety',
             getattr(self.instance, 'variety', '') if self.instance is not None else '',
         )
-        return crop_species is not None and bool((variety or '').strip())
+        return bool((variety or '').strip())
 
     def _creates_inheriting_variety(self, attrs: dict[str, Any]) -> bool:
-        return self.instance is None and self._is_linked_variety(attrs)
+        return self.instance is None and self._is_variety(attrs)
+
+    def _resolve_validation_general_crop(self, attrs: dict[str, Any]) -> Crop | None:
+        from farm.services.crop_inheritance import GENERAL_CROP_ROW_Q
+        from farm.utils import normalize_text
+
+        project = self._resolve_project(attrs, instance_first=True)
+        if project is None:
+            return None
+        exclude_pk = self.instance.pk if self.instance is not None else None
+        crop_species = attrs.get(
+            'crop_species',
+            getattr(self.instance, 'crop_species', None) if self.instance is not None else None,
+        )
+        species_id = getattr(crop_species, 'pk', None)
+        if species_id is not None:
+            by_species = find_general_crop(
+                getattr(project, 'id', None), species_id, exclude_pk=exclude_pk,
+            )
+            if by_species is not None:
+                return by_species
+        general_crop_id = (
+            getattr(self.instance, 'general_crop_id', None) if self.instance is not None else None
+        )
+        if general_crop_id is not None:
+            candidate = (
+                Crop.objects
+                .filter(GENERAL_CROP_ROW_Q, pk=general_crop_id, project_id=project.id)
+                .exclude(pk=exclude_pk)
+                .first()
+            )
+            if candidate is not None and not (
+                species_id is not None
+                and candidate.crop_species_id is not None
+                and candidate.crop_species_id != species_id
+            ):
+                return candidate
+        raw_name = attrs.get(
+            'name',
+            getattr(self.instance, 'name', '') if self.instance is not None else '',
+        )
+        return find_general_crop_for_variety(
+            getattr(project, 'id', None),
+            crop_species_id=species_id,
+            name_normalized=normalize_text(raw_name) or '',
+            exclude_pk=exclude_pk,
+        )
 
     def _effective_cultivation_types(
         self,
@@ -2229,20 +2325,9 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
         own = attrs.get('cultivation_types') if 'cultivation_types' in attrs else cultivation_types
         if own:
             return list(own)
-        if not self._is_linked_variety(attrs):
+        if not self._is_variety(attrs):
             return []
-        project = self._resolve_project(attrs, instance_first=True)
-        crop_species = attrs.get(
-            'crop_species',
-            getattr(self.instance, 'crop_species', None) if self.instance is not None else None,
-        )
-        if project is None or crop_species is None:
-            return []
-        general = find_general_crop(
-            getattr(project, 'id', None),
-            crop_species.id,
-            exclude_pk=self.instance.pk if self.instance is not None else None,
-        )
+        general = self._resolve_validation_general_crop(attrs)
         if general is None:
             return []
         if general.cultivation_types:
@@ -2272,15 +2357,15 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
     def _validate_growing_methods(
         self, attrs: dict[str, Any], errors: dict, cultivation_types: list[str] | None,
     ) -> None:
-        """Methods belong to a crop that is not a linked Sorte, with unique names (#2912).
+        """Methods belong to a general crop, never a variety, with unique names (#2912).
 
         Each method's cultivation type must be one of the crop's, also when a
         write changes only the crop's cultivation types.
         """
         writes_methods = 'pending_growing_methods' in attrs
-        linked = self._is_linked_variety(attrs)
-        becomes_linked = linked and not inherits_from_general_crop(self.instance)
-        if not (writes_methods or becomes_linked or 'cultivation_types' in attrs):
+        is_variety = self._is_variety(attrs)
+        becomes_variety = is_variety and not inherits_from_general_crop(self.instance)
+        if not (writes_methods or becomes_variety or 'cultivation_types' in attrs):
             return
         if writes_methods:
             methods = attrs['pending_growing_methods'] or []
@@ -2290,7 +2375,7 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
             methods = []
         if not methods:
             return
-        if linked and (writes_methods or becomes_linked):
+        if is_variety and (writes_methods or becomes_variety):
             errors['growing_methods'] = ErrorDetail(
                 'A variety offers the growing methods of its general crop and has none of its own.',
                 code='growing_methods_on_variety',
@@ -2354,8 +2439,8 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
         normalized_types = [str(item).strip() for item in cultivation_types if str(item).strip()]
         if not normalized_types and legacy_type and 'cultivation_types' not in attrs:
             normalized_types = [legacy_type]
-        if not normalized_types and self._is_linked_variety(attrs):
-            # Left empty on a linked Sorte (on create, omitted on update, or
+        if not normalized_types and self._is_variety(attrs):
+            # Left empty on a Sorte (on create, omitted on update, or
             # explicitly reset via [] / null), the variety inherits its general
             # Kultur's cultivation types instead of defaulting to pre_cultivation.
             if has_explicit_input:
@@ -2811,7 +2896,7 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
                 for field_name in model_field_names:
                     if field_name in attrs:
                         temp_attrs[field_name] = attrs[field_name]
-                    elif field_name in PLANT_FAMILY_REFERENCE_FIELDS:
+                    elif field_name in (*PLANT_FAMILY_REFERENCE_FIELDS, 'general_crop'):
                         # The raw key is enough for clean(); no need to load the row.
                         attname = crop_field_attname(field_name)
                         temp_attrs[attname] = getattr(self.instance, attname)
@@ -2821,6 +2906,9 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
                 temp_instance.pk = self.instance.pk
             else:
                 temp_instance = Crop(**{k: v for k, v in attrs.items() if k in model_field_names})
+
+            if not (temp_instance.variety or '').strip():
+                temp_instance.general_crop_id = None
 
             # Validate without mutating the real instance.
             temp_instance.clean()

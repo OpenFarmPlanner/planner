@@ -115,5 +115,5 @@ class SowingDepthImportTest(ProjectApiTestCase):
         )
         result = apply_crop_import(self.project, [dict(row)], confirm_updates=True)
         self.assertEqual(result["created_count"], 1, result)
-        crop = Crop.objects.get(name="Beifuß")
+        crop = Crop.objects.get(name="Beifuß", variety="Wild")
         self.assertEqual((crop.sowing_depth_m, crop.sowing_depth_max_m), (None, None))

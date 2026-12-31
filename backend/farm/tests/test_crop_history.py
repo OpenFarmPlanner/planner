@@ -305,6 +305,43 @@ class CropHistoryTests(TestCase):
         other.refresh_from_db()
         self.assertEqual(other.notes, 'Unchanged')
 
+    def test_project_restore_assigns_general_crop_for_pre_3387_snapshots(self):
+        from farm.history.project_restore import capture_project_state, record_project_checkpoint
+
+        general = Crop.objects.create(
+            project=self.project, name='Mangold', variety='', growth_duration_days=50,
+        )
+        matched_variety = Crop.objects.create(
+            project=self.project, name='Mangold', variety='Bright Lights',
+        )
+        orphan_variety = Crop.objects.create(
+            project=self.project, name='Spezialkohl', variety='Früh',
+        )
+        state = capture_project_state(self.project)
+        # Simulate a pre-#3387 project snapshot without general_crop_id on any crop row.
+        for row in state['crop'].values():
+            row.pop('general_crop_id', None)
+        record_project_checkpoint(self.project, state)
+        version = EntityRevision.objects.filter(project=self.project).latest('pk')
+
+        general.notes = 'Changed later'
+        general.save()
+        record_project_checkpoint(self.project, capture_project_state(self.project))
+
+        response = self.client.post(
+            '/api/history/project/restore/', {'history_id': version.pk},
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        matched_variety.refresh_from_db()
+        orphan_variety.refresh_from_db()
+        self.assertEqual(matched_variety.general_crop_id, general.pk)
+        self.assertIsNotNone(orphan_variety.general_crop_id)
+        created_general = Crop.objects.get(pk=orphan_variety.general_crop_id)
+        self.assertEqual(created_general.name, 'Spezialkohl')
+        self.assertEqual(created_general.variety, '')
+
     def test_batch_revert_normalizes_existing_and_recreated_legacy_crops(self):
         existing, removed, current, old_species, potato = self.legacy_crop_restore_rows()
         batch = BatchOperation.objects.create(

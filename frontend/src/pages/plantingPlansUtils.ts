@@ -3,6 +3,7 @@ import type {
 } from '../api/types';
 import type { EditableRow } from '../components/data-grid/types';
 import type { PlanningType } from '../crops/siteHealth';
+import { findSpeciesCrop } from '../crops/cropHierarchy';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
 import { ACTUAL_DATE_FIELDS } from '../planting-plans/plantingPlanActualDates';
 import type { Measurements } from '../utils/measurements';
@@ -88,8 +89,7 @@ export function getAllowedCultivationTypesForCrop(
 /** Defaults shared by Graphic's crop picker and its individual position editor. */
 export function individualCropDefaults(cropId: number, crops: readonly Crop[]) {
   const crop = crops.find(item => item.id === cropId);
-  const general = crop?.variety && crop.crop_species
-    ? crops.find(item => item.crop_species === crop.crop_species && !item.variety) : undefined;
+  const general = findSpeciesCrop(crop, crops) ?? undefined;
   const allowed = getAllowedCultivationTypesForCrop(crop);
   return {
     crop: cropId,

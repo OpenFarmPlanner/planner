@@ -74,12 +74,17 @@ const renderDecimalEditInputCell = (
 
 /** Returns true when a dimension edit cell value is non-empty but invalid (non-numeric or negative). */
 /** Empty clears the value; a location's optional dimensions must be positive. */
-export const isDimensionEditValueInvalid = (value: unknown, requirePositive = false): boolean => {
+export const isDimensionEditValueInvalid = (
+  value: unknown,
+  requirePositive = false,
+  locale: string = getActiveFormattingLocale(),
+): boolean => {
   if (value === null || value === undefined) return false;
-  const str = typeof value === 'string' ? value.trim() : String(value);
-  if (str === '') return false;
-  const parsed = Number.parseFloat(str.replace(',', '.'));
-  return !Number.isFinite(parsed) || parsed < 0 || (requirePositive && parsed === 0);
+  if (typeof value === 'string' && value.trim() === '') return false;
+  const parsed = typeof value === 'number' || typeof value === 'string'
+    ? parseDimensionValue(value, locale)
+    : parseDimensionValue(String(value), locale);
+  return parsed === undefined || parsed === null || parsed < 0 || (requirePositive && parsed === 0);
 };
 
 const getDimensionCellClassName = (row: HierarchyRow, type: DimensionCellType): string => {
@@ -111,20 +116,23 @@ const formatDimensionCellValue = (value: unknown): string => (
  * that is no number stays as typed, so saving reports it.
  */
 const dimensionValueProps = (
-  field: 'length_m' | 'width_m', { system, toDisplay, toMetric }: Measurements,
+  field: 'length_m' | 'width_m',
+  { system, toDisplay, toMetric }: Measurements,
+  resolveLocale: () => string,
 ): Pick<GridColDef<HierarchyRow>, 'valueGetter' | 'valueSetter'> => {
   if (system === 'metric') return { valueGetter: (_value, row: HierarchyRow) => row[field] };
   return {
     valueGetter: (_value, row: HierarchyRow) => {
-      const stored = parseNumericValue(row[field]);
+      const stored = parseNumericValue(row[field], resolveLocale());
       return stored === undefined ? row[field] : toDisplay(stored, 'length');
     },
     valueSetter: (value: HierarchyRow[typeof field], row: HierarchyRow) => {
-      const entered = parseDimensionValue(value);
+      const locale = resolveLocale();
+      const entered = parseDimensionValue(value, locale);
       return {
         ...row,
         [field]: typeof entered === 'number'
-          ? toMetric(entered, 'length', parseNumericValue(row[field])) : value,
+          ? toMetric(entered, 'length', parseNumericValue(row[field], locale)) : value,
       };
     },
   };
@@ -247,6 +255,7 @@ export function createHierarchyColumns(
     ...resolvedColumnWidths,
   };
   const measurements = options.measurements ?? createMeasurements('metric', getActiveFormattingLocale(), t);
+  const resolveLocale = (): string => options.measurements?.locale ?? getActiveFormattingLocale();
   const lengthTitle = t('columns.length', { unit: measurements.unit('length') });
   const widthTitle = t('columns.width', { unit: measurements.unit('length') });
   const areaTitle = t('hierarchy:columns.area', { unit: measurements.unit('area') });
@@ -331,13 +340,13 @@ export function createHierarchyColumns(
       type: 'string',
       editable: true,
       renderEditCell: renderDecimalEditInputCell,
-      ...dimensionValueProps('length_m', measurements),
+      ...dimensionValueProps('length_m', measurements, resolveLocale),
       valueFormatter: formatDimensionCellValue,
       cellClassName: (params) => getDimensionCellClassName(params.row, 'length'),
       renderCell: (params) => renderDimensionCell(params, 'length', t),
       preProcessEditCellProps: (params) => ({
         ...params.props,
-        error: isDimensionEditValueInvalid(params.props.value, params.row.type === 'location'),
+        error: isDimensionEditValueInvalid(params.props.value, params.row.type === 'location', resolveLocale()),
       }),
     },
     {
@@ -353,13 +362,13 @@ export function createHierarchyColumns(
       type: 'string',
       editable: true,
       renderEditCell: renderDecimalEditInputCell,
-      ...dimensionValueProps('width_m', measurements),
+      ...dimensionValueProps('width_m', measurements, resolveLocale),
       valueFormatter: formatDimensionCellValue,
       cellClassName: (params) => getDimensionCellClassName(params.row, 'width'),
       renderCell: (params) => renderDimensionCell(params, 'width', t),
       preProcessEditCellProps: (params) => ({
         ...params.props,
-        error: isDimensionEditValueInvalid(params.props.value, params.row.type === 'location'),
+        error: isDimensionEditValueInvalid(params.props.value, params.row.type === 'location', resolveLocale()),
       }),
     },
     {

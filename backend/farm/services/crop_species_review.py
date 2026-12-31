@@ -64,6 +64,7 @@ from farm.services.crop_companions import is_kultur, link_free_text_companions
 from farm.services.crop_inheritance import (
     CROP_INHERITABLE_FIELDS,
     GeneralCropIdentityConflict,
+    GeneralCropIndex,
     build_effective_crop_values,
     build_general_crop_index,
     find_general_crop,
@@ -248,7 +249,7 @@ def species_review_crop_ids(project_id: int) -> set[int]:
 @dataclass
 class _ProjectView:
     crops: list[Crop]
-    general_index: dict[int, Crop]
+    general_index: GeneralCropIndex
     library_generals: dict[int, PublicCrop]
     species: dict[int, CropSpecies]
     general_names: set[str]
@@ -310,16 +311,28 @@ def _virtual_general(project_id: int, entry: PublicCrop) -> Crop:
     return Crop(project_id=project_id, **crop_model_kwargs(build_project_crop_payload(entry)))
 
 
-def _changed_values(crop: Crop, target_id: int, index: dict[int, Crop]) -> list[dict[str, Any]]:
+def _changed_values(
+    crop: Crop, target_id: int, before_index: GeneralCropIndex, target_general: Crop | None,
+) -> list[dict[str, Any]]:
     """Effective values of ``crop`` that differ once it sits on ``target_id``."""
     moved = copy.copy(crop)
     moved.crop_species_id = target_id
-    return _value_changes(crop, index, moved, index)
+    moved.general_crop_id = target_general.pk if target_general is not None else None
+    after_by_id = dict(before_index.by_id)
+    after_by_species = dict(before_index.by_species)
+    if target_general is not None:
+        if target_general.pk is not None:
+            after_by_id[target_general.pk] = target_general
+        after_by_species[target_id] = target_general
+    else:
+        after_by_species.pop(target_id, None)
+    after_index = GeneralCropIndex(by_id=after_by_id, by_species=after_by_species)
+    return _value_changes(crop, before_index, moved, after_index)
 
 
 def _value_changes(
-    before_crop: Crop, before_index: dict[int, Crop],
-    after_crop: Crop, after_index: dict[int, Crop],
+    before_crop: Crop, before_index: GeneralCropIndex,
+    after_crop: Crop, after_index: GeneralCropIndex,
 ) -> list[dict[str, Any]]:
     before = build_effective_crop_values(before_crop, before_index)
     after = build_effective_crop_values(after_crop, after_index)
@@ -371,7 +384,7 @@ def _rename_conflict(view: _ProjectView, crop: Crop, new_name: str) -> bool:
 
 
 def _left_behind_ids(crops: Iterable[Crop], general: Crop, review_crop_ids: set[int]) -> list[int]:
-    """Reviewed varieties of ``general``'s species that stay behind when it moves alone."""
+    """Reviewed varieties of ``general``'s group that stay behind when it moves alone."""
     if general.variety_normalized:
         return []
     return [
@@ -379,7 +392,10 @@ def _left_behind_ids(crops: Iterable[Crop], general: Crop, review_crop_ids: set[
         if crop.pk != general.pk
         and crop.pk in review_crop_ids
         and crop.variety_normalized
-        and crop.crop_species_id == general.crop_species_id
+        and (
+            crop.crop_species_id == general.crop_species_id
+            or (crop.crop_species_id is None and crop.general_crop_id == general.pk)
+        )
     ]
 
 
@@ -395,10 +411,13 @@ def _left_behind_varieties(
     ids = set(_left_behind_ids(view.crops, general, review_crop_ids))
     if not ids:
         return []
-    after_index = {
-        species_id: crop for species_id, crop in view.general_index.items()
-        if crop.pk != general.pk
-    }
+    after_index = GeneralCropIndex(
+        by_id={pk: crop for pk, crop in view.general_index.by_id.items() if pk != general.pk},
+        by_species={
+            species_id: crop for species_id, crop in view.general_index.by_species.items()
+            if crop.pk != general.pk
+        },
+    )
     return [
         {
             'crop_id': crop.pk,
@@ -421,12 +440,7 @@ def _option_payload(
     changed: list[dict[str, Any]] = []
     if crop.variety_normalized:
         general, source = _general_after(view, crop, target_id)
-        index = dict(view.general_index)
-        if general is not None:
-            index[target_id] = general
-        else:
-            index.pop(target_id, None)
-        changed = _changed_values(crop, target_id, index)
+        changed = _changed_values(crop, target_id, view.general_index, general)
     return {
         'species': label,
         'new_display_name': format_crop_display_name(label['rename_to'], crop.variety),
@@ -455,7 +469,10 @@ def _group_varieties(
         {'crop_id': other.pk, 'display_name': format_crop_display_name(other.name, other.variety)}
         for other in view.crops
         if other.variety_normalized
-        and other.crop_species_id == crop.crop_species_id
+        and (
+            other.general_crop_id == crop.pk
+            or other.crop_species_id == crop.crop_species_id
+        )
         and other.pk not in review_crop_ids
     ]
 
@@ -682,7 +699,14 @@ def _chosen_species(decisions: Sequence[ReviewDecision]) -> dict[int, CropSpecie
     return species
 
 
-def _save_moved_crop(crop: Crop, target: CropSpecies, new_name: str | None) -> None:
+def _save_moved_crop(
+    crop: Crop,
+    target: CropSpecies,
+    new_name: str | None,
+    *,
+    general_crop_id: int | None = None,
+    set_general_crop: bool = False,
+) -> None:
     from crops.specific_properties import crop_specific_property_errors
 
     aligned_with_entry = crop.source_public_crop_id is not None and (
@@ -697,6 +721,8 @@ def _save_moved_crop(crop: Crop, target: CropSpecies, new_name: str | None) -> N
         )
     crop.crop_species = target
     crop.library_species_kept = None
+    if set_general_crop:
+        crop.general_crop_id = general_crop_id
     if new_name:
         crop.name = new_name
     try:
@@ -748,7 +774,10 @@ def _ensure_general_crop(
             'Moving this variety would import a general crop from the library.',
             crop_id=variety.pk,
         )
-    _create_crop_from_public(public_crop=general_entry, project=project)
+    general = _create_crop_from_public(public_crop=general_entry, project=project)
+    if variety.general_crop_id != general.pk:
+        Crop.objects.filter(pk=variety.pk).update(general_crop_id=general.pk)
+        variety.general_crop_id = general.pk
     return True
 
 
@@ -758,7 +787,11 @@ def _group_variety_rows(
     rows = list(
         Crop.objects
         .select_for_update()
-        .filter(project=project, pk__in=list(variety_ids), crop_species_id=general.crop_species_id)
+        .filter(
+            Q(general_crop_id=general.pk) | Q(crop_species_id=general.crop_species_id),
+            project=project,
+            pk__in=list(variety_ids),
+        )
         .exclude(Q(variety_normalized__isnull=True) | Q(variety_normalized=''))
         .exclude(pk__in=list(review_crop_ids))
         .select_related('source_public_crop')
@@ -774,15 +807,42 @@ def _group_variety_rows(
 
 def _apply_general(
     project: Project, item: ReviewItem, decision: ReviewDecision, target: CropSpecies,
-    new_name: str | None, review_crop_ids: set[int],
+    new_name: str | None, review_crop_ids: set[int], decided_apply_ids: set[int],
 ) -> int:
     general = item.crop
     old_name = general.name_normalized
+    old_species_id = general.crop_species_id
     varieties = _group_variety_rows(project, general, decision.variety_ids, review_crop_ids)
+    moved_ids = {variety.pk for variety in varieties} | decided_apply_ids
     _save_moved_crop(general, target, new_name)
     for variety in varieties:
         follows_name = new_name and variety.name_normalized == old_name
-        _save_moved_crop(variety, target, new_name if follows_name else None)
+        _save_moved_crop(
+            variety, target, new_name if follows_name else None,
+            general_crop_id=general.pk, set_general_crop=True,
+        )
+    left_behind_species_q = Q(crop_species__isnull=True)
+    if old_species_id is not None:
+        left_behind_species_q |= Q(crop_species_id=old_species_id)
+    left_behind_ids = list(
+        Crop.objects.filter(
+            left_behind_species_q, project=project, general_crop_id=general.pk,
+        )
+        .exclude(pk__in=moved_ids)
+        .exclude(crop_species_id=target.pk)
+        .values_list('pk', flat=True)
+    )
+    if left_behind_ids:
+        successor = (
+            find_general_crop(project.pk, old_species_id, exclude_pk=general.pk)
+            if old_species_id is not None
+            else None
+        )
+        general._update_linked_varieties_general_crop(
+            left_behind_ids,
+            successor.pk if successor is not None else None,
+            record_history=False,
+        )
     if new_name and is_kultur(general):
         link_free_text_companions(project.pk, [general.name])
     return len(varieties)
@@ -838,6 +898,9 @@ def _run_decisions(
               'created_general_count': 0}
     # General crops first, so a variety moved in the same review finds its new general crop.
     ordered = sorted(decisions, key=lambda d: bool(items[d.crop_id].crop.variety_normalized))
+    decided_apply_ids = {
+        decision.crop_id for decision in ordered if decision.action == ACTION_APPLY
+    }
     for decision in ordered:
         item = items[decision.crop_id]
         if decision.action == ACTION_KEEP:
@@ -852,13 +915,18 @@ def _run_decisions(
             )
         new_name = official_species_name(target, language_code) if decision.rename else None
         if item.crop.variety_normalized:
-            _save_moved_crop(item.crop, target, new_name)
+            target_general = find_general_crop(project.pk, target.pk, exclude_pk=item.crop.pk)
+            _save_moved_crop(
+                item.crop, target, new_name,
+                general_crop_id=target_general.pk if target_general is not None else None,
+                set_general_crop=True,
+            )
             counts['created_general_count'] += _ensure_general_crop(
                 project, item.crop, target, import_generals=import_generals,
             )
         else:
             counts['moved_variety_count'] += _apply_general(
-                project, item, decision, target, new_name, review_crop_ids,
+                project, item, decision, target, new_name, review_crop_ids, decided_apply_ids,
             )
         counts['applied_count'] += 1
     changed = counts['applied_count'] + counts['moved_variety_count'] + counts['kept_count']
@@ -916,12 +984,7 @@ def _applies_automatically(
     if source == GENERAL_SOURCE_LIBRARY:
         # Would import a general crop: more than a species change, so the project decides.
         return False
-    index = dict(view.general_index)
-    if general is not None:
-        index[target_id] = general
-    else:
-        index.pop(target_id, None)
-    return not _changed_values(crop, target_id, index)
+    return not _changed_values(crop, target_id, view.general_index, general)
 
 
 def automatic_decisions(project_id: int, change: CropSpeciesChange) -> list[dict[str, Any]]:

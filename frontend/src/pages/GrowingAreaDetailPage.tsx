@@ -89,11 +89,11 @@ const knownArea = (area: Location | Field | Bed): number | null =>
   getMeasuredArea(area) ?? (Number(area.area_sqm) > 0 ? Number(area.area_sqm) : null);
 
 const toDraft = (
-  resolved: ResolvedGrowingAreaEntity, { system, toDisplay }: Measurements,
+  resolved: ResolvedGrowingAreaEntity, measurements: Measurements,
 ): GrowingAreaDetailDraft => {
   const entity = resolved.entity as Location & Field & Bed;
   const shown = (value: number | string | null | undefined, kind: MeasurementKind): string => (
-    value == null ? '' : String(system === 'metric' ? value : toDisplay(Number(value), kind))
+    value == null ? '' : measurements.input(Number(value), kind)
   );
   return {
     name: entity.name ?? '',
@@ -225,13 +225,17 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     }
     const { length_m: storedLengthM, width_m: storedWidthM, area_sqm: storedAreaSqm } = resolved.entity as Location & Field & Bed;
     const enteredSide = (value: string, stored: number | null | undefined) => {
-      const side = parseDimensionValue(value);
+      const side = parseDimensionValue(value, measurements.locale);
       return typeof side === 'number' ? measurements.toMetric(side, 'length', stored) : side;
     };
     const lengthM = enteredSide(draft.length_m, storedLengthM);
     const widthM = enteredSide(draft.width_m, storedWidthM);
-    if (lengthM === undefined || widthM === undefined) {
+    if (lengthM === undefined) {
       setSaveError(t('hierarchy:validation.lengthNotANumber'));
+      return;
+    }
+    if (widthM === undefined) {
+      setSaveError(t('hierarchy:validation.widthNotANumber'));
       return;
     }
     const common = {

@@ -1,4 +1,5 @@
 import { footGridArea, isFootArea } from '../../../utils/measurementConversion';
+import { getActiveFormattingLocale, parseLocalizedNumber } from '../../../utils/numberLocalization';
 import type { HierarchyRow } from './types';
 
 export const parseAreaExpression = (input: string): number | undefined => {
@@ -62,6 +63,7 @@ export const parseAreaValue = (
 
 export const parseDimensionValue = (
   value: number | string | null | undefined,
+  locale: string = getActiveFormattingLocale(),
 ): number | null | undefined => {
   if (value === null) return null;
   if (typeof value === 'number') {
@@ -70,8 +72,8 @@ export const parseDimensionValue = (
   if (typeof value === 'string') {
     const trimmed = value.trim();
     if (trimmed === '') return null;
-    const parsed = Number.parseFloat(trimmed.replace(',', '.'));
-    return Number.isFinite(parsed) ? parsed : undefined;
+    const parsed = parseLocalizedNumber(trimmed, locale);
+    return parsed === null ? undefined : parsed;
   }
   return undefined;
 };
@@ -79,9 +81,10 @@ export const parseDimensionValue = (
 /** Parcel and bed saves report unreadable dimensions before negative ones. */
 export const parseRowMeasurements = (
   row: Pick<HierarchyRow, 'length_m' | 'width_m' | 'area_sqm'>,
+  locale: string = getActiveFormattingLocale(),
 ) => {
-  const length = parseDimensionValue(row.length_m);
-  const width = parseDimensionValue(row.width_m);
+  const length = parseDimensionValue(row.length_m, locale);
+  const width = parseDimensionValue(row.width_m, locale);
 
   if (row.length_m != null && length === undefined) {
     return { field: 'length_m', error: 'validation.lengthNotANumber' } as const;

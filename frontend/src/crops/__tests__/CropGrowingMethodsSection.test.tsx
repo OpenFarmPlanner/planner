@@ -104,6 +104,16 @@ describe('CropGrowingMethodsSection (#3096)', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('shows the methods of its Kultur read-only on a species-less Sorte (#3387)', () => {
+    render(<CropGrowingMethodsSection onSaved={vi.fn()} crop={{
+      ...ONION, id: 9, variety: 'Gelbe', crop_species: null, general_crop: ONION.id, growing_methods: [],
+      effective_growing_methods: [{ ...SEED, id: 1, inherited: true }],
+    } as Crop} />);
+    expect(entries()).toHaveLength(1);
+    expect(screen.getByText(/gelten auch für diese Sorte/)).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('adds one method to the list as stored now and shows the crop values it falls back to', async () => {
     const onSaved = vi.fn();
     // Someone else added a method since the page loaded.

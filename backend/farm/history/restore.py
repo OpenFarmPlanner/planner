@@ -172,6 +172,59 @@ def _restore_project_state_at(project: Project, target_time) -> None:
     restore_project_version(project, revision)
 
 
+def _resolve_legacy_general_crop_for_restore(crop: Crop) -> None:
+    """Assign ``general_crop_id`` when restoring a pre-#3387 variety snapshot.
+
+    Uses the 3-step assignment order: same species (lowest ID), same normalized
+    name (unless taken by another species), otherwise create a general crop
+    without failing on the project crop capacity ceiling.
+    """
+    from farm.services.crop_inheritance import (
+        GENERAL_CROP_ROW_Q,
+        find_general_crop_for_variety,
+    )
+    from farm.utils import normalize_text
+
+    if not (crop.variety or '').strip():
+        crop.general_crop_id = None
+        return
+    name_normalized = normalize_text(crop.name) or ''
+    general = find_general_crop_for_variety(
+        crop.project_id,
+        crop_species_id=crop.crop_species_id,
+        name_normalized=name_normalized,
+        exclude_pk=crop.pk,
+    )
+    if general is not None:
+        crop.general_crop_id = general.pk
+        return
+    if crop.crop_species_id is not None and name_normalized:
+        name_taken = (
+            Crop.objects
+            .filter(
+                GENERAL_CROP_ROW_Q,
+                project_id=crop.project_id,
+                name_normalized=name_normalized,
+                crop_species__isnull=False,
+            )
+            .exclude(crop_species_id=crop.crop_species_id)
+            .exists()
+        )
+        if name_taken:
+            crop.general_crop_id = None
+            return
+    with internal_project_versions():
+        created = Crop(
+            project_id=crop.project_id,
+            crop_species_id=crop.crop_species_id,
+            name=crop.name,
+            variety='',
+        )
+        created._bypass_project_capacity = True
+        created.save()
+    crop.general_crop_id = created.pk
+
+
 def restore_crop_from_revision(crop: Crop, revision: EntityRevision) -> Crop:
     """Write a revision's snapshot back onto `crop` and undelete it.
 
@@ -180,6 +233,7 @@ def restore_crop_from_revision(crop: Crop, revision: EntityRevision) -> Crop:
     audit timestamps. `_history_action` tags the resulting save as a restore
     rather than a plain update (see `Crop.save`).
     """
+    legacy_general_crop = 'general_crop_id' not in revision.snapshot
     snapshot = _with_legacy_snapshot_fields(Crop, revision.snapshot)
     promoted = revision.snapshot.get(PROMOTED_CROP_FIELD_CHANGES)
     with crop_identity_write(crop.project_id):
@@ -193,6 +247,8 @@ def restore_crop_from_revision(crop: Crop, revision: EntityRevision) -> Crop:
         if 'library_pinned_fields' not in revision.snapshot:
             crop.library_pinned_fields = []
         crop.deleted_at = None
+        if legacy_general_crop:
+            _resolve_legacy_general_crop_for_restore(crop)
         validate_crop_identity(crop)
         general_changes = _restore_promoted_crop_fields(crop, promoted) if promoted else None
         crop.save(record_history=False)
@@ -271,10 +327,14 @@ def _crop_restore_reference(
         choices = model._base_manager.filter(pk=value)
     except (TypeError, ValueError) as error:
         raise CropRestoreReferenceConflict(field) from error
-    if model in (MediaFile, Supplier):
+    if model in (MediaFile, Supplier, Crop):
         choices = choices.filter(project_id=crop.project_id)
     reference = choices.select_for_update().first()
     if reference is None:
+        raise CropRestoreReferenceConflict(field)
+    if isinstance(reference, Crop) and (
+        reference.pk == crop.pk or (reference.variety or '').strip()
+    ):
         raise CropRestoreReferenceConflict(field)
     if isinstance(reference, MediaFile) and (
         not reference.storage_path or not default_storage.exists(reference.storage_path)
