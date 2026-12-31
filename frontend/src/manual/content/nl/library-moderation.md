@@ -39,6 +39,8 @@ Om goed te keuren moet minstens één groep worden toegepast. Bij een nieuw item
 
 Als precies dezelfde waarde van dezelfde persoon voor dit item al eerder niet is overgenomen, markeert het venster het veld met **Eerder niet overgenomen**, de datum, de eerdere feedback en de link **Eerdere bijdrage openen** (met de beslissing en berichten). De melding verschijnt niet bij een gewijzigde waarde en ook niet na een ongedaan gemaakte goedkeuring of een heropende afwijzing.
 
+Voegt een bijdrage notities toe in een taal die het item nog niet heeft, dan toont de groep naast **Huidig** (**Niet ingesteld**) ook de **Originele notities** van het item met de taal als referentie; de beslissing geldt alleen voor de voorgestelde taalversie.
+
 ### Als waarden intussen zijn gewijzigd
 
 Is een waarde na het voorstel in de bibliotheek gewijzigd, dan zie je **Bij indienen**, **Huidig** en **Voorgesteld**. **Huidige waarde behouden** is vooraf gekozen; met **Voorstel overnemen** vervang je de nieuwere waarde. Verandert het item terwijl je beoordeelt, dan wordt niets opgeslagen en beoordeel je de nieuwe stand. Zijn gewassoort of status van het item gewijzigd, of moet een oude versie worden hersteld, dan kun je een conflict alleen afwijzen.

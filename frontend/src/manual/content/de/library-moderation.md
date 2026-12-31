@@ -39,6 +39,8 @@ Zum Annehmen muss mindestens eine Gruppe übernommen werden. Bei einem neuen Ein
 
 Wurde genau dieser Wert derselben Person für diesen Eintrag schon einmal nicht übernommen, markiert der Dialog das Feld mit **Schon einmal nicht übernommen**, dem Datum, der früheren Rückmeldung und dem Link **Früheren Beitrag öffnen** (mit dessen Entscheidung und Nachrichten). Bei einem geänderten Wert, nach einer rückgängig gemachten Freigabe oder einer wieder geöffneten Ablehnung erscheint der Hinweis nicht.
 
+Fügt ein Beitrag Notizen in einer Sprache hinzu, die der Eintrag noch nicht hat, zeigt die Gruppe neben **Aktuell** (**Nicht gesetzt**) zusätzlich die **Originalnotizen** des Eintrags mit ihrer Sprache als Referenz; die Entscheidung betrifft nur die vorgeschlagene Sprachversion.
+
 ### Wenn sich Werte inzwischen geändert haben
 
 Wurde ein Wert seit dem Vorschlag in der Bibliothek geändert, siehst du **Bei Einreichung**, **Aktuell** und **Vorschlag**. Vorausgewählt ist **Aktuellen Wert behalten**; mit **Vorschlag übernehmen** ersetzt du den neueren Wert. Ändert sich der Eintrag während deiner Prüfung, wird nichts gespeichert und du prüfst den neuen Stand. Wurden Kulturart oder Status des Eintrags geändert, oder soll eine alte Version wiederhergestellt werden, kannst du einen Konflikt nur ablehnen.

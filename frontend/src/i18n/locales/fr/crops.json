@@ -1638,6 +1638,7 @@
           "base": "À la soumission",
           "proposed": "Proposé",
           "withoutValue": "Sans cette valeur",
+          "notesOriginalReference": "Notes originales ({{language}})",
           "changes": {
             "added": "Nouveau",
             "changed": "Modifié",

@@ -39,6 +39,8 @@ För att godkänna måste minst en grupp tillämpas. I en ny post tas namn och v
 
 Om exakt samma värde från samma person tidigare inte har godkänts för den här posten markerar dialogrutan fältet med **Tidigare inte godkänt**, datumet, den tidigare återkopplingen och länken **Öppna tidigare bidrag** (med beslutet och meddelandena). Hänvisningen visas inte för ett ändrat värde och inte heller efter ett ångrat godkännande eller ett återöppnat avslag.
 
+När ett bidrag lägger till anteckningar på ett språk som posten ännu inte har visar gruppen också postens **Originalanteckningar** med språket som referens bredvid **Nuvarande** (**Ej angivet**); beslutet gäller bara den föreslagna språkversionen.
+
 ### När värden har ändrats under tiden
 
 Har ett värde ändrats i biblioteket efter förslaget ser du **Vid inskickandet**, **Nuvarande** och **Föreslaget**. **Behåll nuvarande värde** är förvalt; med **Använd föreslaget värde** ersätter du det nyare värdet. Ändras posten medan du granskar sparas ingenting, och du granskar det nya läget. Har postens växtart eller status ändrats, eller ska en äldre version återställas, kan en konflikt bara avvisas.
