@@ -25,13 +25,13 @@ export function getBulkBedPreviewContext(
   return { bounds, existing, scale };
 }
 
-export function buildBulkBedPreview(
-  context: NonNullable<ReturnType<typeof getBulkBedPreviewContext>>,
-  values: BulkBedFormValues,
-  names: readonly string[],
-  recommendedGapM: number,
+type BulkBedPreviewContext = NonNullable<ReturnType<typeof getBulkBedPreviewContext>>;
+
+/** Every position the preview can fill; independent of the requested count. */
+export function placeBulkBeds(
+  { bounds, existing, scale }: BulkBedPreviewContext,
+  values: Pick<BulkBedFormValues, 'orientation' | 'lengthM' | 'widthM' | 'pathM'>,
 ) {
-  const { bounds, existing, scale } = context;
   const { lengthM, widthM, pathM } = values;
   if (lengthM === null || widthM === null || !Number.isFinite(lengthM) || lengthM <= 0
       || !Number.isFinite(widthM) || widthM <= 0 || !Number.isFinite(pathM ?? 0) || (pathM ?? 0) < 0) return null;
@@ -39,14 +39,40 @@ export function buildBulkBedPreview(
   const size = across ? { width: lengthM, height: widthM } : { width: widthM, height: lengthM };
   const maxGaps = Math.max(size.width, size.height, pathM ?? 0) * (MAX_BULK_BED_COUNT + 1);
   if (!Number.isFinite(maxGaps * Math.max(1, scale.x, scale.y))) return null;
-  const proposal = placeRegularBeds(bounds, size, MAX_BULK_BED_COUNT, pathM ?? 0, existing, across);
+  return { ...placeRegularBeds(bounds, size, MAX_BULK_BED_COUNT, pathM ?? 0, existing, across), size, across };
+}
+
+/**
+ * The count an untouched count field shows: every bed that fits around the
+ * existing ones, but only the first row in a parcel without beds.
+ */
+export function getPrefilledBedCount(
+  proposal: NonNullable<ReturnType<typeof placeBulkBeds>>,
+  hasExistingBeds: boolean,
+): number {
+  if (hasExistingBeds) return proposal.insideCount;
+  return proposal.rectangles.slice(0, proposal.insideCount)
+    .filter(rect => (proposal.across ? rect.x : rect.y) === 0).length;
+}
+
+export function buildBulkBedPreview(
+  context: BulkBedPreviewContext,
+  values: BulkBedFormValues,
+  names: readonly string[],
+  recommendedGapM: number,
+  proposal = placeBulkBeds(context, values),
+) {
+  if (!proposal) return null;
+  const { bounds, existing, scale } = context;
+  const { size, across } = proposal;
+  const pathM = values.pathM ?? 0;
   const beds = proposal.rectangles.slice(0, names.length).map((rect, index) => ({
     id: -1 - index, name: names[index], rect,
   }));
   // Include the extent of either orientation so the reference parcel and its
   // existing beds stay still even when switching exposes overflowing beds.
   const alternate = placeRegularBeds(bounds, { width: size.height, height: size.width },
-    names.length, pathM ?? 0, existing, !across);
+    names.length, pathM, existing, !across);
   const frame = getBulkPreviewFrame(bounds, [
     ...existing.map(bed => bed.rect), ...beds.map(bed => bed.rect), ...alternate.rectangles,
   ]);

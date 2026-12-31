@@ -135,7 +135,7 @@ test('project bulk deletion retains filtered selections, blocks plans and recove
     }).click();
     await deleteSelection.click();
     const dialog = page.getByRole('dialog', { name: /löschen\?$/ });
-    await expect(scopeHeading(dialog, '3 Kulturen und 3 Sorten löschen?')).toBeVisible();
+    await expect(scopeHeading(dialog, '4 Kulturen und 3 Sorten löschen?')).toBeVisible();
     const includeVarieties = dialog.getByRole('checkbox', { name: de.bulkDelete.deleteVarieties, exact: true });
     await expect(includeVarieties).toHaveCount(0);
     await expect(affected(dialog).getByRole('listitem')).toHaveCount(before.length);
@@ -233,7 +233,8 @@ test('project bulk deletion retains filtered selections, blocks plans and recove
     expect(batch.deleted_count).toBe(4);
     await expect(list.getByText(spare.name, { exact: true })).toBeVisible();
     await expect(list.getByText(general.name, { exact: true })).toHaveCount(0);
-    expect((await activeCropIds(page)).sort()).toEqual([spare.id, solo.id].sort());
+    expect(solo.general_crop).not.toBeNull();
+    expect((await activeCropIds(page)).sort()).toEqual([spare.id, solo.general_crop!, solo.id].sort());
 
     const [recovered] = await Promise.all([
       page.waitForResponse(response => response.url().endsWith('/crops/bulk-delete/undo/')),

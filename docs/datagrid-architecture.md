@@ -846,6 +846,18 @@ on a cell of another row — the mouse press put it there before the save ran.
 `EditableDataGrid` never moved focus after a blur save, so the Anbaupläne
 table did not have the bug.
 
+**Focus after saving a new row (Anbauflächen).** Enter on an existing row
+hands the focus on to the row below. A new parcel or bed stays selected
+instead: the save replaces its temporary id, so `followSavedRow` releases the
+draft row before it disappears (otherwise MUI and the hidden-row fallback move
+focus to a neighbour, often the location, where typing renames it) and the page
+focuses the saved row. While the create request runs, the new row takes no
+edit, delete or typing keys: an edit started then would be lost or create the
+row a second time. A row the user moves to during the save keeps the focus, and
+focus that left the table stays out. That also needs MUI's own move after Enter
+or Tab (to the neighbouring cell, once the save resolves) off for new rows: the
+`rowEditStop` handler drops `params.field`, without which MUI only ends the edit.
+
 ### Account-wide discovery hints
 
 Tables and hierarchy lists share one mouse context-menu lesson and one
@@ -1253,8 +1265,12 @@ names are unique per field in the backend).
   - *Anzahl*: `regularBedPlacement.ts` fills rows in the measured usable area
     and skips existing footprints. The fitting-count hint updates when the
     dimensions, gap or orientation change and can be applied with a button.
-    Fields with only one measured side still offer an approximate width-based
-    count where available.
+    An untouched count follows the same calculation: everything that fits
+    around existing beds, or one row in a parcel without beds. A typed count
+    stays; an emptied one follows again from the next change of the
+    arrangement, and applying the hint resumes following when both numbers
+    agree. Fields with only one measured side still offer an approximate
+    width-based count where available.
   - *Namen*: one "first bed" name, defaulting to `nextFreeName` after the
     last bed (otherwise the localized "Beet 1"); `buildBedNameSeries`
     applies `incrementName` to each previous name ("E 2 1", "E 2 2", …;
@@ -1629,8 +1645,12 @@ Planting Plans, Growing Areas List, and the varieties comparison in Cultures
 and the public Crop Library share `useGridColumnSizing`. Defaults fit localized
 headings, controls and formatted cell text up to each column's automatic limit.
 The table leaves extra space to the right. Growing Areas measures each full
-name with its own indentation and icons. Row actions overlay the trailing end of
-the name without contributing to column width.
+name with its own indentation and icons. Hover and focus actions overlay the
+trailing end of the name without contributing to column width (#1712). Where the
+⋮ button is permanent instead (coarse pointer, or a viewport up to 900px), the
+default and auto-fit widths include its 40px (`HIERARCHY_TOUCH_ACTION_PX`) and
+the name ends before it with an ellipsis (#3472). A width the user set stays
+as it is.
 
 Drag a divider to set a width or double-click it to fit that column to its full
 loaded content and heading. Manual widths and explicit auto-fit may exceed

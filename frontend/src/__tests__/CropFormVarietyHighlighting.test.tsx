@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CropForm } from '../crops/CropForm';
 import type { Crop } from '../api/types';
 import { buildCropSavePayload } from '../pages/cropsSaveUtils';
+import { buildPublicCropEditChanges } from '../crops/publicCropFormAdapter';
+import { testMeasurements } from './helpers/measurements';
 
 vi.mock('../i18n', () => ({
   useTranslation: () => ({
@@ -372,6 +374,94 @@ describe('CropForm variety override highlighting', () => {
     });
   });
 
+  describe('emptied durations (#3508)', () => {
+    const DURATION_LABELS = {
+      growth_duration_days: 'form.growthDurationDays',
+      harvest_duration_days: 'form.harvestDurationDays',
+      propagation_duration_days: 'form.propagationDurationDays',
+    } as const;
+    const DURATION_FIELDS = Object.keys(DURATION_LABELS) as (keyof typeof DURATION_LABELS)[];
+    const GENERAL: Crop = {
+      ...LINKED_SPECIES_CROP,
+      growth_duration_days: 40,
+      harvest_duration_days: 40,
+      propagation_duration_days: 20,
+    };
+    const VARIETY: Crop = {
+      ...INHERITING_VARIETY_CROP,
+      growth_duration_days: 90,
+      harvest_duration_days: 50,
+      propagation_duration_days: 30,
+    };
+
+    const emptyAndSave = async (crop: Crop, typed: Partial<Record<keyof typeof DURATION_LABELS, string>>) => {
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      render(
+        <CropForm
+          crop={crop}
+          crops={[GENERAL, VARIETY]}
+          formKind={crop.variety ? 'variety' : 'crop'}
+          onSave={onSave}
+          onCancel={() => {}}
+        />
+      );
+      await waitFor(() => expect(screen.getByRole('combobox', { name: /^form\.name/ })).toHaveFocus());
+      for (const field of DURATION_FIELDS) {
+        const value = typed[field];
+        if (value === undefined) continue;
+        const input = screen.getByLabelText(DURATION_LABELS[field]);
+        fireEvent.change(input, { target: { value } });
+        expect(input).toHaveDisplayValue(value);
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      return JSON.parse(JSON.stringify(buildCropSavePayload(onSave.mock.calls[0][0]))) as Record<string, unknown>;
+    };
+
+    it.each([
+      ['variety', VARIETY],
+      ['crop', GENERAL],
+    ])('keeps the fields of a %s blank and saves them as not set', async (_name, crop) => {
+      const payload = await emptyAndSave(crop, {
+        growth_duration_days: '', harvest_duration_days: '', propagation_duration_days: '',
+      });
+
+      expect(payload).toMatchObject({
+        growth_duration_days: null, harvest_duration_days: null, propagation_duration_days: null,
+      });
+    });
+
+    it('drops the own-value highlight of an emptied field', async () => {
+      render(<CropForm crop={VARIETY} crops={[GENERAL, VARIETY]} onSave={vi.fn()} onCancel={() => {}} />);
+      const growth = screen.getByLabelText('form.growthDurationDays');
+      const harvest = screen.getByLabelText('form.harvestDurationDays');
+      const highlight = backgroundOf(harvest);
+      expect(backgroundOf(growth)).toBe(highlight);
+
+      fireEvent.change(growth, { target: { value: '' } });
+
+      expect(backgroundOf(growth)).not.toBe(highlight);
+    });
+
+    it('keeps a typed 0 as the variety\'s own value', async () => {
+      const payload = await emptyAndSave(VARIETY, { harvest_duration_days: '0' });
+
+      expect(payload.harvest_duration_days).toBe(0);
+    });
+
+    it('removes the growth duration from a library entry instead of publishing 0', async () => {
+      const entry: Crop = { id: 9, name: 'Karotte', variety: '', growth_duration_days: 80 };
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      render(<CropForm crop={entry} variant="publicLibrary" onSave={onSave} onCancel={() => {}} />);
+      fireEvent.change(screen.getByLabelText('form.growthDurationDays'), { target: { value: '' } });
+      fireEvent.click(screen.getByRole('button', { name: 'library.page.edit.updateLibrary' }));
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+
+      expect(buildPublicCropEditChanges(entry, onSave.mock.calls[0][0], 1, testMeasurements()))
+        .toEqual({ growth_duration_days: null });
+    });
+  });
+
   it('keeps an edited non-invariant inherited field as the variety\'s own value', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
 
@@ -524,4 +614,98 @@ describe('CropForm section order', () => {
       cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing'], propagation_duration_days: 28,
     });
   });
+
+  it('shows inherited values on a species-less variety, keeps taxonomy editable, and saves without copying inherited values (#3387)', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const general: Crop = {
+      id: 30,
+      name: 'Mangold',
+      variety: '',
+      crop_species: null,
+      crop_family: 'Apiaceae',
+      nutrient_demand: 'medium',
+      rotation_break_years: 3,
+      row_spacing_cm: 35,
+      growth_duration_days: 50,
+      harvest_duration_days: 30,
+      cultivation_types: ['direct_sowing'],
+      cultivation_type: 'direct_sowing',
+    };
+    const variety: Crop = {
+      id: 31,
+      name: 'Mangold',
+      variety: 'Bright Lights',
+      crop_species: null,
+      general_crop: general.id,
+      crop_family: 'Asteraceae',
+      nutrient_demand: '',
+      rotation_break_years: null,
+      row_spacing_cm: undefined,
+      growth_duration_days: undefined,
+      harvest_duration_days: undefined,
+      cultivation_types: [],
+      inherited_fields: [
+        'nutrient_demand',
+        'rotation_break_years',
+        'row_spacing_cm',
+        'growth_duration_days',
+        'harvest_duration_days',
+        'cultivation_types',
+      ],
+      effective_values: {
+        crop_family: 'Asteraceae',
+        nutrient_demand: 'medium',
+        rotation_break_years: 3,
+        row_spacing_cm: 35,
+        growth_duration_days: 50,
+        harvest_duration_days: 30,
+        cultivation_types: ['direct_sowing'],
+      },
+    };
+
+    render(
+      <CropForm
+        crop={variety}
+        crops={[general, variety]}
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />
+    );
+
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /^form\.name/ })).toHaveFocus());
+
+    // Inherited values display like a species-linked variety.
+    expect(screen.getByLabelText('form.rowSpacingCm')).toHaveValue(35);
+    expect(screen.getByLabelText('form.growthDurationDays')).toHaveValue(50);
+    expect(screen.getByLabelText('form.harvestDurationDays')).toHaveValue(30);
+
+    // Without a crop species, crop family and rotation break stay editable (own value wins).
+    const cropFamilyField = screen.getByLabelText('form.cropFamily');
+    await waitFor(() => expect(cropFamilyField).toHaveValue('Asteraceae'));
+    expect(cropFamilyField).toBeEnabled();
+    expect(screen.getByLabelText('form.rotationBreakYears', { selector: 'input' })).toBeEnabled();
+
+    // Edit an unrelated own field and save: inherited values must not be stored as own values,
+    // and empty cultivation_types must stay [] instead of defaulting to pre_cultivation.
+    fireEvent.change(screen.getByLabelText('form.distanceWithinRowCm'), { target: { value: '25' } });
+    const saveButton = screen.getByRole('button', { name: 'form.save' });
+    await waitFor(() => expect(saveButton).toBeEnabled());
+    fireEvent.click(saveButton);
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    const saved = onSave.mock.calls[0][0];
+    expect(saved).toMatchObject({
+      distance_within_row_cm: 25,
+      crop_family: 'Asteraceae',
+      nutrient_demand: '',
+      rotation_break_years: null,
+      row_spacing_cm: undefined,
+      growth_duration_days: undefined,
+      harvest_duration_days: undefined,
+      cultivation_types: [],
+    });
+
+    const apiPayload = buildCropSavePayload(saved);
+    expect(apiPayload.cultivation_types).toEqual([]);
+  }, 20000);
 });

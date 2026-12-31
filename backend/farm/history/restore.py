@@ -172,6 +172,59 @@ def _restore_project_state_at(project: Project, target_time) -> None:
     restore_project_version(project, revision)
 
 
+def _resolve_legacy_general_crop_for_restore(crop: Crop) -> None:
+    """Assign ``general_crop_id`` when restoring a pre-#3387 variety snapshot.
+
+    Uses the 3-step assignment order: same species (lowest ID), same normalized
+    name (unless taken by another species), otherwise create a general crop
+    without failing on the project crop capacity ceiling.
+    """
+    from farm.services.crop_inheritance import (
+        GENERAL_CROP_ROW_Q,
+        find_general_crop_for_variety,
+    )
+    from farm.utils import normalize_text
+
+    if not (crop.variety or '').strip():
+        crop.general_crop_id = None
+        return
+    name_normalized = normalize_text(crop.name) or ''
+    general = find_general_crop_for_variety(
+        crop.project_id,
+        crop_species_id=crop.crop_species_id,
+        name_normalized=name_normalized,
+        exclude_pk=crop.pk,
+    )
+    if general is not None:
+        crop.general_crop_id = general.pk
+        return
+    if crop.crop_species_id is not None and name_normalized:
+        name_taken = (
+            Crop.objects
+            .filter(
+                GENERAL_CROP_ROW_Q,
+                project_id=crop.project_id,
+                name_normalized=name_normalized,
+                crop_species__isnull=False,
+            )
+            .exclude(crop_species_id=crop.crop_species_id)
+            .exists()
+        )
+        if name_taken:
+            crop.general_crop_id = None
+            return
+    with internal_project_versions():
+        created = Crop(
+            project_id=crop.project_id,
+            crop_species_id=crop.crop_species_id,
+            name=crop.name,
+            variety='',
+        )
+        created._bypass_project_capacity = True
+        created.save()
+    crop.general_crop_id = created.pk
+
+
 def restore_crop_from_revision(crop: Crop, revision: EntityRevision) -> Crop:
     """Write a revision's snapshot back onto `crop` and undelete it.
 
@@ -180,6 +233,7 @@ def restore_crop_from_revision(crop: Crop, revision: EntityRevision) -> Crop:
     audit timestamps. `_history_action` tags the resulting save as a restore
     rather than a plain update (see `Crop.save`).
     """
+    legacy_general_crop = 'general_crop_id' not in revision.snapshot
     snapshot = _with_legacy_snapshot_fields(Crop, revision.snapshot)
     promoted = revision.snapshot.get(PROMOTED_CROP_FIELD_CHANGES)
     with crop_identity_write(crop.project_id):
@@ -193,6 +247,8 @@ def restore_crop_from_revision(crop: Crop, revision: EntityRevision) -> Crop:
         if 'library_pinned_fields' not in revision.snapshot:
             crop.library_pinned_fields = []
         crop.deleted_at = None
+        if legacy_general_crop:
+            _resolve_legacy_general_crop_for_restore(crop)
         validate_crop_identity(crop)
         general_changes = _restore_promoted_crop_fields(crop, promoted) if promoted else None
         crop.save(record_history=False)
@@ -271,10 +327,14 @@ def _crop_restore_reference(
         choices = model._base_manager.filter(pk=value)
     except (TypeError, ValueError) as error:
         raise CropRestoreReferenceConflict(field) from error
-    if model in (MediaFile, Supplier):
+    if model in (MediaFile, Supplier, Crop):
         choices = choices.filter(project_id=crop.project_id)
     reference = choices.select_for_update().first()
     if reference is None:
+        raise CropRestoreReferenceConflict(field)
+    if isinstance(reference, Crop) and (
+        reference.pk == crop.pk or (reference.variety or '').strip()
+    ):
         raise CropRestoreReferenceConflict(field)
     if isinstance(reference, MediaFile) and (
         not reference.storage_path or not default_storage.exists(reference.storage_path)
@@ -411,6 +471,37 @@ def _latest_revision_per_object(project: Project, entity_type: str, since) -> li
     return latest
 
 
+def _revisions_to_recreate(
+    project: Project,
+    model: type,
+    entity_type: str,
+    deleted_since,
+    *,
+    belongs_to_restore: Callable[[dict], bool],
+    deletion_batch_id: int | None = None,
+) -> list[EntityRevision]:
+    """The deletion revisions of the rows a restore brings back. Read-only.
+
+    Only the newest revision per object is considered, so a row deleted and
+    later recreated by other means is left alone; `belongs_to_restore` narrows
+    the candidates to the ones that went away with the entity being restored.
+    """
+    candidates = [
+        revision
+        for revision in _latest_revision_per_object(project, entity_type, deleted_since)
+        if revision.action == EntityRevision.ACTION_DELETED
+        and (deletion_batch_id is None or revision.batch_operation_id == deletion_batch_id)
+        and isinstance(revision.snapshot, dict)
+        and belongs_to_restore(revision.snapshot)
+    ]
+    if not candidates:
+        return []
+    existing = set(model.objects.filter(
+        pk__in=[revision.object_id for revision in candidates],
+    ).values_list('pk', flat=True))
+    return [revision for revision in candidates if revision.object_id not in existing]
+
+
 def _recreate_rows_deleted_since(
     project: Project,
     model: type,
@@ -427,24 +518,15 @@ def _recreate_rows_deleted_since(
     """Recreate rows this project's history records as deleted since
     `deleted_since`, and record an `ACTION_RESTORED` revision for each.
 
-    Only the newest revision per object is considered, so a row deleted and
-    later recreated by other means is left alone; `belongs_to_restore` narrows
-    the candidates to the ones that went away with the entity being restored.
-    Returns the ids that were recreated.
+    `_revisions_to_recreate` picks the rows. Returns the ids that were recreated.
     """
     allowed_fields = {field.attname for field in model._meta.concrete_fields}
     recreated = []
-    for revision in _latest_revision_per_object(project, entity_type, deleted_since):
-        snapshot = revision.snapshot
-        if (
-            revision.action != EntityRevision.ACTION_DELETED
-            or (deletion_batch_id is not None and revision.batch_operation_id != deletion_batch_id)
-            or not isinstance(snapshot, dict)
-            or not belongs_to_restore(snapshot)
-            or model.objects.filter(pk=revision.object_id).exists()
-        ):
-            continue
-        snapshot = _with_legacy_snapshot_fields(model, snapshot)
+    for revision in _revisions_to_recreate(
+        project, model, entity_type, deleted_since,
+        belongs_to_restore=belongs_to_restore, deletion_batch_id=deletion_batch_id,
+    ):
+        snapshot = _with_legacy_snapshot_fields(model, revision.snapshot)
         row_data = {key: value for key, value in snapshot.items() if key in allowed_fields}
         recreated.append(model(**build_row_data(row_data)))
 
@@ -573,6 +655,42 @@ def _restore_generated_season_tasks(
         )
 
 
+def _season_deleted_since(deletion: EntityRevision):
+    if deletion.batch_operation_id:
+        return deletion.batch_operation.created_at
+    return deletion.created_at
+
+
+def _belongs_to_season(season) -> Callable[[dict], bool]:
+    return lambda snapshot: snapshot.get('season_id') == season.pk
+
+
+def _latest_season_deletion(project: Project, season) -> EntityRevision | None:
+    return (
+        EntityRevision.objects
+        .filter(
+            project=project,
+            entity_type='season',
+            object_id=season.pk,
+            action=EntityRevision.ACTION_DELETED,
+        )
+        .select_related('batch_operation')
+        .order_by('-created_at')
+        .first()
+    )
+
+
+def count_season_planting_plans_to_restore(project: Project, season) -> int:
+    """How many plans `restore_season_planting_plans` would bring back. Read-only."""
+    deletion = _latest_season_deletion(project, season)
+    if deletion is None:
+        return 0
+    return len(_revisions_to_recreate(
+        project, PlantingPlan, 'planting_plan', _season_deleted_since(deletion),
+        belongs_to_restore=_belongs_to_season(season),
+    ))
+
+
 def _restore_rows_deleted_with_season(
     project: Project,
     season,
@@ -586,9 +704,7 @@ def _restore_rows_deleted_with_season(
     Planting plans have no soft delete, so undeleting a season has to recreate
     them from the revisions recorded when it was deleted.
     """
-    deleted_since = (
-        deletion.batch_operation.created_at if deletion.batch_operation_id else deletion.created_at
-    )
+    deleted_since = _season_deleted_since(deletion)
 
     def build_plan_row(row_data: dict) -> dict:
         row_data['project_id'] = season.project_id
@@ -600,7 +716,7 @@ def _restore_rows_deleted_with_season(
     plan_ids = set(_recreate_rows_deleted_since(
         project, PlantingPlan, 'planting_plan', deleted_since, batch,
         user_name=user_name,
-        belongs_to_restore=lambda snapshot: snapshot.get('season_id') == season.pk,
+        belongs_to_restore=_belongs_to_season(season),
         build_row_data=build_plan_row,
         select_related=('crop', 'bed'),
     ))
@@ -646,17 +762,7 @@ def restore_season_planting_plans(project: Project, season, batch, *, user_name:
     deletion's timestamp and hands it to
     `_restore_rows_deleted_with_season`.
     """
-    deleted_revision = (
-        EntityRevision.objects
-        .filter(
-            project=project,
-            entity_type='season',
-            object_id=season.pk,
-            action=EntityRevision.ACTION_DELETED,
-        )
-        .order_by('-created_at')
-        .first()
-    )
+    deleted_revision = _latest_season_deletion(project, season)
     if deleted_revision is None:
         return
     _restore_rows_deleted_with_season(

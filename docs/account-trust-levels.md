@@ -680,18 +680,23 @@ that reaches the proposer through the reviewed notification (see "Feedback
 to the contributor"). The library page's moderation badge counts this queue too.
 
 When an open contribution proposes a value that a moderator previously declined
-for the same library entry and the same contributor (#3360), the browser review
-response adds `earlier_declined_values` (per field: `proposal_id`,
-`reviewed_at`, `note`) via `public_crop_sync_state.earlier_declined_for_review()`,
-using the same value comparison and "newest decision wins" rule as the
-contributor's sync state in one query regardless of the number of fields. The
-review dialog marks only matching unchanged fields with the date, the field note
-(falling back to the general note) and a link to
+for the same library entry and the same contributor (#3360, #3432), the browser
+review response adds `earlier_declined_values` (per field: `proposal_id`,
+`reviewed_at`, `note`, `general_note`) via
+`public_crop_sync_state.earlier_declined_for_review()`, using the same value
+comparison and "newest decision wins" rule as the contributor's sync state in
+one query regardless of the number of fields. The review dialog marks only
+matching unchanged fields with the date, any note written specifically for that
+field (`note`) and a link to
 `/app/public-library-moderation?contributionId=<id>` (which also opens decided
 and partially approved contributions with their per-field outcomes and
-messages). Undone approvals and reopened rejections no longer count; API token
-and MCP responses stay unchanged (`minimal_review()` omits
-`earlier_declined_values`).
+messages). Any earlier general note (`general_note`) appears once above the
+field list via the shared `ModeratorGeneralNotesBox` (the same block used in
+`PublicCropSyncPanel`), naming the affected fields whenever marked values come
+from several contributions with different general notes or a note applies to
+only part of the marked values. Undone approvals and reopened rejections no
+longer count; API token and MCP responses stay unchanged (`minimal_review()`
+omits `earlier_declined_values`).
 
 The queue has three views: *Offen* (pending), *Abgelehnt* (#2603) and
 *Neue Antworten* (#2753, `?status=new_replies`): contributions of any status
@@ -1370,11 +1375,29 @@ pipeline as every other alert.
   `accounts.registration_alerts` logger with the same masked fields, so there
   is a record even when outgoing mail is what is broken.
 
-**Generic error emails (`ADMINS`).** Django's `AdminEmailHandler` emails
-unhandled exception anywhere in the app to `ADMINS` (comma-separated
-addresses, empty by default) when `DEBUG=False`. `settings.LOGGING` redeclares
-it with two email-only filters. `config.logging_filters.SkipRegistrationAlertedRequests`
-skips requests already covered by a dedicated registration or transactional alert.
+**Generic error emails (`ADMINS`).** `config.error_reports.OperatorEmailHandler`
+emails each unhandled exception anywhere in the app to `ADMINS` (comma-separated
+addresses, empty by default) when `DEBUG=False`. It replaces the report of
+Django's `AdminEmailHandler` (#3398). The email contains only:
+
+- time (UTC), environment (`DEPLOYMENT_ENVIRONMENT`) and app release;
+- request method and path, without the query string; a path parameter named
+  `token` (invitation links) is shown as `<token>`;
+- the internal user ID, only if the request had already loaded the signed-in
+  user (the report runs no query of its own);
+- exception type and message and Python's plain traceback with chained
+  exceptions, without local variables. A record without an exception shows its
+  log message instead.
+
+It contains no IP addresses, cookies, CSRF values, headers (the browser and
+operating system are left out too), request data, uploaded files or settings,
+and never an HTML part. The subject holds the level, exception type, method and
+path, not the message. Exception messages are sent unchanged, so one raised by
+the database or by application code can still quote a stored or entered value.
+
+`settings.LOGGING` attaches two email-only filters.
+`config.logging_filters.SkipRegistrationAlertedRequests` skips requests already
+covered by a dedicated registration or transactional alert.
 `SkipDisallowedHostEmails` skips records from Django's
 `django.security.DisallowedHost` logger, which reports requests rejected by
 hostname validation. These rejected requests still return HTTP 400 and remain

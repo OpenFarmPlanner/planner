@@ -93,7 +93,7 @@ test('corrects a declared bed area without adding dimensions', async ({ page, re
   await detail.getByRole('button', { name: 'Weitere Aktionen' }).click();
   await page.getByRole('menuitem', { name: 'Falsche Maße berichtigen' }).click();
   const area = detail.getByRole('textbox', { name: 'Fläche (m²)' });
-  await expect(area).toHaveValue('10.0');
+  await expect(area).toHaveValue('10');
   await area.fill('12,5');
   await detail.getByRole('button', { name: 'Speichern', exact: true }).click();
   const correction = page.getByRole('dialog', { name: 'Falsche Maße berichtigen' });
@@ -670,3 +670,330 @@ test.describe('phone removal', () => {
     }
   });
 });
+
+test.describe('measurement dialog cancel in Growing Areas table (#3406)', () => {
+  const countPutRequests = (page: Page, pathPattern: RegExp): { count: number } => {
+    const counter = { count: 0 };
+    page.on('request', (req) => {
+      if (req.method() === 'PUT' && pathPattern.test(new URL(req.url()).pathname)) {
+        counter.count += 1;
+      }
+    });
+    return counter;
+  };
+
+  test('cancelling a refused bed measurement dialog by mouse, keyboard, or Escape stays closed and allows correcting or discarding', async ({
+    page, request,
+  }, info) => {
+    const scenario = `geometry-dialog-cancel-bed-${info.workerIndex}`;
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+      const year = new Date().getFullYear() + 1;
+      const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+        start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+      });
+      const { results: [site] } = await apiRequest<{ results: Array<{ id: number }> }>(page, 'GET', '/locations/');
+      const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+        name: 'Kürzungsparzelle', location: site.id, length_m: 30, width_m: 10,
+      });
+      const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+        name: 'Vollbeet 20', field: field.id, length_m: 20, width_m: 0.75,
+      });
+      const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+        name: 'Möhren', growth_duration_days: 70, harvest_duration_days: 20,
+      });
+      await apiRequest(page, 'POST', '/planting-plans/', {
+        crop: crop.id, bed: bed.id, season: season.id, planting_date: `${year}-05-01`, area_usage_sqm: '15',
+      });
+
+      await page.goto('/app/fields-beds');
+      await selectSeason(page, season.id);
+      const bedRow = page.locator(`[role="row"][data-id="${bed.id}"]`);
+      const lengthCell = bedRow.locator('[role="gridcell"][data-field="length_m"]');
+      await expect(lengthCell).toContainText('20');
+
+      const puts = countPutRequests(page, new RegExp(`^/api/beds/${bed.id}/$`));
+      const dialog = page.getByRole('dialog', { name: 'Maße von „Vollbeet 20“ ändern' });
+      const cancelButton = dialog.getByRole('button', { name: 'Abbrechen' });
+      const saveButton = dialog.getByRole('button', { name: 'Maße speichern' });
+
+      // 1. Trigger refused geometry dialog and cancel with mouse click.
+      await lengthCell.dblclick();
+      const lengthInput = page.locator('.MuiDataGrid-row--editing [data-field="length_m"] input');
+      await expect(lengthInput).toBeVisible();
+      await lengthInput.fill('18,3');
+      await lengthInput.press('Enter');
+
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText('Die Anbaupläne belegen hier bis zu 15 m², die Fläche hätte nur 13,7 m².');
+      await expect(saveButton).toBeDisabled();
+      expect(puts.count).toBe(1);
+
+      await cancelButton.click();
+      await expect(dialog).toHaveCount(0);
+      await page.waitForTimeout(400);
+      await expect(dialog).toHaveCount(0);
+      expect(puts.count).toBe(1);
+      await expect(page.getByRole('alert').filter({ hasText: 'Die Maße wurden nicht geändert.' })).toBeVisible();
+      await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(1);
+
+      // 2. Re-trigger and cancel with keyboard Enter on Abbrechen.
+      await lengthInput.click();
+      await lengthInput.press('Enter');
+      await expect(dialog).toBeVisible();
+      expect(puts.count).toBe(2);
+      await expect(cancelButton).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(dialog).toHaveCount(0);
+      await page.waitForTimeout(400);
+      await expect(dialog).toHaveCount(0);
+      expect(puts.count).toBe(2);
+      await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(1);
+
+      // 3. Re-trigger and cancel with keyboard Space on Abbrechen.
+      await lengthInput.click();
+      await lengthInput.press('Enter');
+      await expect(dialog).toBeVisible();
+      expect(puts.count).toBe(3);
+      await expect(cancelButton).toBeFocused();
+      await page.keyboard.press('Space');
+      await expect(dialog).toHaveCount(0);
+      await page.waitForTimeout(400);
+      await expect(dialog).toHaveCount(0);
+      expect(puts.count).toBe(3);
+      await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(1);
+
+      // 4. Re-trigger and cancel with Escape — same result as mouse/Enter/Space.
+      await lengthInput.click();
+      await lengthInput.press('Enter');
+      await expect(dialog).toBeVisible();
+      expect(puts.count).toBe(4);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await page.waitForTimeout(400);
+      await expect(dialog).toHaveCount(0);
+      expect(puts.count).toBe(4);
+      await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(1);
+
+      // 5. Discard after cancelling keeps previous measurements, also after reload.
+      await page.getByTestId('grid-edit-discard-changes').click();
+      await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+      await expect(lengthCell).toContainText('20');
+      expect(puts.count).toBe(4);
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      await expect(lengthCell).toContainText('20');
+      expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ length_m: 20, width_m: 0.75 });
+
+      // 6. After cancelling, correcting the length and clicking elsewhere on the page still saves it.
+      await lengthCell.dblclick();
+      await expect(lengthInput).toBeVisible();
+      await lengthInput.fill('18,3');
+      await lengthInput.press('Enter');
+      await expect(dialog).toBeVisible();
+      expect(puts.count).toBe(5);
+      await cancelButton.click();
+      await expect(dialog).toHaveCount(0);
+      await page.waitForTimeout(400);
+      await expect(dialog).toHaveCount(0);
+      expect(puts.count).toBe(5);
+
+      await lengthInput.click();
+      await lengthInput.fill('22');
+      await page.waitForTimeout(300);
+      await page.locator('h1', { hasText: 'Anbauflächen' }).click();
+      await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0, { timeout: 5000 });
+      await expect(lengthCell).toContainText('22');
+      expect(puts.count).toBe(6);
+
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      await expect(lengthCell).toContainText('22');
+      const updatedGeometry = await apiRequest<{ results: Array<{ length_m: number; width_m: number }> }>(
+        page, 'GET', `/growing-area-geometry/?season=${season.id}&kind=bed&ids=${bed.id}`,
+      );
+      expect(updatedGeometry.results[0]).toMatchObject({ length_m: 22, width_m: 0.75 });
+    } finally {
+      await resetE2EScenario(request, scenario);
+    }
+  });
+
+  test('cancelling a confirmable dialog and refused parcel/location dialogs stays closed without extra saves', async ({
+    page, request,
+  }, info) => {
+    const scenario = `geometry-dialog-cancel-areas-${info.workerIndex}`;
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+      const currentYear = new Date().getFullYear();
+      const nextYear = currentYear + 1;
+      const currentSeason = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+        start_date: `${currentYear}-01-01`, end_date: `${currentYear}-12-31`,
+      });
+      const nextSeason = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+        start_date: `${nextYear}-01-01`, end_date: `${nextYear}-12-31`,
+      });
+      const { results: [site] } = await apiRequest<{ results: Array<{ id: number; name: string }> }>(page, 'GET', '/locations/');
+      await apiRequest(page, 'PATCH', `/locations/${site.id}/`, { length_m: 30, width_m: 20 });
+      const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+        name: 'Prüfparzelle', location: site.id, length_m: 20, width_m: 10,
+      });
+      const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+        name: 'Prüfbeet', field: field.id, length_m: 10, width_m: 1,
+      });
+      const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+        name: 'Lauch', growth_duration_days: 70, harvest_duration_days: 20,
+      });
+      await apiRequest(page, 'POST', '/planting-plans/', {
+        crop: crop.id, bed: bed.id, season: currentSeason.id, planting_date: `${currentYear}-01-01`, area_usage_sqm: '2',
+      });
+      await apiRequest(page, 'POST', '/planting-plans/', {
+        crop: crop.id, parcel: field.id, season: nextSeason.id, placement_mode: 'individual_parcel',
+        planting_date: `${nextYear}-05-01`, individual_positions: [{ x_m: 8, y_m: 15 }],
+      });
+      await apiRequest(page, 'POST', '/planting-plans/', {
+        crop: crop.id, site: site.id, season: nextSeason.id, placement_mode: 'individual_site',
+        planting_date: `${nextYear}-05-01`, individual_positions: [{ x_m: 15, y_m: 25 }],
+      });
+
+      await page.goto('/app/fields-beds');
+      await selectSeason(page, currentSeason.id);
+
+      // 1. Confirmable bed dialog: blocked current season -> choose next season -> Save enabled -> click Abbrechen.
+      const bedPuts = countPutRequests(page, new RegExp(`^/api/beds/${bed.id}/$`));
+      const bedRow = page.locator(`[role="row"][data-id="${bed.id}"]`);
+      await bedRow.locator('[role="gridcell"][data-field="width_m"]').dblclick();
+      const bedWidthInput = page.locator('.MuiDataGrid-row--editing [data-field="width_m"] input');
+      await bedWidthInput.fill('1,5');
+      await bedWidthInput.press('Enter');
+
+      const blockedBedDialog = page.getByRole('dialog', {
+        name: `Maße von „Prüfbeet“ können für ${currentYear} nicht geändert werden`,
+      });
+      await expect(blockedBedDialog).toBeVisible();
+      expect(bedPuts.count).toBe(1);
+      await blockedBedDialog.getByRole('button', { name: `Saison ${nextYear} wählen` }).click();
+
+      const confirmableBedDialog = page.getByRole('dialog', { name: 'Maße von „Prüfbeet“ ändern' });
+      await expect(confirmableBedDialog).toBeVisible();
+      await expect(confirmableBedDialog.getByRole('button', { name: 'Maße speichern' })).toBeEnabled();
+      expect(bedPuts.count).toBe(1);
+
+      await confirmableBedDialog.getByRole('button', { name: 'Abbrechen' }).click();
+      await expect(confirmableBedDialog).toHaveCount(0);
+      await page.waitForTimeout(400);
+      await expect(confirmableBedDialog).toHaveCount(0);
+      expect(bedPuts.count).toBe(1);
+      await page.getByTestId('grid-edit-discard-changes').click();
+      await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+      expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ length_m: 10, width_m: 1 });
+
+      await selectSeason(page, nextSeason.id);
+
+      // 2. Parcel (field) refused dialog when shortening width below a placed individual plant.
+      const fieldPuts = countPutRequests(page, new RegExp(`^/api/fields/${field.id}/$`));
+      const fieldRow = page.locator(`[role="row"][data-id="field-${field.id}"]`);
+      await fieldRow.locator('[role="gridcell"][data-field="width_m"]').dblclick();
+      const fieldWidthInput = page.locator('.MuiDataGrid-row--editing [data-field="width_m"] input');
+      await fieldWidthInput.fill('5');
+      await fieldWidthInput.press('Enter');
+
+      const fieldDialog = page.getByRole('dialog', { name: 'Maße von „Prüfparzelle“ ändern' });
+      await expect(fieldDialog).toBeVisible();
+      expect(fieldPuts.count).toBe(1);
+
+      await fieldDialog.getByRole('button', { name: 'Abbrechen' }).click();
+      await expect(fieldDialog).toHaveCount(0);
+      await page.waitForTimeout(400);
+      await expect(fieldDialog).toHaveCount(0);
+      expect(fieldPuts.count).toBe(1);
+      await page.getByTestId('grid-edit-discard-changes').click();
+      await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+      expect(await apiRequest(page, 'GET', `/fields/${field.id}/`)).toMatchObject({ length_m: 20, width_m: 10 });
+
+      // 3. Location refused dialog when shortening length below a placed site-level plant.
+      const locationPuts = countPutRequests(page, new RegExp(`^/api/locations/${site.id}/$`));
+      const locationRow = page.locator(`[role="row"][data-id="location-${site.id}"]`);
+      await locationRow.locator('[role="gridcell"][data-field="length_m"]').dblclick();
+      const locationLengthInput = page.locator('.MuiDataGrid-row--editing [data-field="length_m"] input');
+      await locationLengthInput.fill('20');
+      await locationLengthInput.press('Enter');
+
+      const locationDialog = page.getByRole('dialog', { name: `Maße von „${site.name}“ ändern` });
+      await expect(locationDialog).toBeVisible();
+      expect(locationPuts.count).toBe(1);
+
+      await locationDialog.getByRole('button', { name: 'Abbrechen' }).click();
+      await expect(locationDialog).toHaveCount(0);
+      await page.waitForTimeout(400);
+      await expect(locationDialog).toHaveCount(0);
+      expect(locationPuts.count).toBe(1);
+      await page.getByTestId('grid-edit-discard-changes').click();
+      await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+      expect(await apiRequest(page, 'GET', `/locations/${site.id}/`)).toMatchObject({ length_m: 30, width_m: 20 });
+    } finally {
+      await resetE2EScenario(request, scenario);
+    }
+  });
+});
+
+test.describe('measurement dialog cancel by touch on tablet grid (#3406)', () => {
+  test.use({ viewport: { width: 1024, height: 900 }, hasTouch: true });
+
+  test('tapping Abbrechen on a refused bed measurement dialog closes it without reopening', async ({
+    page, request,
+  }, info) => {
+    const scenario = `geometry-dialog-cancel-touch-${info.workerIndex}`;
+    try {
+      await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+      const year = new Date().getFullYear() + 1;
+      const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+        start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+      });
+      const { results: [site] } = await apiRequest<{ results: Array<{ id: number }> }>(page, 'GET', '/locations/');
+      const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+        name: 'Touchparzelle', location: site.id, length_m: 30, width_m: 10,
+      });
+      const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+        name: 'Touchbeet', field: field.id, length_m: 20, width_m: 0.75,
+      });
+      const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+        name: 'Spinat', growth_duration_days: 50, harvest_duration_days: 15,
+      });
+      await apiRequest(page, 'POST', '/planting-plans/', {
+        crop: crop.id, bed: bed.id, season: season.id, planting_date: `${year}-05-01`, area_usage_sqm: '15',
+      });
+
+      await page.goto('/app/fields-beds');
+      await selectSeason(page, season.id);
+
+      let bedPuts = 0;
+      page.on('request', (req) => {
+        if (req.method() === 'PUT' && new URL(req.url()).pathname === `/api/beds/${bed.id}/`) {
+          bedPuts += 1;
+        }
+      });
+
+      const bedRow = page.locator(`[role="row"][data-id="${bed.id}"]`);
+      await bedRow.locator('[role="gridcell"][data-field="length_m"]').tap();
+      const lengthInput = page.locator('.MuiDataGrid-row--editing [data-field="length_m"] input');
+      await expect(lengthInput).toBeVisible();
+      await lengthInput.fill('18,3');
+      await lengthInput.press('Enter');
+
+      const dialog = page.getByRole('dialog', { name: 'Maße von „Touchbeet“ ändern' });
+      await expect(dialog).toBeVisible();
+      expect(bedPuts).toBe(1);
+
+      await dialog.getByRole('button', { name: 'Abbrechen' }).tap();
+      await expect(dialog).toHaveCount(0);
+      await page.waitForTimeout(400);
+      await expect(dialog).toHaveCount(0);
+      expect(bedPuts).toBe(1);
+    } finally {
+      await resetE2EScenario(request, scenario);
+    }
+  });
+});
+

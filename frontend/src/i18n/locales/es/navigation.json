@@ -165,6 +165,13 @@
         "copyPreviewFollowup_one": "A la temporada siguiente «{{label}}» se copiará {{copied}} de {{count}} serie.",
         "copyPreviewFollowup_other": "Temporada siguiente {{label}}: se copiarán {{copied}} de {{count}} series.",
         "copyPreviewFollowup_many": "Temporada siguiente {{label}}: se copiarán {{copied}} de {{count}} series."
+      },
+      "restored": {
+        "withPlans_one": "La temporada eliminada {{label}} se restaurará con {{count}} serie.",
+        "withPlans_many": "La temporada eliminada {{label}} se restaurará con {{count}} series.",
+        "withPlans_other": "La temporada eliminada {{label}} se restaurará con {{count}} series.",
+        "empty": "La temporada eliminada {{label}} se restaurará.",
+        "copyConflict": "Las series copiadas no caben junto a las restauradas, así que no se ha creado nada. Desactiva «Copiar los planes de cultivo»."
       }
     },
     "renameDialog": {

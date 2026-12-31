@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import {
   Alert,
   Box,
@@ -23,6 +23,7 @@ import { ConfirmationDialog } from '../../components/feedback/ConfirmationDialog
 import { useTranslation } from '../../i18n';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { formatDateTime } from '../../utils/dateFormat';
+import DiscardChangesConfirmation from './DiscardChangesConfirmation';
 
 const DEFAULT_MAX_LENGTH = 2000;
 
@@ -38,6 +39,8 @@ export interface ContributionInternalNotesProps {
   onCountChange?: (count: number) => void;
   /** Reports whether an unsaved note draft is present (#3352). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Lets the surrounding dialog return the focus to the text before it asks about it. */
+  inputRef?: RefObject<HTMLTextAreaElement | null>;
 }
 
 /**
@@ -52,6 +55,7 @@ export default function ContributionInternalNotes({
   disabled = false,
   onCountChange,
   onDirtyChange,
+  inputRef,
 }: ContributionInternalNotesProps) {
   const { t } = useTranslation(['crops', 'common']);
   const headingId = useId();
@@ -64,6 +68,10 @@ export default function ContributionInternalNotes({
   const [saving, setSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<ContributionInternalNote | null>(null);
 
+  const [discardOpen, setDiscardOpen] = useState(false);
+
+  const ownInputRef = useRef<HTMLTextAreaElement>(null);
+  const fieldRef = inputRef ?? ownInputRef;
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef(false);
   const hasUnsavedDraft = Boolean(payload?.can_write) && draft.trim() !== '';
@@ -79,7 +87,18 @@ export default function ContributionInternalNotes({
   const closeComposer = (): void => {
     restoreFocusRef.current = true;
     setComposerOpen(false);
+    setDraft('');
     setFieldError('');
+  };
+
+  const cancelComposer = (): void => {
+    if (draft.trim() === '') {
+      closeComposer();
+      return;
+    }
+    // The confirmation hands the focus back to whatever held it when it opened.
+    fieldRef.current?.focus();
+    setDiscardOpen(true);
   };
 
   // Waits for the button to be enabled again: a disabled one cannot take focus.
@@ -126,7 +145,6 @@ export default function ContributionInternalNotes({
       return;
     }
     if (code === 'contribution_notes_closed') {
-      setComposerOpen(false);
       setReloadToken((value) => value + 1);
       showGlobalSnackbar({ message: t('library.internalNotes.closed'), severity: 'info' });
       return;
@@ -147,7 +165,6 @@ export default function ContributionInternalNotes({
     try {
       const { data } = await publicCropAPI.addContributionInternalNote(contributionId, body);
       applyPayload(data);
-      setDraft('');
       closeComposer();
       showGlobalSnackbar({ message: t('library.internalNotes.saved'), severity: 'success' });
     } catch (error) {
@@ -207,11 +224,12 @@ export default function ContributionInternalNotes({
           >
             {t('library.internalNotes.loadError')}
           </Alert>
-        ) : !payload ? (
+        ) : null}
+        {!payload ? (loadError ? null : (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 1 }}>
             <CircularProgress size={20} aria-label={t('library.internalNotes.heading')} />
           </Box>
-        ) : (
+        )) : loadError && !composerOpen ? null : (
           <>
             {payload.notes.length > 0 ? (
               <Stack component="ol" spacing={1} aria-labelledby={headingId} sx={{ listStyle: 'none', m: 0, p: 0 }}>
@@ -267,6 +285,7 @@ export default function ContributionInternalNotes({
                   label={t('library.internalNotes.fieldLabel')}
                   helperText={fieldError || t('library.internalNotes.helper')}
                   error={fieldError !== ''}
+                  inputRef={fieldRef}
                   value={draft}
                   onChange={(event) => {
                     setDraft(event.target.value);
@@ -281,7 +300,7 @@ export default function ContributionInternalNotes({
                   slotProps={{ htmlInput: { maxLength, 'data-testid': 'contribution-internal-note-input' } }}
                 />
                 <Stack direction="row" spacing={1} useFlexGap sx={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                  <Button size="small" disabled={busy} onClick={closeComposer}>
+                  <Button size="small" disabled={busy} onClick={cancelComposer}>
                     {t('common:actions.cancel')}
                   </Button>
                   <Button
@@ -314,6 +333,15 @@ export default function ContributionInternalNotes({
           </>
         )}
       </Stack>
+
+      <DiscardChangesConfirmation
+        open={discardOpen}
+        onKeep={() => setDiscardOpen(false)}
+        onDiscard={() => {
+          setDiscardOpen(false);
+          closeComposer();
+        }}
+      />
 
       <ConfirmationDialog
         open={pendingDelete !== null}

@@ -36,6 +36,7 @@ async function publishUniquePublicCrop(
   variety = `E2E Kollaboration ${Date.now()}`,
   nutrientDemand?: 'low' | 'medium' | 'high',
   ownSpecies?: CropSpecies,
+  notes = 'Bestehende öffentliche Notiz.',
 ): Promise<PublishResponse['public_crop']> {
   const species = ownSpecies
     ?? (await apiRequest<{ results: CropSpecies[] }>(page, 'GET', '/crop-species/')).results[0];
@@ -51,7 +52,7 @@ async function publishUniquePublicCrop(
     growth_duration_days: 42,
     harvest_duration_days: 14,
     thousand_kernel_weight_g: 1.2,
-    notes: 'Bestehende öffentliche Notiz.',
+    notes,
   });
   const published = await apiRequest<PublishResponse>(page, 'POST', `/crops/${crop.id}/publish-public/`, {
     accepted_public_library_terms: true,
@@ -719,8 +720,8 @@ test('quick import dialog keeps its desktop split view without a back control', 
   }
 });
 
-test('my contributions shows status, field diff, moderator comment, withdraw, and admin-only project scope', async ({ page, browser, request }) => {
-  test.setTimeout(180_000);
+test('my contributions shows status, field diff, moderator comment, withdraw, and admin-only project scope', async ({ page, browser, request }, testInfo) => {
+  test.setTimeout(240_000);
   const scenarioId = `my-contributions-${Date.now()}`;
   const memberContext = await browser.newContext({ locale: 'de-DE' });
   const memberPage = await memberContext.newPage();
@@ -839,6 +840,40 @@ test('my contributions shows status, field diff, moderator comment, withdraw, an
     await page.goto(`/app/public-library-moderation?contributionId=${syncProposalId}`);
     await waitForPageStable(page);
     const questionDialog = page.getByRole('dialog', { name: 'Beitrag prüfen' });
+
+    // An unsaved note is discarded only on request, never dropped by a decision (#3390).
+    const discardNote = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
+    const dropText = page.getByRole('dialog', { name: 'Nicht gespeicherten Text verwerfen?' });
+    const noteField = page.getByTestId('contribution-internal-note-input');
+    const cancelNote = page.getByTestId('contribution-internal-notes').getByRole('button', { name: 'Abbrechen' });
+    for (const [width, height] of [[375, 800], [844, 390], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.getByTestId('contribution-internal-note-open').click();
+      await noteField.fill('Quelle noch offen');
+      await page.screenshot({ path: testInfo.outputPath(`discard-field-${width}x${height}.png`), animations: 'disabled' });
+
+      await cancelNote.focus();
+      await page.keyboard.press('Enter');
+      await expect(discardNote).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath(`discard-question-${width}x${height}.png`), animations: 'disabled' });
+      await page.keyboard.press('Escape');
+      await expect(discardNote).toBeHidden();
+      await expect(noteField).toBeFocused();
+      await expect(noteField).toHaveValue('Quelle noch offen');
+
+      await questionDialog.getByRole('button', { name: 'Ablehnen', exact: true }).click();
+      await expect(dropText).toContainText('Die nicht gespeicherte interne Notiz geht verloren.');
+      await page.screenshot({ path: testInfo.outputPath(`discard-decision-${width}x${height}.png`), animations: 'disabled' });
+      await dropText.getByRole('button', { name: 'Weiter bearbeiten' }).press('Enter');
+      await expect(dropText).toBeHidden();
+      await expect(noteField).toBeFocused();
+
+      await cancelNote.click();
+      await discardNote.getByRole('button', { name: 'Verwerfen' }).click();
+      await expect(noteField).toHaveCount(0);
+      await expect(page.getByTestId('contribution-internal-note-open')).toBeFocused();
+    }
+
     await questionDialog.getByRole('button', { name: 'Rückfrage stellen' }).click();
     await questionDialog.getByRole('textbox', { name: 'Rückfrage an die einreichende Person' })
       .fill('Woher stammen die 58 Tage?');
@@ -906,6 +941,43 @@ test('my contributions shows status, field diff, moderator comment, withdraw, an
     // The question comes before the decision note; the contributor replies afterwards (#2753).
     await expect(memberDialog.getByTestId('contribution-message').first()).toContainText('Woher stammen die 58 Tage?');
     await memberDialog.getByRole('button', { name: 'Antworten' }).click();
+    // An unsent reply survives a click beside the dialog; every other way out asks first (#3390).
+    const replyField = memberPage.getByTestId('contribution-message-input');
+    const discardReply = memberPage.getByRole('dialog', { name: 'Änderungen verwerfen?' });
+    await replyField.fill('Noch nicht gesendet');
+    await memberPage.mouse.click(10, 450);
+    await expect(replyField).toHaveValue('Noch nicht gesendet');
+    await expect(discardReply).toHaveCount(0);
+    for (const [width, height] of [[375, 800], [844, 390], [1440, 900]]) {
+      await memberPage.setViewportSize({ width, height });
+      await replyField.blur();
+      await replyField.focus();
+      await memberPage.screenshot({ path: testInfo.outputPath(`reply-field-${width}x${height}.png`), animations: 'disabled' });
+      // Keeping the text closes the question and returns to the field, whichever way led to it.
+      const keep = discardReply.getByRole('button', { name: 'Weiter bearbeiten' });
+      const expectKept = async (): Promise<void> => {
+        await expect(discardReply).toBeHidden();
+        await expect(replyField).toBeFocused();
+        await expect(replyField).toHaveValue('Noch nicht gesendet');
+      };
+      await memberPage.keyboard.press('Escape');
+      await expect(keep).toBeFocused();
+      await memberPage.screenshot({ path: testInfo.outputPath(`reply-question-${width}x${height}.png`), animations: 'disabled' });
+      await keep.press('Enter');
+      await expectKept();
+      await memberDialog.getByTestId('contribution-open-library-entry').click();
+      await keep.click();
+      await expectKept();
+      await memberDialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+      await keep.click();
+      await expectKept();
+    }
+    await memberDialog.getByRole('button', { name: 'Abbrechen' }).click();
+    await discardReply.getByRole('button', { name: 'Verwerfen' }).click();
+    await expect(replyField).toHaveCount(0);
+
+    await memberDialog.getByRole('button', { name: 'Antworten' }).click();
+    await expect(replyField).toHaveValue('');
     await memberDialog.getByRole('textbox', { name: 'Antwort an die Moderation' })
       .fill('Aus dem Saatgutkatalog <b>2026</b>.');
     await memberDialog.getByRole('button', { name: 'Antwort senden' }).click();
@@ -1123,6 +1195,91 @@ test('updating a crop with a pending proposal updates the single open proposal i
       animations: 'disabled',
     });
     await expectNoHorizontalPageOverflow(page);
+  } finally {
+    await memberContext.close();
+    await resetE2EScenario(request, scenarioId);
+    await resetE2EScenario(request, sourceScenarioId);
+  }
+});
+
+test('a sentence added to a long note is visible in the sync dialog and marked for the moderator (#3445)', async ({ page, browser, request }, testInfo) => {
+  test.setTimeout(120_000);
+  const scenarioId = `note-changes-${Date.now()}`;
+  const sourceScenarioId = `${scenarioId}-source`;
+  const memberContext = await browser.newContext({ locale: 'de-DE' });
+  const memberPage = await memberContext.newPage();
+  const longNote = Array.from(
+    { length: 12 },
+    (_, index) => `Hinweis ${index + 1}: Das Beet gleichmäßig feucht halten und regelmäßig hacken.`,
+  ).join(' ');
+  const addedSentence = 'Bei Frost zusätzlich ein Vlies auflegen.';
+
+  try {
+    await invokeE2EAction(request, 'reset', { scenario_id: sourceScenarioId });
+    await invokeE2EAction(request, 'reset', { scenario_id: scenarioId });
+    const source = await invokeE2EAction(request, 'setup', {
+      scenario_id: sourceScenarioId,
+      invitation_state: 'pending',
+      library_moderator: true,
+    }) as { admin: { email: string; password: string } };
+    const fixture = await invokeE2EAction(request, 'setup', {
+      scenario_id: scenarioId,
+      invitation_state: 'pending',
+      invitee_new_trust: true,
+    }) as { inviteUrl: string; invitee: { email: string; password: string } };
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/login');
+    await fillLoginForm(page, source.admin);
+    await submitLoginFormAndAwaitApp(page, source.admin);
+    const variety = `E2E Notiz ${Date.now()}`;
+    const publicCrop = await publishUniquePublicCrop(page, variety, undefined, undefined, longNote);
+
+    await memberPage.setViewportSize({ width: 1440, height: 900 });
+    await memberPage.goto(fixture.inviteUrl);
+    await fillLoginForm(memberPage, fixture.invitee);
+    await submitLoginFormAndAwaitApp(memberPage, fixture.invitee);
+    const imported = await apiRequest<{ crop: Crop }>(
+      memberPage, 'POST', `/public-crops/${publicCrop.id}/import/`, { mode: 'new' },
+    );
+    await apiRequest(memberPage, 'PATCH', `/crops/${imported.crop.id}/`, { notes: `${longNote} ${addedSentence}` });
+
+    await memberPage.goto(`/app/crops?cropId=${imported.crop.id}`);
+    await waitForPageStable(memberPage);
+    await memberPage.getByTestId('crop-detail-publish-action').click();
+    const syncDialog = memberPage.getByRole('dialog', { name: 'Mit Kulturbibliothek abgleichen' });
+    const mine = syncDialog.getByTestId('public-crop-sync-value-content-mine-notes');
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 800 }, { width: 844, height: 390 }]) {
+      await memberPage.setViewportSize(viewport);
+      await mine.scrollIntoViewIfNeeded();
+      // The change is inside the shortened text, above its faded last line.
+      await expect.poll(() => mine.evaluate((content) => {
+        const mark = content.querySelector('ins[data-change]');
+        if (!mark) return 'unmarked';
+        const depth = mark.getClientRects()[0].bottom - content.getBoundingClientRect().top;
+        return depth <= content.clientHeight * 0.75 + 1 ? 'visible' : 'hidden';
+      })).toBe('visible');
+      await expectNoHorizontalPageOverflow(memberPage);
+      await memberPage.screenshot({
+        path: testInfo.outputPath(`note-changes-sync-${viewport.width}x${viewport.height}.png`),
+        animations: 'disabled',
+      });
+    }
+    await memberPage.setViewportSize({ width: 1440, height: 900 });
+    await expect(mine).not.toContainText('Hinweis 1:');
+    await syncDialog.getByTestId('public-crop-sync-toggle-notes').click();
+    await expect(mine).toContainText('Hinweis 1:');
+    await syncDialog.getByRole('button', { name: 'Alle teilen', exact: true }).click();
+    await syncDialog.getByRole('button', { name: 'Abgleichen', exact: true }).click();
+    await syncDialog.getByRole('checkbox').check();
+    await syncDialog.getByRole('button', { name: 'Abgleichen', exact: true }).click();
+    await expect(syncDialog).toBeHidden();
+
+    await page.goto('/app/public-library-moderation');
+    await waitForPageStable(page);
+    await page.locator('tr', { hasText: variety }).getByRole('button', { name: 'Prüfen' }).click();
+    const reviewDialog = page.getByRole('dialog', { name: 'Beitrag prüfen' });
+    await expect(reviewDialog.locator('ins[data-change]')).toContainText(addedSentence);
+    await expect(reviewDialog.locator('del[data-change]')).toHaveCount(0);
   } finally {
     await memberContext.close();
     await resetE2EScenario(request, scenarioId);

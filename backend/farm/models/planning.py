@@ -258,6 +258,15 @@ class PlantingPlan(TimestampedModel):
             'null calculates from rows × floor(row length / in-row spacing).'
         ),
     )
+    row_area_is_explicit = models.BooleanField(
+        default=False,
+        null=True,
+        blank=True,
+        help_text=(
+            'True when the occupied area of an explicit row plan was entered on purpose '
+            'rather than following the rows; null/false keeps the mismatch notice (#3355).'
+        ),
+    )
     # Optional graphical placement in the bed (#1582); farm/services/plant_layouts.py.
     layout = models.JSONField(
         default=dict, blank=True,

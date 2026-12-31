@@ -406,8 +406,8 @@
     "cascadeConfirmation_other": "„{{name}}“ wird mit {{count}} Sorten gelöscht: {{varieties}}.",
     "groupOnlyConfirmation_one": "{{count}} Sorte wird gelöscht: {{varieties}}.",
     "groupOnlyConfirmation_other": "{{count}} Sorten werden gelöscht: {{varieties}}.",
-    "planningDataWarning_one": "Davon ist {{count}} Planungsdatum betroffen.",
-    "planningDataWarning_other": "Davon sind {{count}} Planungsdaten betroffen.",
+    "planningDataWarning_one": "{{count}} Anbauplan ist betroffen.",
+    "planningDataWarning_other": "{{count}} Anbaupläne sind betroffen.",
     "surplusGeneralConfirmation_one": "Nur „{{name}}“ wird gelöscht. {{count}} Sorte dieser Kultur bleibt erhalten.",
     "surplusGeneralConfirmation_other": "Nur „{{name}}“ wird gelöscht. {{count}} Sorten dieser Kultur bleiben erhalten.",
     "inheritedValuesChange_one": "Die Sorte erbt danach von „{{name}}“. Dabei ändern sich ihre geerbten Werte.",
@@ -1115,7 +1115,8 @@
         "withdrawn": "Dieser Eintrag wurde zurückgezogen und ist nicht mehr in der Kulturbibliothek.",
         "removed": "Dieser Eintrag wurde entfernt und ist nicht mehr in der Kulturbibliothek.",
         "openCropToRepublish": "Kultur zum Wiederveröffentlichen öffnen",
-        "openSuccessor": "{{name}} öffnen"
+        "openSuccessor": "{{name}} öffnen",
+        "reason": "Grund: {{reason}}"
       },
       "sections": {
         "general": "Allgemeine Informationen",
@@ -1639,7 +1640,8 @@
           "earlierDeclined": {
             "labelWithDate": "Schon einmal nicht übernommen · {{date}}",
             "label": "Schon einmal nicht übernommen",
-            "openContribution": "Früheren Beitrag öffnen"
+            "openContribution": "Früheren Beitrag öffnen",
+            "generalNoteLabel": "Frühere Rückmeldung der Moderation"
           }
         },
         "revisionChip": "Rev. {{revision}}",
@@ -1823,7 +1825,13 @@
         "contributorLanguage": "Spracheinstellung: {{language}}",
         "contributorLanguageUnknown": "unbekannt",
         "reviewNoteLanguageKnownHint": "Schreib in dieser Sprache, wenn du sie beherrschst, sonst auf Englisch.",
-        "reviewNoteLanguageUnknownHint": "Schreib am besten auf Englisch."
+        "reviewNoteLanguageUnknownHint": "Schreib am besten auf Englisch.",
+        "unsentText": {
+          "title": "Nicht gespeicherten Text verwerfen?",
+          "note": "Die nicht gespeicherte interne Notiz geht verloren.",
+          "message": "Die nicht gesendete Nachricht geht verloren.",
+          "both": "Die nicht gespeicherte interne Notiz und die nicht gesendete Nachricht gehen verloren."
+        }
       },
       "speciesList": {
         "title": "Kulturarten",
@@ -1849,7 +1857,8 @@
         "restore": "Wiederherstellen",
         "restoreSuccess": "„{{name}}“ wurde wiederhergestellt und ist wieder veröffentlicht.",
         "restoreError": "Die Kultur konnte nicht wiederhergestellt werden.",
-        "restoreSpeciesRejected": "Die Kulturart wurde abgelehnt. Der Eintrag kann unter dieser Kulturart nicht veröffentlicht werden.",
+        "restoreSpeciesRejected": "Die Kulturart wurde abgelehnt. Der Eintrag kann unter dieser Kulturart nicht veröffentlicht werden. Das geht wieder, sobald die Kulturart erneut vorgeschlagen wurde.",
+        "speciesRejected": "Kulturart noch abgelehnt",
         "restoreSpeciesRetired": "Die Kultur gehört zu einer zusammengeführten oder ersetzten Kulturart und kann nicht wiederhergestellt werden.",
         "loadError": "Die entfernten Kulturen konnten nicht geladen werden.",
         "reason": "Grund",
@@ -2641,7 +2650,7 @@
       "localTarget": "Vorhandene Kultur im Projekt",
       "publicTarget": "Eintrag der Kulturbibliothek",
       "confirm": "Verknüpfen und Werte übernehmen",
-      "inheritance": "Allgemeine Werte werden an Sorten vererbt. Eigene Werte und Sorten werden nicht veröffentlicht; eigene Überschreibungen bleiben erhalten. Spätere Bibliotheksänderungen werden zur Prüfung angeboten.",
+      "inheritance": "Allgemeine Werte werden an Sorten vererbt. Eigene Werte und Sorten werden nicht veröffentlicht. Spätere Bibliotheksänderungen werden zur Prüfung angeboten.",
       "alreadyLinked": "Bereits verknüpft",
       "failed": "Die Verknüpfung konnte nicht gespeichert werden. Prüfe Ziel und Werte erneut.",
       "success": "Kultur verknüpft.",
@@ -3944,5 +3953,14 @@
       "idDuplicate": "Ein Anbauverfahren ist doppelt aufgeführt. Lade die Kultur neu.",
       "tooMany": "Eine Kultur kann höchstens {{limit}} Anbauverfahren haben."
     }
+  },
+  "textChanges": {
+    "addedStart": "Anfang Ergänzung:",
+    "addedEnd": "Ende Ergänzung",
+    "removedStart": "Anfang Streichung:",
+    "removedEnd": "Ende Streichung",
+    "omitted": "Anfang ausgelassen.",
+    "sameWords": "Nur Formatierung oder Links unterscheiden sich.",
+    "tooLarge": "Zu viele Änderungen, um sie zu markieren."
   }
 }

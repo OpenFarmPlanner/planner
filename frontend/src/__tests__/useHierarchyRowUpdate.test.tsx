@@ -102,6 +102,7 @@ type Harness = {
   setDraftValidationWarning: Mock;
   saveBed: Mock;
   onUnsavedMissingName: Mock;
+  onNewRowDiscarded: Mock;
 };
 
 // The hook takes React state setters, so the harness applies each updater to a
@@ -127,6 +128,7 @@ const setup = (overrides: Partial<Harness> = {}) => {
     setDraftValidationWarning: vi.fn(),
     saveBed: vi.fn(),
     onUnsavedMissingName: vi.fn(),
+    onNewRowDiscarded: vi.fn(),
     ...overrides,
   };
 
@@ -163,6 +165,7 @@ const setup = (overrides: Partial<Harness> = {}) => {
     setDraftValidationWarning: harness.setDraftValidationWarning,
     saveBed: harness.saveBed,
     onUnsavedMissingName: harness.onUnsavedMissingName,
+    onNewRowDiscarded: harness.onNewRowDiscarded,
     t,
   }));
 
@@ -270,6 +273,43 @@ describe('desktop and mobile hierarchy measurements', () => {
     await expect(saveMobile(row)).rejects.toThrow(message);
     expect(classifyHierarchyValidationError(message, t)).toBe(axis);
     expect(harness.saveBed).not.toHaveBeenCalled();
+    expect(fieldUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it('parses thousands separators and cross-locale decimals identically in German and English (#3290)', async () => {
+    fieldUpdateMock.mockResolvedValue({ data: field({ id: 1 }) });
+    const runBoth = async (lang: 'de' | 'en', lengthInput: string, widthInput: string, expectedLength: number, expectedWidth: number) => {
+      await i18n.changeLanguage(lang);
+      const { result, saveMobile } = setup();
+      const row = fieldRow({
+        length_m: lengthInput as unknown as number,
+        width_m: widthInput as unknown as number,
+      });
+      for (const save of [result.current.processRowUpdate, saveMobile]) {
+        fieldUpdateMock.mockClear();
+        await act(async () => { await save(row); });
+        expect(fieldUpdateMock).toHaveBeenCalledExactlyOnceWith(
+          1,
+          expect.objectContaining({ length_m: expectedLength, width_m: expectedWidth }),
+        );
+      }
+    };
+
+    try {
+      await runBoth('en', '1,000', '1,5', 1000, 1.5);
+      await runBoth('de', '1.000', '1.5', 1000, 1.5);
+    } finally {
+      await i18n.changeLanguage('de');
+    }
+  });
+
+  it.each(['12abc', '10m', '1.5.2', '1,2,3'])('rejects %s as an invalid length in both editors (#3290)', async (raw) => {
+    const { result, harness, saveMobile } = setup();
+    const row = fieldRow({ length_m: raw as unknown as number });
+    const message = t('validation.lengthNotANumber');
+    await expect(result.current.processRowUpdate(row)).rejects.toThrow(message);
+    expect(harness.setRowSaveErrorFields).toHaveBeenCalledWith(row.id, { length_m: message });
+    await expect(saveMobile(row)).rejects.toThrow(message);
     expect(fieldUpdateMock).not.toHaveBeenCalled();
   });
 });
@@ -671,6 +711,7 @@ describe('discardRowEdit', () => {
 
     expect(harness.fields).toHaveLength(0);
     expect(harness.setDraftValidationWarning).toHaveBeenCalledWith('');
+    expect(harness.onNewRowDiscarded).toHaveBeenCalledWith('field--1');
   });
 
   it('keeps a partially filled new bed and warns about the missing name', () => {
@@ -684,6 +725,7 @@ describe('discardRowEdit', () => {
     expect(harness.setDraftValidationWarning).toHaveBeenCalledWith(
       'Zeile wurde nicht gespeichert, da der Name fehlt.',
     );
+    expect(harness.onNewRowDiscarded).not.toHaveBeenCalled();
   });
 
   it('drops a partially filled new bed anyway when forced', () => {
@@ -693,6 +735,7 @@ describe('discardRowEdit', () => {
     act(() => result.current.discardRowEdit(-1, { force: true }));
 
     expect(harness.beds).toHaveLength(0);
+    expect(harness.onNewRowDiscarded).toHaveBeenCalledWith(-1);
   });
 
   it('leaves a saved row in place, only exiting edit mode', () => {
@@ -702,6 +745,7 @@ describe('discardRowEdit', () => {
     act(() => result.current.discardRowEdit(1));
 
     expect(harness.beds).toHaveLength(1);
+    expect(harness.onNewRowDiscarded).not.toHaveBeenCalled();
     expect(harness.rowModesModel[1]).toEqual({
       mode: GridRowModes.View,
       ignoreModifications: true,

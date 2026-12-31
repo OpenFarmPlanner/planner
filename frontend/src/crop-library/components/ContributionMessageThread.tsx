@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useId, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useRef, useState, type RefObject } from 'react';
 import {
   Alert,
   Box,
@@ -25,6 +25,7 @@ import { useTranslation } from '../../i18n';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
 import ContributionDecisionSummary from './ContributionDecisionSummary';
+import DiscardChangesConfirmation from './DiscardChangesConfirmation';
 import { formatDateTime } from '../../utils/dateFormat';
 
 /** The backend's bound for one message (#2753); the thread payload repeats it. */
@@ -54,6 +55,8 @@ export type ContributionMessageThreadProps = {
   showDecision?: boolean;
   /** Reports whether an unsent message draft is present (#3352). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Lets the surrounding dialog return the focus to the text before it asks about it. */
+  inputRef?: RefObject<HTMLTextAreaElement | null>;
 } & (
   | { role: 'contributor'; onChanged?: (thread: ContributorMessageThread) => void }
   | { role: 'moderator'; onChanged?: (thread: ModeratorMessageThread) => void }
@@ -70,7 +73,7 @@ function isModeratorThread(thread: Thread): thread is ModeratorMessageThread {
  * Render it with `key={contributionId}` so another contribution starts fresh.
  */
 export default function ContributionMessageThread(props: ContributionMessageThreadProps) {
-  const { contributionId, role, disabled = false, showDecision = true, onDirtyChange } = props;
+  const { contributionId, role, disabled = false, showDecision = true, onDirtyChange, inputRef } = props;
   const { t } = useTranslation('crops');
   const auth = useContext(AuthContext);
   const moderatorSenderName = auth?.user?.public_display_name?.trim() || t('library.contributionMessages.moderators');
@@ -82,6 +85,9 @@ export default function ContributionMessageThread(props: ContributionMessageThre
   const [draft, setDraft] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [sending, setSending] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const ownInputRef = useRef<HTMLTextAreaElement>(null);
+  const fieldRef = inputRef ?? ownInputRef;
 
   const canWriteThread = thread
     ? (isModeratorThread(thread) ? thread.can_send : thread.can_reply)
@@ -128,27 +134,27 @@ export default function ContributionMessageThread(props: ContributionMessageThre
     return entry.author_label || t('library.anonymousAuthor');
   };
 
-  if (loadError) {
-    return (
-      <Alert
-        severity="error"
-        action={(
-          <Button
-            color="inherit"
-            size="small"
-            onClick={() => {
-              setLoadError(false);
-              setReloadToken((value) => value + 1);
-            }}
-          >
-            {t('common:runtime.retryAction')}
-          </Button>
-        )}
-      >
-        {t('library.contributionMessages.loadError')}
-      </Alert>
-    );
-  }
+  // A failed reload must not hide an open field with its text.
+  const loadErrorAlert = loadError ? (
+    <Alert
+      severity="error"
+      action={(
+        <Button
+          color="inherit"
+          size="small"
+          onClick={() => {
+            setLoadError(false);
+            setReloadToken((value) => value + 1);
+          }}
+        >
+          {t('common:runtime.retryAction')}
+        </Button>
+      )}
+    >
+      {t('library.contributionMessages.loadError')}
+    </Alert>
+  ) : null;
+  if (loadErrorAlert && !(thread && composerOpen)) return loadErrorAlert;
   if (!thread) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 1 }}>
@@ -179,6 +185,22 @@ export default function ContributionMessageThread(props: ContributionMessageThre
     : thread.entries.filter((entry) => entry.kind !== 'decision');
   if (entries.length === 0 && !canWrite && !canMarkDone) return null;
 
+  const closeComposer = (): void => {
+    setComposerOpen(false);
+    setDraft('');
+    setFieldError('');
+  };
+
+  const cancelComposer = (): void => {
+    if (draft.trim() === '') {
+      closeComposer();
+      return;
+    }
+    // The confirmation hands the focus back to whatever held it when it opened.
+    fieldRef.current?.focus();
+    setDiscardOpen(true);
+  };
+
   const applyThread = (next: Thread): void => {
     setThread(next);
     notifyChanged(next);
@@ -191,7 +213,6 @@ export default function ContributionMessageThread(props: ContributionMessageThre
       return;
     }
     if (STATE_CHANGED_CODES.has(code)) {
-      setComposerOpen(false);
       setReloadToken((value) => value + 1);
       showGlobalSnackbar({ message: t('library.contributionMessages.changed'), severity: 'info' });
       return;
@@ -216,9 +237,7 @@ export default function ContributionMessageThread(props: ContributionMessageThre
         ? await publicCropAPI.sendModeratorContributionMessage(contributionId, body)
         : await publicCropAPI.sendContributionReply(contributionId, body);
       applyThread(data);
-      setDraft('');
-      setFieldError('');
-      setComposerOpen(false);
+      closeComposer();
       showGlobalSnackbar({ message: t('library.contributionMessages.sent'), severity: 'success' });
     } catch (error) {
       handleError(error, 'library.contributionMessages.sendError');
@@ -247,6 +266,7 @@ export default function ContributionMessageThread(props: ContributionMessageThre
       <Typography component="h3" variant="subtitle2" id={headingId}>
         {t('library.contributionMessages.heading')}
       </Typography>
+      {loadErrorAlert}
       {entries.length > 0 ? (
         <Stack component="ol" spacing={1} aria-labelledby={headingId} sx={{ listStyle: 'none', m: 0, p: 0 }}>
           {entries.map((entry) => (
@@ -299,6 +319,7 @@ export default function ContributionMessageThread(props: ContributionMessageThre
             label={fieldLabel}
             helperText={fieldError || helper}
             error={fieldError !== ''}
+            inputRef={fieldRef}
             value={draft}
             onChange={(event) => {
               setDraft(event.target.value);
@@ -313,14 +334,7 @@ export default function ContributionMessageThread(props: ContributionMessageThre
             slotProps={{ htmlInput: { maxLength, 'data-testid': 'contribution-message-input' } }}
           />
           <Stack direction="row" spacing={1} useFlexGap sx={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-            <Button
-              size="small"
-              disabled={busy}
-              onClick={() => {
-                setComposerOpen(false);
-                setFieldError('');
-              }}
-            >
+            <Button size="small" disabled={busy} onClick={cancelComposer}>
               {t('common:actions.cancel')}
             </Button>
             <Button
@@ -365,6 +379,14 @@ export default function ContributionMessageThread(props: ContributionMessageThre
           ) : null}
         </Stack>
       ) : null}
+      <DiscardChangesConfirmation
+        open={discardOpen}
+        onKeep={() => setDiscardOpen(false)}
+        onDiscard={() => {
+          setDiscardOpen(false);
+          closeComposer();
+        }}
+      />
     </Stack>
   );
 }

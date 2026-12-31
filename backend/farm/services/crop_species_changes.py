@@ -540,12 +540,16 @@ def _identity_conflicts(
 
 
 def _changed_effective_values(
-    crop: Crop, target: CropSpecies, index: dict[int, Crop],
+    crop: Crop, target: CropSpecies, index: Any,
 ) -> list[dict[str, Any]]:
     """What ``crop`` would plan with if the project moved it alone to ``target``."""
     before = build_effective_crop_values(crop, index)
     moved = copy.copy(crop)
     moved.crop_species = target
+    target_general = index.get(target.pk)
+    moved.general_crop = target_general
+    moved.general_crop_id = target_general.pk if target_general is not None else None
+    moved.__dict__.pop('_resolved_general_crop', None)
     after = build_effective_crop_values(moved, index)
     return [
         {

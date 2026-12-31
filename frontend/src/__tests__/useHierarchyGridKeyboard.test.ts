@@ -85,6 +85,8 @@ const renderKeyboardHook = (
     viewportRowPageSize?: number;
     rootElement?: HTMLElement;
     onRejectedRowEdgeTab?: (rowId: GridRowId) => boolean;
+    onMissingNameSubmit?: (rowId: GridRowId) => boolean;
+    isSavingNewRow?: (rowId: GridRowId) => boolean;
   } = {},
 ) => {
   const hookRowsById = new Map(hookRows.map((row) => [String(row.id), row]));
@@ -151,6 +153,8 @@ const renderKeyboardHook = (
       setRowModesModel,
       setTreeActive,
       onRejectedRowEdgeTab: options.onRejectedRowEdgeTab,
+      onMissingNameSubmit: options.onMissingNameSubmit,
+      isSavingNewRow: options.isSavingNewRow,
       stopEditingRow,
       toggleExpand,
     }),
@@ -205,6 +209,21 @@ describe('useHierarchyGridKeyboard', () => {
     expect(focusCell).toHaveBeenCalledWith('field-1', 'notes');
     expect(focusCell).not.toHaveBeenCalledWith('field-1', 'area_sqm');
     expect(selectRow).toHaveBeenCalledWith('field-1');
+  });
+
+  it.each(['a', 'Enter', 'F2', 'Delete'])('takes no %s on a new row that is still being saved', (key) => {
+    const { result, setRowModesModel } = renderKeyboardHook({}, rows, {
+      isSavingNewRow: (rowId) => rowId === 'field-1',
+    });
+    const event = makeKeyboardEvent(key);
+
+    act(() => {
+      result.current.handleCellKeyDown(makeCellParams('field-1', 'name'), event);
+    });
+
+    expect(event.defaultMuiPrevented).toBe(true);
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(setRowModesModel).not.toHaveBeenCalled();
   });
 
   it('starts edit mode from printable keys in view mode', async () => {
@@ -445,14 +464,57 @@ describe('useHierarchyGridKeyboard', () => {
   });
 
   it('keeps the grid default Enter save on a text editor in an edited row', () => {
-    const { result } = renderKeyboardHook({ 101: { mode: GridRowModes.Edit } });
+    const onMissingNameSubmit = vi.fn(() => false);
+    const { result } = renderKeyboardHook(
+      { 101: { mode: GridRowModes.Edit } },
+      rows,
+      { onMissingNameSubmit },
+    );
     const event = makeKeyboardEvent('Enter', { target: document.createElement('input') });
 
     act(() => {
       result.current.handleCellKeyDown(makeCellParams(101, 'length_m'), event);
     });
 
+    expect(onMissingNameSubmit).toHaveBeenCalledWith(101);
     expect(event.defaultMuiPrevented).toBe(false);
+  });
+
+  it('prevents MUI Enter stop when onMissingNameSubmit rejects a nameless edited row', () => {
+    const onMissingNameSubmit = vi.fn(() => true);
+    const { result } = renderKeyboardHook(
+      { [unsavedBedRow.id]: { mode: GridRowModes.Edit } },
+      [unsavedBedRow],
+      { onMissingNameSubmit },
+    );
+    const event = makeKeyboardEvent('Enter', { target: document.createElement('input') });
+
+    act(() => {
+      result.current.handleCellKeyDown(makeCellParams(unsavedBedRow.id, 'name', unsavedBedRow), event);
+    });
+
+    expect(onMissingNameSubmit).toHaveBeenCalledWith(unsavedBedRow.id);
+    expect(event.defaultMuiPrevented).toBe(true);
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(event.stopPropagation).toHaveBeenCalled();
+  });
+
+  it('skips stopEditingRow on Ctrl+Enter when onMissingNameSubmit rejects a nameless edited row', () => {
+    const onMissingNameSubmit = vi.fn(() => true);
+    const { result, stopEditingRow } = renderKeyboardHook(
+      { [unsavedBedRow.id]: { mode: GridRowModes.Edit } },
+      [unsavedBedRow],
+      { onMissingNameSubmit },
+    );
+    const event = makeKeyboardEvent('Enter', { ctrlKey: true, target: document.createElement('input') });
+
+    act(() => {
+      result.current.handleCellKeyDown(makeCellParams(unsavedBedRow.id, 'name', unsavedBedRow), event);
+    });
+
+    expect(onMissingNameSubmit).toHaveBeenCalledWith(unsavedBedRow.id);
+    expect(event.defaultMuiPrevented).toBe(true);
+    expect(stopEditingRow).not.toHaveBeenCalled();
   });
 
   describe.each([

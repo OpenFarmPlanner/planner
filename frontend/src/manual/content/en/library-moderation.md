@@ -37,7 +37,9 @@ In the **Account settings** choose **Give up moderator role** and confirm. Your 
 
 To approve, at least one group must be applied. For a new entry, its name and crop species are always taken over; if they are wrong, reject the whole contribution.
 
-If the exact same value from the same contributor was previously not accepted for this entry, the dialog marks the field with **Previously not accepted**, the date, the earlier feedback and the link **Open earlier contribution** (with its decision and messages). The hint does not appear for a changed value, or after an undone approval or reopened rejection.
+If the exact same value from the same contributor was previously not accepted for this entry, the dialog marks the field with **Previously not accepted**, the date, any feedback written for that field and the link **Open earlier contribution** (with its decision and messages). Any general note from an earlier decision appears once above the list of values (naming the affected fields when there are several different notes or a note applies to only some marked values). The hint does not appear for a changed value, or after an undone approval or reopened rejection.
+
+When a contribution improves existing notes, added words are underlined under **Proposed** and removed ones are struck through under **Current**.
 
 When a contribution adds notes in a language the entry does not have yet, the group also shows the entry's **Original notes** with their language as a reference alongside **Current** (**Not set**); the decision applies only to the proposed language version.
 
@@ -140,6 +142,8 @@ Still keep internal notes factual: they may be disclosed if someone requests the
 
 With **Ask a question** you ask before you decide. The row shows **Question open**, and after the answer **Reply received**. The view **New replies** collects these contributions. You can answer again or tick the reply off with **Mark as done**. A reply changes neither status nor values. Messages have at most 2000 characters and cannot be edited or deleted.
 
+**Cancel** below a text field discards the note or message; if it contains text, the app asks first. **Approve**, **Approve partially**, **Reject** and **Reopen** also ask while a note is unsaved or a message unsent.
+
 ## Correcting a decision
 
 ### Undoing an approval
@@ -150,7 +154,7 @@ Right after approving a single contribution, the message shows **Undo** for abou
 - Tab **Versions**, **Restore**: go back to an earlier state.
 - **Moderation** menu: **Sources & protection**, **Assign a different crop species** or **Remove from library** (with a reason).
 
-You bring a removed entry back in the tab **Published & removed** under **Removed crops** with **Restore**. As long as its crop species is rejected or no longer selectable, the entry cannot be restored — for a rejected crop species, only again once it has been proposed again or approved.
+You bring a removed entry back in the tab **Published & removed** under **Removed crops** with **Restore**. As long as its crop species is rejected or no longer selectable, the entry cannot be restored — for a rejected crop species, only again once it has been proposed again or approved. In the list, such an entry says **Crop species still rejected**. When you open a removed entry in the crop library, the notice names the crop, variety and reason.
 
 ### Undoing or reopening a rejection
 

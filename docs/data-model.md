@@ -347,6 +347,7 @@ erDiagram
 ```mermaid
 erDiagram
     Project ||--o{ Crop : owns
+    Crop ||--o{ Crop : "general_crop (nullable, SET_NULL)"
     Project ||--o{ Supplier : has
     Crop ||--o{ CropSupplierData : "per-supplier seed data"
     Supplier ||--o{ CropSupplierData : supplies
@@ -364,6 +365,11 @@ erDiagram
   every variety it grows, including growing parameters and history. It's
   soft-deletable (`deleted_at`); the default manager (`objects`) hides
   soft-deleted rows, `all_objects` doesn't (used by restore flows).
+  Each variety stores its owning same-project general crop directly on
+  `general_crop` (`null=True`, `on_delete=SET_NULL`, `related_name='varieties'`,
+  migrations `farm.0235_crop_general_crop` and
+  `farm.0236_backfill_crop_general_crop`, #3387), so inheritance does not
+  depend on `crop_species`.
   Renaming a crop group is atomic; a conflicting active general name in the
   same project returns 409 `crop_name_conflict` without partial saves. See
   [crop-library-architecture.md](./crop-library-architecture.md#sorte--kultur-value-inheritance).
@@ -562,17 +568,28 @@ erDiagram
   beside the rows is narrower than one row spacing, the rows count as filling
   that side of the bed, and the result never exceeds the measured bed area.
   Without a known row spacing the area stays unchanged. A manually entered area
-  wins until row count, row length or row spacing changes again. Opening the
+  wins until row count, row length or row spacing changes again, and is stored
+  with `row_area_is_explicit = True` (#3355; nullable boolean column, default
+  `False`) so the plan details do not question it with a mismatch notice after
+  saving or reloading. Typing an occupied area for an explicit row plan in the
+  planting-plan table, mobile form or API without changing row count, row
+  length or row spacing sets the same mark. Changing only in-row spacing,
+  `row_plant_count` (without changing row length) or unrelated fields preserves
+  both the area and the mark; changing row count, row length or row spacing
+  clears the mark unless a new custom area is entered in the same save;
+  removing rows or placing the plan in Graphic clears it as well. Opening the
   editor, cancelling, saving only a new in-row spacing, or accepting an
   unchanged suggestion leaves the area alone. Rows and area are saved together
   in one request; an enlargement runs the bed capacity check
-  (`check_bed_area=true`). For saved plans whose stored area differs from the
-  rows rule, the plan details show a neutral suggestion with a one-click button
-  to save only the calculated area (leaving rows, spacings and plant count
+  (`check_bed_area=true`). For saved plans without the mark whose stored area
+  differs from the rows rule (legacy plans from before #3177/#3355), the plan
+  details keep the neutral suggestion with a one-click button to save the
+  calculated area and clear the mark (leaving rows, spacings and plant count
   unchanged). Existing plans are never recalculated automatically.
   The table shows a row plan's count exactly and read-only (`≈` marks only the
-  area estimate) and still lets the grower edit the area directly; a duplicate
-  keeps its source's rows. Removing the rows (`row_count: null`) first previews
+  area estimate) and still lets the grower edit the area directly; duplicated
+  plans and copied seasons keep `row_area_is_explicit` together with the rows
+  and area. Removing the rows (`row_count: null`) first previews
   the area estimate (`area_estimate_plants_count`).
   An explicit row plan may additionally store a fixed total plant count in the
   optional `row_plant_count` column (#3407; null calculates from
@@ -584,8 +601,15 @@ erDiagram
   entering a row length afterwards adapts in-row spacing rounded down to 1 mm
   (0.01 in in US projects) so all plants fit; entering an in-row spacing or row
   count adapts row length again; clearing the plant count returns to automatic
-  counting (`row_plant_count: null`). Adapted fields show their previous value
-  while they differ. Choosing **Specify rows** on an area plan whose plant count
+  counting (`row_plant_count: null`). Clearing also undoes the adaptation
+  (#3467): row length and in-row spacing go back to the last value entered in
+  the open editor, else to the value from opening it (a deleted row length is no
+  entry), so an inherited spacing
+  stays inherited; switching the row direction and restoring the defaults set
+  new starting values. The occupied area goes back with them, including a
+  deliberate one (#3355), unless rows, row length or row spacing were changed in
+  between; then it follows the rows rule. Adapted fields show their previous
+  value while they differ. Choosing **Specify rows** on an area plan whose plant count
   was entered in the table (`quantity`) keeps that count and suggests the
   smallest row count fitting on the bed length (outer rows may lie closer to the
   bed edge than half a row spacing as long as all rows lie within the bed width)

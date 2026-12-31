@@ -1,52 +1,8 @@
 import { TaskService } from '../../../gantt-chart/src/services/TaskService';
-import { Task } from '../../../gantt-chart/src/types';
+import { Task, ViewMode } from '../../../gantt-chart/src/types';
+import { createTimelineDateScale } from '../../../gantt-chart/src/utils/timelineDatePosition';
 
 describe('TaskService', () => {
-  describe('calculateDatesFromPosition', () => {
-    test('calculates correct dates from pixel position', () => {
-      const startDate = new Date(2023, 0, 1); // Jan 1
-      const endDate = new Date(2023, 1, 28); // Feb 28
-      const totalMonths = 2;
-      const monthWidth = 150;
-
-      // Left = 75px (25% of timeline), Width = 75px (25% of timeline)
-      const { newStartDate, newEndDate } = TaskService.calculateDatesFromPosition(
-        75,
-        75,
-        startDate,
-        endDate,
-        totalMonths,
-        monthWidth
-      );
-
-      // Should be around Jan 15 to Jan 30
-      expect(newStartDate.getMonth()).toBe(0); // January
-      expect(newStartDate.getDate()).toBeGreaterThan(10);
-      expect(newEndDate.getMonth()).toBe(0); // January
-    });
-
-    test('constrains dates to timeline boundaries', () => {
-      const startDate = new Date(2023, 0, 1);
-      const endDate = new Date(2023, 1, 28);
-      const totalMonths = 2;
-      const monthWidth = 150;
-
-      // Try to position task before timeline start
-      const { newStartDate, newEndDate } = TaskService.calculateDatesFromPosition(
-        -50,
-        75,
-        startDate,
-        endDate,
-        totalMonths,
-        monthWidth
-      );
-
-      // Should be constrained to start at timeline start
-      expect(newStartDate.getTime()).toBe(startDate.getTime());
-      expect(newEndDate.getTime()).toBeGreaterThan(startDate.getTime());
-    });
-  });
-
   describe('createUpdatedTask', () => {
     test('creates task with updated dates', () => {
       const task: Task = {
@@ -71,84 +27,49 @@ describe('TaskService', () => {
   });
 
   describe('calculateTaskPixelPosition', () => {
-    test('calculates correct pixel position', () => {
-      const task: Task = {
-        id: '1',
-        name: 'Test Task',
-        startDate: new Date(2023, 0, 15), // Middle of January
-        endDate: new Date(2023, 0, 31), // End of January
-      };
+    const utc = (month: number, day: number) => new Date(Date.UTC(2023, month - 1, day));
+    // January and February, 150 px each.
+    const scale = createTimelineDateScale([new Date(2023, 0, 1), new Date(2023, 1, 1)], ViewMode.MONTH, 150, 5)!;
 
-      const startDate = new Date(2023, 0, 1); // January
-      const endDate = new Date(2023, 1, 28); // February
-      const totalMonths = 2;
-      const monthWidth = 150;
+    test('spans the bar from the start of its first day to the end of its last', () => {
+      const task: Task = { id: '1', name: 'Test Task', startDate: utc(1, 15), endDate: utc(1, 31) };
 
-      const { leftPx, widthPx } = TaskService.calculateTaskPixelPosition(
-        task,
-        startDate,
-        endDate,
-        totalMonths,
-        monthWidth
-      );
+      const { leftPx, widthPx } = TaskService.calculateTaskPixelPosition(task, scale);
 
-      // Task starts halfway through month 1 of 2
-      // So left should be around 75px (25% of total width)
-      expect(leftPx).toBeGreaterThan(50);
-      expect(leftPx).toBeLessThan(100);
-
-      // Task spans about half a month out of 2 months
-      // So width should be around 75px (25% of total width)
-      expect(widthPx).toBeGreaterThan(50);
-      expect(widthPx).toBeLessThan(100);
+      expect(leftPx).toBeCloseTo((14 / 31) * 150);
+      expect(leftPx + widthPx).toBeCloseTo(150);
     });
 
-    test('constrains task to timeline boundaries', () => {
+    test('stops before the end date when that date is exclusive', () => {
       const task: Task = {
-        id: '1',
-        name: 'Test Task',
-        startDate: new Date(2022, 11, 15), // December 15, 2022 (before timeline)
-        endDate: new Date(2023, 2, 15), // March 15, 2023 (after timeline)
+        id: '1', name: 'Test Task', startDate: utc(1, 1), endDate: utc(2, 15), endDateIsExclusive: true,
       };
 
-      const startDate = new Date(2023, 0, 1); // January 1, 2023
-      const endDate = new Date(2023, 1, 28); // February 28, 2023
-      const totalMonths = 2;
-      const monthWidth = 150;
-
-      const { leftPx, widthPx } = TaskService.calculateTaskPixelPosition(
-        task,
-        startDate,
-        endDate,
-        totalMonths,
-        monthWidth
-      );
-
-      // Task should be constrained to start at timeline start
-      expect(leftPx).toBe(0);
-
-      // Task width should be positive
-      expect(widthPx).toBeGreaterThan(20);
+      expect(TaskService.calculateTaskPixelPosition(task, scale).widthPx).toBeCloseTo(150 + (14 / 28) * 150);
     });
-  });
 
-  describe('getLiveDatesFromElement', () => {
-    test('returns timeline dates when element is null', () => {
-      const startDate = new Date(2023, 0, 1);
-      const endDate = new Date(2023, 1, 28);
-      const totalMonths = 2;
-      const monthWidth = 150;
+    test('constrains the bar to the columns', () => {
+      const task: Task = {
+        id: '1', name: 'Test Task', startDate: new Date(Date.UTC(2022, 11, 15)), endDate: utc(3, 15),
+      };
 
-      const { startDate: resultStartDate, endDate: resultEndDate } = TaskService.getLiveDatesFromElement(
-        null,
-        startDate,
-        endDate,
-        totalMonths,
-        monthWidth
-      );
+      expect(TaskService.calculateTaskPixelPosition(task, scale)).toEqual({ leftPx: 0, widthPx: 300 });
+    });
 
-      expect(resultStartDate.getTime()).toBe(startDate.getTime());
-      expect(resultEndDate.getTime()).toBe(endDate.getTime());
+    test.each([
+      [ViewMode.DAY, Array.from({ length: 40 }, (_, i) => new Date(2028, 1, 20 + i)), 50],
+      [ViewMode.WEEK, Array.from({ length: 8 }, (_, i) => new Date(2028, 1, 20 + 7 * i)), 80],
+      [ViewMode.MONTH, [new Date(2028, 1, 1), new Date(2028, 2, 1), new Date(2028, 3, 1)], 150],
+      [ViewMode.QUARTER, [new Date(2028, 0, 1), new Date(2028, 3, 1)], 180],
+      [ViewMode.YEAR, [new Date(2028, 0, 1)], 200],
+    ])('reads every day back from its pixel in the %s view', (mode, columns, unitWidth) => {
+      const dates = createTimelineDateScale(columns, mode, unitWidth, 5)!;
+
+      // Across the leap day of 2028 and the change to summer time.
+      for (let day = 20; day <= 58; day += 1) {
+        const date = new Date(Date.UTC(2028, 1, day));
+        expect(dates.dateAt(dates.positionDate(date))).toEqual(date);
+      }
     });
   });
 });

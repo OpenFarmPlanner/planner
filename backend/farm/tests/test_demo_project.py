@@ -1657,3 +1657,48 @@ class DemoLettuceTests(TestCase):
                     ('Kopfsalat', 'direct_sowing', date(2026, 11, 14)),
                 })
                 self.assertIsNotNone(check_germination(spring, checker)['expected_emergence'])
+
+
+class DemoBulkPlanInsertTests(TestCase):
+    """Demo plans skip ``PlantingPlan.save()``; they must store what it would."""
+
+    # Keys and timestamps that differ between any two seeded projects.
+    UNCOMPARED = frozenset({
+        'id', 'project_id', 'crop_id', 'bed_id', 'parcel_id', 'site_id', 'season_id',
+        'growing_method_id', 'copied_from_plan_id', 'individual_positions',
+        'created_at', 'updated_at', 'rotation_conflict_accepted_at',
+    })
+
+    def _seeded_plans(self, slug: str) -> list[dict[str, object]]:
+        project = Project.objects.create(name=slug, slug=slug)
+        populate_demo_project(project, language_code='de', current_year=2026)
+        return [
+            {
+                **{
+                    field.attname: getattr(plan, field.attname)
+                    for field in PlantingPlan._meta.concrete_fields
+                    if field.attname not in self.UNCOMPARED
+                },
+                'crop': (plan.crop.name, plan.crop.variety),
+                'area': [area and area.name for area in (plan.bed, plan.parcel, plan.site)],
+                'season': plan.season.start_date,
+                # Stem IDs are derived from the project; the coordinates are not.
+                'positions': [(stem['x_m'], stem['y_m']) for stem in plan.individual_positions],
+            }
+            for plan in PlantingPlan.objects.filter(project=project)
+            .select_related('crop', 'bed', 'parcel', 'site', 'season')
+            .order_by('pk')
+        ]
+
+    def test_bulk_inserted_plans_match_saved_ones(self) -> None:
+        bulk_inserted = self._seeded_plans('demo-bulk-plans')
+
+        def save_each(plans: list[PlantingPlan]) -> None:
+            for plan in plans:
+                plan.save()
+
+        with patch.object(PlantingPlan.objects, 'bulk_create', side_effect=save_each) as insert:
+            saved = self._seeded_plans('demo-saved-plans')
+
+        insert.assert_called_once()
+        self.assertEqual(bulk_inserted, saved)

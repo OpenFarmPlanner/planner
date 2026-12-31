@@ -1,0 +1,28 @@
+id = "3316-growing-areas-empty-enter-row"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Neue Parzellen und Beete bleiben nach dem Speichern ausgewählt und ohne Namen mit Hinweis offen; Weitertippen, auch nach Escape, ändert keine andere Zeile."
+
+[text.en]
+summary = "New fields and beds stay selected after saving and stay open without a name; typing on, even after Escape, no longer changes another row in Growing areas."
+
+[text.fr]
+summary = "Les nouvelles parcelles et planches restent sélectionnées après l’enregistrement et ouvertes sans nom ; la saisie ne modifie plus une autre ligne."
+
+[text.es]
+summary = "Las parcelas y los bancales nuevos quedan seleccionados al guardar y abiertos si no tienen nombre; al seguir escribiendo ya no cambia otra fila."
+
+[text.it]
+summary = "Nuovi appezzamenti e aiuole restano selezionati dopo il salvataggio e aperti se senza nome; continuando a scrivere non si modifica più un’altra riga."
+
+[text.pt]
+summary = "Parcelas e canteiros novos ficam selecionados após guardar e abertos se não tiverem nome; continuar a escrever já não altera outra linha."
+
+[text.nl]
+summary = "Nieuwe percelen en bedden blijven na het opslaan geselecteerd en zonder naam open; verder typen wijzigt geen andere rij meer, ook niet na Escape."
+
+[text.sv]
+summary = "Nya skiften och bäddar förblir markerade när de sparats och öppna utan namn; fortsatt skrivande ändrar inte längre någon annan rad, inte heller efter Escape."

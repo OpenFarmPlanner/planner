@@ -37,7 +37,9 @@ In **Impostazioni account** scegli **Lascia il ruolo di moderatore** e conferma.
 
 Per approvare deve essere applicato almeno un gruppo. In una nuova voce il nome e la specie coltivata vengono sempre ripresi; se sono sbagliati, rifiuta tutto il contributo.
 
-Se esattamente lo stesso valore della stessa persona non è già stato accettato per questa voce, la finestra contrassegna il campo con **Già non accettato**, la data, il riscontro precedente e il link **Apri contributo precedente** (con la sua decisione e i suoi messaggi). L’avviso non compare se il valore è cambiato, né dopo un’approvazione annullata o un rifiuto riaperto.
+Se esattamente lo stesso valore della stessa persona non è già stato accettato per questa voce, la finestra contrassegna il campo con **Già non accettato**, la data, l’eventuale nota scritta per quel campo e il link **Apri contributo precedente** (con la sua decisione e i suoi messaggi). L’eventuale nota generale di una decisione precedente compare una sola volta sopra l’elenco dei valori (indicando i campi interessati quando ci sono più note diverse o una nota riguarda solo alcuni valori contrassegnati). L’avviso non compare se il valore è cambiato, né dopo un’approvazione annullata o un rifiuto riaperto.
+
+Quando un contributo migliora note esistenti, le parole aggiunte sono sottolineate sotto **Proposto** e quelle rimosse barrate sotto **Attuale**.
 
 Quando un contributo aggiunge note in una lingua che la voce non ha ancora, il gruppo mostra anche le **Note originali** della voce con la relativa lingua come riferimento accanto a **Attuale** (**Non impostato**); la decisione riguarda solo la versione nella lingua proposta.
 
@@ -140,6 +142,8 @@ Resta comunque concreto nelle note interne: possono essere comunicate se qualcun
 
 Con **Fai una domanda** chiedi prima di decidere. La riga mostra **Domanda aperta** e, dopo la risposta, **Risposta ricevuta**. La vista **Nuove risposte** raccoglie questi contributi. Puoi rispondere di nuovo o spuntare la risposta con **Segna come gestito**. Una risposta non cambia né lo stato né i valori. I messaggi hanno al massimo 2000 caratteri e non si possono modificare né eliminare.
 
+**Annulla** sotto un campo di testo scarta la nota o il messaggio; se contiene testo, l’app chiede prima conferma. Anche **Approva**, **Approva in parte**, **Rifiuta** e **Riapri** la chiedono finché una nota non è salvata o un messaggio non è inviato.
+
 ## Correggere una decisione
 
 ### Annullare un’approvazione
@@ -150,7 +154,7 @@ Subito dopo aver approvato un singolo contributo, il messaggio offre **Annulla**
 - Scheda **Versioni**, **Ripristina**: tornare a uno stato precedente.
 - Menu **Moderazione**: **Fonti e protezione**, **Assegna un'altra specie coltivata** o **Rimuovi dalla biblioteca** (con motivo).
 
-Una voce rimossa si recupera nella scheda **Pubblicati e rimossi**, sotto **Colture rimosse**, con **Ripristina**. Finché la sua specie coltivata è rifiutata o non più selezionabile, la voce non può essere ripristinata — per una specie coltivata rifiutata, solo quando viene proposta di nuovo o approvata.
+Una voce rimossa si recupera nella scheda **Pubblicati e rimossi**, sotto **Colture rimosse**, con **Ripristina**. Finché la sua specie coltivata è rifiutata o non più selezionabile, la voce non può essere ripristinata — per una specie coltivata rifiutata, solo quando viene proposta di nuovo o approvata. Nell’elenco, una voce del genere riporta **Specie coltivata ancora rifiutata**. Se apri una voce rimossa nella biblioteca delle colture, l’avviso indica coltura, varietà e motivo.
 
 ### Annullare o riaprire un rifiuto
 

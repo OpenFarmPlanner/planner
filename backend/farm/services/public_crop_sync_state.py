@@ -552,11 +552,14 @@ def earlier_declined_for_review(
     proposal: PublicCropChangeProposal,
     review: ProposalReview,
 ) -> dict[str, dict[str, Any]]:
-    """Earlier declined decisions of the same contributor on the same entry (#3360).
+    """Earlier declined decisions of the same contributor on the same entry (#3360, #3432).
 
     Follows the same comparison and "newest decision wins" rule as
     :func:`not_accepted_values`, so contributor and moderator see the same
-    decision. Runs a single query regardless of the number of proposed fields.
+    decision. Keeps field-specific ``note`` and contribution-level
+    ``general_note`` separate so the review dialog shows each general note
+    once above the field list. Runs a single query regardless of the number of
+    proposed fields.
     """
     from farm.services.public_crops import (
         normalize_language_code,
@@ -595,7 +598,8 @@ def earlier_declined_for_review(
         matches[field] = {
             'proposal_id': decision.proposal_id,
             'reviewed_at': decision.reviewed_at.isoformat() if decision.reviewed_at else None,
-            'note': decision.note or decision.general_note,
+            'note': decision.note,
+            'general_note': decision.general_note,
         }
     return matches
 

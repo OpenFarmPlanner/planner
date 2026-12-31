@@ -37,7 +37,9 @@ Välj **Avsäg dig moderatorrollen** i **Kontoinställningar** och bekräfta. Di
 
 För att godkänna måste minst en grupp tillämpas. I en ny post tas namn och växtart alltid med; stämmer de inte, avvisa hela bidraget.
 
-Om exakt samma värde från samma person tidigare inte har godkänts för den här posten markerar dialogrutan fältet med **Tidigare inte godkänt**, datumet, den tidigare återkopplingen och länken **Öppna tidigare bidrag** (med beslutet och meddelandena). Hänvisningen visas inte för ett ändrat värde och inte heller efter ett ångrat godkännande eller ett återöppnat avslag.
+Om exakt samma värde från samma person tidigare inte har godkänts för den här posten markerar dialogrutan fältet med **Tidigare inte godkänt**, datumet, eventuell återkoppling skriven för just det fältet och länken **Öppna tidigare bidrag** (med beslutet och meddelandena). En allmän återkoppling från ett tidigare beslut visas en gång ovanför listan med värden (med de berörda fälten när det finns flera olika återkopplingar eller när en återkoppling bara gäller en del av de markerade värdena). Hänvisningen visas inte för ett ändrat värde och inte heller efter ett ångrat godkännande eller ett återöppnat avslag.
+
+När ett bidrag förbättrar befintliga anteckningar är tillagda ord understrukna under **Föreslaget** och borttagna ord överstrukna under **Nuvarande**.
 
 När ett bidrag lägger till anteckningar på ett språk som posten ännu inte har visar gruppen också postens **Originalanteckningar** med språket som referens bredvid **Nuvarande** (**Ej angivet**); beslutet gäller bara den föreslagna språkversionen.
 
@@ -140,6 +142,8 @@ Håll ändå interna anteckningar sakliga: de kan lämnas ut om någon begär si
 
 Med **Ställ en fråga** frågar du innan du bestämmer. Raden visar **Obesvarad fråga** och efter svaret **Svar mottaget**. Vyn **Nya svar** samlar de bidragen. Du kan svara igen eller bocka av svaret med **Markera som klar**. Ett svar ändrar varken status eller värden. Meddelanden har högst 2000 tecken och kan inte redigeras eller raderas.
 
+**Avbryt** under ett textfält förkastar anteckningen eller meddelandet; finns det text i fältet frågar appen först. Även **Godkänn**, **Godkänn delvis**, **Avvisa** och **Öppna igen** frågar så länge en anteckning inte är sparad eller ett meddelande inte är skickat.
+
 ## Rätta ett beslut
 
 ### Ångra ett godkännande
@@ -150,7 +154,7 @@ Direkt efter att du godkänt ett enskilt bidrag erbjuder meddelandet **Ångra** 
 - Fliken **Versioner**, **Återställ**: gå tillbaka till ett tidigare läge.
 - Menyn **Moderering**: **Källor och skydd**, **Tilldela en annan växtart** eller **Ta bort från biblioteket** (med orsak).
 
-En borttagen post hämtar du tillbaka på fliken **Publicerat och borttaget** under **Borttagna grödor** med **Återställ**. Så länge växtarten är avvisad eller inte längre kan väljas går posten inte att återställa — för en avvisad växtart först när den har föreslagits på nytt eller godkänts.
+En borttagen post hämtar du tillbaka på fliken **Publicerat och borttaget** under **Borttagna grödor** med **Återställ**. Så länge växtarten är avvisad eller inte längre kan väljas går posten inte att återställa — för en avvisad växtart först när den har föreslagits på nytt eller godkänts. I listan står det **Växtarten är fortfarande avvisad** vid en sådan post. Öppnar du en borttagen post i grödbiblioteket visar meddelandet gröda, sort och orsak.
 
 ### Ångra eller öppna en avvisning igen
 

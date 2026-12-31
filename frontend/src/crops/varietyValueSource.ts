@@ -186,7 +186,7 @@ export function stripValuesMatchingBaseline<TDraft extends Partial<Crop>>(
  * displaying an inherited value never turns it into an override.
  *
  * Empty when there is nothing to inherit from — a general Kultur, or a
- * free-text Sorte without a linked crop species.
+ * Sorte without a general crop.
  */
 export function buildInheritedValueBaseline(
   crop: Crop | null | undefined,

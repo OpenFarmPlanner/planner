@@ -1,0 +1,35 @@
+id = "3333-hierarchy-level-toggle-mixed-state"
+category = "fixed"
+highlight = false
+
+[text.de]
+title = "Ebenen-Schaltflächen bei gemischt aufgeklappten Zeilen"
+summary = "In den Anbauflächen und im Anbaukalender bleibt „−“ aktiv, solange Zeilen offen sind, und „+“ öffnet die nächste Ebene, ohne offene Zeilen zu schließen."
+
+[text.en]
+title = "Level buttons with partially expanded rows"
+summary = "In Growing areas and Planting calendar, “−” stays active while rows are open, and “+” opens the next level without closing already open rows."
+
+[text.fr]
+title = "Boutons de niveau avec des lignes partiellement dépliées"
+summary = "Dans les Surfaces de culture et le Calendrier de culture, «\u202f−\u202f» reste actif tant que des lignes sont ouvertes et «\u202f+\u202f» ne referme plus les lignes ouvertes."
+
+[text.es]
+title = "Botones de nivel con filas parcialmente desplegadas"
+summary = "En Superficies de cultivo y Calendario de cultivos, «−» sigue activo mientras haya filas abiertas y «+» abre el siguiente nivel sin cerrar las abiertas."
+
+[text.it]
+title = "Pulsanti di livello con righe parzialmente aperte"
+summary = "In Superfici coltivate e Calendario colturale, «−» resta attivo finché ci sono righe aperte e «+» apre il livello successivo senza chiudere righe aperte."
+
+[text.pt]
+title = "Botões de nível com linhas parcialmente expandidas"
+summary = "Em Áreas de cultivo e Calendário de cultivo, «−» mantém-se ativo enquanto houver linhas abertas e «+» abre o nível seguinte sem fechar linhas abertas."
+
+[text.nl]
+title = "Niveauknoppen bij deels uitgeklapte rijen"
+summary = "In Teeltoppervlakken en Teeltkalender blijft ‘−’ actief zolang rijen open zijn, en ‘+’ opent het volgende niveau zonder open rijen te sluiten."
+
+[text.sv]
+title = "Nivåknappar vid delvis utfällda rader"
+summary = "I Odlingsytor och Odlingskalender förblir ”−” aktiv så länge rader är öppna, och ”+” öppnar nästa nivå utan att stänga redan öppna rader."

@@ -181,6 +181,7 @@
   ],
   "crop_history_internal_fields": [
     "creation_origin",
+    "general_crop_id",
     "is_modified_from_source",
     "legacy_crop_family",
     "library_pinned_fields",

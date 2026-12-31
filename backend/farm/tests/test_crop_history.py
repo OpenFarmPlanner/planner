@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -16,18 +17,22 @@ from farm.germination import GERMINATION_FIELDS
 from farm.history.records import _serialize_instance
 from farm.models import (
     BatchOperation,
+    Bed,
     Crop,
     CropLibraryUsageDay,
     CropRevision,
     EntityRevision,
+    Field,
     Location,
     MediaFile,
+    PlantingPlan,
     Project,
     ProjectMembership,
     ProjectRevision,
     RetainedUpload,
     Supplier,
 )
+from farm.services.plan_free_seeding import is_plan_free, seeding_before_plans
 from farm.tests.api_base import record_later_revision
 
 User = get_user_model()
@@ -304,6 +309,43 @@ class CropHistoryTests(TestCase):
         self.assert_legacy_crop_restore_rows(existing, removed, current, old_species)
         other.refresh_from_db()
         self.assertEqual(other.notes, 'Unchanged')
+
+    def test_project_restore_assigns_general_crop_for_pre_3387_snapshots(self):
+        from farm.history.project_restore import capture_project_state, record_project_checkpoint
+
+        general = Crop.objects.create(
+            project=self.project, name='Mangold', variety='', growth_duration_days=50,
+        )
+        matched_variety = Crop.objects.create(
+            project=self.project, name='Mangold', variety='Bright Lights',
+        )
+        orphan_variety = Crop.objects.create(
+            project=self.project, name='Spezialkohl', variety='Früh',
+        )
+        state = capture_project_state(self.project)
+        # Simulate a pre-#3387 project snapshot without general_crop_id on any crop row.
+        for row in state['crop'].values():
+            row.pop('general_crop_id', None)
+        record_project_checkpoint(self.project, state)
+        version = EntityRevision.objects.filter(project=self.project).latest('pk')
+
+        general.notes = 'Changed later'
+        general.save()
+        record_project_checkpoint(self.project, capture_project_state(self.project))
+
+        response = self.client.post(
+            '/api/history/project/restore/', {'history_id': version.pk},
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        matched_variety.refresh_from_db()
+        orphan_variety.refresh_from_db()
+        self.assertEqual(matched_variety.general_crop_id, general.pk)
+        self.assertIsNotNone(orphan_variety.general_crop_id)
+        created_general = Crop.objects.get(pk=orphan_variety.general_crop_id)
+        self.assertEqual(created_general.name, 'Spezialkohl')
+        self.assertEqual(created_general.variety, '')
 
     def test_batch_revert_normalizes_existing_and_recreated_legacy_crops(self):
         existing, removed, current, old_species, potato = self.legacy_crop_restore_rows()
@@ -2513,3 +2555,41 @@ class ImportOperationHistoryTests(TestCase):
         self.assertFalse(
             Supplier.objects.filter(project=self.project, name="Imported supplier").exists()
         )
+
+
+class CropSaveReadTests(TestCase):
+    """What a crop save reads and reconciles (#3397)."""
+
+    def setUp(self) -> None:
+        self.project = Project.objects.create(name='Save reads', slug='save-reads')
+
+    def test_stored_row_equals_the_values_row(self) -> None:
+        crop = Crop.objects.create(
+            project=self.project, name='Carrot', expected_yield=Decimal('4.5'),
+            row_spacing_m=0.25, germination_types=['dark'], tags=['storage'],
+        )
+        for name in ('Carrot', 'Parsnip'):
+            Crop.all_objects.filter(pk=crop.pk).update(name=name)
+            row = crop._stored_row()
+            expected = Crop.all_objects.filter(pk=crop.pk).values().get()
+            self.assertEqual(row, expected)
+            self.assertEqual(
+                {key: repr(value) for key, value in row.items()},
+                {key: repr(value) for key, value in expected.items()},
+            )
+
+    def test_seeding_before_plans_is_limited_to_the_project_and_block(self) -> None:
+        with seeding_before_plans(self.project.pk):
+            self.assertTrue(is_plan_free(self.project.pk))
+            self.assertFalse(is_plan_free(self.project.pk + 1))
+        self.assertFalse(is_plan_free(self.project.pk))
+        self.assertFalse(is_plan_free(None))
+
+    def test_seeding_before_plans_refuses_a_project_with_plans(self) -> None:
+        location = Location.objects.create(project=self.project, name='Site')
+        field = Field.objects.create(project=self.project, location=location, name='Parcel')
+        bed = Bed.objects.create(project=self.project, field=field, name='Bed')
+        PlantingPlan.objects.create(project=self.project, bed=bed, planting_date=date(2026, 5, 1))
+
+        with self.assertRaises(ValueError), seeding_before_plans(self.project.pk):
+            pass

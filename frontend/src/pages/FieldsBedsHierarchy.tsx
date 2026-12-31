@@ -104,11 +104,18 @@ import {
 } from "../components/data-grid";
 import { areRowDraftValuesEqual } from "../components/data-grid/draftRowReaders";
 import {
+  isDialogInteraction,
+  isDialogInteractionTarget,
+  isGridViewControlTarget,
+} from "../components/data-grid/domEventTargets";
+import {
   cancelPendingCellFocus,
+  focusKeyboardNavigableCell,
   getViewportRowPageSize,
   isInteractiveCellTarget,
   preventReadOnlyCellMouseFocus,
 } from "../components/data-grid/keyboardNavigation";
+import { isGeometryChangeOpen } from "../components/hierarchy/geometryChange/geometryChangeBridge";
 import { useNavigationBlocker } from "../hooks/autosave";
 import { useHierarchyData, type HierarchyDataState } from "../components/hierarchy/hooks/useHierarchyData";
 import { useExpandedState } from "../components/hierarchy/hooks/useExpandedState";
@@ -353,7 +360,12 @@ function FieldsBedsHierarchy({
     useBedOperations(setBeds, setError, t);
   // A bed created outside inline editing (duplicate, bulk create) becomes
   // the active row once it is rendered.
-  const [pendingFocusBedId, setPendingFocusBedId] = useState<number | null>(null);
+  const [pendingFocusRow, setPendingFocusRow] = useState<{ rowId: GridRowId; field: string } | null>(null);
+  // New rows whose create request is still running. Editing one again would create it a second time.
+  const savingNewRowKeysRef = useRef(new Set<string>());
+  const isSavingNewRow = useCallback((rowId: GridRowId): boolean => (
+    savingNewRowKeysRef.current.has(String(rowId))
+  ), []);
   const [bulkCreateFieldId, setBulkCreateFieldId] = useState<number | null>(null);
   const [pendingFieldEditRow, setPendingFieldEditRow] = useState<string | number | null>(null);
 
@@ -689,6 +701,17 @@ function FieldsBedsHierarchy({
     return next;
   }, [rowModesModel, saveErrorFields]);
 
+  const clearPostEditFocusRef = useRef<((rowId: GridRowId) => void) | null>(null);
+  const handleNewRowDiscarded = useCallback((rowId: GridRowId): void => {
+    clearPostEditFocusRef.current?.(rowId);
+    if (!isFocusOnOtherRowCell(rowId)) {
+      selectedRowIdRef.current = null;
+      treeActiveRef.current = false;
+      setSelectedRowId(null);
+      setTreeActive(false);
+    }
+  }, [selectedRowIdRef, setSelectedRowId, setTreeActive, treeActiveRef]);
+
   const {
     discardRowEdit,
     discardActiveRowEdit,
@@ -709,6 +732,7 @@ function FieldsBedsHierarchy({
     rowSnapshotRef,
     setRowModesModel,
     onUnsavedMissingName: openUnsavedRowDialog,
+    onNewRowDiscarded: handleNewRowDiscarded,
     setError,
     setDraftValidationWarning,
     setRowSaveErrorFields,
@@ -770,8 +794,8 @@ function FieldsBedsHierarchy({
           name: row.name,
           field: row.field!,
           area_sqm: normalizeAreaValue(parsedArea),
-          length_m: parseDimensionValue(row.length_m),
-          width_m: parseDimensionValue(row.width_m),
+          length_m: parseDimensionValue(row.length_m, measurements.locale),
+          width_m: parseDimensionValue(row.width_m, measurements.locale),
           notes: value,
         });
 
@@ -785,8 +809,8 @@ function FieldsBedsHierarchy({
           name: row.name,
           location: row.locationId!,
           area_sqm: normalizeAreaValue(parsedArea),
-          length_m: parseDimensionValue(row.length_m),
-          width_m: parseDimensionValue(row.width_m),
+          length_m: parseDimensionValue(row.length_m, measurements.locale),
+          width_m: parseDimensionValue(row.width_m, measurements.locale),
           notes: value,
         });
 
@@ -984,7 +1008,7 @@ function FieldsBedsHierarchy({
       try {
         const created = await duplicateBed(source, nextFreeName(source.name, getFieldBedNames(source.field)));
         if (created?.id !== undefined) {
-          setPendingFocusBedId(created.id);
+          setPendingFocusRow({ rowId: created.id!, field: "name" });
         }
       } catch {
         // duplicateBed already reported the error on the page.
@@ -1000,7 +1024,7 @@ function FieldsBedsHierarchy({
       setBulkCreateFieldId(null);
       const firstCreatedId = created[0]?.id;
       if (firstCreatedId !== undefined) {
-        setPendingFocusBedId(firstCreatedId);
+        setPendingFocusRow({ rowId: firstCreatedId, field: "name" });
       }
     },
     [bulkCreateBeds, ensureExpanded],
@@ -1171,7 +1195,9 @@ function FieldsBedsHierarchy({
 
   const {
     applyOrReapplyPostEditFocus,
+    clearPostEditFocus,
     focusRow,
+    followSavedRow,
     preFocusEditCell,
     queuePostEditFocus,
     rememberFocusedField,
@@ -1185,6 +1211,9 @@ function FieldsBedsHierarchy({
     treeActive,
     ensureRowVisible: ensureRowVisibleOnPage,
   });
+  useLayoutEffect(() => {
+    clearPostEditFocusRef.current = clearPostEditFocus;
+  }, [clearPostEditFocus]);
 
   const getPostEnterSaveFocusTarget = useCallback((rowId: GridRowId): GridRowId => {
     const currentIndex = rows.findIndex((row) => String(row.id) === String(rowId));
@@ -1202,13 +1231,56 @@ function FieldsBedsHierarchy({
     return rowId;
   }, [getHierarchyFocusableField, rows]);
 
+  // MUI's useGridFocus publishes `cellFocusOut` synchronously on document
+  // `mouseup`, while `useGridRowEditing` schedules `rowEditStop` (`rowFocusOut`)
+  // in a 0 ms timeout. Clicking Cancel on a save-triggered dialog such as
+  // GeometryChangeDialog fires `mouseup` while the dialog is still open, then
+  // `click` closes and unmounts the dialog and rejects the save (keeping the
+  // row in Edit mode), and only then does the timeout fire `rowFocusOut`.
+  // Recording ignored events synchronously at `cellFocusOut` time ensures the
+  // delayed `rowFocusOut` is still ignored even after the dialog has unmounted.
+  const ignoredRowFocusOutEventsRef = useRef(new WeakSet<object>());
+
+  useEffect(() => {
+    if (!shouldShowHierarchyTable) {
+      return undefined;
+    }
+    const api = gridApiRef.current;
+    if (!api || typeof api.subscribeEvent !== "function") {
+      return undefined;
+    }
+    return api.subscribeEvent("cellFocusOut", (_params, event) => {
+      const eventTarget = (event as { target?: unknown } | null)?.target;
+      if (
+        event
+        && typeof event === "object"
+        && (
+          isGeometryChangeOpen()
+          || isDialogInteraction(event)
+          || isDialogInteractionTarget(document.activeElement)
+          || isGridViewControlTarget(eventTarget)
+          || isGridViewControlTarget(document.activeElement)
+        )
+      ) {
+        ignoredRowFocusOutEventsRef.current.add(event);
+      }
+    });
+  }, [gridApiRef, shouldShowHierarchyTable]);
+
   const handleHierarchyRowEditStop = useCallback<GridEventListener<"rowEditStop">>((params, event): void => {
-    if (
-      params.reason === GridRowEditStopReasons.rowFocusOut
-      && document.activeElement?.closest('[data-grid-view-control]')
-    ) {
-      event.defaultMuiPrevented = true;
-      return;
+    if (params.reason === GridRowEditStopReasons.rowFocusOut) {
+      const eventTarget = (event as { target?: unknown } | null)?.target;
+      if (
+        isGridViewControlTarget(document.activeElement)
+        || isGridViewControlTarget(eventTarget)
+        || isGeometryChangeOpen()
+        || isDialogInteraction(event)
+        || isDialogInteractionTarget(document.activeElement)
+        || (event && typeof event === "object" && ignoredRowFocusOutEventsRef.current.has(event))
+      ) {
+        event.defaultMuiPrevented = true;
+        return;
+      }
     }
 
     if (params.reason === GridRowEditStopReasons.escapeKeyDown) {
@@ -1223,15 +1295,25 @@ function FieldsBedsHierarchy({
       params.reason === GridRowEditStopReasons.shiftTabKeyDown
     ) {
       preFocusEditCell(params.id);
+      // A click on another cell of this row asked to keep editing there; the
+      // key press that ends the edit now overrides it.
+      pendingSameRowEditTargetRef.current = null;
+      // Once the save resolves, MUI moves to the cell next to `params.field`,
+      // wherever the focus is by then. A new row's create request leaves time to
+      // move elsewhere, so it gets no such move: without a field, MUI's default
+      // handler (which receives this same object) only ends the edit.
+      if (rowsByIdRef.current.get(String(params.id))?.isNew) {
+        params.field = undefined;
+      }
     }
   }, [discardRowEdit, preFocusEditCell]);
 
-  const activateFirstRowForKeyboard = useCallback((rowId: GridRowId): void => {
+  const activateFirstRowForKeyboard = useCallback((rowId: GridRowId, field: string = "name"): void => {
     selectedRowIdRef.current = rowId;
     treeActiveRef.current = true;
     setSelectedRowId(rowId);
     setTreeActive(true);
-    focusRow(rowId, "name");
+    focusRow(rowId, field);
   }, [focusRow, selectedRowIdRef, setSelectedRowId, setTreeActive, treeActiveRef]);
 
   const selectRowForKeyboard = useCallback((rowId: GridRowId): void => {
@@ -1240,15 +1322,15 @@ function FieldsBedsHierarchy({
   }, [focusRow, selectRowTransient]);
 
   useEffect(() => {
-    if (pendingFocusBedId === null || !rows.some((row) => row.id === pendingFocusBedId)) {
+    if (pendingFocusRow === null || !rows.some((row) => row.id === pendingFocusRow.rowId)) {
       return;
     }
-    const rowId = pendingFocusBedId;
+    const { rowId, field } = pendingFocusRow;
     // One frame for the grid to render the new row before focusing it.
     const frame = requestAnimationFrame(() => {
-      setPendingFocusBedId(null);
+      setPendingFocusRow(null);
       runAfterRowVisibleOnPage(rowId, () => {
-        activateFirstRowForKeyboard(rowId);
+        activateFirstRowForKeyboard(rowId, field);
         const rowElement = document.querySelector(`[data-id="${String(rowId)}"]`);
         // Optional call: jsdom has no scrollIntoView.
         if (rowElement instanceof HTMLElement && typeof rowElement.scrollIntoView === "function") {
@@ -1257,7 +1339,7 @@ function FieldsBedsHierarchy({
       });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [activateFirstRowForKeyboard, pendingFocusBedId, rows, runAfterRowVisibleOnPage]);
+  }, [activateFirstRowForKeyboard, pendingFocusRow, rows, runAfterRowVisibleOnPage]);
 
   // Consumes a `?highlight=location:<id>|field:<id>|bed:<id>` deep link (e.g.
   // from the Gantt calendar's "Standort/Parzelle/Beet öffnen" context menu
@@ -1368,6 +1450,9 @@ function FieldsBedsHierarchy({
         rejectedSaveRowRef.current = null;
       }
       saveStatus.setSaving(rowKey, true);
+      if (newRow.isNew) {
+        savingNewRowKeysRef.current.add(rowKey);
+      }
       try {
         savedRow = await processRowUpdate(newRow, originalRow);
       } catch (err) {
@@ -1375,8 +1460,8 @@ function FieldsBedsHierarchy({
         throw tagHierarchyRowUpdateError(err, newRow.id);
       } finally {
         saveStatus.setSaving(rowKey, false);
+        savingNewRowKeysRef.current.delete(rowKey);
       }
-      queuePostEditFocus(getPostEnterSaveFocusTarget(newRow.id), preferredField, newRow.id);
       // The rows prop projects conditions from the latest hierarchy. MUI merges
       // this result into its current row, so keep the edit snapshot's derived
       // conditions out of that merge even if the rows prop has already updated.
@@ -1388,6 +1473,22 @@ function FieldsBedsHierarchy({
       if (pendingTarget && String(pendingTarget.rowId) === String(newRow.id)) {
         pendingSameRowEditTargetRef.current = null;
       }
+
+      // A new row gets its permanent id with the save and stays selected; an
+      // existing row hands the focus on to the row below.
+      if (savedRowIdChanged && newRow.isNew && !pendingTarget) {
+        if (followSavedRow(newRow.id, savedRow.id)) {
+          setPendingFocusRow({ rowId: savedRow.id, field: preferredField ?? "name" });
+        }
+        if (rowModesModelRef.current[newRow.id]?.mode === GridRowModes.Edit) {
+          setRowModesModel((previousModel) => ({
+            ...previousModel,
+            [newRow.id]: { mode: GridRowModes.View, ignoreModifications: true },
+          }));
+        }
+        return rowUpdate;
+      }
+      queuePostEditFocus(getPostEnterSaveFocusTarget(newRow.id), preferredField, newRow.id);
 
       if (savedRowIdChanged && pendingTarget && String(pendingTarget.rowId) === String(newRow.id)) {
         const fieldToFocus = pendingTarget.field;
@@ -1425,6 +1526,7 @@ function FieldsBedsHierarchy({
     },
     [
       applyOrReapplyPostEditFocus,
+      followSavedRow,
       getPostEnterSaveFocusTarget,
       preFocusEditCell,
       processRowUpdate,
@@ -1559,13 +1661,13 @@ function FieldsBedsHierarchy({
 
   const handleEditSelected = useCallback(() => {
     const row = rowsRef.current.find((r) => r.id === selectedRowIdRef.current);
-    if (!row || row.type === 'plantingPlan') return;
+    if (!row || row.type === 'plantingPlan' || isSavingNewRow(row.id)) return;
     rememberRowSnapshot(row.id);
     setRowModesModel((previous) => ({
       ...previous,
       [row.id]: { mode: GridRowModes.Edit, fieldToFocus: "name" },
     }));
-  }, [rememberRowSnapshot, rowsRef, selectedRowIdRef]);
+  }, [isSavingNewRow, rememberRowSnapshot, rowsRef, selectedRowIdRef]);
 
   const openRowDetails = useEventCallback((detailPath: string, rowId: GridRowId) => {
     if (!onOpenDetails) {
@@ -1848,10 +1950,10 @@ function FieldsBedsHierarchy({
   const sizingContents = useMemo<GridSizingContents<HierarchyRow>>(() => ({
     rows: sizingRows,
     ready: !loading && !plantingPlanHierarchyLoading && rotationStatus !== 'loading',
-    scope: `${gridLocale}:${activeSeasonId ?? ''}:${isMobileViewport}:${showInlinePlantCount}:${measurements.system}`,
+    scope: `${gridLocale}:${activeSeasonId ?? ''}:${isMobileViewport}:${showPersistentContextMenuButton}:${showInlinePlantCount}:${measurements.system}`,
     measurements: {
       name: {
-        cell: row => measureHierarchyName(row, t, showInlinePlantCount),
+        cell: row => measureHierarchyName(row, t, showInlinePlantCount, showPersistentContextMenuButton),
         headerExtra: isMobileViewport ? 0 : 72,
         defaultMax: 420,
       },
@@ -1866,7 +1968,7 @@ function FieldsBedsHierarchy({
       },
     },
   }), [sizingRows, loading, plantingPlanHierarchyLoading, rotationStatus, gridLocale, activeSeasonId,
-    showInlinePlantCount, isMobileViewport, measurements.system, t]);
+    showInlinePlantCount, showPersistentContextMenuButton, isMobileViewport, measurements.system, t]);
   const columnSizing = useGridColumnSizing(columns, "fieldsBedsHierarchy", userId, projectId, sizingContents);
   useGridColumnAutoFit(gridApiRef, columnSizing.autoFit);
 
@@ -1881,6 +1983,39 @@ function FieldsBedsHierarchy({
     }
     return focusFirstGridEditErrorAction(errorAlertRef.current);
   }, [columns, error, getDraftRow, gridApiRef]);
+
+  const reportMissingNameOnSubmit = useCallback((rowId: GridRowId, draftRow: HierarchyRow): void => {
+    const message = t("validation.nameRequired");
+    setRowSaveErrorFields(rowId, { name: message });
+    setError(message);
+    rejectedSaveRowRef.current = { rowKey: String(rowId), row: draftRow };
+    const nameCellElement = gridApiRef.current?.getCellElement?.(rowId, "name");
+    const activeElement = document.activeElement;
+    const isNameInputFocused =
+      activeElement instanceof HTMLInputElement
+      && Boolean(nameCellElement?.contains(activeElement));
+    if (!isNameInputFocused) {
+      rememberFocusedField("name");
+      setRowModesModel((previousModel) => ({
+        ...previousModel,
+        [rowId]: { mode: GridRowModes.Edit, fieldToFocus: "name" },
+      }));
+      focusKeyboardNavigableCell<HierarchyRow>({
+        api: gridApiRef.current,
+        cell: { id: rowId, field: "name" },
+        focusEditInput: true,
+      });
+    }
+  }, [gridApiRef, rememberFocusedField, setError, setRowSaveErrorFields, t]);
+
+  const handleMissingNameSubmit = useCallback((rowId: GridRowId): boolean => {
+    const draftRow = getDraftRow(rowId);
+    if (!draftRow || (draftRow.name ?? "").trim() !== "") {
+      return false;
+    }
+    reportMissingNameOnSubmit(rowId, draftRow);
+    return true;
+  }, [getDraftRow, reportMissingNameOnSubmit]);
 
   const {
     handleCellClick: handleHierarchyCellClick,
@@ -1899,6 +2034,7 @@ function FieldsBedsHierarchy({
       return reason ? { reason } : null;
     },
     isHierarchyCellAction,
+    isSavingNewRow,
     getViewportRowPageSize: getHierarchyViewportRowPageSize,
     runAfterRowVisible: runAfterRowVisibleOnPage,
     notesEditor,
@@ -1913,6 +2049,7 @@ function FieldsBedsHierarchy({
     setTreeActive,
     spreadsheetMode: !isMobileViewport && !isTouchLikePointer,
     onRejectedRowEdgeTab: handleRejectedRowEdgeTab,
+    onMissingNameSubmit: handleMissingNameSubmit,
     stopEditingRow: stopRowEditModeSafely,
     tableWrapperRef,
     toggleExpand,
@@ -2113,7 +2250,7 @@ function FieldsBedsHierarchy({
     if (value === null || value === undefined || value === "") {
       return "—";
     }
-    const metricValue = measurements.system === "metric" ? undefined : parseNumericValue(value);
+    const metricValue = measurements.system === "metric" ? undefined : parseNumericValue(value, measurements.locale);
     return String(metricValue === undefined ? value : measurements.toDisplay(metricValue, kind));
   }, [measurements]);
 

@@ -1103,6 +1103,16 @@ browser-session endpoints (`/api/public-crops/contribution-notes/<id>/` and
 `.../<note_id>/`), with `internal_note_count` annotated on the session queue
 only.
 
+**Unsaved text in the contribution dialogs (#3390).** A typed note, question or
+reply is never kept hidden and never dropped without asking. **Cancel** below the
+field discards it after a confirmation (an empty field closes at once). In the
+review dialog, approving, rejecting and reopening ask first while a note is
+unsaved or a message unsent; the feedback text and field decisions do not count,
+the decision uses them. The contributor's dialog asks before it is closed or left
+for another entry or contribution, and ignores clicks beside it while a reply is
+unsent. A refused save or send keeps the field open with its text while writing
+is still allowed. Browser Back and reloading the page do not ask.
+
 Discussion records and public revisions (`PublicCropRevision`) do not
 touch project-owned `Crop` rows. Editing or reverting a public entry changes
 only the shared public-library row; projects that already imported an entry
@@ -1377,6 +1387,59 @@ entry's. So a draft the user edited before saving offers
 the version like the unlink action. Species-level prefill never overwrites a
 variety the user already typed (`preserveVariety`).
 
+**Typing an own name after such a pick** takes the pick's link back (#3502):
+the form restores the link markers the dialog was opened with
+(`libraryLinkMarkers`), which may be none. A link the crop already had
+therefore stays, also when the crop is only renamed; removing that one remains
+"Verknüpfung aufheben". Editing the Name drops any pick; editing "Sorte" drops
+only a picked Sorte entry, not the general entry a Name suggestion linked. The
+note below disappears with the link; the values the pick filled in stay.
+A changed `source_public_crop` alone counts as an unsaved change
+(`cropFormChangeDetection.ts`), so a pick that changes no value is saved too.
+
+**What a copy into the draft replaces** (`applyLibraryValues`,
+`crops/libraryValueFill.ts`; #3454). A value the entry does not have never
+replaces one of the crop.
+
+- *Empty* means missing, `null`, `''` or blank text, an empty list or object,
+  and a plant-health selection without catalogue entries. `0` and `false` are
+  values. The primary and possible cultivation types count as empty when the
+  entry names none; the draft's `pre_cultivation` default is not an entry value.
+- Values that only mean something together come from one side as a whole, the
+  entry's as soon as it has the leading value: cultivation types with the
+  primary one, each seed rate with its unit (legacy, direct, pre-cultivation),
+  seeding requirement with its type and expected yield with the harvest method
+  (the number leads). Without a leading value on either side, a lone unit is
+  still copied.
+- Range ends (germination days, optimal germination temperature, stratification
+  days and temperature, sowing depth) are filled one by one, so an entry with
+  only a minimum keeps the crop's maximum. A resulting minimum above the maximum
+  is reported by the form's range validation.
+- `seed_rate_by_cultivation` is merged per method. Saving rebuilds that map from
+  the flat per-method fields once one of them is set (`seedRatePayload.ts`), and
+  neither the backend nor the form derives a project crop's flat fields from the
+  map or the legacy rate. So when the entry brings a method rate, a method it
+  lacks gets the crop's own map or legacy rate written into its flat fields.
+  The legacy rate only goes to methods the crop had itself; a crop that names
+  none has it for every method, as seed demand reads it.
+  Entry rates for a method the resulting cultivation types leave out are still
+  dropped on save.
+- Specific properties are merged per property; plant health keeps the crop's
+  selection when the entry has none, and otherwise keeps the project's own
+  names beside the entry's.
+- Name, variety, species, its specific-property profile and the provenance
+  markers always follow the picked entry.
+- A second pick in the same dialog first takes back what the previous pick
+  wrote and the user left unchanged (per group), so one species' values do not
+  stay on as the crop's own under another. Removing the species keeps the form
+  values as they are; a value the entry did replace is not restored by that.
+- `crop_family` / `nutrient_demand` on a species-linked Sorte still follow the
+  project's general Kultur (`syncSpeciesInvariantFieldsForLinkedVariety`).
+  The next pick takes those values back too, with `rotation_break_years`.
+
+Linking a new Kultur (above) is planned by `planLibraryLink()`, which asks
+before replacing and does not use this rule.
+
 Right after such a pick — and only then, never for a crop that was already
 linked when the dialog opened — the form shows a neutral grey info (an
 `Alert` on `action.hover`; the theme's info Alert and the variety highlight
@@ -1636,9 +1699,11 @@ The rules live in `farm/services/moderation_suggestions.py`:
   API-token/MCP calls), the snackbar offers *Rückgängig* for 12 seconds
   (`APPROVAL_UNDO_WINDOW_SECONDS = 12`, `POST .../undo-approve/`,
   `approval_undo_token` / `approval_undo_expires_at` /
-  `approval_notification_id` / `approval_undo_snapshot`) and holds the
-  contributor's review notification via `visible_at` until the window expires.
-  Undoing within the window deletes the held notification, removes the AI
+  `approval_notification_id` / `approval_undo_snapshot`). The server accepts
+  the undo for `APPROVAL_UNDO_ACCEPTED_SECONDS = 17` and holds the
+  contributor's review notification via `visible_at` until then (see
+  [offered and accepted undo time](#offered-and-accepted-undo-time)).
+  Undoing within that time deletes the held notification, removes the AI
   suggestion outcome via `forget_decision_outcome()` while keeping the
   suggestion and contribution messages intact, clears the review fields and
   restores the proposal to `pending` with its `active_dedupe_key`. For an edit
@@ -1651,7 +1716,7 @@ The rules live in `farm/services/moderation_suggestions.py`:
   approving moderator in a browser session can undo; concurrent calls serialize
   on the entry and proposal row locks, and undo is refused with `409`
   (`approval_undo_conflict` / `approval_undo_expired`) or `403`
-  (`session_required`) if the window expired, another moderator or credential
+  (`session_required`) if the accepted time is over, another moderator or credential
   tried, or the entry, contribution, created general entry or any linked
   project crop changed or was imported in the meantime. The bulk approval lists
   each contribution's suggestion; the backend eligibility rules are unchanged,
@@ -1806,10 +1871,14 @@ crops, not only a display cue.
 `backend/farm/services/crop_inheritance.py` owns the rule so the API, the
 planning calculations and the UI resolve it identically:
 
-- A Sorte (`variety` set) with a `crop_species` inherits from the general
-  Kultur — same project, same `crop_species`, empty `variety`, not soft-deleted.
-  A free-text Sorte without a `crop_species` has nothing to fall back to and
-  always resolves to its own values.
+- Every Sorte (`variety` set) belongs to a general Kultur of the same project,
+  stored directly on `Crop.general_crop` (nullable self-FK, `on_delete=SET_NULL`,
+  migrations `0235_crop_general_crop` and `0236_backfill_crop_general_crop`,
+  #3387). A Sorte therefore inherits from its general Kultur whether or not a
+  `crop_species` is set; `crop_species` stays optional and identifies the plant
+  (e.g. for the crop library) rather than gating inheritance. Legacy #3013
+  groups with several general crops of one species still fall back to the
+  lowest-ID active general crop when `general_crop` is archived or unset.
 - `CROP_INHERITABLE_FIELDS` lists the planning fields that participate. It
   mirrors the frontend's `VARIETY_INHERITABLE_FIELDS`
   (`frontend/src/crops/varietyValueSource.ts`), which prefills a *new*
@@ -1822,9 +1891,10 @@ planning calculations and the UI resolve it identically:
   empty collection. `0` and `False` are real values and are never replaced.
 - Nothing is copied onto the Sorte. Clearing a field removes the override, and
   the Sorte follows later edits of the general Kultur automatically.
-  `CropSerializer` therefore leaves `cultivation_types` empty when a new linked
-  Sorte is created without any (instead of the `pre_cultivation` default every
-  other new crop gets), so it inherits them.
+  `CropSerializer` therefore leaves `cultivation_types` empty when a new
+  Sorte is created without any (with or without `crop_species`, instead of the
+  `pre_cultivation` default a general crop gets), so it inherits them; existing
+  values already stored on older varieties remain own values.
 - Spreadsheet/JSON imports from the crops page identify in-file duplicates by
   normalized name and variety (case and whitespace are ignored; supplier is
   not part of the identity). Preview marks later occurrences as `duplicate`
@@ -1851,17 +1921,19 @@ planning calculations and the UI resolve it identically:
   `crop_family`, `nutrient_demand`, `rotation_break_years`; `crop_family` is a
   reference to the plant-family list, unset = `NULL`, see "Plant families"
   below) go further: on a
-  linked Sorte they are **not overridable at all**. They describe the crop
-  species, so `resolve_crop_field` / `build_effective_crop_values` return the
-  general Kultur's value whenever that inheritance source exists and ignore any
-  stale raw value the Sorte still carries. A linked orphan instead retains its
-  raw value as the effective value so its only copy stays visible. The form
-  renders the three fields read-only
-  for a linked Sorte (`speciesInvariantFieldsReadOnly`, with an info icon next
-  to the "Fruchtfolge-Eigenschaften" heading). On the write side
+  species-linked Sorte (`crop_species` set) they are **not overridable at all**.
+  They describe the crop species, so `resolve_crop_field` /
+  `build_effective_crop_values` return the general Kultur's value whenever that
+  inheritance source exists and ignore any stale raw value the Sorte still
+  carries. On a Sorte *without* `crop_species` (or a linked orphan without a
+  general Kultur), the three fields stay editable and the Sorte's own value
+  wins while an empty field still inherits from the general Kultur (#3387).
+  The form renders the three fields read-only only for a species-linked Sorte
+  (`speciesInvariantFieldsReadOnly`, with an info icon next to the
+  "Fruchtfolge-Eigenschaften" heading). On the write side
   `CropSerializer._validate_species_invariant_fields` routes a value sent for a
-  linked Sorte to the general Kultur instead of storing it on the Sorte: it is
-  accepted while it fills a gap on that Kultur (or repeats what the Kultur
+  species-linked Sorte to the general Kultur instead of storing it on the Sorte:
+  it is accepted while it fills a gap on that Kultur (or repeats what the Kultur
   already says) and **rejected with a field error** (`species_invariant_conflict`)
   when it would contradict the stored value, so the API neither drops the value
   silently nor overwrites
@@ -1873,68 +1945,67 @@ planning calculations and the UI resolve it identically:
   continues to use and edit its raw value until an explicit workflow creates
   its Kultur. Migration `0101_clear_variety_species_invariant_overrides`
   cleared the columns on existing linked Sorten only when a general Kultur
-  already held the inheritance source. A free-text Sorte or a linked orphan
-  without a general Kultur retains its raw values so no only copy is lost.
+  already held the inheritance source. A variety without `crop_species` or a
+  linked orphan without a general Kultur retains its raw values so no value
+  entered by the user is hidden or locked.
 - The same rule reaches the **public** side. `PublicCrop` only has
   `crop_family` and `nutrient_demand` (not `rotation_break_years`), and only
   the species-level (general) public entry carries them:
-  `build_public_crop_payload` omits them from a species-linked variety entry
-  (a create defaults to blank, an update keeps whatever a moderator curated)
-  and sources them for the general entry from the project's general Kultur,
-  not from the Sorte being published. `build_public_crop_update_status` drops
-  them from the pull diff for an imported linked Sorte, and
-  `buildPublicCropComparison` drops them from the publish diff. The library
-  detail view resolves a variety entry's blank value from its species entry
-  (`getPublicFieldValue` in `PublicCropLibraryPage`). Migration
+  `build_public_crop_payload` omits them from a variety entry whenever a
+  `crop_species` is assigned, omits any value the Sorte only inherited from its
+  private general Kultur (#2417, #3387), and sources species-invariant fields
+  for the general entry from the project's general Kultur, not from the Sorte
+  being published. `build_public_crop_update_status` drops them from the pull
+  diff for an imported linked Sorte, and `buildPublicCropComparison` drops them
+  from the publish diff. The library detail view resolves a variety entry's
+  blank value from its species entry (`getPublicFieldValue` in
+  `PublicCropLibraryPage`). Migration
   `0102_clear_public_variety_species_invariant_fields` blanked existing
   variety entries whose species already has a general entry.
-- Creating a linked Sorte ensures that its project has a general Kultur row for
-  the same species; editing one leaves a linked orphan as it is, so an ordinary
-  edit cannot conjure a Kultur the user never asked for. The species-invariant
-  fields a write sent fill empty general values (from the payload, before they
-  are cleared off the Sorte) because they describe the crop species, not a
-  variety.
+- Creating a Sorte via API or import ensures that its project has a general
+  Kultur row (`ensure_general_crop_for_variety`, with or without `crop_species`)
+  and links `Sorte.general_crop` to it. For a species-linked Sorte, the
+  species-invariant fields a write sent fill empty general values (from the
+  payload, before they are cleared off the Sorte) because they describe the
+  crop species, not a variety.
   Variety-variable timing, yield, spacing, and seed fields flow back only
   through the create API's optional `copy_values_to_crop` flag (default
   `false`), and then only into general fields that are still unset. Existing
   general values are never overwritten.
-- Publishing a Sorte to the public library, or linking one to an existing
-  public entry, records the chosen `crop_species` on the *whole* local Kultur
-  group rather than on that Sorte alone
-  (`sync_crop_species_across_crop_group`). A group whose rows are still
-  grouped by name alone would otherwise split in two the moment one of its
-  Sorten is published — the published Sorte under the species, the general
-  Kultur and the remaining Sorten under the name — which shows as two Kulturen
-  of the same name in the crop tree and cuts the published Sorte off from
-  its general Kultur's values. Rows that already carry a different species are
-  a separate group and stay untouched.
+- Choosing or removing `crop_species` keeps the crop group intact (#3387):
+  setting a species on a general Kultur applies it to its varieties
+  (`sync_crop_species_across_crop_group`), and removing it again clears it on
+  unlinked varieties (`clear_crop_species_on_group_varieties`) while keeping
+  their `general_crop` link and inherited values. Setting a species on a Sorte
+  moves that Sorte to the project's existing general Kultur of that species if
+  one exists; otherwise its whole group adopts the species. Publishing or
+  linking a Sorte to the public library uses the same group sync.
 
 Renaming any private crop row through PUT/PATCH cascades its name to active
-siblings in the original group: by species when linked, otherwise by normalized
-name among unlinked rows. Before saving, a target normalized name belonging to
-an active general crop outside that group in the same project is rejected with
-409 `crop_name_conflict`. The edited row, sibling updates and history share one
-transaction. A concurrent write that reaches the same general-name database
-constraint is translated to the same 409 after rollback; unrelated database
-errors are not converted. The form keeps the rejected edit open and uses its
-existing localized conflict hint.
+siblings in the original group (`crop_group_query`: linked via `general_crop`
+and/or `crop_species`, with normalized-name fallback for legacy orphans). Before
+saving, a target normalized name belonging to an active general crop outside
+that group in the same project is rejected with 409 `crop_name_conflict`. The
+edited row, sibling updates and history share one transaction. A concurrent
+write that reaches the same general-name database constraint is translated to
+the same 409 after rollback; unrelated database errors are not converted. The
+form keeps the rejected edit open and uses its existing localized conflict hint.
 
 `CropSerializer` exposes the raw and the resolved value side by side, so a
 client can tell them apart per field:
 
 | Field | Meaning |
 |---|---|
-| the plain crop fields | always the row's **own** stored values (for the three species-invariant fields on a linked Sorte this is a dead column — read `effective_values` instead) |
-| `general_crop` | id of the Kultur this Sorte inherits from, else `null` |
-| `inherited_fields` | API field names whose effective value comes from that Kultur; the species-invariant fields are always listed for a linked Sorte when the Kultur has a value, whatever the Sorte's own column holds |
+| the plain crop fields | always the row's **own** stored values (for the three species-invariant fields on a species-linked Sorte this is a dead column — read `effective_values` instead) |
+| `general_crop` | read-only id of the general Kultur this Sorte belongs to and inherits from, else `null` |
+| `inherited_fields` | API field names whose effective value comes from that Kultur; the species-invariant fields are always listed for a species-linked Sorte when the Kultur has a value, whatever the Sorte's own column holds |
 | `effective_values` | effective value per inheritable field, in the same API units as the plain fields (centimeters, normalized seed-rate units) |
 
 `effective_values` and `inherited_fields` are empty whenever `general_crop`
-is `null` — for a general Kultur or a free-text Sorte the plain fields already
-*are* the effective values. Resolving a whole list page costs **one** extra
-query: the serializer builds a per-request `crop_species → general Kultur` index
-for the active project (`build_general_crop_index`) instead of looking up a
-sibling per row.
+is `null` (general Kulturen or unattached legacy orphans). Resolving a whole
+list page costs **one** extra query: the serializer builds a per-request
+`GeneralCropIndex` (`by_id` and `by_species`, `build_general_crop_index`) for
+the active project instead of looking up a sibling per row.
 
 Public crop storage and update payloads keep SI units for distances
 (`*_m`) in the database. Read responses additionally expose read-only
@@ -2770,11 +2841,13 @@ three affected actions are blocked on both sides:
   (`GET /public-crops/?crop_species=<id>&page_size=1`, the same set the removal
   takes) and asks for confirmation when there are any. Without entries,
   **Reject** applies at once, like the other rejections on that page.
-  In both cases, `reject()` issues a short-lived `rejection_undo` token for
-  `REJECTION_UNDO_WINDOW_SECONDS` (12 s, shared with contribution rejection
-  undo) and holds the proposer, removed-entry contributor, and cancelled-relink
-  notifications until that deadline (`visible_at`). Calling
-  `POST /api/crop-species/<id>/undo-reject/` with that token within the window
+  In both cases, `reject()` issues a short-lived `rejection_undo` token that the
+  page offers for `REJECTION_UNDO_WINDOW_SECONDS` (12 s, shared with
+  contribution rejection undo) and the server accepts for
+  `REJECTION_UNDO_ACCEPTED_SECONDS` (17 s). It holds the proposer,
+  removed-entry contributor, and cancelled-relink notifications until the
+  accepted time is over (`visible_at`). Calling
+  `POST /api/crop-species/<id>/undo-reject/` with that token within that time
   (same rejecting moderator, session-only) atomically restores the species
   proposal to `proposed` with cleared review metadata, republishes only the
   entries removed by that rejection, restores only the species relink requests
@@ -2782,6 +2855,19 @@ three affected actions are blocked on both sides:
   expired (`409 rejection_undo_expired`) or the species or any affected
   entry/relink changed in the meantime (`409 rejection_undo_conflict`), nothing
   is modified.
+
+<a id="offered-and-accepted-undo-time"></a>
+
+- **Offered and accepted undo time (#3475).** Both times are defined in
+  `crops/services.py` and apply to species rejections, contribution rejections
+  and approvals. Responses send the offered time as `window_seconds`; the stored
+  `*_undo_expires_at`, the response's `expires_at` and the notifications'
+  `visible_at` use the accepted one. The 5 s in between cover the response's way
+  to the page, which starts counting only then, and a last-moment click's way
+  back. The message closes at its own deadline (`DeleteUndoSnackbar`
+  `expiresAt`): hover, focus and a background window do not extend it, and it
+  checks the deadline again on returning to the page. If focus was inside it,
+  focus returns to the decision list (`useDecisionFocus`).
 
 Either decision also notifies the proposer through
 `crops.services.notify_species_proposal_reviewed()` — see
@@ -2941,12 +3027,16 @@ Preselection (`getDefaultSyncChoice` in `crops/publicCropSync.ts`):
   once, and a live summary below counts the chosen directions with i18n plurals
   ("… werden in deine Kultur übernommen, … werden in der Kulturbibliothek
   aktualisiert.", a part is dropped when its count is 0; for a moderated
-  contributor the push part reads "… werden zur Prüfung eingereicht"). In the
-  linked-crop sync (`preferOwnValues: true`), when one or more chosen library
-  values replace a non-empty, non-inherited value of the crop, the pull part
-  adds the update dialog's count ("…, davon ersetzt 1 deinen eigenen Wert.",
-  reusing `library.publicUpdate.summaryApplyWithOwn` and
-  `library.publicUpdate.summaryReplacesOwn`, #3365). Without differences it
+  contributor the push part reads "… werden zur Prüfung eingereicht"). In
+  every flow where the panel writes the summary (first-time link, import into
+  an existing crop, link conflict in the crop form, contribution from a linked
+  crop), when one or more chosen library values replace a non-empty,
+  non-inherited value of the crop, the pull part adds the update dialog's count
+  ("…, davon ersetzt 1 deinen eigenen Wert.", reusing
+  `library.publicUpdate.summaryApplyWithOwn` and
+  `library.publicUpdate.summaryReplacesOwn`, #3365, #3476). The update dialog
+  passes its own summary and counts only values that were changed or pinned
+  locally. Without differences it
   shows "Keine Abweichungen zum öffentlichen Eintrag." and no choice UI. "Nur
   lokal" (above) is the "linked but intentionally different" state: a pinned
   field is excluded from every later diff, so it never leaves a standing push
@@ -2970,6 +3060,42 @@ preview and the confirm click, the backend 404s; the parent shows the error as
 a snackbar and the dialog (which awaits the link, unlike the ordinary publish
 submit) drops back to the warning view with a freshly re-run duplicate check,
 since the stale candidate should no longer be offered.
+
+**Changed words in notes (#3445).** The panel and the moderation review mark
+what differs between the two texts. One helper,
+`frontend/src/utils/textComparison.ts`, compares words and punctuation (case
+counts, whitespace and line breaks do not); it is a small Myers diff of its own,
+so no dependency is needed. It does not mark:
+
+- texts that share too little to count as two states of one text (fewer than
+  five common words at the start and end together and less than half of the
+  shorter text's words);
+- a side that has no value, and notes in different languages: in the panel while
+  "Als Version auf … hinzufügen" is chosen for a replacement-language text; in
+  the review a new language version (its original notes stay unmarked), an
+  inherited current value, a new entry and an already decided contribution;
+- texts over 50,000 characters (the server's limit) or with more than 2,000
+  changed words. The panel and the review then say that there are too many
+  changes to mark.
+
+In the panel the "Bibliothek" column strikes through removed words; "Meine
+Kultur" and "Nur lokal" underline added ones. In the update dialog
+(`allowShare={false}`) the library text is the newer one, so the marks are the
+other way round. The review underlines added words in "Vorschlag" and strikes
+through removed ones in "Aktuell". `<ins>`/`<del>` carry visually hidden start
+and end labels, so the difference does not rest on colour. A difference without
+a changed word says "Nur Formatierung oder Links unterscheiden sich." (in the
+review's plain text only whitespace can differ this way; Markdown syntax is
+visible there and marked).
+
+The panel compares the text a grower reads, not the Markdown source. The marks
+are added to the parsed tree by `crops/noteChangeMarkup.ts` (never as an HTML
+string), and `RichTextViewer` renders it, so its elements, URL filter and
+raw-HTML handling apply to marked notes too. When the first change would be hidden by the line
+clamp, `crops/useChangeExcerpt.ts` starts the shortened text near it, with "…"
+for the left-out beginning, moving closer only as far as a narrow column needs.
+The cut never falls inside a link, emphasis, code or table row. Short values and
+other fields are not marked.
 
 A link *without* `pull_fields` (the per-Sorte "existing variety" picker and
 older clients) still copies no value: it only sets `source_public_version`
@@ -3135,13 +3261,22 @@ The status-change API lives on `/api/public-crops/<id>/`:
   metadata (`source_crop_id` in the active project, `can_restore`) so the
   library page can deselect the stale entry once and offer the republish link
   or restore action without exposing unpublished entries to other users.
+- The same payload lets the notice say which entry it means (#3474):
+  `display_name` (request language), `variety` (original name) and
+  `removal_reason`. `unavailable_entry_details()` limits them: moderators get
+  all three, the contributor gets the name and variety of an entry they
+  withdrew, and everyone else gets `null`, including readers who only see a
+  `replaced_by` pointer. API tokens and MCP connections never get them in this
+  404, a superuser's direct-edit token included.
 - `restore/` is the inverse of a moderator removal: it puts a `withdrawn` or
   `removed` entry back into `published`. It is the action behind the "removed
   entries" table on `/app/public-library-moderation` and the unavailable-entry
   view on `/app/crop-library`, so a wrong removal does not need a database fix.
   It refuses entries on a rejected species (400 `crop_species_rejected`, until
   the species is proposed again or approved, #3399) or on a retired species
-  (400 `crop_species_retired`, #2762).
+  (400 `crop_species_retired`, #2762). The removed list says so under the
+  reason while the row's `crop_species_status` is `rejected` (#3474); a row
+  with a `replaced_by` pointer shows the pointer instead.
 - `hard-delete/` is staff-only and intentionally narrow. It is blocked when
   the public entry has imported project copies or source-project provenance;
   ordinary cleanup and moderation should use `removed` instead.

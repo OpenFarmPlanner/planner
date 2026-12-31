@@ -91,6 +91,37 @@ function getNumberSeparators(locale: string): {
   return { group, decimal };
 }
 
+const WHITESPACE_GROUP_SEPARATORS = "[ \\u00a0\\u202f]";
+const WHITESPACE_GROUPED_INT_RE = new RegExp(
+  `^[1-9]\\d{0,2}(?:${WHITESPACE_GROUP_SEPARATORS}\\d{3})+$`,
+);
+const PLAIN_DIGITS_RE = /^\d+$/;
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function isGroupedInteger(value: string, groupSeparator: string): boolean {
+  const escaped = escapeRegExp(groupSeparator);
+  return new RegExp(`^[1-9]\\d{0,2}(?:${escaped}\\d{3})+$`).test(value);
+}
+
+/**
+ * Parses a localized user-entered number string into a finite number, or null
+ * when the text is empty or not a valid number.
+ *
+ * - The locale's decimal separator always separates decimals (`.` in en-US,
+ *   `,` in de/fr/es/it/pt/nl/sv).
+ * - Thousands separators must form valid 3-digit groups (`1,000` / `1,000.5` in
+ *   en-US; `1.000` / `1.000,5` in comma-decimal locales; `1 000` / `1\u202f000`
+ *   / `1\u00a0000` in whitespace-grouping locales such as fr/pt/sv).
+ * - A single alternate decimal separator (`,` in en-US, `.` in comma-decimal
+ *   locales) still parses as a decimal whenever it is not a valid thousands
+ *   grouping (`1,5`, `1,25`, `0,75`, `0,125` in en-US; `1.5`, `1.25`, `0.75`,
+ *   `0.125` in comma-decimal locales).
+ * - Trailing text, units, scientific notation, lone signs/separators, and
+ *   malformed groupings return null.
+ */
 export function parseLocalizedNumber(
   rawInput: string,
   locale: string,
@@ -100,30 +131,103 @@ export function parseLocalizedNumber(
     return null;
   }
 
-  const { group, decimal } = getNumberSeparators(locale);
-
-  const withoutSpaces = input.replace(/\s/g, "");
-  const treatsDotAsDecimal =
-    decimal !== "." &&
-    withoutSpaces.includes(".") &&
-    !withoutSpaces.includes(decimal);
-  const withoutGrouping = group
-    ? (treatsDotAsDecimal && group === "."
-        ? withoutSpaces
-        : withoutSpaces.split(group).join(""))
-    : withoutSpaces;
-  const normalizedDecimal = (treatsDotAsDecimal
-    ? withoutGrouping
-    : decimal
-      ? withoutGrouping.split(decimal).join(".")
-      : withoutGrouping)
-    .replace(/,/g, ".")
-    ;
-
-  if (!/^[+-]?\d*(\.\d*)?$/.test(normalizedDecimal)) {
+  const isNegative = input.startsWith("-") || input.startsWith("\u2212");
+  const sign = isNegative ? -1 : 1;
+  const unsigned =
+    isNegative || input.startsWith("+") ? input.slice(1) : input;
+  if (unsigned === "") {
     return null;
   }
 
-  const parsed = Number(normalizedDecimal);
-  return Number.isNaN(parsed) ? null : parsed;
+  const { group, decimal } = getNumberSeparators(locale);
+  const groupIsWhitespace = /^\s+$/.test(group);
+  const alternateDecimal = decimal === "." ? "," : ".";
+  // Comma-decimal locales with whitespace grouping (fr, pt, sv) also treat
+  // dot-grouped thousands (e.g. "1.000", "1.000,5") as thousands rather than
+  // silently reading "1.000" as 1.
+  const nonWhitespaceGroup = groupIsWhitespace
+    ? decimal === ","
+      ? "."
+      : null
+    : group;
+
+  const parseNormalized = (intPart: string, fracPart: string): number | null => {
+    if (intPart === "" && fracPart === "") {
+      return null;
+    }
+    if (!/^\d*$/.test(intPart) || !/^\d*$/.test(fracPart)) {
+      return null;
+    }
+    const normalized = fracPart === "" ? intPart : `${intPart || "0"}.${fracPart}`;
+    const parsed = Number(normalized);
+    if (!Number.isFinite(parsed)) {
+      return null;
+    }
+    const signed = sign * parsed;
+    return Object.is(signed, -0) ? 0 : signed;
+  };
+
+  if (PLAIN_DIGITS_RE.test(unsigned)) {
+    return parseNormalized(unsigned, "");
+  }
+
+  if (/\s/.test(unsigned)) {
+    if (!groupIsWhitespace) {
+      return null;
+    }
+    const hasDecimal = unsigned.includes(decimal);
+    const hasAltDecimal = unsigned.includes(alternateDecimal);
+    if (hasDecimal && hasAltDecimal) {
+      return null;
+    }
+    const sep = hasDecimal ? decimal : hasAltDecimal ? alternateDecimal : null;
+    if (sep === null) {
+      if (!WHITESPACE_GROUPED_INT_RE.test(unsigned)) {
+        return null;
+      }
+      return parseNormalized(unsigned.replace(/\s/g, ""), "");
+    }
+    const parts = unsigned.split(sep);
+    if (parts.length !== 2) {
+      return null;
+    }
+    const [intPart, fracPart] = parts;
+    if (!WHITESPACE_GROUPED_INT_RE.test(intPart) || !/^\d*$/.test(fracPart)) {
+      return null;
+    }
+    return parseNormalized(intPart.replace(/\s/g, ""), fracPart);
+  }
+
+  if (unsigned.includes(decimal)) {
+    const parts = unsigned.split(decimal);
+    if (parts.length !== 2) {
+      return null;
+    }
+    const [intPart, fracPart] = parts;
+    if (!/^\d*$/.test(fracPart)) {
+      return null;
+    }
+    if (intPart === "" || PLAIN_DIGITS_RE.test(intPart)) {
+      return parseNormalized(intPart, fracPart);
+    }
+    if (nonWhitespaceGroup && isGroupedInteger(intPart, nonWhitespaceGroup)) {
+      return parseNormalized(intPart.split(nonWhitespaceGroup).join(""), fracPart);
+    }
+    return null;
+  }
+
+  if (nonWhitespaceGroup && isGroupedInteger(unsigned, nonWhitespaceGroup)) {
+    return parseNormalized(unsigned.split(nonWhitespaceGroup).join(""), "");
+  }
+
+  if (unsigned.includes(alternateDecimal)) {
+    const parts = unsigned.split(alternateDecimal);
+    if (parts.length !== 2) {
+      return null;
+    }
+    const [intPart, fracPart] = parts;
+    return parseNormalized(intPart, fracPart);
+  }
+
+  return null;
 }

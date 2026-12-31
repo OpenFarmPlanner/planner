@@ -256,12 +256,13 @@ export interface Crop {
   /** The user's own tags; project data, never published. */
   tags?: string[];
   
-  growth_duration_days?: number;
-  harvest_duration_days?: number;
+  /** Null means not set; a variety then inherits the crop's value. */
+  growth_duration_days?: number | null;
+  harvest_duration_days?: number | null;
   /** One inclusive yearless interval as MM-DD/MM-DD, or blank. */
   annual_harvest_window?: string;
   first_harvest_delay_years?: number | null;
-  propagation_duration_days?: number;
+  propagation_duration_days?: number | null;
   germination_temperature_optimal_min_c?: number | null;
   germination_temperature_optimal_max_c?: number | null;
   germination_temperature_min_c?: number | null;
@@ -700,6 +701,11 @@ export interface PublicCropUnavailableError {
   source_crop_id?: number | null;
   /** Where the entry went when a crop species change withdrew it (#2762). */
   replaced_by?: CropSpeciesChangePointer | null;
+  /** Crop name in the request language; null unless the caller may know it (#3474). */
+  display_name?: string | null;
+  variety?: string | null;
+  /** Null unless the caller moderates the library. */
+  removal_reason?: PublicCropRemovalReason | null;
 }
 
 export interface PublicCropUpdateFieldChange {
@@ -1213,11 +1219,14 @@ export interface PublicCropEntryReference {
   label: string;
 }
 
-/** Earlier declined decision of the same contributor for the same proposed value (#3360). */
+/** Earlier declined decision of the same contributor for the same proposed value (#3360, #3432). */
 export interface PublicCropEarlierDeclinedDecision {
   proposal_id: number;
   reviewed_at: string | null;
+  /** Note written specifically for this field's group; empty when there was none. */
   note: string;
+  /** General review note of the earlier contribution, shown once above the field list (#3432). */
+  general_note?: string;
 }
 
 /** The moderator-only field-group review of a proposal (#2414, #2415, #2416). */
@@ -3658,6 +3667,8 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   row_spacing_m?: string | number | null;
   in_row_spacing_m?: string | number | null;
   row_plant_count?: number | null;
+  /** True when the occupied area of an explicit row plan was entered on purpose (#3355). */
+  row_area_is_explicit?: boolean | null;
   /** Read-only: row count × row length for a plan with explicit rows. */
   planned_row_metres?: number | null;
   /** Optional graphical placement in the bed (#1582); null when unplaced or to remove it. */
@@ -4251,6 +4262,12 @@ export interface SeasonCopyCounts {
 
 export type SeasonCreationCopyTarget = 'adopt' | 'transition' | 'manual';
 
+/** A deleted season that creating the period brings back, with its planting plans. */
+export interface RestoredSeason {
+  label: string;
+  planting_plan_count: number;
+}
+
 export interface SeasonCreationOptions {
   start_day: number;
   start_month: number;
@@ -4266,6 +4283,7 @@ export interface SeasonCreationOptions {
   copy_sources: Record<SeasonCreationCopyTarget, { id: number; label: string }[]>;
   copy_is_preceding_source: Record<SeasonCreationCopyTarget, boolean>;
   preferred_active_season_id?: number | null;
+  restored_seasons?: Record<SeasonCreationCopyTarget, RestoredSeason | null>;
   parcel_rotation?: Record<SeasonCreationCopyTarget, ParcelRotationSummary | null>;
   copy_preview: {
     adopt: SeasonCopyCounts | null;

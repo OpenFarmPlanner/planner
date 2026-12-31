@@ -192,4 +192,48 @@ describe('FieldsBedsHierarchyMobile', () => {
     expect(screen.getByRole('button', { name: /^Hofstelle Neu/ })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Nordfeld/ })).not.toBeInTheDocument();
   });
+
+  it('parses thousands separators and comma decimals and rejects trailing text in the mobile sheet (#3290)', async () => {
+    const { default: i18n } = await import('../i18n');
+    const user = userEvent.setup();
+    fieldCreateMock.mockResolvedValue({
+      data: { id: 20, name: 'Big Parcel', location: 1, length_m: 1000, width_m: 1.5, area_sqm: 1500 },
+    });
+
+    await i18n.changeLanguage('en');
+    let unmount: (() => void) | undefined;
+    try {
+      ({ unmount } = render(<MobileHierarchyHarness initialLocations={[{ id: 1, name: 'Main Farm' }]} />));
+
+      await user.click(screen.getByRole('button', { name: /Main Farm/ }));
+      const editDialog = await screen.findByRole('dialog');
+      await user.click(within(editDialog).getByRole('button', { name: 'More actions' }));
+      await user.click(await screen.findByRole('menuitem', { name: /Add field/ }));
+
+      const createDialog = await screen.findByRole('dialog');
+      await user.type(within(createDialog).getByLabelText('Name'), 'Big Parcel');
+      const lengthInput = within(createDialog).getByLabelText('Length (m)');
+      const widthInput = within(createDialog).getByLabelText('Width (m)');
+
+      await user.type(lengthInput, '12abc');
+      await user.click(within(createDialog).getByRole('button', { name: 'Save' }));
+      expect(await within(createDialog).findByText('Length must be a valid number.')).toBeVisible();
+      expect(fieldCreateMock).not.toHaveBeenCalled();
+
+      await user.clear(lengthInput);
+      await user.type(lengthInput, '1,000');
+      await user.type(widthInput, '1,5');
+      await user.click(within(createDialog).getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(fieldCreateMock).toHaveBeenCalledWith(expect.objectContaining({
+        name: 'Big Parcel',
+        length_m: 1000,
+        width_m: 1.5,
+      }));
+    } finally {
+      unmount?.();
+      await i18n.changeLanguage('de');
+    }
+  });
 });

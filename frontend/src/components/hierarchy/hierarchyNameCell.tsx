@@ -114,6 +114,8 @@ export function renderNameCell(
           flex: '1 1 auto',
           width: 'auto',
           overflow: 'hidden',
+          // The permanent button gets its own space instead of covering the name.
+          ...(persistentContextMenuButton ? { mr: `${HIERARCHY_TOUCH_ACTION_PX}px` } : {}),
         }}
         onContextMenu={(event) => {
           callbacks.onOpenContextMenu(event, row);
@@ -178,7 +180,11 @@ export function renderNameCell(
             [`@container hierarchy-name (width < ${quickActionsMinWidth}px)`]: {
               [`& .action-icons > :not(.${CONTEXT_MENU_INDICATOR_CLASS})`]: { display: 'none' },
             },
-            ...(isStandaloneRender || persistentContextMenuButton ? revealActions : {}),
+            ...(isStandaloneRender ? revealActions : {}),
+            // Nothing lies under the permanent button: no backdrop or fade, and no wider than its space.
+            ...(persistentContextMenuButton
+              ? { ...revealActions, px: 0, bgcolor: 'transparent', '&::before': { content: 'none' } }
+              : {}),
             '.MuiDataGrid-row--editing &': { display: 'none' },
           }}
         >

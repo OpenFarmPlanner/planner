@@ -24,6 +24,11 @@ import { mockUseTranslationReturn } from './helpers/testI18n';
 import { useEditHint } from '../components/data-grid/useEditHint';
 import { createHintHarness } from './helpers/accountHints';
 import { EDIT_HINT_DELAY_MS } from '../components/data-grid/useSpreadsheetCellEditing';
+import {
+  registerGeometryChangeHandler,
+  requestGeometryChange,
+} from '../components/hierarchy/geometryChange/geometryChangeBridge';
+import type { GeometryPreviewRequired } from '../api/types';
 
 // ── mocks (mirrors FieldsBedsHierarchy.editCancel.test.tsx) ─────────────────
 
@@ -42,16 +47,19 @@ const {
   getSetCellFocusMock,
   getSelectRowImpl,
   setSelectRowImpl,
+  subscribeMockGridEvent,
+  publishMockGridEvent,
 } = vi.hoisted(() => {
   // capturedOnCellKeyDown is set by the DataGrid mock each render so tests
   // can call the handler directly to verify blocking behaviour.
   let capturedOnCellKeyDown: ((params: unknown, event: unknown) => void) | undefined;
   // capturedProcessRowUpdate lets tests simulate a row-save confirmation.
   let capturedProcessRowUpdate: ((row: unknown) => Promise<unknown>) | undefined;
-  let capturedOnRowEditStop: ((params: unknown, event: { defaultMuiPrevented: boolean }) => void) | undefined;
+  let capturedOnRowEditStop: ((params: unknown, event: { defaultMuiPrevented: boolean; target?: unknown }) => void) | undefined;
   // selectRowImpl bridges gridApiRef.current.selectRow() → DataGrid's React state.
   // It should stay unused for keyboard-only focus navigation.
   let selectRowImpl: ((id: string | number, isSelected: boolean, reset: boolean) => void) | undefined;
+  const eventSubscribers = new Map<string, Set<(params: unknown, event: unknown) => void>>();
   const setCellFocusMock = vi.fn();
   const editCellFocusMock = vi.fn();
   return {
@@ -75,6 +83,17 @@ const {
     getSetCellFocusMock: () => setCellFocusMock,
     getSelectRowImpl: () => selectRowImpl,
     setSelectRowImpl: (fn: typeof selectRowImpl) => { selectRowImpl = fn; },
+    subscribeMockGridEvent: (eventName: string, handler: (params: unknown, event: unknown) => void) => {
+      const listeners = eventSubscribers.get(eventName) ?? new Set();
+      listeners.add(handler);
+      eventSubscribers.set(eventName, listeners);
+      return () => {
+        listeners.delete(handler);
+      };
+    },
+    publishMockGridEvent: (eventName: string, params: unknown, event: unknown) => {
+      eventSubscribers.get(eventName)?.forEach((handler) => handler(params, event));
+    },
   };
 });
 
@@ -138,6 +157,7 @@ vi.mock('@mui/x-data-grid', async () => {
     }),
     setRowSelectionModel: vi.fn(),
     stopRowEditMode: vi.fn(),
+    subscribeEvent: subscribeMockGridEvent,
   }));
 
   const DataGrid = ({
@@ -804,6 +824,67 @@ describe('FieldsBedsHierarchy keyboard navigation', () => {
     expect(event.defaultMuiPrevented).toBe(false);
     expect(getEditCellFocusMock()).toHaveBeenCalledWith({ preventScroll: true });
     expect(getSetCellFocusMock()).not.toHaveBeenCalledWith('field-1', 'name');
+  });
+
+  it('prevents rowFocusOut from re-saving when answering a dialog or after delayed cellFocusOut (#3406)', async () => {
+    renderHierarchy();
+    await waitFor(() => expect(screen.getByTestId('row-field-2')).toBeInTheDocument());
+
+    const onRowEditStop = getCapturedOnRowEditStop();
+    expect(onRowEditStop).toBeDefined();
+
+    // 1. Direct dialog target on rowFocusOut is prevented.
+    const dialogRoot = document.createElement('div');
+    dialogRoot.className = 'MuiDialog-root';
+    const cancelButton = document.createElement('button');
+    dialogRoot.append(cancelButton);
+    document.body.append(dialogRoot);
+    try {
+      const dialogEvent = { defaultMuiPrevented: false, target: cancelButton };
+      act(() => {
+        onRowEditStop!({ id: 'field-2', reason: 'rowFocusOut' }, dialogEvent);
+      });
+      expect(dialogEvent.defaultMuiPrevented).toBe(true);
+    } finally {
+      dialogRoot.remove();
+    }
+
+    // 2. cellFocusOut captured while geometry change dialog is open stays prevented even after the dialog closes and unmounts.
+    let finishDecision!: (result: boolean) => void;
+    const unregister = registerGeometryChangeHandler(() => new Promise<boolean>((resolve) => {
+      finishDecision = resolve;
+    }));
+    const pendingDecision = requestGeometryChange({} as GeometryPreviewRequired);
+    const detachedButton = document.createElement('button');
+    const delayedMouseUp = { defaultMuiPrevented: false, target: detachedButton };
+    try {
+      act(() => {
+        publishMockGridEvent('cellFocusOut', { id: 'field-2', field: 'length_m' }, delayedMouseUp);
+      });
+    } finally {
+      finishDecision(false);
+      await pendingDecision;
+      unregister();
+    }
+
+    act(() => {
+      onRowEditStop!({ id: 'field-2', reason: 'rowFocusOut' }, delayedMouseUp);
+    });
+    expect(delayedMouseUp.defaultMuiPrevented).toBe(true);
+
+    // 3. Ordinary outside click target is NOT prevented so click-away save continues to work.
+    const heading = document.createElement('h1');
+    document.body.append(heading);
+    try {
+      const outsideEvent = { defaultMuiPrevented: false, target: heading };
+      act(() => {
+        publishMockGridEvent('cellFocusOut', { id: 'field-2', field: 'length_m' }, outsideEvent);
+        onRowEditStop!({ id: 'field-2', reason: 'rowFocusOut' }, outsideEvent);
+      });
+      expect(outsideEvent.defaultMuiPrevented).toBe(false);
+    } finally {
+      heading.remove();
+    }
   });
 
   it('keeps hierarchy focus synchronized after Enter saves a collapsed row', async () => {

@@ -62,7 +62,8 @@ for (const { width, height } of [{ width: 375, height: 800 }, { width: 800, heig
       await region.evaluate((element) => { element.scrollLeft = 0; });
       if (width === 1440) {
         await rows.filter({ hasText: `${prefix} 01` }).locator('td .MuiCheckbox-root').hover({ force: true });
-        await expect(page.getByRole('tooltip')).toBeVisible();
+        // Named, because the tooltip the pointer came from may still be closing.
+        await expect(page.getByRole('tooltip').filter({ hasText: 'Für das gesammelte Annehmen' })).toBeVisible();
       }
       const decided = rows.filter({ hasText: `${prefix} 07` });
       const next = rows.filter({ hasText: `${prefix} 08` });
@@ -186,6 +187,93 @@ test('an admin invites a moderator, who accepts in the account settings and can 
     await expect(invited.getByRole('textbox', { name: 'Warum möchtest du moderieren?' })).toBeVisible();
   } finally {
     await invitedContext.close();
+    await resetE2EScenario(request, scenario);
+  }
+});
+
+test('a removed entry says which one it is and when it can be restored (#3474)', async ({ page, request }, testInfo) => {
+  test.setTimeout(150_000);
+  const scenario = `moderation-removed-${Date.now()}`;
+  const created: number[] = [];
+  const sizes = [[375, 800], [800, 375], [1440, 900]] as const;
+  const message = 'Die Kulturart wurde abgelehnt. Der Eintrag kann unter dieser Kulturart nicht veröffentlicht werden. '
+    + 'Das geht wieder, sobald die Kulturart erneut vorgeschlagen wurde.';
+  const variety = 'Außergewöhnlich langer Sortenname Spätsommerfreiland Selektion';
+  /** A published entry under a species proposal of its own. */
+  const publishUnderNewSpecies = async (name: string): Promise<{ species: number; entry: number }> => {
+    const { id: species } = await apiRequest<{ id: number }>(page, 'POST', '/crop-species/', { name });
+    created.push(species);
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name, variety, crop_species: species, cultivation_type: 'pre_cultivation',
+      cultivation_types: ['pre_cultivation'], growth_duration_days: 42, harvest_duration_days: 14,
+    });
+    const published = await apiRequest<{ public_crop: { id: number } }>(page, 'POST', `/crops/${crop.id}/publish-public/`, {
+      accepted_public_library_terms: true, crop_species_id: species, original_language_code: 'de',
+    });
+    return { species, entry: published.public_crop.id };
+  };
+  /** A screenshot and the overflow check at every reviewed size, ending on desktop. */
+  const review = async (name: string, focus: Locator): Promise<void> => {
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await waitForPageStable(page);
+      await focus.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+      await expectNoHorizontalPageOverflow(page);
+      await page.screenshot({ path: testInfo.outputPath(`${name}-${width}x${height}.png`), animations: 'disabled' });
+    }
+  };
+  try {
+    await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true, libraryModerator: true });
+    const rejectedName = `Synthetische Scheinkultur ${scenario}`;
+    const revivedName = `Synthetische Neukultur ${scenario}`;
+    const rejected = await publishUnderNewSpecies(rejectedName);
+    const revived = await publishUnderNewSpecies(revivedName);
+    const withdrawn = await publishUnderNewSpecies(`Synthetische Rückzugskultur ${scenario}`);
+    await apiRequest(page, 'POST', `/public-crops/${withdrawn.entry}/remove/`, {});
+    await apiRequest(page, 'POST', `/crop-species/${rejected.species}/reject/`, {});
+    await apiRequest(page, 'POST', `/crop-species/${revived.species}/reject/`, {});
+    await apiRequest(page, 'POST', '/crop-species/', { name: revivedName });
+
+    await page.goto('/app/public-library-moderation?tab=published');
+    const table = page.getByRole('table', { name: 'Entfernte Kulturen' });
+    const rejectedRow = table.getByRole('row', { name: `${rejectedName} · ${variety}` });
+    const revivedRow = table.getByRole('row', { name: `${revivedName} · ${variety}` });
+    const note = 'Kulturart noch abgelehnt';
+    await expect(rejectedRow.getByText(note)).toBeVisible();
+    await expect(revivedRow).toBeVisible();
+    await expect(revivedRow.getByText(note)).toHaveCount(0);
+    await review('removed-list', rejectedRow);
+    for (const [width, height] of sizes.slice(0, 2)) {
+      await page.setViewportSize({ width, height });
+      await rejectedRow.getByText(note).scrollIntoViewIfNeeded();
+      await expect(rejectedRow.getByText(note)).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: testInfo.outputPath(`removed-note-${width}x${height}.png`), animations: 'disabled' });
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await rejectedRow.getByRole('button', { name: 'Wiederherstellen' }).click();
+    await expect(page.getByText(message)).toBeVisible();
+    await expect(rejectedRow).toBeVisible();
+
+    await page.goto(`/app/crop-library?cropId=${rejected.entry}`);
+    const notice = page.getByRole('alert').filter({ hasText: 'nicht mehr in der Kulturbibliothek' });
+    await expect(notice).toContainText(`${rejectedName} (${variety})`);
+    await expect(notice).toContainText('Grund: Kulturart-Vorschlag abgelehnt');
+    await review('notice-removed', notice);
+    await notice.getByRole('button', { name: 'Wiederherstellen' }).click();
+    await expect(page.getByText(message)).toBeVisible();
+    await review('notice-restore-refused', page.getByText(message));
+    await expect(notice).toContainText('Dieser Eintrag wurde entfernt');
+
+    await page.goto(`/app/crop-library?cropId=${withdrawn.entry}`);
+    const withdrawnNotice = page.getByRole('alert').filter({ hasText: 'Dieser Eintrag wurde zurückgezogen' });
+    await expect(withdrawnNotice).toContainText(variety);
+    await expect(withdrawnNotice).not.toContainText('Grund:');
+    await review('notice-withdrawn', withdrawnNotice);
+  } finally {
+    // Species proposals are global, so they must not stay behind for other specs.
+    for (const id of created) {
+      await apiRequest(page, 'POST', `/crop-species/${id}/reject/`, {}).catch(() => undefined);
+    }
     await resetE2EScenario(request, scenario);
   }
 });

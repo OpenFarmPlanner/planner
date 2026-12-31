@@ -164,7 +164,14 @@
         "copyPreviewFollowup_other": "Stagione successiva {{label}}: verranno copiate {{copied}} di {{count}} serie.",
         "copyPreviewFollowup_many": "Stagione successiva {{label}}: verranno copiate {{copied}} di {{count}} serie."
       },
-      "outOfRangeError_many": "Impossibile creare la stagione per {{period}}: {{count}} serie esistenti non rientrano nel periodo: {{examples}}. Modifica il modello di stagione nelle impostazioni progetto, poi crea di nuovo la stagione."
+      "outOfRangeError_many": "Impossibile creare la stagione per {{period}}: {{count}} serie esistenti non rientrano nel periodo: {{examples}}. Modifica il modello di stagione nelle impostazioni progetto, poi crea di nuovo la stagione.",
+      "restored": {
+        "withPlans_one": "La stagione eliminata {{label}} verrà ripristinata con {{count}} serie.",
+        "withPlans_many": "La stagione eliminata {{label}} verrà ripristinata con {{count}} serie.",
+        "withPlans_other": "La stagione eliminata {{label}} verrà ripristinata con {{count}} serie.",
+        "empty": "La stagione eliminata {{label}} verrà ripristinata.",
+        "copyConflict": "Le serie copiate non trovano spazio accanto a quelle ripristinate, quindi non è stato creato nulla. Disattiva «Copia i piani colturali»."
+      }
     },
     "renameDialog": {
       "title": "Rinomina stagione",

@@ -406,8 +406,8 @@
     "cascadeConfirmation_other": "‘{{name}}’ wordt samen met {{count}} rassen verwijderd: {{varieties}}.",
     "groupOnlyConfirmation_one": "{{count}} ras wordt verwijderd: {{varieties}}.",
     "groupOnlyConfirmation_other": "{{count}} rassen worden verwijderd: {{varieties}}.",
-    "planningDataWarning_one": "{{count}} planningsrecord is betrokken.",
-    "planningDataWarning_other": "{{count}} planningsrecords zijn betrokken.",
+    "planningDataWarning_one": "{{count}} teelt is betrokken.",
+    "planningDataWarning_other": "{{count}} teelten zijn betrokken.",
     "surplusGeneralConfirmation_one": "Alleen ‘{{name}}’ wordt verwijderd. {{count}} ras van dit gewas blijft behouden.",
     "surplusGeneralConfirmation_other": "Alleen ‘{{name}}’ wordt verwijderd. {{count}} rassen van dit gewas blijven behouden.",
     "inheritedValuesChange_one": "Het ras erft daarna van ‘{{name}}’. Zijn overgeërfde waarden veranderen.",
@@ -1115,7 +1115,8 @@
         "withdrawn": "Dit item is ingetrokken en staat niet meer in de gewassenbibliotheek.",
         "removed": "Dit item is verwijderd en staat niet meer in de gewassenbibliotheek.",
         "openCropToRepublish": "Gewas openen om opnieuw te publiceren",
-        "openSuccessor": "{{name}} openen"
+        "openSuccessor": "{{name}} openen",
+        "reason": "Reden: {{reason}}"
       },
       "sections": {
         "general": "Algemene informatie",
@@ -1639,7 +1640,8 @@
           "earlierDeclined": {
             "labelWithDate": "Eerder niet overgenomen · {{date}}",
             "label": "Eerder niet overgenomen",
-            "openContribution": "Eerdere bijdrage openen"
+            "openContribution": "Eerdere bijdrage openen",
+            "generalNoteLabel": "Eerdere feedback van moderatie"
           }
         },
         "revisionChip": "Rev. {{revision}}",
@@ -1823,7 +1825,13 @@
         "contributorLanguage": "Taalinstelling: {{language}}",
         "contributorLanguageUnknown": "onbekend",
         "reviewNoteLanguageKnownHint": "Schrijf in deze taal als je die beheerst, anders in het Engels.",
-        "reviewNoteLanguageUnknownHint": "Engels is de beste keuze."
+        "reviewNoteLanguageUnknownHint": "Engels is de beste keuze.",
+        "unsentText": {
+          "title": "Niet-opgeslagen tekst verwerpen?",
+          "note": "De niet-opgeslagen interne notitie gaat verloren.",
+          "message": "Het niet-verzonden bericht gaat verloren.",
+          "both": "De niet-opgeslagen interne notitie en het niet-verzonden bericht gaan verloren."
+        }
       },
       "speciesList": {
         "title": "Gewassoorten",
@@ -1849,7 +1857,8 @@
         "restore": "Herstellen",
         "restoreSuccess": "‘{{name}}’ is hersteld en opnieuw gepubliceerd.",
         "restoreError": "Het gewas kon niet worden hersteld.",
-        "restoreSpeciesRejected": "De gewassoort is afgewezen. Het item kan niet onder deze gewassoort worden gepubliceerd.",
+        "restoreSpeciesRejected": "De gewassoort is afgewezen. Het item kan niet onder deze gewassoort worden gepubliceerd. Dat kan weer zodra de gewassoort opnieuw is voorgesteld.",
+        "speciesRejected": "Gewassoort nog steeds afgewezen",
         "restoreSpeciesRetired": "Het gewas hoort bij een samengevoegde of vervangen gewassoort en kan niet worden hersteld.",
         "loadError": "De verwijderde gewassen konden niet worden geladen.",
         "reason": "Reden",
@@ -2641,7 +2650,7 @@
       "localTarget": "Bestaand projectgewas",
       "publicTarget": "Bibliotheekitem",
       "confirm": "Koppelen en gekozen waarden toepassen",
-      "inheritance": "Algemene waarden worden door rassen overgenomen. Lokale waarden en rassen worden niet gepubliceerd. Afzonderlijke overschrijvingen blijven behouden. Latere bibliotheekwijzigingen worden ter beoordeling aangeboden.",
+      "inheritance": "Algemene waarden worden door rassen overgenomen. Lokale waarden en rassen worden niet gepubliceerd. Latere bibliotheekwijzigingen worden ter beoordeling aangeboden.",
       "alreadyLinked": "Al gekoppeld",
       "failed": "De koppeling kon niet worden opgeslagen. Bekijk het doel en de waarden opnieuw.",
       "success": "Gewas gekoppeld.",
@@ -3944,5 +3953,14 @@
       "idDuplicate": "Een teeltmethode staat er twee keer in. Laad het gewas opnieuw.",
       "tooMany": "Een gewas kan maximaal {{limit}} teeltmethoden hebben."
     }
+  },
+  "textChanges": {
+    "addedStart": "Begin van toegevoegde tekst:",
+    "addedEnd": "Einde van toegevoegde tekst",
+    "removedStart": "Begin van verwijderde tekst:",
+    "removedEnd": "Einde van verwijderde tekst",
+    "omitted": "Begin weggelaten.",
+    "sameWords": "Alleen de opmaak of links verschillen.",
+    "tooLarge": "Te veel wijzigingen om te markeren."
   }
 }

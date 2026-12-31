@@ -4,7 +4,7 @@ from typing import ClassVar
 
 import pytest
 from django.apps.registry import Apps
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 
 from farm.tests.migration_base import MigrationTestBase
 
@@ -70,6 +70,30 @@ class TestProjectScopedSupplierSlugMigration(MigrationTestBase):
                 homepage_url='https://www.reinsaat.at',
                 slug='reinsaat',
             )
+
+
+@pytest.mark.django_db
+class TestProjectScopedSupplierSlugMigrationWithLegacyIndex(MigrationTestBase):
+    """Databases that ran 0032 before #501 still have a plain index on the slug."""
+
+    migrate_from: ClassVar = FROM
+    migrate_to: ClassVar = TO
+
+    @classmethod
+    def seed_before_migration(cls, apps: Apps) -> None:
+        _seed(cls, apps)
+        with connection.cursor() as cursor:
+            cursor.execute('CREATE INDEX farm_supplier_slug_13b135c5 ON farm_supplier (slug)')
+
+    def test_slug_uniqueness_is_scoped_per_project(self) -> None:
+        with connection.cursor() as cursor:
+            constraints = connection.introspection.get_constraints(cursor, 'farm_supplier')
+        unique_columns = [c['columns'] for c in constraints.values() if c['unique']]
+        assert ['project_id', 'slug'] in unique_columns
+        assert ['slug'] not in unique_columns
+        assert constraints['farm_supplier_slug_13b135c5']['columns'] == ['slug']
+        if connection.vendor == 'postgresql':
+            assert 'farm_supplier_slug_13b135c5_like' in constraints
 
 
 @pytest.mark.django_db(transaction=True)

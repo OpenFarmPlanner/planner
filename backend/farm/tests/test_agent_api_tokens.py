@@ -213,7 +213,8 @@ class ApiTokenScopeTests(ApiTokenTestBase):
 
         created = client.post('/api/crops/', {'name': 'Neu', 'variety': 'X'}, format='json')
         self.assertEqual(created.status_code, 201)
-        self.assertEqual(Crop.objects.get(name='Neu').project_id, self.project.id)
+        self.assertEqual(Crop.objects.get(name='Neu', variety='X').project_id, self.project.id)
+        self.assertEqual(Crop.objects.get(name='Neu', variety='').project_id, self.project.id)
 
         patched = client.patch(
             f'/api/crops/{self.crop.id}/', {'notes': 'via token'}, format='json'
@@ -781,7 +782,8 @@ class ApiTokenProjectIsolationTests(ApiTokenTestBase):
         )
 
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(Crop.objects.get(name='Injected').project_id, self.project.id)
+        self.assertEqual(Crop.objects.get(name='Injected', variety='Y').project_id, self.project.id)
+        self.assertEqual(Crop.objects.get(name='Injected', variety='').project_id, self.project.id)
 
 
 class ApiTokenCsrfTests(ApiTokenTestBase):

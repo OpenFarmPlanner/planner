@@ -619,11 +619,17 @@ class TimingWindowApiTest(ProjectApiTestCase):
             [('direct_sowing', 12, False), ('planting', 30, True)],
         )
 
-    def test_a_kultur_does_not_inherit_and_a_free_text_sorte_has_nothing_to_inherit(self):
+    def test_a_kultur_does_not_inherit_and_a_free_text_sorte_inherits_from_its_general_crop(self):
         free_text = Crop.objects.create(name='Karotte', variety='Unbekannt', project=self.project)
+        other_free_text = Crop.objects.create(
+            name='Rübe', variety='Unbekannt', project=self.project,
+        )
         self.put_windows(self.general, [api_window(start_month=3, start_decade='early', end_month=5, end_decade='late')])
         data = self.client.get(f'{CROPS_URL}{free_text.id}/').data
-        self.assertEqual(data['effective_timing_windows'], [])
+        self.assertEqual(len(data['effective_timing_windows']), 1)
+        self.assertTrue(data['effective_timing_windows'][0]['inherited'])
+        other_data = self.client.get(f'{CROPS_URL}{other_free_text.id}/').data
+        self.assertEqual(other_data['effective_timing_windows'], [])
 
     def test_windows_are_part_of_the_crop_history_and_restore(self):
         sowing = api_window(start_month=3, start_decade='early', end_month=5, end_decade='late')

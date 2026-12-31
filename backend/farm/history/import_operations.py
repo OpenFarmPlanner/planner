@@ -7,7 +7,7 @@ from typing import Any
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.db.models.deletion import Collector, ProtectedError, RestrictedError
 from django.utils import timezone
 
@@ -386,6 +386,27 @@ def import_batch_changes(batch: BatchOperation, label: str) -> dict[str, dict[st
     return dict(changes.get(label, {})) if isinstance(changes, dict) else {}
 
 
+def _import_group_crop_targets(
+    rows: dict[str, dict[str, Any]], *, inheriting_only: bool,
+) -> tuple[set[int], set[int]]:
+    general_ids: set[int] = set()
+    species_ids: set[int] = set()
+    for pk_str, row in rows.items():
+        if inheriting_only and not _changes_inheritance(row):
+            continue
+        for image in (row.get("before"), row.get("after")):
+            if not image:
+                continue
+            is_variety = bool((image.get("variety") or "").strip())
+            if not is_variety:
+                general_ids.add(int(pk_str))
+            elif inheriting_only:
+                continue
+            if image.get("crop_species_id") is not None:
+                species_ids.add(image["crop_species_id"])
+    return general_ids, species_ids
+
+
 def crops_beside_import(
     batch: BatchOperation, *, inheriting_only: bool = False,
 ) -> QuerySet[Crop]:
@@ -400,17 +421,17 @@ def crops_beside_import(
     crops whose inherited values the undo can actually change.
     """
     rows = import_batch_changes(batch, "crop")
-    species_ids = {
-        image.get("crop_species_id")
-        for row in rows.values()
-        if not inheriting_only or _changes_inheritance(row)
-        for image in (row.get("before"), row.get("after"))
-        if image and not (inheriting_only and (image.get("variety") or "").strip())
-    }
-    species_ids.discard(None)
+    general_ids, species_ids = _import_group_crop_targets(rows, inheriting_only=inheriting_only)
+    relation_q = Q()
+    if species_ids:
+        relation_q |= Q(crop_species_id__in=species_ids)
+    if inheriting_only and general_ids:
+        relation_q |= Q(general_crop_id__in=general_ids)
+    if not relation_q:
+        return Crop.objects.none()
     crops = (
         Crop.objects
-        .filter(project_id=batch.project_id, crop_species_id__in=species_ids)
+        .filter(relation_q, project_id=batch.project_id)
         .exclude(pk__in=[int(pk) for pk in rows])
     )
     return crops.exclude(GENERAL_CROP_ROW_Q) if inheriting_only else crops

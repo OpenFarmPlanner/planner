@@ -7,7 +7,7 @@ start day/month, never about calendar-year boundaries.
 """
 
 import calendar
-from collections.abc import Collection
+from collections.abc import Callable, Collection, Iterable
 from datetime import date, timedelta
 from typing import Any
 from uuid import uuid4
@@ -69,6 +69,7 @@ PLANTING_PLAN_COPY_FIELDS = (
     'row_spacing_m',
     'in_row_spacing_m',
     'row_plant_count',
+    'row_area_is_explicit',
     'parcel_rotation_basis',
     'notes',
 )
@@ -665,6 +666,7 @@ def copy_planting_plans(
     use_actual_dates: bool = False,
     parcel_rotation_fingerprint: str | None = None,
     unavailable: list[PlantingPlan] | None = None,
+    save_target: Callable[[], Season] | None = None,
 ) -> tuple[list[PlantingPlan], int, int, int]:
     """Copy planting plans from `source_season` into `target_season`, additively.
 
@@ -693,6 +695,10 @@ def copy_planting_plans(
     this only ever appends copies of the source season's plans. Returns
     created plans and separate skipped, continuing, and unconfigured counts, with
     skipped and `unavailable` as in `build_planting_plan_copies`.
+
+    When creating the target season, pass it unsaved and `save_target` to save
+    it: the copies are then built as the creation preview built them, before a
+    deleted season's plans come back, so a confirmed parcel rotation stays valid.
     """
     lock_crop_layout_project(target_season.project_id)
     pairs, skipped_count, continuing_count, unconfigured_count = build_planting_plan_copies(
@@ -717,6 +723,10 @@ def copy_planting_plans(
     )
     keep_fitting_layouts(retained)
     new_plans = [copy for _, copy in retained]
+    if save_target is not None:
+        saved = save_target()
+        for copy in new_plans:
+            copy.season = saved
     created = PlantingPlan.objects.bulk_create(new_plans)
     check_crop_layout_allocations(created, target_season.project)
     generate_tasks_for_plans(created)
@@ -824,8 +834,13 @@ def distribute_planting_plans(
     use_actual_dates: bool = False,
     parcel_rotation_fingerprint: str | None = None,
     language_code: str = 'de',
+    save_targets: Callable[[], tuple[Season, Season]] | None = None,
 ) -> dict:
-    """Copy the selected source across the transition and follow-up periods."""
+    """Copy the selected source across the transition and follow-up periods.
+
+    `save_targets` saves both unsaved target seasons, as `save_target` of
+    `copy_planting_plans` does.
+    """
     lock_crop_layout_project(transition_season.project_id)
     unavailable: list[PlantingPlan] = []
     per_target, skipped_count, continuing_count, unconfigured_count = (
@@ -858,6 +873,10 @@ def distribute_planting_plans(
                 copy.copied_from_plan_id = source.pk
 
     keep_fitting_layouts([*per_target['first'], *per_target['second']])
+    if save_targets is not None:
+        for key, saved in zip(('first', 'second'), save_targets(), strict=True):
+            for _, copy in per_target[key]:
+                copy.season = saved
     created = {
         'transition': PlantingPlan.objects.bulk_create([copy for _, copy in per_target['first']]),
         'followup': PlantingPlan.objects.bulk_create([copy for _, copy in per_target['second']]),
@@ -1276,12 +1295,48 @@ def build_season_creation_options(
                 serialize_period_transition(raw_residual) if raw_residual is not None else None
             )
 
+    payload['restored_seasons'] = describe_restored_seasons(project, targets)
     copy_options = _creation_copy_options(
         project, targets, seasons, use_actual_dates=use_actual_dates, copy_source=copy_source,
         copy_target=copy_target or ('manual' if manual_start else 'adopt'),
         rotate_parcels=rotate_parcels, language_code=language_code,
     )
     return {**payload, **copy_options} if copy_options is not None else None
+
+
+def find_soft_deleted_seasons(
+    project: Project, start_dates: Iterable[date],
+) -> dict[date, Season]:
+    """The soft-deleted seasons occupying these `start_date` slots of the project."""
+    return {
+        season.start_date: season
+        for season in Season.all_objects.filter(
+            project=project, start_date__in=list(start_dates), deleted_at__isnull=False,
+        )
+    }
+
+
+def describe_restored_seasons(
+    project: Project, targets: dict[str, Season],
+) -> dict[str, dict | None]:
+    """Per creation choice, the deleted season that creating its period brings back."""
+    from farm.history.restore import count_season_planting_plans_to_restore
+
+    deleted = find_soft_deleted_seasons(project, [target.start_date for target in targets.values()])
+    described: dict[str, dict | None] = {'adopt': None, 'transition': None, 'manual': None}
+    for choice, target in targets.items():
+        season = deleted.get(target.start_date)
+        if season is None:
+            continue
+        restored = Season(
+            start_date=target.start_date, end_date=target.end_date,
+            custom_label=season.custom_label,
+        )
+        described[choice] = {
+            'label': restored.label,
+            'planting_plan_count': count_season_planting_plans_to_restore(project, season),
+        }
+    return described
 
 
 def find_soft_deleted_season(project: Project, start_date: date) -> Season | None:
@@ -1291,11 +1346,7 @@ def find_soft_deleted_season(project: Project, start_date: date) -> Season | Non
     that row rather than insert a second one, which the unique constraint on
     (project, start_date) would reject anyway.
     """
-    return (
-        Season.all_objects
-        .filter(project=project, start_date=start_date, deleted_at__isnull=False)
-        .first()
-    )
+    return find_soft_deleted_seasons(project, [start_date]).get(start_date)
 
 
 def restore_season_contents(season: Season, batch, *, user_name: str) -> None:

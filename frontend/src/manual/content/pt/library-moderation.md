@@ -37,7 +37,9 @@ Nas **Definições da conta**, escolhe-se **Deixar a função de moderação** e
 
 Para aprovar, pelo menos um grupo tem de ser aplicado. Num registo novo, o nome e a espécie cultivada são sempre aceites; se estiverem errados, rejeita-se a contribuição inteira.
 
-Se exatamente o mesmo valor da mesma pessoa já não tiver sido aceite para este registo, a janela assinala o campo com **Não aceite anteriormente**, a data, o comentário anterior e a ligação **Abrir contribuição anterior** (com a decisão e as mensagens). A indicação não aparece para um valor alterado, nem depois de uma aprovação anulada ou de uma rejeição reaberta.
+Se exatamente o mesmo valor da mesma pessoa já não tiver sido aceite para este registo, a janela assinala o campo com **Não aceite anteriormente**, a data, qualquer comentário escrito para esse campo e a ligação **Abrir contribuição anterior** (com a decisão e as mensagens). Qualquer comentário geral de uma decisão anterior aparece uma única vez acima da lista de valores (indicando os campos abrangidos quando existem vários comentários diferentes ou quando um comentário se aplica apenas a parte dos valores assinalados). A indicação não aparece para um valor alterado, nem depois de uma aprovação anulada ou de uma rejeição reaberta.
+
+Quando uma contribuição melhora notas existentes, as palavras acrescentadas aparecem sublinhadas em **Proposto** e as removidas riscadas em **Atual**.
 
 Quando uma contribuição acrescenta notas num idioma que o registo ainda não tem, o grupo mostra também as **Notas originais** do registo com o respetivo idioma como referência junto de **Atual** (**Não definido**); a decisão diz respeito apenas à versão no idioma proposto.
 
@@ -140,6 +142,8 @@ Mesmo nas notas internas convém ser factual: podem ser divulgadas se alguém pe
 
 Com **Fazer uma pergunta** esclarece-se algo antes de decidir. A linha mostra **Pergunta pendente** e, depois da resposta, **Resposta recebida**. A vista **Novas respostas** reúne essas contribuições. Pode responder-se de novo ou assinalar a resposta com **Marcar como tratado**. Uma resposta não altera o estado nem os valores. As mensagens têm no máximo 2000 caracteres e não podem ser editadas nem apagadas.
 
+**Cancelar** por baixo de um campo de texto descarta a nota ou a mensagem; se tiver texto, a aplicação pergunta primeiro. **Aprovar**, **Aprovar em parte**, **Rejeitar** e **Reabrir** também perguntam enquanto houver uma nota não guardada ou uma mensagem não enviada.
+
 ## Corrigir uma decisão
 
 ### Anular uma aprovação
@@ -150,7 +154,7 @@ Logo após aprovar uma única contribuição, a mensagem oferece **Anular** dura
 - Separador **Versões**, **Restaurar**: voltar a um estado anterior.
 - Menu **Moderação**: **Fontes e proteção**, **Atribuir outra espécie cultivada** ou **Remover da biblioteca** (com motivo).
 
-Um registo removido recupera-se no separador **Publicadas e removidas**, em **Culturas removidas**, com **Restaurar**. Enquanto a sua espécie cultivada estiver rejeitada ou deixar de ser selecionável, o registo não pode ser restaurado — no caso de uma espécie cultivada rejeitada, só depois de voltar a ser proposta ou de ser aprovada.
+Um registo removido recupera-se no separador **Publicadas e removidas**, em **Culturas removidas**, com **Restaurar**. Enquanto a sua espécie cultivada estiver rejeitada ou deixar de ser selecionável, o registo não pode ser restaurado — no caso de uma espécie cultivada rejeitada, só depois de voltar a ser proposta ou de ser aprovada. Na lista, um registo assim indica **Espécie cultivada ainda rejeitada**. Ao abrir um registo removido na biblioteca de culturas, o aviso indica a cultura, a variedade e o motivo.
 
 ### Anular ou reabrir uma rejeição
 

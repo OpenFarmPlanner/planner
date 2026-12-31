@@ -58,6 +58,8 @@ interface UseHierarchyGridKeyboardParams {
   isCellEditable?: (params: { row: HierarchyRow; field: string }) => boolean;
   getLockedCellReason?: (params: GridCellParams<HierarchyRow>) => CellLockReason | null;
   isHierarchyCellAction: (params: GridCellParams<HierarchyRow>) => boolean;
+  /** True while a new row's create request runs; it takes no edit until then. */
+  isSavingNewRow?: (rowId: GridRowId) => boolean;
   notesEditor: {
     handleOpen: (rowId: GridRowId, field: string) => void;
   };
@@ -100,6 +102,12 @@ interface UseHierarchyGridKeyboardParams {
    * error banner action so the edit stays open without re-sending the save.
    */
   onRejectedRowEdgeTab?: (rowId: GridRowId) => boolean;
+  /**
+   * Called on an explicit Enter or Ctrl/Cmd+Enter submit in an edited row.
+   * Return true when the row has no name so it stays in edit mode with its
+   * required-name error instead of being dropped or blocked silently.
+   */
+  onMissingNameSubmit?: (rowId: GridRowId) => boolean;
   stopEditingRow: (rowId: GridRowId) => void;
   tableWrapperRef?: React.RefObject<HTMLElement | null>;
   toggleExpand: (rowId: GridRowId) => void;
@@ -125,6 +133,13 @@ const isRowEditing = (rowModesModel: GridRowModesModel, rowId: GridRowId): boole
 const getEditingRowId = (rowModesModel: GridRowModesModel): string | undefined =>
   Object.entries(rowModesModel).find(([, mode]) => mode.mode === GridRowModes.Edit)?.[0];
 
+const isEditOrDeleteKey = (event: HierarchyKeyboardEvent): boolean => (
+  !event.ctrlKey
+  && !event.metaKey
+  && !event.altKey
+  && (event.key.length === 1 || ["Enter", "F2", "Delete", "Backspace"].includes(event.key))
+);
+
 const shouldSuppressModifiedPrintableViewEdit = (
   event: HierarchyKeyboardEvent,
   rowModesModel: GridRowModesModel,
@@ -144,6 +159,7 @@ export function useHierarchyGridKeyboard({
   isCellEditable: isCellEditableProp,
   getLockedCellReason,
   isHierarchyCellAction,
+  isSavingNewRow,
   notesEditor,
   getViewportRowPageSize,
   openContextMenuForRow,
@@ -158,6 +174,7 @@ export function useHierarchyGridKeyboard({
   setTreeActive,
   spreadsheetMode,
   onRejectedRowEdgeTab,
+  onMissingNameSubmit,
   stopEditingRow,
   tableWrapperRef,
   toggleExpand,
@@ -170,7 +187,7 @@ export function useHierarchyGridKeyboard({
     onCancelRowEdit: discardRowEdit,
     gridContainerRef: tableWrapperRef,
     isCellEditable: (params) => {
-      if (!params.isEditable) {
+      if (!params.isEditable || isSavingNewRow?.(params.id)) {
         return false;
       }
       if (!params.row || !('type' in params.row)) {
@@ -204,11 +221,16 @@ export function useHierarchyGridKeyboard({
     gridApiRef.current?.getCellElement?.(rowId, field)?.focus({ preventScroll: true });
     void runWhenRowEditSettled(
       () => isRowEditProcessing(gridApiRef.current?.state?.editRows, rowId),
-      () => stopEditingRow(rowId),
+      () => {
+        if (onMissingNameSubmit?.(rowId)) {
+          return;
+        }
+        stopEditingRow(rowId);
+      },
     ).finally(() => {
       rowShortcutSaveInFlightRef.current.delete(rowKey);
     });
-  }, [gridApiRef, stopEditingRow]);
+  }, [gridApiRef, onMissingNameSubmit, stopEditingRow]);
 
   const navigateCell = useCallback((
     params: GridCellParams<HierarchyRow>,
@@ -421,6 +443,15 @@ export function useHierarchyGridKeyboard({
     const keyboardEvent = event as HierarchyKeyboardEvent;
     rememberFocusedField(params.field);
 
+    // Keys typed on while a new row is still being created go nowhere: an
+    // edit started now would be lost or create the row a second time.
+    if (isSavingNewRow?.(params.id) && isEditOrDeleteKey(keyboardEvent)) {
+      keyboardEvent.preventDefault();
+      keyboardEvent.stopPropagation();
+      keyboardEvent.defaultMuiPrevented = true;
+      return;
+    }
+
     if (
       keyboardEvent.key === "Tab"
       || keyboardEvent.key === "ArrowLeft"
@@ -505,6 +536,23 @@ export function useHierarchyGridKeyboard({
     }
 
     if (
+      keyboardEvent.key === "Enter"
+      && !keyboardEvent.shiftKey
+      && !keyboardEvent.ctrlKey
+      && !keyboardEvent.metaKey
+      && !keyboardEvent.altKey
+      && !keyboardEvent.nativeEvent?.isComposing
+      && isRowEditing(rowModesModel, params.id)
+      && !isSelectEditMenuInternalCloseTarget(keyboardEvent)
+      && onMissingNameSubmit?.(params.id)
+    ) {
+      keyboardEvent.preventDefault();
+      keyboardEvent.stopPropagation();
+      keyboardEvent.defaultMuiPrevented = true;
+      return;
+    }
+
+    if (
       (keyboardEvent.key === " " || keyboardEvent.key === "Spacebar")
       && params.field !== "notes"
       && !isRowEditing(rowModesModel, params.id)
@@ -549,11 +597,13 @@ export function useHierarchyGridKeyboard({
       }
     }
   }, [
+    isSavingNewRow,
     cellEditing,
     discardRowEdit,
     navigateCell,
     navigateEdgeOrPage,
     notesEditor,
+    onMissingNameSubmit,
     openContextMenuForRow,
     rememberFocusedField,
     rowModesModel,

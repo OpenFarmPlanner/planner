@@ -1,10 +1,15 @@
 import { useCallback, useMemo } from 'react';
 import {
-  collectExpandedIdsUpToDepth,
-  computeExpandedDepthLevel,
+  flattenTreeRows,
   getTreeLevelCount,
   type TreeRowNode,
 } from '../utils/treeRows';
+
+interface VisibleExpandableRow {
+  id: string | number;
+  depth: number;
+  isOpen: boolean;
+}
 
 /**
  * Backs the shared "expand one level" / "collapse one level" toolbar toggle
@@ -12,9 +17,14 @@ import {
  * node list, so the same hook serves every Standort/Parzelle/Beet tree (and
  * any future tree) without duplicating the level-count / step logic per page.
  *
- * Unlike a fixed set of "jump to depth N" buttons, this steps relative to
- * the tree's current expansion state, so it works the same way regardless
- * of how many levels a project's hierarchy actually has.
+ * Inspects only visible expandable rows (via `flattenTreeRows`), so hidden
+ * descendant ids left in `expandedIds` under a collapsed ancestor and
+ * unrelated ids from other views/projects never skew button state:
+ * - "−" closes the deepest level that is currently open anywhere.
+ * - "+" opens the shallowest level that still has a closed row, keeping every
+ *   already-open visible row expanded.
+ * For even states (all branches at the same depth), both actions step through
+ * the exact same uniform levels as before.
  */
 export function useHierarchyLevelToggle<T extends TreeRowNode>(
   nodes: readonly T[],
@@ -23,23 +33,64 @@ export function useHierarchyLevelToggle<T extends TreeRowNode>(
 ) {
   const levelCount = useMemo(() => getTreeLevelCount(nodes), [nodes]);
 
-  const currentLevel = useMemo(
-    () => computeExpandedDepthLevel(nodes, expandedIds, levelCount),
-    [nodes, expandedIds, levelCount],
-  );
+  const {
+    visibleExpandable,
+    deepestOpenDepth,
+    shallowestClosedDepth,
+  } = useMemo(() => {
+    const expandable: VisibleExpandableRow[] = [];
+    let maxOpen = -1;
+    let minClosed = Number.POSITIVE_INFINITY;
+
+    for (const row of flattenTreeRows(nodes, { expandedIds })) {
+      if (!row.hasChildren) {
+        continue;
+      }
+      const isOpen = expandedIds.has(row.node.id);
+      expandable.push({ id: row.node.id, depth: row.depth, isOpen });
+      if (isOpen) {
+        if (row.depth > maxOpen) {
+          maxOpen = row.depth;
+        }
+      } else if (row.depth < minClosed) {
+        minClosed = row.depth;
+      }
+    }
+
+    return {
+      visibleExpandable: expandable,
+      deepestOpenDepth: maxOpen,
+      shallowestClosedDepth: minClosed,
+    };
+  }, [nodes, expandedIds]);
+
+  const canExpand = shallowestClosedDepth < Number.POSITIVE_INFINITY;
+  const canCollapse = deepestOpenDepth >= 0;
 
   const expandOneLevel = useCallback(() => {
-    expandAll(Array.from(collectExpandedIdsUpToDepth(nodes, currentLevel)));
-  }, [nodes, expandAll, currentLevel]);
+    if (!canExpand) {
+      return;
+    }
+    const nextIds = visibleExpandable
+      .filter((row) => row.isOpen || row.depth === shallowestClosedDepth)
+      .map((row) => row.id);
+    expandAll(nextIds);
+  }, [canExpand, expandAll, shallowestClosedDepth, visibleExpandable]);
 
   const collapseOneLevel = useCallback(() => {
-    expandAll(Array.from(collectExpandedIdsUpToDepth(nodes, Math.max(0, currentLevel - 2))));
-  }, [nodes, expandAll, currentLevel]);
+    if (!canCollapse) {
+      return;
+    }
+    const nextIds = visibleExpandable
+      .filter((row) => row.isOpen && row.depth < deepestOpenDepth)
+      .map((row) => row.id);
+    expandAll(nextIds);
+  }, [canCollapse, deepestOpenDepth, expandAll, visibleExpandable]);
 
   return {
     levelCount,
-    canExpand: levelCount >= 2 && currentLevel < levelCount,
-    canCollapse: levelCount >= 2 && currentLevel > 1,
+    canExpand,
+    canCollapse,
     expandOneLevel,
     collapseOneLevel,
   };

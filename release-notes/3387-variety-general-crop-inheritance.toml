@@ -1,0 +1,28 @@
+id = "3387-variety-general-crop-inheritance"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Sorten übernehmen jetzt auch ohne Kulturart Werte, Zeitfenster, Anbauverfahren und Farbe ihrer Kultur; bestehende Pläne aktualisieren ihre Erntedaten."
+
+[text.en]
+summary = "Varieties now inherit their crop’s values, timing windows, growing methods and color even without a crop species; existing plans refresh harvest dates."
+
+[text.fr]
+summary = "Les variétés héritent des valeurs, périodes, méthodes et couleur de leur culture même sans espèce cultivée ; les séries existantes se mettent à jour."
+
+[text.es]
+summary = "Las variedades heredan valores, periodos, métodos y color de su cultivo incluso sin especie asignada; los planes existentes actualizan su cosecha."
+
+[text.it]
+summary = "Le varietà ereditano valori, periodi, metodi e colore della coltura anche senza specie associata; i piani esistenti aggiornano le date di raccolta."
+
+[text.pt]
+summary = "As variedades herdam valores, períodos, métodos e cor da cultura mesmo sem espécie atribuída; as séries existentes atualizam as datas de colheita."
+
+[text.nl]
+summary = "Rassen nemen nu ook zonder gewassoort waarden, perioden, teeltwijzen en kleur van hun gewas over; bestaande teelten werken hun oogstdata bij."
+
+[text.sv]
+summary = "Sorter ärver nu sin grödas värden, perioder, odlingsmetoder och färg även utan växtart; befintliga odlingsplaner uppdaterar sina skördedatum."

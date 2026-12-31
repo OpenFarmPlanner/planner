@@ -1,14 +1,12 @@
-import { useEffect, useId, useState, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useState, type RefObject } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import {
   Alert,
   Box,
   Button,
   CircularProgress,
-  Divider,
   FormControlLabel,
   FormHelperText,
-  Paper,
   Radio,
   RadioGroup,
   Stack,
@@ -27,6 +25,7 @@ import { FALLBACK_LANGUAGE, getLanguageDisplayName, normalizeLanguageTag } from 
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { RichTextViewer } from '../components/data-grid/RichTextViewer';
 import type { PublicCropModeratorNote, PublicCropSyncFieldChange } from '../api/types';
+import { ModeratorGeneralNotesBox } from '../crop-library/components/ModeratorGeneralNotesBox';
 import {
   formatPublicCropValueInFormUnits,
   getPublicCropFormUnitFieldLabel,
@@ -51,6 +50,10 @@ import { useMeasurements } from '../hooks/useMeasurements';
 import type { Measurements } from '../utils/measurements';
 import { wholeWordWrapSx } from '../components/text/wholeWordWrapStyles';
 import { syncColumnAccent, syncColumnTextColor, syncColumnTint } from './publicCropSyncStyles';
+import { MarkedRichText } from './MarkedRichText';
+import type { NoteChangeMarkup } from './noteChangeMarkup';
+import { compareNotes, type NoteSideChanges } from './noteComparison';
+import { useChangeExcerpt } from './useChangeExcerpt';
 import { useContributorTrustEnabled } from '../crop-library/contributorTrust';
 
 interface PublicCropSyncPanelProps {
@@ -82,9 +85,7 @@ interface PublicCropSyncPanelProps {
   allowLocal?: boolean;
   /**
    * Contributing on an already-linked crop ("Zur Bibliothek beitragen", #3365):
-   * differing own values default to sharing (or "Nur lokal" when not shareable)
-   * and the summary warns how many own values are replaced when the user picks
-   * "Bibliothek".
+   * differing own values default to sharing (or "Nur lokal" when not shareable).
    */
   preferOwnValues?: boolean;
   /** Parent linking offers the library value and one choice to keep the project value. */
@@ -111,6 +112,8 @@ const RICH_TEXT_SYNC_FIELDS = new Set(['notes']);
 const isRichTextSyncField = (field: string): boolean => RICH_TEXT_SYNC_FIELDS.has(field);
 
 const COLLAPSED_LINE_CLAMP = 4;
+/** No column shows this many characters in the clamped lines. */
+const BEYOND_CLAMP_OFFSET = 600;
 
 const SHORT_VIEWPORT_QUERY = '@media (max-height: 599.95px)';
 
@@ -139,6 +142,11 @@ const THREE_VALUE_COLUMNS_SX = {
   columnGap: { xs: 0.5, sm: 1 },
 } as const;
 
+/** A list indent would leave a phone's narrow column almost no text, so markers sit in the line there. */
+const VALUE_LIST_SX = {
+  '&& ul, && ol': { pl: { xs: 0, sm: 3 }, listStylePosition: { xs: 'inside', sm: 'outside' } },
+} as const;
+
 const CLAMPED_VALUE_SX = {
   display: '-webkit-box',
   WebkitLineClamp: COLLAPSED_LINE_CLAMP,
@@ -165,6 +173,8 @@ interface SyncValueColumnProps {
   measurements: Measurements;
   /** Values of the same crop and side, which can name the unit. */
   values?: PublicCropValues;
+  /** The changed words of a note. */
+  markup?: NoteChangeMarkup;
 }
 
 /**
@@ -176,7 +186,8 @@ interface SyncValueColumnProps {
  * only while collapsed — once expanded the clamp is removed, so measuring
  * would always report "not truncated" and could hide the collapse control.
  */
-function SyncValueColumn({ field, side, value, isRichText, expanded, onTruncatedChange, t, measurements, values }: SyncValueColumnProps) {
+function SyncValueColumn({ field, side, value, isRichText, expanded, onTruncatedChange, t, measurements, values, markup }: SyncValueColumnProps) {
+  const excerptStart = markup?.excerptStart ?? 0;
   const [measureElement, setMeasureElement] = useState<HTMLDivElement | null>(null);
   const [isTruncated, setIsTruncated] = useState(false);
 
@@ -196,7 +207,7 @@ function SyncValueColumn({ field, side, value, isRichText, expanded, onTruncated
     const observer = new ResizeObserver(measure);
     observer.observe(measureElement);
     return () => observer.disconnect();
-  }, [measureElement, expanded, onTruncatedChange]);
+  }, [measureElement, expanded, excerptStart, onTruncatedChange]);
 
   if (!isRichText && field !== 'plant_health') {
     return (
@@ -213,9 +224,12 @@ function SyncValueColumn({ field, side, value, isRichText, expanded, onTruncated
       <Box
         ref={setMeasureElement}
         data-testid={`public-crop-sync-value-content-${side}-${field}`}
-        sx={expanded ? undefined : { ...CLAMPED_VALUE_SX, ...(isTruncated ? FADED_VALUE_SX : {}) }}
+        data-clamped-value
+        sx={{ ...VALUE_LIST_SX, ...(expanded ? {} : { ...CLAMPED_VALUE_SX, ...(isTruncated ? FADED_VALUE_SX : {}) }) }}
       >
-        {isRichText ? <RichTextViewer value={text} emptyLabel={t('library.publishWizard.comparison.empty')} /> : (
+        {markup ? (
+          <MarkedRichText value={text} markup={markup} tint={(theme) => syncColumnAccent(theme, side)} />
+        ) : isRichText ? <RichTextViewer value={text} emptyLabel={t('library.publishWizard.comparison.empty')} /> : (
           <Typography variant="body2" sx={wholeWordWrapSx}>
             {formatPublicCropValueInFormUnits(field, value, t, measurements, values)}
           </Typography>
@@ -481,7 +495,38 @@ function SyncFieldRow({
   const [expanded, setExpanded] = useState(false);
   const [libraryTruncated, setLibraryTruncated] = useState(false);
   const [mineTruncated, setMineTruncated] = useState(false);
-  const showExpandToggle = (isRichText || change.field === 'plant_health') && (libraryTruncated || mineTruncated);
+  const libraryIsNewer = !allowShare;
+  const isNotes = change.field === 'notes';
+  // Sharing as an additional language version replaces nothing, so nothing is compared (#3445).
+  const addsLanguageVersion = isNotes && allowShare && !keepMineLocally && !libraryOrOwn
+    && Boolean(loadedNotesLanguageCode) && loadedNotesLanguageCode !== uiLanguage
+    && (targetNotesLanguageCode || getDefaultTargetNotesLanguage({
+      loadedText: change.public_value,
+      editedText: change.local_value,
+      loadedLanguageCode: loadedNotesLanguageCode ?? '',
+      uiLanguageCode: uiLanguage,
+    })) !== loadedNotesLanguageCode;
+  const comparison = useMemo(
+    () => (isNotes && !addsLanguageVersion
+      ? compareNotes(change.public_value, change.local_value, libraryIsNewer)
+      : null),
+    [isNotes, addsLanguageVersion, change.public_value, change.local_value, libraryIsNewer],
+  );
+  const firstChange = comparison?.own?.anchor ?? 0;
+  const { rowRef, excerptStep } = useChangeExcerpt(comparison, expanded, firstChange > BEYOND_CLAMP_OFFSET ? 1 : 0);
+  const markupFor = (changes: NoteSideChanges | null | undefined): NoteChangeMarkup | undefined => changes ? {
+    kind: changes.kind,
+    ranges: changes.ranges,
+    anchor: changes.anchor,
+    excerptStart: excerptStep > 0 && !expanded ? changes.excerptStarts[excerptStep - 1] : 0,
+    labels: {
+      start: t(`textChanges.${changes.kind}Start`),
+      end: t(`textChanges.${changes.kind}End`),
+      omitted: t('textChanges.omitted'),
+    },
+  } : undefined;
+  const showExpandToggle = (isRichText || change.field === 'plant_health')
+    && (libraryTruncated || mineTruncated || excerptStep > 0);
 
   const radioId = useId();
   const errorId = `${radioId}-error`;
@@ -497,6 +542,7 @@ function SyncFieldRow({
       t={t}
       measurements={measurements}
       values={libraryValues}
+      markup={markupFor(comparison?.library)}
     />
   );
   const mineValue = (
@@ -510,6 +556,7 @@ function SyncFieldRow({
       t={t}
       measurements={measurements}
       values={localValues}
+      markup={markupFor(comparison?.own)}
     />
   );
   const mineOption = (
@@ -567,6 +614,7 @@ function SyncFieldRow({
         t={t}
         measurements={measurements}
         values={localValues}
+        markup={markupFor(comparison?.own)}
       />
     </SyncOption>
   ) : null;
@@ -647,6 +695,7 @@ function SyncFieldRow({
         </Typography>
       ) : null}
       <Box
+        ref={rowRef}
         component="dd"
         role="radiogroup"
         aria-label={t('library.sync.choiceAriaLabel', { field: label })}
@@ -670,6 +719,17 @@ function SyncFieldRow({
           </DisabledActionTooltip>
         ) : localOption}
       </Box>
+      {comparison?.hint ? (
+        <Typography
+          component="dd"
+          variant="caption"
+          color="text.secondary"
+          sx={{ m: 0 }}
+          data-testid="public-crop-sync-notes-difference"
+        >
+          {t(comparison.hint === 'same-words' ? 'textChanges.sameWords' : 'textChanges.tooLarge')}
+        </Typography>
+      ) : null}
       {pullBlockedReasonKey ? (
         <Typography
           component="dd"
@@ -822,15 +882,7 @@ export function PublicCropSyncPanel({
   }
 
   const visibleFieldSet = new Set(changes.map((change) => change.field));
-  const visibleGeneralNotes = (moderatorNotes ?? [])
-    .map((entry) => ({
-      note: entry.note.trim(),
-      fields: entry.fields.filter((field) => visibleFieldSet.has(field)),
-    }))
-    .filter((entry) => entry.note !== '' && entry.fields.length > 0);
   const notAcceptedCount = changes.filter((change) => change.not_accepted).length;
-  const showGeneralNoteFields = visibleGeneralNotes.length > 1
-    || (notAcceptedCount > 0 && visibleGeneralNotes.some((entry) => entry.fields.length < notAcceptedCount));
 
   const { local: localValues, library: libraryValues } = comparisonSides(changes, cropValues);
   const choiceOptions = { allowLocal, preferOwnValues };
@@ -861,9 +913,7 @@ export function PublicCropSyncPanel({
     const pushedToLibrary = choice === 'mine' && change.pushable;
     return !pinnedLocally && !pushedToLibrary;
   }).length;
-  const replacedOwnCount = preferOwnValues
-    ? countReplacedOwnSyncValues(resolvedChanges, pullFields)
-    : 0;
+  const replacedOwnCount = countReplacedOwnSyncValues(resolvedChanges, pullFields);
   const pullBasePart = pullFields.length ? t('library.sync.summaryPull', { count: pullFields.length }) : null;
   const pullPart = pullBasePart && replacedOwnCount > 0
     ? t('library.publicUpdate.summaryApplyWithOwn', {
@@ -899,43 +949,15 @@ export function PublicCropSyncPanel({
 
   return (
     <Stack ref={containerRef} spacing={1}>
-      {visibleGeneralNotes.length > 0 ? (
-        <Paper
-          variant="outlined"
-          data-testid="public-crop-sync-general-notes"
-          sx={{ p: 1.5, borderRadius: 1, bgcolor: 'action.hover', minWidth: 0 }}
-        >
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-            {t('library.contributions.moderatorCommentLabel')}
-          </Typography>
-          <Stack spacing={1} divider={<Divider flexItem />}>
-            {visibleGeneralNotes.map((entry, index) => (
-              <Box
-                key={`${entry.note}-${entry.fields.join(',')}`}
-                data-testid={`public-crop-sync-general-note-${index}`}
-                sx={{ minWidth: 0 }}
-              >
-                {showGeneralNoteFields ? (
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    data-testid={`public-crop-sync-general-note-fields-${index}`}
-                    sx={{ display: 'block', fontWeight: 600, overflowWrap: 'anywhere', mb: 0.25 }}
-                  >
-                    {entry.fields.map((field) => getPublicCropFormUnitFieldLabel(field, t, measurements)).join(', ')}
-                  </Typography>
-                ) : null}
-                <Typography
-                  variant="body2"
-                  sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}
-                >
-                  {entry.note}
-                </Typography>
-              </Box>
-            ))}
-          </Stack>
-        </Paper>
-      ) : null}
+      <ModeratorGeneralNotesBox
+        notes={moderatorNotes}
+        visibleFields={visibleFieldSet}
+        markedCount={notAcceptedCount}
+        heading={t('library.contributions.moderatorCommentLabel')}
+        formatFieldLabel={(field) => getPublicCropFormUnitFieldLabel(field, t, measurements)}
+        containerTestId="public-crop-sync-general-notes"
+        entryTestIdPrefix="public-crop-sync-general-note"
+      />
       <Box
         aria-label={t('library.sync.ariaLabel')}
         // `clip`, not `hidden`: it rounds the corners without becoming a scroll

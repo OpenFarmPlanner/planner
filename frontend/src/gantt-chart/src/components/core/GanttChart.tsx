@@ -26,7 +26,12 @@ import { Timeline, TodayMarker } from "../../components/timeline";
 import { ViewModeSelector } from "../../components/ui";
 import { TaskRow, TaskList } from "../../components/task";
 import { ExportService } from "../../services/ExportService";
-import { createTimelineDateScale, toLocalCalendarDate } from "../../utils/timelineDatePosition";
+import {
+  createTimelineDateScale,
+  toLocalCalendarDate,
+  toUtcCalendarDate,
+  type TimelineDateScale,
+} from "../../utils/timelineDatePosition";
 import {
   addDays,
   addHours,
@@ -48,7 +53,6 @@ const GanttChart = forwardRef<GanttChartRef, GanttChartProps>(
       tasks = [],
       startDate: customStartDate,
       endDate: customEndDate,
-      calendarDateAxis,
       title,
       currentDate = new Date(),
       showCurrentDateMarker = true,
@@ -147,10 +151,8 @@ const GanttChart = forwardRef<GanttChartRef, GanttChartProps>(
     // Calculate timeline bounds
     const derivedStartDate = customStartDate || findEarliestDate(tasks);
     const derivedEndDate = customEndDate || findLatestDate(tasks);
-    const alignCalendarDates = calendarDateAxis || Boolean(renderTimelineRow)
-      || tasks.some(group => group?.tasks?.some(task => task.useCalendarDateScale || task.phaseBands));
-    const columnStart = alignCalendarDates ? toLocalCalendarDate(derivedStartDate) : derivedStartDate;
-    const columnEnd = alignCalendarDates ? toLocalCalendarDate(derivedEndDate) : derivedEndDate;
+    // Minute and hour columns follow elapsed time, all others calendar days.
+    const isElapsedTime = (mode: ViewMode): boolean => mode === ViewMode.MINUTE || mode === ViewMode.HOUR;
 
     // Expose export methods via ref
     useImperativeHandle(
@@ -402,6 +404,10 @@ const GanttChart = forwardRef<GanttChartRef, GanttChartProps>(
 
     // Time unit calculation functions
     const getTimeUnits = (mode: ViewMode = activeViewMode) => {
+      const columnStart = !isElapsedTime(mode) && customStartDate
+        ? toLocalCalendarDate(customStartDate) : derivedStartDate;
+      const columnEnd = !isElapsedTime(mode) && customEndDate
+        ? toLocalCalendarDate(customEndDate) : derivedEndDate;
       switch (mode) {
         case ViewMode.MINUTE:
           return getMinutesBetween(
@@ -538,62 +544,16 @@ const GanttChart = forwardRef<GanttChartRef, GanttChartProps>(
       return years;
     };
 
-    // Find current unit index for highlighting
-    const getCurrentUnitIndex = (): number => {
-      const today = new Date();
-
-      switch (activeViewMode) {
-        case ViewMode.MINUTE:
-          return timeUnits.findIndex(
-            (date) =>
-              date.getHours() === today.getHours() &&
-              Math.floor(date.getMinutes() / (minuteStep || 5)) ===
-                Math.floor(today.getMinutes() / (minuteStep || 5)) &&
-              date.getDate() === today.getDate() &&
-              date.getMonth() === today.getMonth() &&
-              date.getFullYear() === today.getFullYear(),
-          );
-        case ViewMode.HOUR:
-          return timeUnits.findIndex(
-            (date) =>
-              date.getHours() === today.getHours() &&
-              date.getDate() === today.getDate() &&
-              date.getMonth() === today.getMonth() &&
-              date.getFullYear() === today.getFullYear(),
-          );
-        case ViewMode.DAY:
-          return timeUnits.findIndex(
-            (date) =>
-              date.getDate() === today.getDate() &&
-              date.getMonth() === today.getMonth() &&
-              date.getFullYear() === today.getFullYear(),
-          );
-        case ViewMode.WEEK:
-          return timeUnits.findIndex((date) => {
-            const weekEndDate = new Date(date);
-            weekEndDate.setDate(date.getDate() + 6);
-            return today >= date && today <= weekEndDate;
-          });
-        case ViewMode.MONTH:
-          return timeUnits.findIndex(
-            (date) =>
-              date.getMonth() === today.getMonth() &&
-              date.getFullYear() === today.getFullYear(),
-          );
-        case ViewMode.QUARTER:
-          const todayQuarter = Math.floor(today.getMonth() / 3);
-          return timeUnits.findIndex(
-            (date) =>
-              Math.floor(date.getMonth() / 3) === todayQuarter &&
-              date.getFullYear() === today.getFullYear(),
-          );
-        case ViewMode.YEAR:
-          return timeUnits.findIndex(
-            (date) => date.getFullYear() === today.getFullYear(),
-          );
-        default:
-          return -1;
-      }
+    // Where "now" stands on the columns (in the day view, the middle of its
+    // column), or nothing outside them.
+    const getNow = (
+      scale: TimelineDateScale | null, mode: ViewMode, unitWidth: number,
+    ): { index: number; position: number } | null => {
+      const now = isElapsedTime(mode) ? currentDate : toUtcCalendarDate(currentDate);
+      const index = scale?.columnOf(now) ?? -1;
+      if (!scale || index < 0) return null;
+      const position = scale.positionDate(now) + (mode === ViewMode.DAY ? unitWidth / 2 : 0);
+      return { index, position };
     };
 
     // Get available view modes based on props
@@ -621,10 +581,9 @@ const GanttChart = forwardRef<GanttChartRef, GanttChartProps>(
     // Get time units and calculate current unit index
     const timeUnits = getTimeUnits();
     const totalUnits = timeUnits.length;
-    const timelineDateScale = alignCalendarDates
-      ? createTimelineDateScale(timeUnits, activeViewMode, viewUnitWidth, minuteStep)
-      : null;
-    const currentUnitIndex = getCurrentUnitIndex();
+    const dateScale = createTimelineDateScale(timeUnits, activeViewMode, viewUnitWidth, minuteStep);
+    const now = getNow(dateScale, activeViewMode, viewUnitWidth);
+    const currentUnitIndex = now?.index ?? -1;
 
     // Handle auto-scrolling state
     const handleAutoScrollingChange = (isScrolling: boolean) => {
@@ -695,131 +654,13 @@ const GanttChart = forwardRef<GanttChartRef, GanttChartProps>(
     }, [onTaskSelect]);
 
     // Calculate scroll position to center "now" in view
-    const calculateScrollToNow = (
-      mode: ViewMode,
-      unitWidth: number,
-      timeUnitsArray: Date[],
-    ): number => {
-      if (!scrollContainerRef.current || timeUnitsArray.length === 0) return 0;
-
+    const calculateScrollToNow = (mode: ViewMode, unitWidth: number): number => {
       const container = scrollContainerRef.current;
-      const today = new Date();
+      if (!container) return 0;
 
-      // Find the current unit index directly from timeUnits
-      let currentIndex = -1;
-      switch (mode) {
-        case ViewMode.MINUTE:
-          currentIndex = timeUnitsArray.findIndex(
-            (date) =>
-              date.getHours() === today.getHours() &&
-              Math.floor(date.getMinutes() / (minuteStep || 5)) ===
-                Math.floor(today.getMinutes() / (minuteStep || 5)) &&
-              date.getDate() === today.getDate() &&
-              date.getMonth() === today.getMonth() &&
-              date.getFullYear() === today.getFullYear(),
-          );
-          break;
-        case ViewMode.HOUR:
-          currentIndex = timeUnitsArray.findIndex(
-            (date) =>
-              date.getHours() === today.getHours() &&
-              date.getDate() === today.getDate() &&
-              date.getMonth() === today.getMonth() &&
-              date.getFullYear() === today.getFullYear(),
-          );
-          break;
-        case ViewMode.DAY:
-          currentIndex = timeUnitsArray.findIndex(
-            (date) =>
-              date.getDate() === today.getDate() &&
-              date.getMonth() === today.getMonth() &&
-              date.getFullYear() === today.getFullYear(),
-          );
-          break;
-        case ViewMode.WEEK:
-          currentIndex = timeUnitsArray.findIndex((date) => {
-            const weekEndDate = new Date(date);
-            weekEndDate.setDate(date.getDate() + 6);
-            return today >= date && today <= weekEndDate;
-          });
-          break;
-        case ViewMode.MONTH:
-          currentIndex = timeUnitsArray.findIndex(
-            (date) =>
-              date.getMonth() === today.getMonth() &&
-              date.getFullYear() === today.getFullYear(),
-          );
-          break;
-        case ViewMode.QUARTER:
-          const todayQuarter = Math.floor(today.getMonth() / 3);
-          currentIndex = timeUnitsArray.findIndex(
-            (date) =>
-              Math.floor(date.getMonth() / 3) === todayQuarter &&
-              date.getFullYear() === today.getFullYear(),
-          );
-          break;
-        case ViewMode.YEAR:
-          currentIndex = timeUnitsArray.findIndex(
-            (date) => date.getFullYear() === today.getFullYear(),
-          );
-          break;
-      }
-
-      if (currentIndex < 0) return 0;
-
-      // Calculate the position of "now" marker
-      let nowPosition: number;
-
-      switch (mode) {
-        case ViewMode.MINUTE: {
-          const minuteOfHour = today.getMinutes();
-          const secondOfMinute = today.getSeconds();
-          const minutePosition = (minuteOfHour + secondOfMinute / 60) / 60;
-          nowPosition = currentIndex * unitWidth + unitWidth * minutePosition;
-          break;
-        }
-        case ViewMode.HOUR: {
-          const minuteOfCurrentHour = today.getMinutes();
-          const hourPosition = minuteOfCurrentHour / 60;
-          nowPosition = currentIndex * unitWidth + unitWidth * hourPosition;
-          break;
-        }
-        case ViewMode.DAY:
-          nowPosition = currentIndex * unitWidth + unitWidth / 2;
-          break;
-        case ViewMode.WEEK: {
-          const dayOfWeek = today.getDay();
-          const normalizedDayOfWeek = (dayOfWeek + 7) % 7;
-          const dayPosition = normalizedDayOfWeek / 6;
-          nowPosition = currentIndex * unitWidth + unitWidth * dayPosition;
-          break;
-        }
-        case ViewMode.MONTH: {
-          const daysInMonth = new Date(
-            today.getFullYear(),
-            today.getMonth() + 1,
-            0,
-          ).getDate();
-          const dayPercentage = (today.getDate() - 1) / daysInMonth;
-          nowPosition = currentIndex * unitWidth + unitWidth * dayPercentage;
-          break;
-        }
-        case ViewMode.QUARTER: {
-          const monthOfQuarter = today.getMonth() % 3;
-          const monthPosition = monthOfQuarter / 3;
-          nowPosition = currentIndex * unitWidth + unitWidth * monthPosition;
-          break;
-        }
-        case ViewMode.YEAR: {
-          const monthOfYear = today.getMonth();
-          const yearMonthPosition = monthOfYear / 12;
-          nowPosition =
-            currentIndex * unitWidth + unitWidth * yearMonthPosition;
-          break;
-        }
-        default:
-          nowPosition = currentIndex * unitWidth + unitWidth / 2;
-      }
+      const scale = createTimelineDateScale(getTimeUnits(mode), mode, unitWidth, minuteStep);
+      const nowPosition = getNow(scale, mode, unitWidth)?.position;
+      if (nowPosition === undefined) return 0;
 
       // Center the "now" position in the viewport
       const containerWidth = container.clientWidth;
@@ -836,9 +677,8 @@ const GanttChart = forwardRef<GanttChartRef, GanttChartProps>(
         return;
       }
 
-      // Calculate timeUnits for the NEW mode directly (don't rely on state)
-      const newTimeUnits = getTimeUnits(mode);
-      const targetScroll = calculateScrollToNow(mode, unitWidth, newTimeUnits);
+      // Uses the NEW mode directly (don't rely on state)
+      const targetScroll = calculateScrollToNow(mode, unitWidth);
       const container = scrollContainerRef.current;
 
       // Use smooth scroll behavior
@@ -1135,9 +975,9 @@ const GanttChart = forwardRef<GanttChartRef, GanttChartProps>(
                 data-rmg-component="timeline-grid"
                 data-view-mode={activeViewMode}
               >
-                {showCurrentDateMarker && currentUnitIndex >= 0 && (
+                {showCurrentDateMarker && now && (
                   <TodayMarker
-                    currentMonthIndex={currentUnitIndex}
+                    position={now.position}
                     // Calculate height based on actual row heights including collisions
                     height={tasks.reduce((total, group) => {
                       if (!group || !Array.isArray(group.tasks))
@@ -1155,13 +995,10 @@ const GanttChart = forwardRef<GanttChartRef, GanttChartProps>(
                       );
                     }, 0)}
                     label={resolvedTodayLabel}
-                    dayOfMonth={currentDate.getDate()}
                     className={getComponentClassName(
                       "todayMarker",
                       "rmg-today-marker",
                     )}
-                    viewMode={activeViewMode}
-                    unitWidth={viewUnitWidth}
                   />
                 )}
 
@@ -1172,11 +1009,8 @@ const GanttChart = forwardRef<GanttChartRef, GanttChartProps>(
                     <TaskRow
                       key={`task-row-${group.id}-${forceRender}`}
                       taskGroup={group}
-                      timelineAdornment={timelineDateScale && renderTimelineRow?.(group, timelineDateScale.positionDate)}
-                      timelineDateScale={renderTimelineRow ? timelineDateScale ?? undefined : undefined}
-                      phaseDateScale={timelineDateScale ?? undefined}
-                      startDate={derivedStartDate}
-                      endDate={derivedEndDate}
+                      timelineAdornment={dateScale && renderTimelineRow?.(group, dateScale.positionDate)}
+                      dateScale={dateScale}
                       totalMonths={totalUnits}
                       monthWidth={viewUnitWidth}
                       editMode={editMode}

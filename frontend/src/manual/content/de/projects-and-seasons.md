@@ -42,6 +42,8 @@ Anbaupläne gehören immer zu einer Saison. Reguläre Saisonen dauern zwölf Mon
 
 Passt das Muster nicht nahtlos an die letzte Saison an, wählst du, ob du Lücke oder Überlappung übernimmst, eine Übergangssaison anlegst oder den Beginn selbst festlegst.
 
+Wurde eine Saison für diesen Zeitraum früher gelöscht, stellt **Anlegen** sie mit ihren Anbauplänen wieder her. Der Dialog nennt die Anzahl, und **Anbaupläne übernehmen** ist zunächst ausgeschaltet. Schaltest du es ein, kommen die kopierten Anbaupläne zusätzlich dazu.
+
 ### Daten aus einer früheren Saison übernehmen
 
 Über **Daten übernehmen** im Menü einer Saison kopierst du Anbaupläne aus einer früheren Saison:

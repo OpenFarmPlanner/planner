@@ -36,6 +36,10 @@ from farm.models import (
     CropSpeciesChange,
     CropSpeciesChangeEntry,
     EntityRevision,
+    McpOAuthAccessToken,
+    McpOAuthClient,
+    McpOAuthGrant,
+    McpOAuthGrantProject,
     Project,
     ProjectApiToken,
     ProjectMembership,
@@ -1529,6 +1533,28 @@ class SpeciesChangePointerTests(SpeciesChangeFixture):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertNotIn('replaced_by', response.data)
 
+    def test_the_replaced_entry_is_named_only_to_moderators(self) -> None:
+        self.commit_split()
+        url = f'{PUBLIC_CROPS}{self.general.pk}/'
+
+        moderator = self.client.get(url).data
+        self.assertEqual(moderator['display_name'], 'QaSalat')
+        self.assertEqual(moderator['variety'], '')
+        self.assertEqual(moderator['removal_reason'], PublicCrop.REMOVAL_REASON_SPECIES_CHANGE)
+
+        for user in (self.owner, self.outsider):
+            with self.subTest(user=user.username):
+                self.client.force_authenticate(user)
+                data = self.client.get(url).data
+                self.assertIsNotNone(data['replaced_by'])
+                for field in ('display_name', 'variety', 'removal_reason'):
+                    self.assertIsNone(data[field], field)
+
+        self.client.force_authenticate(None)
+        anonymous = self.client.get(url)
+        self.assertIn(anonymous.status_code, (401, 403))
+        self.assertNotIn('QaSalat', str(anonymous.data))
+
     def test_linked_project_crops_show_the_pointer_of_their_entry(self) -> None:
         self.commit_split()
 
@@ -1670,6 +1696,122 @@ class SpeciesChangePointerTests(SpeciesChangeFixture):
             pk__in=[self.eisbergsalat.pk, self.roemersalat.pk, self.pfluecksalat.pk],
         ).update(status=CropSpecies.STATUS_PROPOSED)
         self.assertIsNone(self.removed_list()[self.general.pk]['replaced_by'])
+
+
+class UnavailableEntryIdentityTests(SpeciesChangeFixture):
+    """Who the 404 of an unpublished entry names, without a successor pointer (#3474)."""
+
+    FIELDS = ('display_name', 'variety', 'removal_reason')
+
+    def setUp(self) -> None:
+        super().setUp()
+        CropSpeciesTranslation.objects.create(
+            species=self.salat, language_code='en', common_name='QaLettuce',
+        )
+        self.remove(PublicCrop.STATUS_REMOVED, PublicCrop.REMOVAL_REASON_DUPLICATE)
+
+    def remove(self, entry_status: str, reason: str) -> None:
+        PublicCrop.objects.filter(pk=self.grazer.pk).update(
+            status=entry_status, removal_reason=reason,
+        )
+
+    def get_entry(self, user: Any, query: str = '') -> Any:
+        self.client.force_authenticate(user)
+        return self.client.get(f'{PUBLIC_CROPS}{self.grazer.pk}/{query}')
+
+    def identity(self, response: Any) -> dict[str, Any]:
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        return {field: response.data[field] for field in self.FIELDS}
+
+    def bearer(self, raw: str) -> APIClient:
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+        return client
+
+    def test_a_moderator_gets_the_name_in_their_language_and_the_reason(self) -> None:
+        expected = {'variety': 'Grazer Krauthäuptel 2', 'removal_reason': 'duplicate'}
+        for language, name in (('de', 'QaSalat'), ('en', 'QaLettuce')):
+            with self.subTest(language=language):
+                response = self.get_entry(self.moderator, f'?language={language}')
+                self.assertEqual(self.identity(response), {'display_name': name, **expected})
+
+    def test_the_contributor_is_told_neither_name_nor_reason_of_a_removed_entry(self) -> None:
+        response = self.get_entry(self.owner)
+
+        self.assertEqual(response.data['code'], 'public_crop_removed')
+        self.assertEqual(self.identity(response), dict.fromkeys(self.FIELDS))
+
+    def test_the_contributor_and_a_moderator_get_the_name_of_a_withdrawn_entry(self) -> None:
+        self.remove(PublicCrop.STATUS_WITHDRAWN, '')
+
+        for user in (self.owner, self.moderator):
+            with self.subTest(user=user.username):
+                response = self.get_entry(user, '?language=de')
+                self.assertEqual(self.identity(response), {
+                    'display_name': 'QaSalat', 'variety': 'Grazer Krauthäuptel 2',
+                    'removal_reason': None,
+                })
+
+    def test_other_users_and_anonymous_callers_learn_nothing(self) -> None:
+        for entry_status in (PublicCrop.STATUS_REMOVED, PublicCrop.STATUS_WITHDRAWN):
+            with self.subTest(status=entry_status):
+                self.remove(entry_status, '')
+                for user in (self.outsider, self.importer, None):
+                    response = self.get_entry(user)
+                    self.assertGreaterEqual(response.status_code, 401)
+                    for field in self.FIELDS:
+                        self.assertNotIn(field, response.data)
+
+    def test_api_tokens_are_never_told_the_name_or_reason(self) -> None:
+        url = f'{PUBLIC_CROPS}{self.grazer.pk}/'
+        ProjectMembership.objects.create(user=self.moderator, project=self.farm, role='member')
+        superuser = User.objects.create_user(
+            username='change-admin', email='change-admin@example.com', password='pw',
+            is_superuser=True,
+        )
+        ProjectMembership.objects.create(user=superuser, project=self.farm, role='admin')
+        for user, direct in (
+            (self.moderator, False), (self.owner, False), (superuser, True),
+        ):
+            with self.subTest(user=user.username, direct=direct):
+                _, raw = ProjectApiToken.create_token(
+                    project=self.farm, user=user, name='agent',
+                    scope=ProjectApiToken.SCOPE_WRITE, library_direct_edit=direct,
+                )
+                response = self.bearer(raw).get(url)
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+                for field in self.FIELDS:
+                    self.assertIsNone(response.data.get(field), field)
+
+    def test_mcp_connections_are_never_told_the_name_or_reason(self) -> None:
+        ProjectMembership.objects.create(user=self.moderator, project=self.farm, role='member')
+        oauth_app = McpOAuthClient.objects.create(
+            client_id=McpOAuthClient.generate_client_id(),
+            client_name='MCP client',
+            redirect_uris=['https://claude.ai/api/mcp/auth_callback'],
+        )
+        grant = McpOAuthGrant.objects.create(
+            client=oauth_app, user=self.moderator, resource='http://testserver/api/mcp',
+        )
+        McpOAuthGrantProject.objects.create(
+            grant=grant, project=self.farm, scope=ProjectApiToken.SCOPE_READ,
+        )
+        client = self.bearer(McpOAuthAccessToken.create_token(grant=grant)[1])
+
+        response = client.post(MCP_URL, {
+            'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
+            'params': {
+                'name': 'get_public_crop',
+                'arguments': {'id': self.grazer.pk, 'project_id': self.farm.pk},
+            },
+        }, format='json')
+
+        result = response.json()['result']
+        self.assertTrue(result['isError'], result)
+        self.assertIn('No PublicCrop matches', str(result))
+        for secret in ('Grazer', 'QaSalat', 'duplicate', 'removal_reason'):
+            self.assertNotIn(secret, str(result))
 
 
 SPECIES = '/openfarmplanner/api/crop-species/'

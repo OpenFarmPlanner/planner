@@ -1,0 +1,28 @@
+id = "3309-explain-graphic-placed-bed-lock"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Ist ein Anbauplan in der Grafik platziert, erklärt das gesperrte Beetfeld nun den Grund; auch weitere Grafikmeldungen erscheinen übersetzt."
+
+[text.en]
+summary = "When a planting plan is placed in Graphic, the locked bed field now explains why instead of a generic error, and other layout errors are translated."
+
+[text.fr]
+summary = "Si une série est placée dans la vue graphique, le champ planche verrouillé en explique la raison et les autres messages graphiques sont traduits."
+
+[text.es]
+summary = "Si una serie está colocada en la vista gráfica, el campo de bancal bloqueado explica el motivo y el resto de avisos gráficos aparecen traducidos."
+
+[text.it]
+summary = "Se una serie è posizionata nella vista grafica, il campo aiuola bloccato spiega il motivo e anche gli altri avvisi grafici sono tradotti."
+
+[text.pt]
+summary = "Se uma série estiver posicionada na vista gráfica, o campo do canteiro bloqueado explica o motivo e as restantes mensagens gráficas surgem traduzidas."
+
+[text.nl]
+summary = "Is een teelt in de grafische weergave geplaatst, dan legt het vergrendelde bedveld de reden uit en zijn ook overige grafische meldingen vertaald."
+
+[text.sv]
+summary = "När en odlingsplan är placerad i grafiken förklarar det låsta bäddfältet varför, och även övriga grafikmeddelanden visas nu översatta."

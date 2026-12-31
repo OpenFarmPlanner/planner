@@ -1,0 +1,28 @@
+id = "3476-link-replaced-own-values"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Beim Verknüpfen und Importieren sagt die Zusammenfassung jetzt, wie viele eigene Werte durch Werte der Kulturbibliothek ersetzt werden."
+
+[text.en]
+summary = "When linking or importing, the summary now says how many of your own values are replaced by values from the crop library."
+
+[text.fr]
+summary = "Lors d’une liaison ou d’un import, le résumé indique désormais combien de vos valeurs sont remplacées par celles de la bibliothèque."
+
+[text.es]
+summary = "Al vincular o importar, el resumen indica ahora cuántos de tus propios valores se reemplazan por valores de la biblioteca de cultivos."
+
+[text.it]
+summary = "Quando colleghi o importi, il riepilogo indica ora quanti tuoi valori vengono sostituiti da quelli della biblioteca delle colture."
+
+[text.pt]
+summary = "Ao associar ou importar, o resumo indica agora quantos dos valores próprios são substituídos por valores da biblioteca de culturas."
+
+[text.nl]
+summary = "Bij koppelen en importeren meldt de samenvatting nu hoeveel eigen waarden door waarden uit de gewassenbibliotheek worden vervangen."
+
+[text.sv]
+summary = "När du länkar eller importerar visar sammanfattningen nu hur många egna värden som ersätts av värden från grödbiblioteket."

@@ -1,6 +1,6 @@
 import React from "react";
 import { type TimelineProps, ViewMode } from "../../types";
-import { getWeek, isValid } from "date-fns";
+import { getISOWeek, isValid } from "date-fns";
 import { formatDayMonth } from '../../../../utils/dateFormat';
 
 const HIERARCHICAL_VIEW_MODES: ViewMode[] = [
@@ -49,8 +49,7 @@ const Timeline: React.FC<TimelineProps> = React.memo(
         case ViewMode.DAY:
           return formatWithIntl(date, { day: "numeric" });
         case ViewMode.WEEK:
-          const weekNum = getWeek(date);
-          return `W${weekNum}`;
+          return `W${getISOWeek(date)}`;
         case ViewMode.MONTH:
           return formatWithIntl(date, { month: "short", year: "numeric" });
         case ViewMode.QUARTER:

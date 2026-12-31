@@ -406,8 +406,8 @@
     "cascadeConfirmation_other": "\"{{name}}\" will be deleted with {{count}} varieties: {{varieties}}.",
     "groupOnlyConfirmation_one": "{{count}} variety will be deleted: {{varieties}}.",
     "groupOnlyConfirmation_other": "{{count}} varieties will be deleted: {{varieties}}.",
-    "planningDataWarning_one": "{{count}} planning record is affected.",
-    "planningDataWarning_other": "{{count}} planning records are affected.",
+    "planningDataWarning_one": "{{count}} planting plan is affected.",
+    "planningDataWarning_other": "{{count}} planting plans are affected.",
     "surplusGeneralConfirmation_one": "Only \"{{name}}\" will be deleted. {{count}} variety of this crop is kept.",
     "surplusGeneralConfirmation_other": "Only \"{{name}}\" will be deleted. {{count}} varieties of this crop are kept.",
     "inheritedValuesChange_one": "The variety then inherits from \"{{name}}\". Its inherited values change.",
@@ -1115,7 +1115,8 @@
         "withdrawn": "This entry was withdrawn and is no longer in the crop library.",
         "removed": "This entry was removed and is no longer in the crop library.",
         "openCropToRepublish": "Open crop to publish again",
-        "openSuccessor": "Open {{name}}"
+        "openSuccessor": "Open {{name}}",
+        "reason": "Reason: {{reason}}"
       },
       "sections": {
         "general": "General information",
@@ -1639,7 +1640,8 @@
           "earlierDeclined": {
             "labelWithDate": "Previously not accepted · {{date}}",
             "label": "Previously not accepted",
-            "openContribution": "Open earlier contribution"
+            "openContribution": "Open earlier contribution",
+            "generalNoteLabel": "Earlier moderator feedback"
           }
         },
         "revisionChip": "Rev. {{revision}}",
@@ -1823,7 +1825,13 @@
         "contributorLanguage": "Language setting: {{language}}",
         "contributorLanguageUnknown": "unknown",
         "reviewNoteLanguageKnownHint": "Write in this language if you speak it, otherwise in English.",
-        "reviewNoteLanguageUnknownHint": "English is the best choice."
+        "reviewNoteLanguageUnknownHint": "English is the best choice.",
+        "unsentText": {
+          "title": "Discard unsaved text?",
+          "note": "The unsaved internal note will be lost.",
+          "message": "The unsent message will be lost.",
+          "both": "The unsaved internal note and the unsent message will be lost."
+        }
       },
       "speciesList": {
         "title": "Crop species",
@@ -1849,7 +1857,8 @@
         "restore": "Restore",
         "restoreSuccess": "\"{{name}}\" has been restored and is published again.",
         "restoreError": "The crop could not be restored.",
-        "restoreSpeciesRejected": "The crop species was rejected. The entry cannot be published under it.",
+        "restoreSpeciesRejected": "The crop species was rejected. The entry cannot be published under it. It works again once the crop species has been proposed again.",
+        "speciesRejected": "Crop species still rejected",
         "restoreSpeciesRetired": "The crop belongs to a crop species that was merged or replaced and cannot be restored.",
         "loadError": "The removed crops could not be loaded.",
         "reason": "Reason",
@@ -2641,7 +2650,7 @@
       "localTarget": "Existing project crop",
       "publicTarget": "Crop library entry",
       "confirm": "Link and apply selected values",
-      "inheritance": "General values are inherited by varieties. Local values and varieties are not published; individual overrides remain. Later library changes are offered for review.",
+      "inheritance": "General values are inherited by varieties. Local values and varieties are not published. Later library changes are offered for review.",
       "alreadyLinked": "Already linked",
       "failed": "The link could not be saved. Review the target and values again.",
       "success": "Crop linked.",
@@ -3944,5 +3953,14 @@
       "idDuplicate": "A growing method is listed twice. Reload the crop.",
       "tooMany": "A crop can have at most {{limit}} growing methods."
     }
+  },
+  "textChanges": {
+    "addedStart": "Start of added text:",
+    "addedEnd": "End of added text",
+    "removedStart": "Start of removed text:",
+    "removedEnd": "End of removed text",
+    "omitted": "Beginning left out.",
+    "sameWords": "Only the formatting or links differ.",
+    "tooLarge": "Too many changes to mark them."
   }
 }

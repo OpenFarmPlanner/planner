@@ -37,7 +37,9 @@ In de **Accountinstellingen** kies je **Moderatorrol neerleggen** en bevestig je
 
 Om goed te keuren moet minstens één groep worden toegepast. Bij een nieuw item worden naam en gewassoort altijd overgenomen; kloppen die niet, wijs dan de hele bijdrage af.
 
-Als precies dezelfde waarde van dezelfde persoon voor dit item al eerder niet is overgenomen, markeert het venster het veld met **Eerder niet overgenomen**, de datum, de eerdere feedback en de link **Eerdere bijdrage openen** (met de beslissing en berichten). De melding verschijnt niet bij een gewijzigde waarde en ook niet na een ongedaan gemaakte goedkeuring of een heropende afwijzing.
+Als precies dezelfde waarde van dezelfde persoon voor dit item al eerder niet is overgenomen, markeert het venster het veld met **Eerder niet overgenomen**, de datum, eventuele feedback voor dat veld en de link **Eerdere bijdrage openen** (met de beslissing en berichten). Algemene feedback uit een eerdere beslissing staat eenmaal boven de lijst met waarden (met de betrokken velden als er meerdere verschillende opmerkingen zijn of als een opmerking maar voor een deel van de gemarkeerde waarden geldt). De melding verschijnt niet bij een gewijzigde waarde en ook niet na een ongedaan gemaakte goedkeuring of een heropende afwijzing.
+
+Verbetert een bijdrage bestaande notities, dan zijn toegevoegde woorden onder **Voorgesteld** onderstreept en verwijderde onder **Huidig** doorgestreept.
 
 Voegt een bijdrage notities toe in een taal die het item nog niet heeft, dan toont de groep naast **Huidig** (**Niet ingesteld**) ook de **Originele notities** van het item met de taal als referentie; de beslissing geldt alleen voor de voorgestelde taalversie.
 
@@ -140,6 +142,8 @@ Houd interne notities toch zakelijk: ze kunnen worden verstrekt als iemand zijn 
 
 Met **Vraag stellen** vraag je iets na voordat je beslist. De regel toont **Vraag open** en na het antwoord **Antwoord ontvangen**. De weergave **Nieuwe antwoorden** verzamelt deze bijdragen. Je kunt opnieuw antwoorden of het antwoord afvinken met **Markeren als afgehandeld**. Een antwoord verandert status noch waarden. Berichten hebben hoogstens 2000 tekens en kunnen niet worden bewerkt of verwijderd.
 
+**Annuleren** onder een tekstveld verwerpt de notitie of het bericht; staat er tekst in, dan vraagt de app eerst om bevestiging. Ook **Goedkeuren**, **Gedeeltelijk goedkeuren**, **Afwijzen** en **Heropenen** vragen dat zolang een notitie niet is opgeslagen of een bericht niet is verzonden.
+
 ## Een beslissing corrigeren
 
 ### Een goedkeuring ongedaan maken
@@ -150,7 +154,7 @@ Direct nadat je één bijdrage hebt goedgekeurd, biedt de melding ongeveer 12 se
 - Tabblad **Versies**, **Herstellen**: terug naar een eerdere stand.
 - Menu **Moderatie**: **Bronnen & bescherming**, **Een andere gewassoort toewijzen** of **Uit bibliotheek verwijderen** (met reden).
 
-Een verwijderd item haal je op het tabblad **Gepubliceerd en verwijderd** bij **Verwijderde gewassen** terug met **Herstellen**. Zolang de bijbehorende gewassoort is afgewezen of niet meer kan worden gekozen, kan het item niet worden hersteld — bij een afgewezen gewassoort pas weer nadat die opnieuw is voorgesteld of goedgekeurd.
+Een verwijderd item haal je op het tabblad **Gepubliceerd en verwijderd** bij **Verwijderde gewassen** terug met **Herstellen**. Zolang de bijbehorende gewassoort is afgewezen of niet meer kan worden gekozen, kan het item niet worden hersteld — bij een afgewezen gewassoort pas weer nadat die opnieuw is voorgesteld of goedgekeurd. In de lijst staat bij zo’n item **Gewassoort nog steeds afgewezen**. Open je een verwijderd item in de gewassenbibliotheek, dan noemt de melding het gewas, het ras en de reden.
 
 ### Een afwijzing ongedaan maken of heropenen
 

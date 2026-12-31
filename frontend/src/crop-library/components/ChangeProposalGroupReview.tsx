@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   Box,
   Button,
@@ -35,12 +35,16 @@ import {
   segmentedToggleButtonSx,
 } from '../../components/buttons/segmentedControlStyles';
 import { ExpandableLinkifiedText } from '../../components/text/ExpandableLinkifiedText';
+import { MarkedPlainText } from '../../components/text/MarkedPlainText';
+import { textChangeMarkSx, type TextChangeKind } from '../../components/text/textChangeMarks';
+import { compareTexts, type TextRange } from '../../utils/textComparison';
 import { useTranslation } from '../../i18n';
 import { getLanguageDisplayName } from '../../i18n/languages';
 import { formatHistoryChangeValue, getCropFieldLabel } from '../../pages/cropsHistoryUtils';
 import {
   canAcceptGroup,
   canRejectGroup,
+  collectEarlierGeneralNotes,
   countGroupDecisions,
   groupLabel,
   isResolvableConflict,
@@ -55,6 +59,7 @@ import {
   type GroupProvenanceDrafts,
 } from '../provenanceGroups';
 import { FieldProvenanceIndicator } from './FieldProvenanceIndicator';
+import { ModeratorGeneralNotesBox } from './ModeratorGeneralNotesBox';
 import { MODERATION_PAGE_PATH } from '../moderationTabs';
 import { useMeasurements } from '../../hooks/useMeasurements';
 import type { Measurements } from '../../utils/measurements';
@@ -225,12 +230,50 @@ function OriginalNotesReference({
   );
 }
 
+/**
+ * The changed words between the current and the proposed note. A new note, a
+ * new language version and an inherited current value are not compared.
+ */
+function useNotesChanges(group: PublicCropProposalGroupReview, field: string, compare: boolean) {
+  const proposed = group.proposed[field];
+  const current = group.current[field];
+  const before = compare && field === 'notes' && current?.inherited_from === null && typeof current.value === 'string'
+    ? current.value : '';
+  const after = typeof proposed === 'string' ? proposed : '';
+  return useMemo(() => (before && before !== after ? compareTexts(before, after) : null), [before, after]);
+}
+
+function MarkedValue({ text, fallback, ranges, kind, t }: {
+  text: unknown;
+  fallback: string;
+  ranges: readonly TextRange[] | undefined;
+  kind: TextChangeKind;
+  t: Translate;
+}) {
+  if (!ranges?.length || typeof text !== 'string') return fallback;
+  return (
+    <MarkedPlainText
+      text={text}
+      ranges={ranges}
+      kind={kind}
+      labels={{ start: t(`textChanges.${kind}Start`), end: t(`textChanges.${kind}End`) }}
+    />
+  );
+}
+
+/** Added words read as positive, removed ones as negative, like the decisions. */
+const NOTES_CHANGE_SX = textChangeMarkSx(
+  (theme) => theme.palette.success.main,
+  (theme) => theme.palette.error.main,
+);
+
 function GroupFieldValues({
   group,
   field,
   isNewEntry,
   showLabel,
   readOnly = false,
+  compareNotes,
   earlierDeclined,
   t,
 }: {
@@ -239,6 +282,8 @@ function GroupFieldValues({
   isNewEntry: boolean;
   showLabel: boolean;
   readOnly?: boolean;
+  /** Mark the changed words of a note; off once a decision is history. */
+  compareNotes: boolean;
   earlierDeclined?: PublicCropEarlierDeclinedDecision;
   t: Translate;
 }) {
@@ -247,6 +292,7 @@ function GroupFieldValues({
   const base = group.base?.[field];
   const showBase = (readOnly || group.status === 'conflict') && base !== undefined;
   const fallback = isNewEntry && current?.inherited_from !== null ? current : undefined;
+  const notesChanges = useNotesChanges(group, field, compareNotes && !isNewEntry);
   return (
     <Box sx={{ minWidth: 0 }}>
       {showLabel ? (
@@ -255,7 +301,7 @@ function GroupFieldValues({
           <ChangeChip change={group.changes[field]} t={t} />
         </Stack>
       ) : null}
-      <Box component="dl" sx={VALUE_GRID_SX}>
+      <Box component="dl" sx={{ ...VALUE_GRID_SX, ...NOTES_CHANGE_SX }}>
         {showBase ? (
           <>
             <Typography component="dt" variant="body2">{t('library.moderation.contributions.groups.base')}</Typography>
@@ -263,13 +309,29 @@ function GroupFieldValues({
           </>
         ) : null}
         <Typography component="dt" variant="body2">{t('library.moderation.contributions.groups.proposed')}</Typography>
-        <Typography component="dd" variant="body2">{formatHistoryChangeValue(group.proposed[field], field, t, measurements, {
-          ...effectiveValues(group.current), ...group.proposed,
-        })}</Typography>
+        <Typography component="dd" variant="body2">
+          <MarkedValue
+            text={group.proposed[field]}
+            fallback={formatHistoryChangeValue(group.proposed[field], field, t, measurements, {
+              ...effectiveValues(group.current), ...group.proposed,
+            })}
+            ranges={notesChanges?.added}
+            kind="added"
+            t={t}
+          />
+        </Typography>
         {isNewEntry ? null : (
           <>
             <Typography component="dt" variant="body2">{t('library.moderation.contributions.groups.current')}</Typography>
-            <Typography component="dd" variant="body2">{formatState(field, group.current, t, measurements)}</Typography>
+            <Typography component="dd" variant="body2">
+              <MarkedValue
+                text={current?.value}
+                fallback={formatState(field, group.current, t, measurements)}
+                ranges={notesChanges?.removed}
+                kind="removed"
+                t={t}
+              />
+            </Typography>
           </>
         )}
         {fallback ? (
@@ -279,6 +341,11 @@ function GroupFieldValues({
           </>
         ) : null}
       </Box>
+      {notesChanges?.status === 'same-words' || notesChanges?.status === 'too-large' ? (
+        <Typography variant="caption" color="text.secondary" data-testid="proposal-notes-difference">
+          {t(notesChanges.status === 'same-words' ? 'textChanges.sameWords' : 'textChanges.tooLarge')}
+        </Typography>
+      ) : null}
       {!readOnly && earlierDeclined ? (
         <EarlierDeclinedNotice field={field} decision={earlierDeclined} t={t} />
       ) : null}
@@ -459,6 +526,7 @@ function GroupDecisionCard({
             isNewEntry={isNewEntry}
             showLabel={singleField === null}
             readOnly={readOnly}
+            compareNotes={!readOnly || proposalStatus === 'pending'}
             earlierDeclined={earlierDeclinedByField?.[field]}
             t={t}
           />
@@ -685,6 +753,7 @@ export default function ChangeProposalGroupReview({
   onProvenanceChange,
 }: ChangeProposalGroupReviewProps) {
   const { t } = useTranslation('crops');
+  const measurements = useMeasurements();
   const [showNoOps, setShowNoOps] = useState(false);
   const [showInherited, setShowInherited] = useState(false);
   const open = openGroups(review);
@@ -693,6 +762,10 @@ export default function ChangeProposalGroupReview({
   const inheritedCount = Object.keys(review.inherited).length;
   const isNewEntry = review.kind === 'new_publish';
   const recordedByGroup = new Map(review.decisions.map((item) => [item.group, item]));
+  const openFields = open.flatMap(proposedGroupFields);
+  const { notes: earlierGeneralNotes, markedCount: earlierDeclinedCount } = readOnly
+    ? { notes: [], markedCount: 0 }
+    : collectEarlierGeneralNotes(openFields, review.earlier_declined_values);
   return (
     <Stack spacing={1.5}>
       {review.inherits_from ? (
@@ -719,6 +792,16 @@ export default function ChangeProposalGroupReview({
             />
           ) : null}
         </Stack>
+      ) : null}
+      {!readOnly ? (
+        <ModeratorGeneralNotesBox
+          notes={earlierGeneralNotes}
+          markedCount={earlierDeclinedCount}
+          heading={t('library.moderation.contributions.groups.earlierDeclined.generalNoteLabel')}
+          formatFieldLabel={(field) => getCropFieldLabel(field, t, measurements)}
+          containerTestId="proposal-earlier-general-notes"
+          entryTestIdPrefix="proposal-earlier-general-note"
+        />
       ) : null}
       {open.map((group) => (
         <GroupDecisionCard

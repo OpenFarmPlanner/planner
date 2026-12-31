@@ -79,6 +79,23 @@ deleted for real, but `_delete_planting_plans_with_season` records an
   through `farm/services/seasons.py::resurrect_season` rather than repeating
   it.
 
+### Announcing a restore before creating (#3350)
+
+- `GET /seasons/creation-options/` returns `restored_seasons.adopt|transition|manual`:
+  `null`, or `{label, planting_plan_count}` for the deleted season that creating
+  this period brings back (a transition also creates the `adopt` period). The
+  count uses the restore's own row selection
+  (`farm/history/restore.py::count_season_planting_plans_to_restore`), so plans
+  deleted individually before the season are not counted. Tasks, crop losses and
+  harvest allocations come back with the plans and are not counted.
+- The dialog names season and count, and **Copy planting plans** is off by
+  default for such a period. A choice the user made stays when the period
+  changes; the notice and both numbers remain visible.
+- `create-and-copy` and `create-transition` build the copies before the deleted
+  season is restored, as the preview did, so a confirmed parcel rotation stays
+  valid. A placed copy that overlaps a restored plan is then refused with the
+  crop-layout `409` codes, and the whole request rolls back.
+
 On the client, `useActiveSeason.deleteSeason` treats deleting the **active**
 season as an active-season change: it repoints the stored id at the newest
 remaining season and does the same full reload as `switchSeason`, so no
@@ -206,7 +223,9 @@ description), one level down:
 - The Anbaukalender's Gantt/occupancy timeline
   (`frontend/src/pages/GanttChart.tsx`) does **not** anchor its visible time
   axis to a calendar year. The axis follows the actual data range of the
-  season's plans: `startDate` = the earliest `planting_date`, `endDate` = the
+  season's plans: `startDate` = the earliest start of a bar (the operational
+  planting date) or planned start of a late bar's ghost (#3349, clipped to the
+  season for carried-over and actual-only plans), `endDate` = the
   latest relevant date (harvest end, falling back to the harvest date), even
   when that reaches past the season's end. Carried-over bars begin at the
   first visible day and label their source season. A far-off perennial removal

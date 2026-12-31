@@ -413,11 +413,11 @@
     "cascadeConfirmation_other": "«{{name}}» verrà eliminata con {{count}} varietà: {{varieties}}.",
     "groupOnlyConfirmation_one": "Verrà eliminata {{count}} varietà: {{varieties}}.",
     "groupOnlyConfirmation_other": "Verranno eliminate {{count}} varietà: {{varieties}}.",
-    "planningDataWarning_one": "È interessata {{count}} voce di pianificazione.",
-    "planningDataWarning_other": "Sono interessate {{count}} voci di pianificazione.",
+    "planningDataWarning_one": "È interessata {{count}} serie.",
+    "planningDataWarning_other": "Sono interessate {{count}} serie.",
     "cascadeConfirmation_many": "«{{name}}» verrà eliminata con {{count}} varietà: {{varieties}}.",
     "groupOnlyConfirmation_many": "Verranno eliminate {{count}} varietà: {{varieties}}.",
-    "planningDataWarning_many": "Sono interessate {{count}} voci di pianificazione.",
+    "planningDataWarning_many": "Sono interessate {{count}} serie.",
     "surplusGeneralConfirmation_one": "Verrà eliminata solo «{{name}}». {{count}} varietà di questa coltura viene mantenuta.",
     "surplusGeneralConfirmation_many": "Verrà eliminata solo «{{name}}». {{count}} varietà di questa coltura vengono mantenute.",
     "surplusGeneralConfirmation_other": "Verrà eliminata solo «{{name}}». {{count}} varietà di questa coltura vengono mantenute.",
@@ -1155,7 +1155,8 @@
         "withdrawn": "Questa voce è stata ritirata e non è più nella biblioteca delle colture.",
         "removed": "Questa voce è stata rimossa e non è più nella biblioteca delle colture.",
         "openCropToRepublish": "Apri coltura per pubblicare di nuovo",
-        "openSuccessor": "Apri {{name}}"
+        "openSuccessor": "Apri {{name}}",
+        "reason": "Motivo: {{reason}}"
       },
       "sections": {
         "general": "Informazioni generali",
@@ -1689,7 +1690,8 @@
           "earlierDeclined": {
             "labelWithDate": "Già non accettato · {{date}}",
             "label": "Già non accettato",
-            "openContribution": "Apri contributo precedente"
+            "openContribution": "Apri contributo precedente",
+            "generalNoteLabel": "Feedback precedente della moderazione"
           }
         },
         "revisionChip": "Rev. {{revision}}",
@@ -1879,7 +1881,13 @@
         "contributorLanguage": "Lingua impostata: {{language}}",
         "contributorLanguageUnknown": "sconosciuta",
         "reviewNoteLanguageKnownHint": "Scrivi in questa lingua se la conosci, altrimenti in inglese.",
-        "reviewNoteLanguageUnknownHint": "È preferibile scrivere in inglese."
+        "reviewNoteLanguageUnknownHint": "È preferibile scrivere in inglese.",
+        "unsentText": {
+          "title": "Scartare il testo non salvato?",
+          "note": "La nota interna non salvata andrà persa.",
+          "message": "Il messaggio non inviato andrà perso.",
+          "both": "La nota interna non salvata e il messaggio non inviato andranno persi."
+        }
       },
       "speciesList": {
         "title": "Specie coltivate",
@@ -1905,7 +1913,8 @@
         "restore": "Ripristina",
         "restoreSuccess": "«{{name}}» è stata ripristinata ed è nuovamente pubblicata.",
         "restoreError": "Impossibile ripristinare la coltura.",
-        "restoreSpeciesRejected": "La specie coltivata è stata rifiutata. La voce non può essere pubblicata sotto questa specie.",
+        "restoreSpeciesRejected": "La specie coltivata è stata rifiutata. La voce non può essere pubblicata sotto questa specie. Sarà di nuovo possibile quando la specie coltivata sarà riproposta.",
+        "speciesRejected": "Specie coltivata ancora rifiutata",
         "restoreSpeciesRetired": "La coltura appartiene a una specie coltivata unita o sostituita e non può essere ripristinata.",
         "loadError": "Impossibile caricare le colture rimosse.",
         "reason": "Motivo",
@@ -2714,7 +2723,7 @@
       "localTarget": "Coltura esistente del progetto",
       "publicTarget": "Voce della biblioteca delle colture",
       "confirm": "Collega e applica valori selezionati",
-      "inheritance": "I valori generali vengono ereditati dalle varietà. I valori locali e le varietà non vengono pubblicati; le singole personalizzazioni rimangono. Le modifiche successive della biblioteca vengono proposte per l'esame.",
+      "inheritance": "I valori generali vengono ereditati dalle varietà. I valori locali e le varietà non vengono pubblicati. Le modifiche successive della biblioteca vengono proposte per l'esame.",
       "alreadyLinked": "Già collegata",
       "failed": "Impossibile salvare il collegamento. Esamina di nuovo destinazione e valori.",
       "success": "Coltura collegata.",
@@ -4082,5 +4091,14 @@
       "idDuplicate": "Un metodo di coltivazione compare due volte. Ricarica la coltura.",
       "tooMany": "Una coltura può avere al massimo {{limit}} metodi di coltivazione."
     }
+  },
+  "textChanges": {
+    "addedStart": "Inizio del testo aggiunto:",
+    "addedEnd": "Fine del testo aggiunto",
+    "removedStart": "Inizio del testo rimosso:",
+    "removedEnd": "Fine del testo rimosso",
+    "omitted": "Inizio omesso.",
+    "sameWords": "Cambiano solo la formattazione o i link.",
+    "tooLarge": "Troppe modifiche per evidenziarle."
   }
 }

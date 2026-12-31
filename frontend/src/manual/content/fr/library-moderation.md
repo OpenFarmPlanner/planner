@@ -37,7 +37,9 @@ Dans les **Paramètres du compte**, choisissez **Renoncer au rôle de modérateu
 
 Pour approuver, au moins un groupe doit être appliqué. Pour une nouvelle fiche, le nom et l’espèce cultivée sont toujours repris ; s’ils sont faux, refusez toute la contribution.
 
-Si exactement la même valeur de la même personne n’a déjà pas été acceptée pour cette fiche, la fenêtre signale le champ par **Déjà non accepté**, la date, le retour précédent et le lien **Ouvrir la contribution précédente** (avec sa décision et ses messages). L’indication n’apparaît pas si la valeur a changé, ni après une approbation annulée ou un refus rouvert.
+Si exactement la même valeur de la même personne n’a déjà pas été acceptée pour cette fiche, la fenêtre signale le champ par **Déjà non accepté**, la date, un éventuel retour écrit pour ce champ et le lien **Ouvrir la contribution précédente** (avec sa décision et ses messages). Un retour général d’une décision précédente apparaît une seule fois au-dessus de la liste des valeurs (en indiquant les champs concernés s’il y a plusieurs retours différents ou si un retour ne porte que sur certains champs marqués). L’indication n’apparaît pas si la valeur a changé, ni après une approbation annulée ou un refus rouvert.
+
+Lorsqu’une contribution améliore des notes existantes, les mots ajoutés sont soulignés sous **Proposé** et les mots supprimés barrés sous **Actuel**.
 
 Lorsqu’une contribution ajoute des notes dans une langue que la fiche n’a pas encore, le groupe affiche aussi les **Notes originales** de la fiche avec leur langue à titre de référence à côté de **Actuel** (**Non défini**) ; la décision ne concerne que la version linguistique proposée.
 
@@ -140,6 +142,8 @@ Restez factuel aussi dans les notes internes : elles peuvent être communiquées
 
 Avec **Poser une question**, vous demandez avant de décider. La ligne affiche **Question en attente**, puis **Réponse reçue**. La vue **Nouvelles réponses** rassemble ces contributions. Vous pouvez répondre de nouveau ou cocher la réponse avec **Marquer comme traité**. Une réponse ne change ni le statut ni les valeurs. Les messages font au maximum 2000 caractères et ne peuvent être ni modifiés ni supprimés.
 
+**Annuler** sous un champ de texte abandonne la note ou le message ; s’il contient du texte, l’application demande d’abord confirmation. **Approuver**, **Approuver en partie**, **Refuser** et **Rouvrir** la demandent aussi tant qu’une note n’est pas enregistrée ou qu’un message n’est pas envoyé.
+
 ## Corriger une décision
 
 ### Annuler une approbation
@@ -150,7 +154,7 @@ Juste après l’approbation d’une seule contribution, le message propose **An
 - Onglet **Versions**, **Restaurer** : revenir à un état antérieur.
 - Menu **Modération** : **Sources et protection**, **Associer une autre espèce cultivée** ou **Retirer de la bibliothèque** (avec un motif).
 
-Une fiche retirée se récupère dans l’onglet **Publiées et supprimées**, sous **Cultures supprimées**, avec **Restaurer**. Tant que son espèce cultivée est refusée ou n’est plus sélectionnable, la fiche ne peut pas être restaurée — pour une espèce cultivée refusée, seulement une fois qu’elle a de nouveau été proposée ou approuvée.
+Une fiche retirée se récupère dans l’onglet **Publiées et supprimées**, sous **Cultures supprimées**, avec **Restaurer**. Tant que son espèce cultivée est refusée ou n’est plus sélectionnable, la fiche ne peut pas être restaurée — pour une espèce cultivée refusée, seulement une fois qu’elle a de nouveau été proposée ou approuvée. Dans la liste, une telle fiche indique **Espèce cultivée toujours refusée**. Quand vous ouvrez une fiche retirée dans la bibliothèque de cultures, l’avis indique la culture, la variété et le motif.
 
 ### Annuler ou rouvrir un refus
 

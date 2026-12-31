@@ -97,7 +97,7 @@ class PublicCropProposalApprovalUndoTest(ProposalReviewCase):
     ) -> list[dict[str, Any]]:
         if after_undo_window:
             future = timezone.now() + timedelta(
-                seconds=public_crop_proposals.APPROVAL_UNDO_WINDOW_SECONDS + 2,
+                seconds=public_crop_proposals.APPROVAL_UNDO_ACCEPTED_SECONDS + 2,
             )
             with mock.patch('django.utils.timezone.now', return_value=future):
                 response = (client or self.contributor_client).get(
@@ -192,7 +192,7 @@ class PublicCropProposalApprovalUndoTest(ProposalReviewCase):
         self.assertEqual(entry.notes, 'Updated notes')
         self.assertEqual(entry.row_spacing_m, 0.35)
         self.assertEqual(entry.version, initial_version + 1)
-        # Held notification is NOT visible during the 12-second window.
+        # Held notification is NOT visible during the undo window.
         self.assertEqual(self._notifications(), [])
         self.assertEqual(
             PublicCropModerationSuggestionOutcome.objects.filter(proposal=proposal).count(), 1,
@@ -250,6 +250,25 @@ class PublicCropProposalApprovalUndoTest(ProposalReviewCase):
         self.assertEqual(len(notices), 1)
         self.assertEqual(notices[0]['context']['status'], PublicCropChangeProposal.STATUS_APPROVED)
         self.assertEqual(notices[0]['context']['review_note'], 'Approved note.')
+
+    def test_undo_just_after_the_offered_time_succeeds_with_the_notice_still_held(self):
+        entry = self._entry(notes='Before')
+        proposal = self._submit(entry, {'notes': 'After'})
+        response = self._approve(proposal, review_note='Approved by mistake.')
+        proposal.refresh_from_db()
+        late = proposal.reviewed_at + timedelta(
+            seconds=public_crop_proposals.APPROVAL_UNDO_WINDOW_SECONDS + 1,
+        )
+
+        with mock.patch('django.utils.timezone.now', return_value=late):
+            self.assertEqual(self._notifications(), [])
+            undo_response = self._undo(proposal, {
+                'undo_token': response.data['approval_undo']['token'],
+            })
+
+        self.assertEqual(undo_response.status_code, status.HTTP_200_OK, undo_response.data)
+        self.assertEqual(undo_response.data['status'], PublicCropChangeProposal.STATUS_PENDING)
+        self.assertEqual(self._notifications(after_undo_window=True), [])
 
     def test_undo_partial_edit_approval_restores_values_and_proposal(self):
         entry = self._entry('PartialUndo', notes='Old note', row_spacing_m=0.2)
@@ -442,7 +461,7 @@ class PublicCropProposalApprovalUndoTest(ProposalReviewCase):
 
         # After 12 seconds -> 409 expired.
         future = timezone.now() + timedelta(
-            seconds=public_crop_proposals.APPROVAL_UNDO_WINDOW_SECONDS + 1,
+            seconds=public_crop_proposals.APPROVAL_UNDO_ACCEPTED_SECONDS + 1,
         )
         with mock.patch('django.utils.timezone.now', return_value=future):
             expired = self._undo(proposal, {'undo_token': token})

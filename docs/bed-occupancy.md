@@ -115,6 +115,17 @@ right-clicking them does what the bar does. The bar's tooltip gives the planned
 start with the deviation in days; the line has an accessible name but no
 tooltip of its own. A deviation too small to draw shows the line alone.
 
+### Dates and pixels
+
+Bars, ghosts, planned-start lines, the today line, the capacity band and the
+drop position of a dragged bar use one date scale
+(`createTimelineDateScale`): a day stands at its share of the column that shows
+it, in every view. A bar covers its last day. Do not add a second calculation,
+such as spreading the data range evenly over the columns: whole columns are
+wider than that range, so bars would leave their dates (#3349). Only the
+minimum bar width of the month, quarter and year views may make a short bar
+wider than its dates.
+
 A plan recorded before its first season (#2700) keeps its historical start;
 its growing area is checked from the first day of its season, and views clip
 it to the selected season
@@ -283,6 +294,12 @@ that saves only the calculated area.
   die verfügbare Restfläche …") adds "Beetfläche überschritten. Auf {Kultur}
   kann frühestens {n} Tage nach Erntebeginn ({Datum}) eine Folgekultur folgen."
   when the project allows a follow-up during the harvest phase.
+- **Save check of the planting-plan dialog:** creating a plan always runs it.
+  Editing runs it (and fills a blank or `max` area with the free area) only when
+  the form differs from the opened one in crop, bed, cultivation type, growing
+  method, planning type, a date, or whichever of area and plant count was
+  entered last (`planFormAllocationChanged`). Otherwise no area is sent, so a
+  note on a plan of an overbooked bed can still be saved (#3452).
 - **Planting-plan dialog** (`MobilePlanFormDialog`): an info Alert below the
   date and area fields, updated live when the dates, the area or the bed
   change (debounced `remaining-area` request).

@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitForElementToBeRemoved, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Bed, Field } from '../api/types';
+import type { Bed, Field, Location } from '../api/types';
 import { BulkBedCreateDialog } from '../components/hierarchy/BulkBedCreateDialog';
 import type { BedDimensions } from '../components/hierarchy/utils/bedDimensions';
 import { UsCustomaryProject } from './helpers/unitSystem';
@@ -14,6 +14,10 @@ vi.mock('../i18n', () => ({
     },
     i18n: { language: 'de' },
   }),
+}));
+
+vi.mock('../api/api', () => ({
+  layoutAPI: { listByLocation: vi.fn().mockResolvedValue({ data: { bed_layouts: [] } }) },
 }));
 
 const FIELD: Field = { id: 10, name: 'Nordfeld', location: 1, length_m: 20, width_m: 10 };
@@ -60,7 +64,8 @@ describe('BulkBedCreateDialog', () => {
 
     setDecimal(dialog, /dialogs.bulkCreateBeds.width/, '1,2');
     expect(width).not.toHaveAttribute('aria-invalid', 'true');
-    expect(count).toHaveAttribute('aria-invalid', 'true');
+    expect(count).toHaveValue(8);
+    expect(count).not.toHaveAttribute('aria-invalid', 'true');
   });
 
   it('shows the saving spinner on a page translated by the browser (#2921)', () => {
@@ -83,8 +88,9 @@ describe('BulkBedCreateDialog', () => {
 
     // floor((10 + 0.4) / (1.2 + 0.4)) = 6
     expect(within(dialog).getByText('dialogs.bulkCreateBeds.suggestion:6')).toBeInTheDocument();
-    expect(countField(dialog)).toHaveValue(null);
+    expect(countField(dialog)).toHaveValue(6);
 
+    fireEvent.change(countField(dialog), { target: { value: '2' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'dialogs.bulkCreateBeds.applySuggestion:6' }));
 
     expect(countField(dialog)).toHaveValue(6);
@@ -236,5 +242,79 @@ describe('BulkBedCreateDialog', () => {
 
     fireEvent.change(firstName, { target: { value: 'B 1' } });
     expect(firstName).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  describe('with a previewed parcel (#3317)', () => {
+    const PARCEL: Field = { ...FIELD, length_m: 40, width_m: 12.5 };
+    const BED: Bed = { id: 1, name: 'Beet 1', field: 10, length_m: 12, width_m: 0.75 };
+    const LOCATION = { id: 1, name: 'Hof' } as Location;
+    const width = /dialogs.bulkCreateBeds.width/;
+
+    const renderPreviewed = async (fieldBeds: Bed[], field: Field = PARCEL, bedDefaults?: BedDimensions) => {
+      render(
+        <BulkBedCreateDialog open field={field} fieldBeds={fieldBeds} location={LOCATION}
+          bedDefaults={bedDefaults} onClose={vi.fn()} onCreate={vi.fn()} />,
+      );
+      const dialog = screen.getByRole('dialog');
+      await waitForElementToBeRemoved(() => within(dialog).queryByRole('status'));
+      return dialog;
+    };
+    const outsideWarning = (dialog: HTMLElement) => within(dialog).queryByText(/outsideParcel/);
+
+    it('suggests only what fits around the existing bed, without a warning', async () => {
+      const dialog = await renderPreviewed([BED]);
+
+      expect(countField(dialog)).toHaveValue(9);
+      expect(within(dialog).getByText('dialogs.bulkCreateBeds.layoutFits:9')).toBeInTheDocument();
+      expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('keeps the suggestion for a parcel without beds', async () => {
+      const dialog = await renderPreviewed([], PARCEL, { width_m: 0.75, length_m: 10 });
+
+      // One row of floor((12.5 + 0.3) / (0.75 + 0.3)) beds, although more rows fit.
+      expect(countField(dialog)).toHaveValue(12);
+      expect(within(dialog).getByText('dialogs.bulkCreateBeds.layoutFits:36')).toBeInTheDocument();
+    });
+
+    it('lets an untouched count follow width, path and direction', async () => {
+      const dialog = await renderPreviewed([BED]);
+
+      setDecimal(dialog, width, '1,5');
+      expect(countField(dialog)).toHaveValue(5);
+      expect(outsideWarning(dialog)).not.toBeInTheDocument();
+      setDecimal(dialog, /dialogs.bulkCreateBeds.pathWidth/, '1');
+      expect(countField(dialog)).toHaveValue(4);
+      setDecimal(dialog, /dialogs.bulkCreateBeds.length/, '10');
+      fireEvent.click(within(dialog).getByRole('radio', { name: 'dialogs.bulkCreateBeds.orientationWidth' }));
+      expect(countField(dialog)).not.toHaveValue(4);
+      expect(countField(dialog)).toHaveValue(Number(
+        within(dialog).queryByText(/layoutFits:/)?.textContent?.split(':')[1] ?? Number.NaN,
+      ));
+      expect(outsideWarning(dialog)).not.toBeInTheDocument();
+    });
+
+    it('keeps a typed count and warns when it does not fit', async () => {
+      const dialog = await renderPreviewed([BED]);
+
+      fireEvent.change(countField(dialog), { target: { value: '11' } });
+      expect(outsideWarning(dialog)).toHaveTextContent('outsideParcel:2');
+      setDecimal(dialog, width, '1,5');
+      expect(countField(dialog)).toHaveValue(11);
+      expect(outsideWarning(dialog)).toBeInTheDocument();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'dialogs.bulkCreateBeds.applySuggestion:5' }));
+      setDecimal(dialog, width, '0,75');
+      expect(countField(dialog)).toHaveValue(9);
+    });
+
+    it('lets an emptied count follow again from the next change', async () => {
+      const dialog = await renderPreviewed([BED]);
+
+      fireEvent.change(countField(dialog), { target: { value: '' } });
+      expect(countField(dialog)).toHaveValue(null);
+      setDecimal(dialog, width, '1,5');
+      expect(countField(dialog)).toHaveValue(5);
+    });
   });
 });

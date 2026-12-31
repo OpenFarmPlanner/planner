@@ -75,10 +75,10 @@ export function hasBothFieldSides(field: Field | null): boolean {
 }
 
 /**
- * How many more beds fit across the field: the cross side minus the width of
- * every saved bed and one path per saved bed, then
- * `floor((free + path) / (bed width + path))`. Null without a cross side or a
- * valid bed width (no hint is shown then).
+ * Approximation for a field that cannot be previewed (a side is unknown): the
+ * cross side minus the width of every saved bed and one path per saved bed,
+ * then `floor((free + path) / (bed width + path))`. Null without a cross side
+ * or a valid bed width (no hint is shown then).
  */
 export function suggestBulkBedCount(
   field: Field | null,
@@ -118,7 +118,7 @@ export function getInitialBulkBedFormValues(
     length_m: getFieldSide(field, 'length') ?? positiveOrNull(lastBed?.length_m),
     width_m: positiveOrNull(lastBed?.width_m),
   });
-  const values: BulkBedFormValues = {
+  return {
     orientation: 'length',
     lengthM: dimensions.length_m,
     widthM: dimensions.width_m,
@@ -126,8 +126,6 @@ export function getInitialBulkBedFormValues(
     count: '',
     firstName: lastBed ? nextFreeName(lastBed.name, beds.map((bed) => bed.name)) : defaultFirstName,
   };
-  const suggestion = suggestBulkBedCount(field, beds, values);
-  return suggestion && suggestion.count > 0 ? { ...values, count: String(suggestion.count) } : values;
 }
 
 const parseCount = (value: string): number | null | 'invalid' => {

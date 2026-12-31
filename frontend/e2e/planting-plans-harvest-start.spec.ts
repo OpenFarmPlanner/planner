@@ -351,3 +351,71 @@ test.describe('another growing method updates the open plan (#3227)', () => {
     expect(await fixture.getPlan(planId)).toMatchObject({ harvest_date: '2026-07-10', plants_count: 100 });
   });
 });
+
+test('emptied durations are saved as not set: the variety inherits and an empty crop plans no harvest (#3508)', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const fixture = await createHarvestFixture(page, request, `empty-durations-${testInfo.workerIndex}`);
+  const varietyId = await fixture.createCrop({
+    name: 'Erntesalat', variety: 'Spaet', propagation_duration_days: 40,
+    growth_duration_days: 90, harvest_duration_days: 30,
+  });
+  const planId = await fixture.createPlan({ crop: varietyId });
+  const dates = async () => {
+    const plan = await fixture.getPlan(planId);
+    return [plan.harvest_date, plan.harvest_end_date];
+  };
+  expect(await dates()).toEqual(['2026-07-09', '2026-08-08']);
+
+  const openEditor = async (cropId: number, title: string) => {
+    await page.goto(`/app/crops?cropId=${cropId}&action=edit`);
+    const dialog = page.getByRole('dialog', { name: title });
+    await expect(dialog).toBeVisible();
+    return {
+      dialog,
+      growth: dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true }),
+      harvest: dialog.getByLabel('Erntedauer (Tage)', { exact: true }),
+      propagation: dialog.getByLabel('Anzuchtdauer (Tage)', { exact: true }),
+    };
+  };
+  const save = async (dialog: Locator, cropId: number): Promise<unknown> => {
+    const response = page.waitForResponse((candidate) => candidate.url().includes(`/api/crops/${cropId}/`)
+      && candidate.request().method() === 'PUT');
+    await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+    const saved = await response;
+    expect(saved.status()).toBe(200);
+    await expect(dialog).toBeHidden();
+    return saved.request().postDataJSON();
+  };
+
+  const variety = await openEditor(varietyId, 'Sorte bearbeiten');
+  for (const field of [variety.propagation, variety.growth, variety.harvest]) {
+    await field.fill('');
+    await expect(field).toHaveValue('');
+  }
+  expect(await save(variety.dialog, varietyId)).toMatchObject({
+    propagation_duration_days: null, growth_duration_days: null, harvest_duration_days: null,
+  });
+  expect(await dates()).toEqual(['2026-06-09', '2026-06-23']);
+
+  const inherited = await openEditor(varietyId, 'Sorte bearbeiten');
+  await expect(inherited.propagation).toHaveValue('28');
+  await expect(inherited.growth).toHaveValue('60');
+  await expect(inherited.harvest).toHaveValue('14');
+  await inherited.harvest.fill('0');
+  expect(await save(inherited.dialog, varietyId)).toMatchObject({ harvest_duration_days: 0 });
+  await expect((await openEditor(varietyId, 'Sorte bearbeiten')).harvest).toHaveValue('0');
+
+  const crop = await openEditor(fixture.cropId, 'Kultur bearbeiten');
+  await crop.growth.fill('');
+  await crop.harvest.fill('');
+  expect(await save(crop.dialog, fixture.cropId)).toMatchObject({
+    growth_duration_days: null, harvest_duration_days: null,
+  });
+  expect(await dates()).toEqual([null, null]);
+  const emptied = await openEditor(fixture.cropId, 'Kultur bearbeiten');
+  await expect(emptied.growth).toHaveValue('');
+  await expect(emptied.harvest).toHaveValue('');
+
+  await page.goto('/app/planting-plans');
+  await expect(cellOf(rowOf(page, planId), 'planting_date')).toContainText(/10\.0?4\.2026/);
+});

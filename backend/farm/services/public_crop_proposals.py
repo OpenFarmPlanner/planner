@@ -57,7 +57,7 @@ from rest_framework.exceptions import ValidationError as ApiValidationError
 
 from crops.models import CropSpecies
 from crops.plant_families import coerce_plant_family_key
-from crops.services import REJECTION_UNDO_WINDOW_SECONDS
+from crops.services import REJECTION_UNDO_ACCEPTED_SECONDS, REJECTION_UNDO_WINDOW_SECONDS
 from farm.crop_light import normalize_crop_light
 from farm.history.records import _serialize_instance
 from farm.models import (
@@ -198,11 +198,10 @@ BULK_BLOCKER_IDENTITY_CHANGE = 'identity_change'
 # reasoned rejection, short enough to read in a notification.
 REVIEW_NOTE_MAX_LENGTH = 2000
 
-# Short grace window during which a single rejection (contribution or crop
-# species proposal) can be undone and its notifications are held before
-# becoming visible (#2380, #3400); shared from `crops.services`.
-# Same grace window for undoing a single approval (#3164).
+# Undoing a single approval (#3164) has the same offered and accepted times as
+# undoing a rejection; both are defined in `crops.services`.
 APPROVAL_UNDO_WINDOW_SECONDS = REJECTION_UNDO_WINDOW_SECONDS
+APPROVAL_UNDO_ACCEPTED_SECONDS = REJECTION_UNDO_ACCEPTED_SECONDS
 
 
 class ChangeProposalReviewError(Exception):
@@ -1929,7 +1928,7 @@ def _approve_locked(
     if can_undo and undo_before is not None:
         locked.refresh_from_db()
         proposal.public_crop = locked
-        undo_expires_at = proposal.reviewed_at + timedelta(seconds=APPROVAL_UNDO_WINDOW_SECONDS)
+        undo_expires_at = proposal.reviewed_at + timedelta(seconds=APPROVAL_UNDO_ACCEPTED_SECONDS)
         undo_token = secrets.token_urlsafe(32)
         proposal.approval_undo_token = undo_token
         proposal.approval_undo_expires_at = undo_expires_at
@@ -2184,7 +2183,7 @@ def _reject_locked(
         reject_new_publish_proposal(public_crop=locked, user=user)
         proposal.public_crop = locked
     now = timezone.now()
-    undo_expires_at = now + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS)
+    undo_expires_at = now + timedelta(seconds=REJECTION_UNDO_ACCEPTED_SECONDS)
     undo_token = secrets.token_urlsafe(32)
     proposal.status = PublicCropChangeProposal.STATUS_REJECTED
     proposal.active_dedupe_key = None

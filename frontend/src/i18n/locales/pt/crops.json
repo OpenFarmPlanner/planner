@@ -413,11 +413,11 @@
     "cascadeConfirmation_other": "«{{name}}» será eliminada com {{count}} variedades: {{varieties}}.",
     "groupOnlyConfirmation_one": "Será eliminada {{count}} variedade: {{varieties}}.",
     "groupOnlyConfirmation_other": "Serão eliminadas {{count}} variedades: {{varieties}}.",
-    "planningDataWarning_one": "{{count}} registo de planeamento é afetado.",
-    "planningDataWarning_other": "{{count}} registos de planeamento são afetados.",
+    "planningDataWarning_one": "{{count}} série é afetada.",
+    "planningDataWarning_other": "{{count}} séries são afetadas.",
     "cascadeConfirmation_many": "«{{name}}» será eliminada com {{count}} variedades: {{varieties}}.",
     "groupOnlyConfirmation_many": "Serão eliminadas {{count}} variedades: {{varieties}}.",
-    "planningDataWarning_many": "{{count}} registos de planeamento são afetados.",
+    "planningDataWarning_many": "{{count}} séries são afetadas.",
     "surplusGeneralConfirmation_one": "Só «{{name}}» será eliminada. {{count}} variedade desta cultura é mantida.",
     "surplusGeneralConfirmation_many": "Só «{{name}}» será eliminada. {{count}} variedades desta cultura são mantidas.",
     "surplusGeneralConfirmation_other": "Só «{{name}}» será eliminada. {{count}} variedades desta cultura são mantidas.",
@@ -1155,7 +1155,8 @@
         "withdrawn": "Este registo foi retirado e já não está na biblioteca de culturas.",
         "removed": "Este registo foi removido e já não está na biblioteca de culturas.",
         "openCropToRepublish": "Abrir cultura para publicar novamente",
-        "openSuccessor": "Abrir {{name}}"
+        "openSuccessor": "Abrir {{name}}",
+        "reason": "Motivo: {{reason}}"
       },
       "sections": {
         "general": "Informações gerais",
@@ -1689,7 +1690,8 @@
           "earlierDeclined": {
             "labelWithDate": "Não aceite anteriormente · {{date}}",
             "label": "Não aceite anteriormente",
-            "openContribution": "Abrir contribuição anterior"
+            "openContribution": "Abrir contribuição anterior",
+            "generalNoteLabel": "Comentário anterior da moderação"
           }
         },
         "revisionChip": "Rev. {{revision}}",
@@ -1879,7 +1881,13 @@
         "contributorLanguage": "Idioma definido: {{language}}",
         "contributorLanguageUnknown": "desconhecido",
         "reviewNoteLanguageKnownHint": "Escreva neste idioma se o dominar; caso contrário, em inglês.",
-        "reviewNoteLanguageUnknownHint": "O inglês é a melhor opção."
+        "reviewNoteLanguageUnknownHint": "O inglês é a melhor opção.",
+        "unsentText": {
+          "title": "Descartar o texto não guardado?",
+          "note": "A nota interna não guardada será perdida.",
+          "message": "A mensagem não enviada será perdida.",
+          "both": "A nota interna não guardada e a mensagem não enviada serão perdidas."
+        }
       },
       "speciesList": {
         "title": "Espécies cultivadas",
@@ -1905,7 +1913,8 @@
         "restore": "Restaurar",
         "restoreSuccess": "«{{name}}» foi restaurada e está novamente publicada.",
         "restoreError": "Não foi possível restaurar a cultura.",
-        "restoreSpeciesRejected": "A espécie cultivada foi rejeitada. O registo não pode ser publicado sob esta espécie.",
+        "restoreSpeciesRejected": "A espécie cultivada foi rejeitada. O registo não pode ser publicado sob esta espécie. Volta a ser possível quando a espécie cultivada for proposta novamente.",
+        "speciesRejected": "Espécie cultivada ainda rejeitada",
         "restoreSpeciesRetired": "A cultura pertence a uma espécie cultivada juntada ou substituída e não pode ser restaurada.",
         "loadError": "Não foi possível carregar as culturas removidas.",
         "reason": "Motivo",
@@ -2714,7 +2723,7 @@
       "localTarget": "Cultura existente no projeto",
       "publicTarget": "Registo da biblioteca de culturas",
       "confirm": "Ligar e aplicar valores selecionados",
-      "inheritance": "Os valores gerais são herdados pelas variedades. Os valores locais e as variedades não são publicados; as substituições individuais são mantidas. As alterações posteriores da biblioteca são apresentadas para análise.",
+      "inheritance": "Os valores gerais são herdados pelas variedades. Os valores locais e as variedades não são publicados. As alterações posteriores da biblioteca são apresentadas para análise.",
       "alreadyLinked": "Já ligada",
       "failed": "Não foi possível guardar a ligação. Reveja novamente o destino e os valores.",
       "success": "Cultura ligada.",
@@ -4082,5 +4091,14 @@
       "idDuplicate": "Um método de cultivo aparece duas vezes. Recarregue a cultura.",
       "tooMany": "Uma cultura pode ter no máximo {{limit}} métodos de cultivo."
     }
+  },
+  "textChanges": {
+    "addedStart": "Início do texto adicionado:",
+    "addedEnd": "Fim do texto adicionado",
+    "removedStart": "Início do texto removido:",
+    "removedEnd": "Fim do texto removido",
+    "omitted": "Início omitido.",
+    "sameWords": "Só a formatação ou as ligações são diferentes.",
+    "tooLarge": "Demasiadas alterações para as assinalar."
   }
 }

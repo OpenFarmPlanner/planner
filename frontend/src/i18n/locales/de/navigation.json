@@ -159,6 +159,12 @@
         "copyPreviewSome_other": "{{copied}} von {{count}} Anbauplänen aus {{label}} werden übernommen.",
         "copyPreviewFollowup_one": "In die Folgesaison „{{label}}“ werden {{copied}} von {{count}} Anbauplan übernommen.",
         "copyPreviewFollowup_other": "Folge-Saison {{label}}: {{copied}} von {{count}} Anbauplänen werden übernommen."
+      },
+      "restored": {
+        "withPlans_one": "Die gelöschte Saison {{label}} wird mit {{count}} Anbauplan wiederhergestellt.",
+        "withPlans_other": "Die gelöschte Saison {{label}} wird mit {{count}} Anbauplänen wiederhergestellt.",
+        "empty": "Die gelöschte Saison {{label}} wird wiederhergestellt.",
+        "copyConflict": "Die kopierten Anbaupläne passen nicht neben die wiederhergestellten, deshalb wurde nichts angelegt. Schalte „Anbaupläne übernehmen“ aus."
       }
     },
     "renameDialog": {

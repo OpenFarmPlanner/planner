@@ -468,7 +468,8 @@ class CropViewSet(
         return bool(_request_field_list(data.get('push_fields', [])))
 
     def perform_create(self, serializer):
-        instance = serializer.save(project=self.request.active_project)
+        with revision_actor(self.request.user):
+            instance = serializer.save(project=self.request.active_project)
         self._set_latest_revision_actor(instance)
         auto_general_crop = getattr(instance, '_auto_general_crop', None)
         if auto_general_crop is not None:
@@ -871,12 +872,27 @@ class CropViewSet(
                     .filter(self._crop_group_q(crop), deleted_at=deleted_at)
                     .order_by('id')
                 )
+            crops_to_restore.sort(key=lambda item: (bool(item.variety_normalized), item.id))
             for restored_crop in crops_to_restore:
                 restored_crop.deleted_at = None
                 validate_crop_identity(restored_crop, restored_from=deleted_at)
                 restored_crop._history_action = EntityRevision.ACTION_RESTORED
-                restored_crop.save(update_fields=['deleted_at', 'updated_at'])
+                update_fields = ['deleted_at', 'updated_at']
+                if restored_crop.variety_normalized and restored_crop.general_crop_id is None:
+                    from farm.services.crop_inheritance import find_general_crop_for_variety
+
+                    general = find_general_crop_for_variety(
+                        restored_crop.project_id,
+                        crop_species_id=restored_crop.crop_species_id,
+                        name_normalized=restored_crop.name_normalized,
+                        exclude_pk=restored_crop.pk,
+                    )
+                    if general is not None:
+                        restored_crop.general_crop_id = general.pk
+                        update_fields.append('general_crop')
+                restored_crop.save(update_fields=update_fields)
                 self._set_latest_revision_actor(restored_crop)
+        crop.refresh_from_db()
         return Response(self.get_serializer(crop).data, status=status.HTTP_200_OK)
 
     def perform_update(self, serializer):
