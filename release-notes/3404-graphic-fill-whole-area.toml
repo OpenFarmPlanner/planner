@@ -1,0 +1,28 @@
+id = "3404-graphic-fill-whole-area"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "„Ganze Fläche füllen“ speichert in der Grafik wieder zuverlässig für alle Beet-, Parzellen- und Standortgrößen ohne unerwartete Speicherfehler."
+
+[text.en]
+summary = "\"Fill the whole area\" in the graphic now saves reliably for all bed, field and location sizes without unexpected save errors."
+
+[text.fr]
+summary = "«\u202fRemplir toute la surface\u202f» dans le plan enregistre désormais de façon fiable pour toutes les tailles de planches, parcelles et sites."
+
+[text.es]
+summary = "«Llenar toda la superficie» en el plano guarda ahora de forma fiable para cualquier tamaño de bancal, parcela o ubicación."
+
+[text.it]
+summary = "«Riempi tutta la superficie» nella mappa salva ora in modo affidabile per qualsiasi dimensione di aiuola, appezzamento o sito."
+
+[text.pt]
+summary = "«Preencher toda a área» no esquema guarda agora de forma fiável para qualquer tamanho de canteiro, parcela ou exploração."
+
+[text.nl]
+summary = "‘Hele oppervlak vullen’ in de tekening slaat nu betrouwbaar op voor alle afmetingen van bedden, percelen en locaties."
+
+[text.sv]
+summary = "”Fyll hela ytan” i grafiken sparas nu tillförlitligt för alla storlekar på bäddar, skiften och odlingsplatser."

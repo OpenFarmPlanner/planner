@@ -1,5 +1,5 @@
 import type { GraphicPlacementScene, GraphicStemPoint, Location, StemCoordinates } from '../api/types';
-import { METRIC_GRID, type MetreGrid } from '../utils/metreGrid';
+import { METRIC_GRID, trimMetres, type MetreGrid } from '../utils/metreGrid';
 import { getBedWorldRect, type GraphicalParcel } from './graphicalAreaGeometry';
 import { FIELD_WORLD_PX_PER_METER } from './graphicalFieldsGeometry';
 import { canvasToStem, parcelMeters, matchesPlacementParent, stemToCanvas, type PlacementParent } from './individualPlantGeometry';
@@ -49,6 +49,10 @@ function intersection(a: Rect, b: Rect): Rect | null {
   const height = Math.min(a.y + a.height, b.y + b.height) - y;
   return width >= 0 && height >= 0 ? { x, y, width, height } : null;
 }
+
+const trimRect = ({ x, y, width, height }: Rect): Rect => ({
+  x: trimMetres(x), y: trimMetres(y), width: trimMetres(width), height: trimMetres(height),
+});
 
 export function createGraphicPlacementContext(location: Location, boundary: Rect | null,
   origin: Position | null, rotation: GraphicalRotation, parcels: readonly GraphicalParcel[]) {
@@ -114,9 +118,9 @@ export function createGraphicPlacementContext(location: Location, boundary: Rect
     if (!frame?.measured) return null;
     const container = parent.kind === 'bed' ? fieldFrames.find(field => field.parent.id === frame.fieldId) : frame;
     if (!container?.measured) return null;
-    const localRect = ({ x, y, width, height }: Rect): Rect => frame.across ? {
+    const localRect = ({ x, y, width, height }: Rect): Rect => trimRect(frame.across ? {
       x: y - frame.y, y: frame.x + frame.width - x - width, width: height, height: width,
-    } : { x: x - frame.x, y: y - frame.y, width, height };
+    } : { x: x - frame.x, y: y - frame.y, width, height });
     const measuredParent = intersection(locationFrame, container);
     const bounds = measuredParent && intersection(measuredParent, frame);
     if (!bounds) return null;
@@ -175,15 +179,15 @@ export function createParentLocalPlacement(
   const orientation = bed?.placementRotation ?? rotation;
   const inverse = ((360 - orientation) % 360) as GraphicalRotation;
   const meters = orientation % 180 === 0
-    ? { width: world.width / FIELD_WORLD_PX_PER_METER, height: world.height / FIELD_WORLD_PX_PER_METER }
-    : { width: world.height / FIELD_WORLD_PX_PER_METER, height: world.width / FIELD_WORLD_PX_PER_METER };
+    ? { width: trimMetres(world.width / FIELD_WORLD_PX_PER_METER), height: trimMetres(world.height / FIELD_WORLD_PX_PER_METER) }
+    : { width: trimMetres(world.height / FIELD_WORLD_PX_PER_METER), height: trimMetres(world.width / FIELD_WORLD_PX_PER_METER) };
   const bounds = { x: 0, y: 0, ...meters };
   const frame = { ...bounds, parent, name: bed?.name ?? parcel.field.name, measured: true, world };
   const toLocal = (rect: Rect) => rotateRectBetweenSizes({ ...rect, x: rect.x - world.x, y: rect.y - world.y }, world, meters, inverse);
   const excluded = parcel.layout.bedRects.flatMap(other => {
     if (other.id === bed?.id) return [];
     const overlap = intersection(world, getBedWorldRect(parcel, other));
-    return overlap ? [{ ...toLocal(overlap), name: other.name }] : [];
+    return overlap ? [{ ...trimRect(toLocal(overlap)), name: other.name }] : [];
   });
   const resolveLocal = (target: PlacementParent, stem: StemCoordinates): GraphicPlacementResolution => {
     const point = { x: stem.x_m, y: stem.y_m };

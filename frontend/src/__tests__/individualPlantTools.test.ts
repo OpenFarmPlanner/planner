@@ -1,11 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Crop } from '../api/types';
+import type { Bed, Crop, Field, Location } from '../api/types';
 import i18n from '../i18n';
+import { getGraphicalBedLayout, getSchematicLocationLayout } from '../pages/graphicalAreaGeometry';
 import { createPlantingTools, resolveDrawingTarget } from '../pages/graphicalPlantingTools';
-import type { GraphicPlacementContext } from '../pages/graphicalPlantPlacement';
+import {
+  createGraphicPlacementContext, createParentLocalPlacement, type GraphicPlacementContext,
+} from '../pages/graphicalPlantPlacement';
+import type { GraphicalRotation } from '../pages/graphicalLayoutUtils';
 import type { PlacementParent } from '../pages/individualPlantGeometry';
 import { toolNoticeMessage } from '../pages/toolNoticeMessage';
 import type { DraftStem } from '../pages/useIndividualPlants';
+import { rectanglesArea } from '../planting-plans/plantLayouts';
 import { testMeasurements } from './helpers/measurements';
 import { areaFromCorners, areaPlants, clampToBounds, createTargetFrame, insetRect, rowPoints, worldRectOf } from '../pages/individualPlantTools';
 import { metreGrid, type MetreGrid } from '../utils/metreGrid';
@@ -257,5 +262,223 @@ describe('measurements named by planting notices (#3231)', () => {
     expect(text('metric')).toMatch(/0,762.*1,2.*m/);
     expect(text('us_customary')).toMatch(/2,5.*3,94.*ft/);
     expect(text('us_customary')).not.toMatch(/\d m\b/);
+  });
+});
+
+describe('fill whole area precision (#3404)', () => {
+  const FOOT = 0.3048;
+  const spacedCrop = {
+    id: 10, name: 'Kopfsalat', distance_within_row_cm: 25, row_spacing_cm: 25,
+  } as unknown as Crop;
+  const unspacedCrop = {
+    id: 11, name: 'Gründüngung', distance_within_row_cm: null, row_spacing_cm: null,
+  } as unknown as Crop;
+
+  // Matches LayoutMetresField(max_digits=14, decimal_places=9, min_value=0) on the server.
+  const expectLayoutMetresValid = (value: number | string) => {
+    const num = Number(value);
+    expect(Number.isFinite(num)).toBe(true);
+    expect(num).toBeGreaterThanOrEqual(0);
+    expect(Object.is(num, -0)).toBe(false);
+    const serialized = String(value);
+    expect(serialized).not.toMatch(/[eE]/);
+    const [whole, frac = ''] = serialized.split('.');
+    expect(frac.length).toBeLessThanOrEqual(9);
+    expect(whole.replace('-', '').length + frac.length).toBeLessThanOrEqual(14);
+  };
+
+  function buildScene({
+    locationSize,
+    parcelSize,
+    bedSize,
+    origin = { x: 24, y: 36 },
+    fieldPos = { x: 54, y: 90 },
+    bedPos = { x: 15, y: 12 },
+    runsAcross = false,
+    rotation = 90 as GraphicalRotation,
+  }: {
+    locationSize?: { width: number; length: number };
+    parcelSize?: { width: number; length: number };
+    bedSize?: { width: number; length: number };
+    origin?: { x: number; y: number };
+    fieldPos?: { x: number; y: number };
+    bedPos?: { x: number; y: number };
+    runsAcross?: boolean;
+    rotation?: GraphicalRotation;
+  }) {
+    const location = {
+      id: 1, name: 'Hof',
+      width_m: locationSize?.width ?? null,
+      length_m: locationSize?.length ?? null,
+    } as Location;
+    const fields: Field[] = parcelSize ? [{
+      id: 2, name: 'Parzelle', location: 1,
+      width_m: parcelSize.width, length_m: parcelSize.length,
+    } as Field] : [];
+    const beds: Bed[] = bedSize && parcelSize ? [{
+      id: 3, name: 'Beet', field: 2,
+      width_m: bedSize.width, length_m: bedSize.length,
+    } as Bed] : [];
+    const fieldLayouts = parcelSize ? { 2: { field: 2, x: fieldPos.x, y: fieldPos.y } } : {};
+    const bedLayouts = bedSize && parcelSize ? { 3: { bed: 3, x: bedPos.x, y: bedPos.y, runs_across_parcel: runsAcross } } : {};
+    const schematic = getSchematicLocationLayout(
+      location, fields, fieldLayouts, locationSize ? origin : null, rotation, 800, 600, beds, bedLayouts,
+    );
+    const parcels = schematic.fieldViewModels.flatMap(rect => {
+      const field = fields.find(item => item.id === rect.id);
+      return field ? [{ field, rect, layout: getGraphicalBedLayout(field, beds, bedLayouts, rotation) }] : [];
+    });
+    const context = createGraphicPlacementContext(
+      location, schematic.boundary, locationSize ? origin : null, rotation, parcels,
+    );
+    return { location, fields, beds, parcels, context };
+  }
+
+  function makeFillTools(
+    context: GraphicPlacementContext,
+    parent: PlacementParent,
+    { crop = spacedCrop, grid = metreGrid('metric') }: { crop?: Crop; grid?: MetreGrid } = {},
+  ) {
+    return createPlantingTools({
+      draft: { parent, crop: crop.id, date: '2026-05-15', cultivation: 'direct_sowing', stems: [] },
+      context, crops: [crop], plans: [], period: null,
+      settings: { along: 'length' }, activeTool: 'area', grid,
+    });
+  }
+
+  it.each([
+    [1.2, 10],
+    [1.2, 20],
+    [0.8, 15],
+    [0.75, 20],
+    [1.2, 1.2],
+    [0.9, 3.3],
+  ])('fills a %d × %d m bed at non-zero offsets with exact dimensions across all rotations', (widthM, lengthM) => {
+    for (const rotation of [0, 90, 180, 270] as const) {
+      for (const runsAcross of [false, true]) {
+        const { context } = buildScene({
+          locationSize: { width: 50, length: 40 },
+          parcelSize: { width: 25, length: 25 },
+          bedSize: { width: widthM, length: lengthM },
+          fieldPos: { x: 54, y: 90 },
+          bedPos: { x: 15, y: 12 },
+          runsAcross,
+          rotation,
+        });
+        const tools = makeFillTools(context!, { kind: 'bed', id: 3 });
+        expect(tools.targetRect).toEqual({ x: 0, y: 0, width: widthM, height: lengthM });
+        const layout = tools.areaLayout(tools.targetRect!);
+        expect(layout).toMatchObject({
+          kind: 'rows', x_m: 0, y_m: 0, width_m: widthM, length_m: lengthM,
+          direction: widthM > lengthM ? 'across_width' : 'along_length',
+        });
+        expectLayoutMetresValid(layout.x_m);
+        expectLayoutMetresValid(layout.y_m);
+        expectLayoutMetresValid(layout.width_m);
+        expectLayoutMetresValid(layout.length_m);
+        expect(tools.layoutProblem(layout)).toBeNull();
+      }
+    }
+  });
+
+  it('fills an empty parcel and an empty location with exact dimensions for both rows and area layouts', () => {
+    const parcelScene = buildScene({
+      locationSize: { width: 45, length: 30 },
+      parcelSize: { width: 12.6, length: 18.4 },
+      fieldPos: { x: 75, y: 111 },
+      rotation: 90,
+    });
+    const locationScene = buildScene({
+      locationSize: { width: 45.6, length: 30.8 },
+      origin: { x: 37, y: 53 },
+      rotation: 90,
+    });
+    for (const [context, parent, expectedWidth, expectedLength] of [
+      [parcelScene.context!, { kind: 'field', id: 2 } as const, 12.6, 18.4],
+      [locationScene.context!, { kind: 'location', id: 1 } as const, 45.6, 30.8],
+    ] as const) {
+      for (const [crop, expectedKind] of [[spacedCrop, 'rows'], [unspacedCrop, 'area']] as const) {
+        const tools = makeFillTools(context, parent, { crop });
+        expect(tools.targetRect).toEqual({ x: 0, y: 0, width: expectedWidth, height: expectedLength });
+        const layout = tools.areaLayout(tools.targetRect!);
+        expect(layout).toMatchObject({
+          kind: expectedKind, x_m: 0, y_m: 0, width_m: expectedWidth, length_m: expectedLength,
+        });
+        expectLayoutMetresValid(layout.width_m);
+        expectLayoutMetresValid(layout.length_m);
+        expect(tools.layoutProblem(layout)).toBeNull();
+      }
+    }
+  });
+
+  it('keeps exact US customary bed dimensions without metric snapping at non-zero offsets', () => {
+    const usCases = [
+      { widthM: 2.5 * FOOT, lengthM: 100 * FOOT, expectedWidth: 0.762, expectedLength: 30.48, expectedArea: 23.22576 },
+      { widthM: 10 * FOOT, lengthM: 20 * FOOT, expectedWidth: 3.048, expectedLength: 6.096, expectedArea: 18.580608 },
+      { widthM: 2.5 * FOOT, lengthM: 7.35 * FOOT, expectedWidth: 0.762, expectedLength: 2.24028, expectedArea: 1.70709336 },
+    ];
+    for (const { widthM, lengthM, expectedWidth, expectedLength, expectedArea } of usCases) {
+      const { context } = buildScene({
+        locationSize: { width: 200 * FOOT, length: 200 * FOOT },
+        parcelSize: { width: 50 * FOOT, length: 120 * FOOT },
+        bedSize: { width: widthM, length: lengthM },
+        fieldPos: { x: 63, y: 97 },
+        bedPos: { x: 21, y: 17 },
+        rotation: 90,
+      });
+      for (const system of ['us_customary', 'metric'] as const) {
+        const tools = makeFillTools(context!, { kind: 'bed', id: 3 }, { grid: metreGrid(system) });
+        const layout = tools.areaLayout(tools.targetRect!);
+        expect(layout).toMatchObject({ x_m: 0, y_m: 0, width_m: expectedWidth, length_m: expectedLength });
+        expectLayoutMetresValid(layout.width_m);
+        expectLayoutMetresValid(layout.length_m);
+        expect(rectanglesArea([[Number(layout.width_m), Number(layout.length_m)]])).toBe(expectedArea);
+        expect(tools.layoutProblem(layout)).toBeNull();
+      }
+    }
+  });
+
+  it('trims pixel round-trip noise when a location has no dimensions (parent-local placement)', () => {
+    for (const [widthM, lengthM, expectedWidth, expectedLength] of [
+      [0.9, 3.3, 0.9, 3.3],
+      [2.5 * FOOT, 100 * FOOT, 0.762, 30.48],
+    ]) {
+      const { parcels } = buildScene({
+        parcelSize: { width: 20, length: 40 },
+        bedSize: { width: widthM, length: lengthM },
+        rotation: 90,
+      });
+      const localContext = createParentLocalPlacement({ kind: 'bed', id: 3 }, parcels, 90, metreGrid('us_customary'))!;
+      const tools = makeFillTools(localContext, { kind: 'bed', id: 3 }, { grid: metreGrid('us_customary') });
+      const layout = tools.areaLayout(tools.targetRect!);
+      expect(layout).toMatchObject({ x_m: 0, y_m: 0, width_m: expectedWidth, length_m: expectedLength });
+      expectLayoutMetresValid(layout.width_m);
+      expectLayoutMetresValid(layout.length_m);
+    }
+  });
+
+  it('strips IEEE-754 noise directly in areaLayout without flipping square bed direction', () => {
+    const { context } = buildScene({
+      locationSize: { width: 20, length: 20 },
+      parcelSize: { width: 10, length: 10 },
+      bedSize: { width: 1.2, length: 1.2 },
+    });
+    const tools = makeFillTools(context!, { kind: 'bed', id: 3 });
+    const square = tools.areaLayout({
+      x: -2.220446049250313e-16, y: 4.440892098500626e-16,
+      width: 1.2000000000000002, height: 1.1999999999999997,
+    });
+    expect(square).toMatchObject({
+      kind: 'rows', x_m: 0, y_m: 0, width_m: 1.2, length_m: 1.2, direction: 'along_length',
+    });
+    expectLayoutMetresValid(square.x_m);
+    expectLayoutMetresValid(square.y_m);
+    expectLayoutMetresValid(square.width_m);
+    expectLayoutMetresValid(square.length_m);
+
+    const usNoisy = tools.areaLayout({
+      x: 0, y: 0, width: 0.7619999999999996, height: 30.480000000000004,
+    });
+    expect(usNoisy).toMatchObject({ x_m: 0, y_m: 0, width_m: 0.762, length_m: 30.48 });
   });
 });

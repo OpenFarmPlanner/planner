@@ -3492,6 +3492,108 @@ test('fits a crop layout link bed and handles when plans resolve before layouts 
   }
 });
 
+test('fills whole area of offset beds and parcels in a measured location without float noise (#3404)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-fill-offset-area', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'OffsetSalat', cultivation_types: ['direct_sowing'], growth_duration_days: 50,
+    harvest_duration_days: 10, row_spacing_m: 0.3, distance_within_row_m: 0.25,
+  });
+  const blockerCrop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Belegung', cultivation_types: ['direct_sowing'], growth_duration_days: 50,
+    harvest_duration_days: 10,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: 'Versatzhof', width_m: 40, length_m: 30,
+  });
+  const parcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Beetparzelle', location: location.id, width_m: 20, length_m: 20,
+  });
+  const emptyParcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Freie Parzelle', location: location.id, width_m: 12.6, length_m: 15.2,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Versatzbeet', field: parcel.id, width_m: 1.2, length_m: 10,
+  });
+  const occupiedBed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Belegtes Beet', field: parcel.id, width_m: 1.2, length_m: 1.2,
+  });
+  // Place parcels and beds away from the location origin so location-frame subtraction triggers IEEE-754 noise.
+  await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
+    location_boundary: { x: 24, y: 36 },
+    field_layouts: [
+      { field: parcel.id, x: 54, y: 90 },
+      { field: emptyParcel.id, x: 450, y: 90 },
+    ],
+    bed_layouts: [
+      { bed: bed.id, x: 15, y: 12 },
+      { bed: occupiedBed.id, x: 90, y: 48 },
+    ],
+  });
+  await apiRequest(page, 'POST', '/planting-plans/', {
+    season: season.id, crop: blockerCrop.id, bed: occupiedBed.id, cultivation_type: 'direct_sowing',
+    planting_date: `${year}-05-15`, area_usage_sqm: '0.20',
+  });
+
+  await page.clock.setFixedTime(new Date(year, 4, 15, 12));
+  await page.goto('/app/fields-beds');
+  await openPlanningDestination(page, 'graphic-planning');
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Versatzhof', exact: true }).click();
+  await selectGraphicDisplay(page, 'Kulturen');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+
+  const editor = individualPlantsPanel(page);
+  const toolbar = page.getByTestId('graphical-crop-layout');
+  const openFill = async (targetKey: string, menuName: string) => {
+    await page.locator(`[data-graphical-object-target="${targetKey}"]`).press('Shift+F10');
+    await page.getByRole('menu', { name: menuName }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
+    await continueIndividualPlacement(page, 'OffsetSalat');
+    await editor.getByLabel('Pflanztermin').fill(`${year}-05-15`);
+    await placementTool(editor, 'Bereich').click();
+    await editor.getByRole('button', { name: 'Ganze Fläche füllen' }).click();
+    await expect(toolbar).toBeVisible();
+  };
+
+  // 1. Empty 10 × 1.2 m bed at non-zero offset saves cleanly with exact dimensions.
+  await openFill(`bed:${bed.id}`, 'Versatzbeet');
+  await expect(page.getByTestId('graphical-drawing-status')).toHaveAttribute('data-status', 'saved');
+  await expect(toolbar.getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await expect(toolbar).toBeHidden();
+  const bedPlans = await apiRequest<{ results: Array<{ layout: { kind: string; x_m: string; y_m: string; width_m: string; length_m: string } }> }>(
+    page, 'GET', `/planting-plans/?bed=${bed.id}`,
+  );
+  expect(bedPlans.results).toEqual([expect.objectContaining({
+    layout: expect.objectContaining({ kind: 'rows', x_m: '0.00', y_m: '0.00', width_m: '1.20', length_m: '10.00' }),
+  })]);
+
+  // 2. Empty offset parcel saves cleanly with exact dimensions.
+  await openFill(`field:${emptyParcel.id}`, 'Freie Parzelle');
+  await expect(page.getByTestId('graphical-drawing-status')).toHaveAttribute('data-status', 'saved');
+  await expect(toolbar.getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await expect(toolbar).toBeHidden();
+  const parcelPlans = await apiRequest<{ results: Array<{ parcel: number | null; layout: { kind: string; x_m: string; y_m: string; width_m: string; length_m: string } }> }>(
+    page, 'GET', `/planting-plans/?crop=${crop.id}`,
+  );
+  expect(parcelPlans.results.find(plan => plan.parcel === emptyParcel.id)).toMatchObject({
+    layout: { kind: 'rows', x_m: '0.00', y_m: '0.00', width_m: '12.60', length_m: '15.20' },
+  });
+
+  // 3. Already-occupied 1.2 × 1.2 m bed at non-zero offset is refused for bed capacity, not a generic error.
+  await openFill(`bed:${occupiedBed.id}`, 'Belegtes Beet');
+  const alert = toolbar.getByRole('alert');
+  await expect(alert).toContainText('Die Beetfläche reicht in diesem Zeitraum nicht');
+  await expect(alert).not.toContainText('Das hätte nicht passieren dürfen');
+  await toolbar.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  await expect(toolbar).toBeHidden();
+});
+
 test.describe('selection and the camera on a phone', () => {
   test.use({ viewport: { width: 375, height: 700 }, hasTouch: true, isMobile: true });
 
