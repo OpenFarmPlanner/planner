@@ -1501,7 +1501,7 @@ def _execute_plan_updates(
     eligible_varieties = [
         item for item in plan.items if item.status == 'eligible' and item.is_variety
     ]
-    general_index = dict(plan.general_index)
+    general_index = plan.general_index.shallow_copy()
     outcomes_by_id: dict[int, dict[str, Any]] = {}
     totals = {
         'applied_safe_updates': 0,

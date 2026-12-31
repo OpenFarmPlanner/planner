@@ -4017,10 +4017,12 @@ def find_variety_publication_parent(crop: Crop) -> Crop | None:
     if not is_variety_crop(crop):
         return None
     general = get_general_crop(crop)
+    if crop.crop_species_id:
+        if general is not None and general.crop_species_id == crop.crop_species_id:
+            return general
+        return find_general_crop(crop.project_id, crop.crop_species_id)
     if general is not None:
         return general
-    if crop.crop_species_id:
-        return None
     return Crop.objects.filter(
         project_id=crop.project_id, crop_species__isnull=True,
         name_normalized=crop.name_normalized, variety_normalized__isnull=True,
