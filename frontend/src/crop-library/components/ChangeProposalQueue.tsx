@@ -1174,7 +1174,7 @@ function ChangeProposalQueue({
                       {candidate.can_merge
                         ? t('library.moderation.contributions.mergeCandidates.sameContributor', {
                           id: candidate.proposal_id,
-                          date: formatDate(candidate.updated_at ?? candidate.created_at),
+                          date: formatDate(candidate.created_at),
                         })
                         : candidate.match_reason === 'pending_exact_identity'
                           ? t('library.moderation.contributions.mergeCandidates.pendingIdentity', {
