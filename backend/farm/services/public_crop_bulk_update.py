@@ -668,7 +668,9 @@ def _evaluate_crop_groups(
 
     Returns ``(groups, has_actionable_incoming_change)``.
     """
-    local = _comparable_copy_fields(_resolved_comparison_fields(crop, index))
+    local = _comparable_copy_fields(
+        _resolved_comparison_fields(crop, index, public_crop=public_crop),
+    )
     remote = _comparable_copy_fields(_copy_fields(public_crop))
     if crop.notes_language_code:
         remote['notes'], _ = public_crop_note_in_language(public_crop, crop.notes_language_code)

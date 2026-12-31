@@ -1,0 +1,36 @@
+id = "own-pest-names-keep-library"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Eigene Schädlingsnamen"
+summary = "Hat eine Kultur nur eigene Schädlings- und Krankheitsnamen, entfernt Beitragen keine Einträge mehr aus der Kulturbibliothek."
+
+[text.en]
+title = "Own pest names"
+summary = "If a crop has only your own pest and disease names, contributing it no longer removes the entries in the crop library."
+
+[text.fr]
+title = "Vos propres noms de ravageurs"
+summary = "Avec uniquement vos propres noms de ravageurs et maladies, contribuer n'efface plus les entrées de la bibliothèque de cultures."
+
+[text.es]
+title = "Nombres propios de plagas"
+summary = "Si un cultivo solo tiene tus propios nombres de plagas, contribuir ya no borra las entradas de la biblioteca de cultivos."
+
+[text.it]
+title = "Nomi propri dei parassiti"
+summary = "Se una coltura ha solo nomi tuoi di parassiti e malattie, contribuire non rimuove più le voci della biblioteca delle colture."
+
+[text.pt]
+title = "Nomes próprios de pragas"
+summary = "Se uma cultura só tiver os seus nomes de pragas e doenças, contribuir já não apaga as entradas da biblioteca de culturas."
+
+[text.nl]
+title = "Eigen namen voor plagen"
+summary = "Heeft een gewas alleen eigen namen voor plagen en ziekten, dan wist bijdragen de items in de gewasbibliotheek niet meer."
+
+[text.sv]
+title = "Egna namn på skadegörare"
+summary = "Om en gröda bara har egna namn på skadegörare och sjukdomar tar ett bidrag inte längre bort posterna i grödbiblioteket."

@@ -186,6 +186,32 @@ describe('empty values (backend `is_unset_crop_value`)', () => {
   });
 });
 
+describe('pest names that are only the own ones (#3490)', () => {
+  // The preview reports such a row without a local value.
+  const ownNamesOnly = change({
+    field: 'plant_health',
+    local_value: null,
+    public_value: { entries: [{ name: 'Aphid', catalogue_identity: 'aphid' }] },
+    pushable: false,
+    push_blocked_reason: 'empty',
+    pinnable: false,
+    pin_blocked_reason: 'empty',
+  });
+
+  it('never preselects sharing, also when contributing', () => {
+    const options = { allowLocal: true, preferOwnValues: true };
+    expect(getDefaultSyncChoice(ownNamesOnly, options)).toBe('library');
+    expect(splitSyncChoices([ownNamesOnly], buildUniformSyncChoices([ownNamesOnly], 'mine'), options))
+      .toEqual({ pullFields: ['plant_health'], pushFields: [], pinFields: [] });
+    expect(countReplacedOwnSyncValues([ownNamesOnly], ['plant_health'])).toBe(0);
+  });
+
+  it('does not claim the crop has no value', () => {
+    expect(getSyncPushBlockedReasonKey(ownNamesOnly)).toBe('plantHealth.officialHelper');
+    expect(getSyncPinBlockedReasonKey(ownNamesOnly)).toBe('plantHealth.officialHelper');
+  });
+});
+
 describe('buildKeepOwnValuesSelection (#2707)', () => {
   it('pins own values, fills empty fields and never touches a non-pinnable value', () => {
     expect(buildKeepOwnValuesSelection([

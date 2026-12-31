@@ -72,10 +72,14 @@ export function isGroupPullBlocked(
 /** One tooltip for both disabled options of a row without a local value. */
 const EMPTY_LOCAL_VALUE_KEY = 'library.sync.emptyLocalValue';
 
-const PIN_BLOCKED_REASON_KEYS: Record<PublicCropSyncPinBlockedReason, string> = {
+/** A crop with only own pest names has entries, so "no value here" would be wrong (#3490). */
+function emptyLocalValueKey(field: string): string {
+  return field === 'plant_health' ? 'plantHealth.officialHelper' : EMPTY_LOCAL_VALUE_KEY;
+}
+
+const PIN_BLOCKED_REASON_KEYS: Record<Exclude<PublicCropSyncPinBlockedReason, 'empty'>, string> = {
   identity: 'library.sync.notPinnableIdentity',
   species_invariant: 'library.sync.notPinnableSpeciesInvariant',
-  empty: EMPTY_LOCAL_VALUE_KEY,
 };
 
 const PULL_BLOCKED_REASON_KEYS: Record<PublicCropSyncPullBlockedReason, string> = {
@@ -91,15 +95,20 @@ const PULL_BLOCKED_REASON_KEYS: Record<PublicCropSyncPullBlockedReason, string> 
 export function getSyncPushBlockedReasonKey(change: PublicCropSyncFieldChange): string | null {
   if (change.pushable) return null;
   if (change.push_blocked_reason === 'empty' || isEmptyPublicValue(change.local_value)) {
-    return EMPTY_LOCAL_VALUE_KEY;
+    return emptyLocalValueKey(change.field);
   }
   return change.field === 'name' ? 'library.sync.notPushableName' : 'library.sync.notPushable';
+}
+
+/** The i18n key for one of the backend's reasons why a field cannot be kept locally. */
+export function getPinBlockedReasonKey(field: string, reason: PublicCropSyncPinBlockedReason): string | null {
+  return reason === 'empty' ? emptyLocalValueKey(field) : PIN_BLOCKED_REASON_KEYS[reason] ?? null;
 }
 
 /** The i18n key explaining why "Nur lokal" is unavailable, or null when the backend named no reason. */
 export function getSyncPinBlockedReasonKey(change: PublicCropSyncFieldChange): string | null {
   if (canKeepSyncFieldLocally(change) || !change.pin_blocked_reason) return null;
-  return PIN_BLOCKED_REASON_KEYS[change.pin_blocked_reason] ?? null;
+  return getPinBlockedReasonKey(change.field, change.pin_blocked_reason);
 }
 
 /** The i18n key explaining why taking the library value is unavailable, or null when pullable. */
