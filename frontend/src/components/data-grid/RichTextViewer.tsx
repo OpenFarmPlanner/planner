@@ -1,5 +1,5 @@
 import { Box, Typography } from '@mui/material';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useTranslation } from '../../i18n';
 import { markdownComponents } from './markdownComponents';
@@ -7,6 +7,8 @@ import { markdownComponents } from './markdownComponents';
 interface RichTextViewerProps {
   value: string;
   emptyLabel?: string;
+  /** Work on the parsed text before it is rendered, e.g. to mark words. */
+  rehypePlugins?: Options['rehypePlugins'];
 }
 
 const viewerSx = {
@@ -45,7 +47,7 @@ const viewerSx = {
   '& a': { color: 'primary.main', textDecoration: 'underline' },
 };
 
-export function RichTextViewer({ value, emptyLabel }: RichTextViewerProps) {
+export function RichTextViewer({ value, emptyLabel, rehypePlugins }: RichTextViewerProps) {
   const { t } = useTranslation('common');
   const text = value.trim();
 
@@ -61,6 +63,7 @@ export function RichTextViewer({ value, emptyLabel }: RichTextViewerProps) {
     <Box sx={viewerSx} data-testid="rich-text-viewer">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        rehypePlugins={rehypePlugins}
         components={{ ...markdownComponents, html: () => null }}
       >
         {text}

@@ -3953,5 +3953,14 @@
       "idDuplicate": "Ett odlingssätt finns med två gånger. Läs in grödan igen.",
       "tooMany": "En gröda kan ha högst {{limit}} odlingssätt."
     }
+  },
+  "textChanges": {
+    "addedStart": "Början på tillagd text:",
+    "addedEnd": "Slut på tillagd text",
+    "removedStart": "Början på borttagen text:",
+    "removedEnd": "Slut på borttagen text",
+    "omitted": "Början utelämnad.",
+    "sameWords": "Bara formateringen eller länkarna skiljer sig.",
+    "tooLarge": "För många ändringar för att markera dem."
   }
 }

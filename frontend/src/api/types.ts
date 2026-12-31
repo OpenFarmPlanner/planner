@@ -256,12 +256,13 @@ export interface Crop {
   /** The user's own tags; project data, never published. */
   tags?: string[];
   
-  growth_duration_days?: number;
-  harvest_duration_days?: number;
+  /** Null means not set; a variety then inherits the crop's value. */
+  growth_duration_days?: number | null;
+  harvest_duration_days?: number | null;
   /** One inclusive yearless interval as MM-DD/MM-DD, or blank. */
   annual_harvest_window?: string;
   first_harvest_delay_years?: number | null;
-  propagation_duration_days?: number;
+  propagation_duration_days?: number | null;
   germination_temperature_optimal_min_c?: number | null;
   germination_temperature_optimal_max_c?: number | null;
   germination_temperature_min_c?: number | null;

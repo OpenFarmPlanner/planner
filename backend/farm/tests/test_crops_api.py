@@ -2813,6 +2813,40 @@ class CropInheritanceApiTest(ProjectApiTestCase):
         self.assertEqual(row['effective_values']['growth_duration_days'], 70)
         self.assertIn('growth_duration_days', row['inherited_fields'])
 
+    def test_clearing_durations_recalculates_the_dates_of_affected_plans(self):
+        season = Season.objects.create(
+            project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
+        )
+        self.sorte.harvest_duration_days = 10
+        self.sorte.save()
+        # The fixture's raw seed-rate unit would be refused by the general row's write.
+        self.general.seed_rate_direct_value = None
+        self.general.seed_rate_direct_unit = None
+        self.general.save()
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=season, crop=self.sorte, bed=self.bed,
+            planting_date=date(2027, 4, 1),
+        )
+        url = '/openfarmplanner/api/crops/'
+
+        def plan_dates() -> tuple[date | None, date | None]:
+            plan.refresh_from_db()
+            return plan.harvest_date, plan.harvest_end_date
+
+        self.assertEqual(plan_dates(), (date(2027, 6, 5), date(2027, 6, 15)))
+
+        response = self.client.patch(f'{url}{self.sorte.id}/', {
+            'growth_duration_days': None, 'harvest_duration_days': None,
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(plan_dates(), (date(2027, 6, 10), date(2027, 7, 1)))
+
+        response = self.client.patch(f'{url}{self.general.id}/', {
+            'growth_duration_days': None, 'harvest_duration_days': None,
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(plan_dates(), (None, None))
+
     def test_seed_requirements_put_preserves_explicit_inherited_default_and_unset_rotation(self):
         self.general.rotation_break_years = 4
         self.general.save(update_fields=['rotation_break_years'])

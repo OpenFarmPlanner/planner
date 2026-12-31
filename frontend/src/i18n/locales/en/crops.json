@@ -3953,5 +3953,14 @@
       "idDuplicate": "A growing method is listed twice. Reload the crop.",
       "tooMany": "A crop can have at most {{limit}} growing methods."
     }
+  },
+  "textChanges": {
+    "addedStart": "Start of added text:",
+    "addedEnd": "End of added text",
+    "removedStart": "Start of removed text:",
+    "removedEnd": "End of removed text",
+    "omitted": "Beginning left out.",
+    "sameWords": "Only the formatting or links differ.",
+    "tooLarge": "Too many changes to mark them."
   }
 }

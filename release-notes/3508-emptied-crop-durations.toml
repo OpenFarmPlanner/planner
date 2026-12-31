@@ -1,0 +1,36 @@
+id = "emptied-crop-durations"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Geleerte Dauern bleiben leer"
+summary = "Geleerte Anzucht-, Wachstums- und Erntedauer werden nicht mehr als 0 gespeichert. Sorten übernehmen wieder den Wert der Kultur."
+
+[text.en]
+title = "Emptied durations stay blank"
+summary = "Emptying a propagation, growth or harvest duration no longer saves 0. A variety takes the value of its crop again."
+
+[text.fr]
+title = "Les durées vidées restent vides"
+summary = "Vider la durée en pépinière, de culture ou de récolte n'enregistre plus 0. La variété reprend la valeur de sa culture."
+
+[text.es]
+title = "Las duraciones vaciadas quedan vacías"
+summary = "Vaciar la duración en semillero, del cultivo o de cosecha ya no guarda 0. La variedad vuelve a tomar el valor de su cultivo."
+
+[text.it]
+title = "Le durate svuotate restano vuote"
+summary = "Svuotando la durata in vivaio, della coltura o della raccolta non si salva più 0. La varietà riprende il valore della coltura."
+
+[text.pt]
+title = "As durações apagadas ficam vazias"
+summary = "Apagar a duração em viveiro, da cultura ou da colheita já não guarda 0. A variedade volta a usar o valor da sua cultura."
+
+[text.nl]
+title = "Leeggemaakte duur blijft leeg"
+summary = "Een leeggemaakte opkweek-, groei- of oogstduur wordt niet meer als 0 opgeslagen. Een ras neemt weer de waarde van het gewas over."
+
+[text.sv]
+title = "Tömda tider förblir tomma"
+summary = "En tömd förkultiverings-, tillväxt- eller skördetid sparas inte längre som 0. En sort får åter värdet från sin gröda."

@@ -3953,5 +3953,14 @@
       "idDuplicate": "Ein Anbauverfahren ist doppelt aufgeführt. Lade die Kultur neu.",
       "tooMany": "Eine Kultur kann höchstens {{limit}} Anbauverfahren haben."
     }
+  },
+  "textChanges": {
+    "addedStart": "Anfang Ergänzung:",
+    "addedEnd": "Ende Ergänzung",
+    "removedStart": "Anfang Streichung:",
+    "removedEnd": "Ende Streichung",
+    "omitted": "Anfang ausgelassen.",
+    "sameWords": "Nur Formatierung oder Links unterscheiden sich.",
+    "tooLarge": "Zu viele Änderungen, um sie zu markieren."
   }
 }

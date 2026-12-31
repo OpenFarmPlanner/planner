@@ -34,11 +34,11 @@ export interface PortableCrop {
   cultivation_type?: Crop['cultivation_type'];
   cultivation_types?: Crop['cultivation_types'];
   tags?: string[];
-  growth_duration_days?: number;
-  harvest_duration_days?: number;
+  growth_duration_days?: number | null;
+  harvest_duration_days?: number | null;
   annual_harvest_window?: string;
   first_harvest_delay_years?: number | null;
-  propagation_duration_days?: number;
+  propagation_duration_days?: number | null;
   germination_temperature_optimal_min_c?: Crop['germination_temperature_optimal_min_c'];
   germination_temperature_optimal_max_c?: Crop['germination_temperature_optimal_max_c'];
   germination_temperature_min_c?: Crop['germination_temperature_min_c'];
