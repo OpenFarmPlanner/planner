@@ -310,8 +310,9 @@ describe("PlantingPlans phone form in a US customary project (#3231)", () => {
   });
 
   it("keeps the stored area without an edit", async () => {
-    expect(await saveArea(null)).toMatchObject({ area_input_value: 3, area_input_unit: "M2" });
-    expect(apiMocks.remainingArea).toHaveBeenCalledWith(expect.objectContaining({ bed_id: 101, exclude_plan_id: 10 }));
+    const saved = await saveArea(null);
+    expect(saved).not.toHaveProperty("area_input_value");
+    expect(saved).not.toHaveProperty("area_usage_sqm");
   });
 
   it("saves the exact ft² bed area when left blank on a US customary bed (#3310)", async () => {
@@ -627,5 +628,158 @@ describe("PlantingPlans phone form area and bed capacity (#3310)", () => {
     });
     expect(within(validationDialog).getByText(/Angefragt:\s*20,00\s*m²/)).toBeInTheDocument();
     expect(apiMocks.planCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("PlantingPlans phone edit on an overbooked bed (#3452)", () => {
+  const FULL_BED_DIALOG = "Für dieses Beet ist im gewählten Zeitraum keine freie Fläche verfügbar.";
+  const PLAN = { ...PLAN_BEFORE, area_usage_sqm: 10, plants_count: 100 };
+  const capacity = (freeArea: number) => ({
+    data: {
+      bed_id: 101, bed_area_sqm: 10, has_bed_area: true, area_capacity_known: true,
+      overlapping_used_area_sqm: 10 - freeArea, remaining_area_sqm: freeArea, unallocated_measured_area_sqm: freeArea,
+      start_date: "2026-05-10", end_date: "2026-07-01", harvest_start_date: null, succession_limit: null,
+    },
+  });
+
+  let restoreViewport: () => void;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    apiMocks.planList.mockReset();
+    apiMocks.planUpdate.mockReset();
+    apiMocks.remainingArea.mockReset();
+    restoreViewport = withPhoneViewport();
+    apiMocks.cropList.mockResolvedValue({
+      data: { results: [{ id: 5, name: "Salat", plants_per_m2: 10 }, { id: 6, name: "Kürbis" }] },
+    });
+    apiMocks.locationList.mockResolvedValue({ data: { results: [{ id: 1, name: "Hofgarten" }] } });
+    apiMocks.fieldList.mockResolvedValue({ data: { results: [{ id: 11, name: "Nordfeld", location: 1 }] } });
+    apiMocks.bedList.mockResolvedValue({
+      data: {
+        results: [
+          { id: 101, name: "Beet 1", field: 11, field_name: "Nordfeld", area_sqm: 10 },
+          { id: 102, name: "Beet 2", field: 11, field_name: "Nordfeld", area_sqm: 10 },
+        ],
+      },
+    });
+    apiMocks.planList.mockResolvedValue(planResponse(PLAN));
+    apiMocks.planUpdate.mockResolvedValue({ data: PLAN });
+    apiMocks.remainingArea.mockResolvedValue(capacity(0));
+  });
+  afterEach(() => restoreViewport());
+
+  const openEdit = async (plan: Record<string, unknown> = {}) => {
+    apiMocks.planList.mockResolvedValue(planResponse({ ...PLAN, ...plan }));
+    render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
+    const user = userEvent.setup();
+    await user.click(await actionsButton());
+    const dialog = await chooseEdit(user);
+    const field = (name: RegExp | string) => within(dialog).getByRole("textbox", { name });
+    const retype = async (name: RegExp | string, value: string) => {
+      await user.clear(field(name));
+      if (value) await user.type(field(name), value);
+    };
+    const save = () => user.click(within(dialog).getByRole("button", { name: "Speichern", exact: true }));
+    return { dialog, user, field, retype, save };
+  };
+
+  const savedWithoutArea = async (): Promise<Record<string, unknown>> => {
+    await waitFor(() => expect(apiMocks.planUpdate).toHaveBeenCalledTimes(1));
+    const payload = apiMocks.planUpdate.mock.calls[0][1];
+    expect(payload).not.toHaveProperty("area_input_value");
+    expect(payload).not.toHaveProperty("area_usage_sqm");
+    expect(screen.queryByRole("dialog", { name: FULL_BED_DIALOG })).not.toBeInTheDocument();
+    return payload;
+  };
+
+  const expectBlocked = async (): Promise<void> => {
+    expect(await screen.findByRole("dialog", { name: FULL_BED_DIALOG })).toBeInTheDocument();
+    expect(apiMocks.planUpdate).not.toHaveBeenCalled();
+  };
+
+  it("saves a changed note without checking or sending the area", async () => {
+    const { field, user, save } = await openEdit();
+    await user.type(field(/Notizen/), "Mulch");
+    await save();
+
+    expect(await savedWithoutArea()).toMatchObject({ notes: "Mulch" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("shows the capacity dialog for a changed area", async () => {
+    const { retype, save } = await openEdit();
+    await retype(/Fläche/, "12");
+    await save();
+
+    await expectBlocked();
+  });
+
+  it("shows the capacity dialog for a changed date", async () => {
+    const { retype, save } = await openEdit();
+    await retype("Aussaattermin", "20.05.2026");
+    await save();
+
+    await expectBlocked();
+  });
+
+  it("treats an area written differently and a retyped date as unchanged", async () => {
+    const { retype, save } = await openEdit();
+    await retype(/Fläche/, "10,00");
+    await retype("Aussaattermin", "10.5.2026");
+    await save();
+
+    await savedWithoutArea();
+  });
+
+  it("ignores a stored plant count that retyping the area re-estimates", async () => {
+    const { field, retype, save } = await openEdit({ quantity: 101, plants_count: 101 });
+    await retype(/Fläche/, "12");
+    await retype(/Fläche/, "10");
+    expect(field(/Pflanzen/)).toHaveValue("100");
+    await save();
+
+    await savedWithoutArea();
+  });
+
+  it("saves a note of an explicit-row plan without touching its area", async () => {
+    const { field, user, save } = await openEdit({
+      plant_count_method: "rows", row_count: 4, row_length_m: 5, row_spacing_m: 0.25, in_row_spacing_m: 0.1,
+      row_area_is_explicit: true,
+    });
+    await user.type(field(/Notizen/), "Mulch");
+    await save();
+
+    expect(await savedWithoutArea()).not.toHaveProperty("row_area_is_explicit");
+  });
+
+  it("leaves a plan without an area as it is when only its note changes", async () => {
+    apiMocks.remainingArea.mockResolvedValue(capacity(8));
+    const { field, user, save } = await openEdit({ area_usage_sqm: null, plants_count: null });
+    await user.type(field(/Notizen/), "Mulch");
+    await save();
+
+    await savedWithoutArea();
+    expect(screen.queryByText(/Maximal verfügbare Fläche übernommen/)).not.toBeInTheDocument();
+  });
+
+  it("gives a plan without an area the free area on 'max'", async () => {
+    apiMocks.remainingArea.mockResolvedValue(capacity(8));
+    const { retype, save } = await openEdit({ area_usage_sqm: null, plants_count: null });
+    await retype(/Fläche/, "max");
+    await save();
+
+    await waitFor(() => expect(apiMocks.planUpdate).toHaveBeenCalledTimes(1));
+    expect(apiMocks.planUpdate.mock.calls[0][1]).toMatchObject({ area_input_value: 8, area_input_unit: "M2" });
+  });
+
+  it("gives a plan without an area the free area of another bed", async () => {
+    apiMocks.remainingArea.mockResolvedValue(capacity(8));
+    const { dialog, user, save } = await openEdit({ area_usage_sqm: null, plants_count: null });
+    await user.click(within(dialog).getByRole("combobox", { name: "Beet" }));
+    await user.click(await screen.findByRole("option", { name: /Beet 2/ }));
+    await save();
+
+    await waitFor(() => expect(apiMocks.planUpdate).toHaveBeenCalledTimes(1));
+    expect(apiMocks.planUpdate.mock.calls[0][1]).toMatchObject({ bed: 102, area_input_value: 8, area_input_unit: "M2" });
   });
 });
