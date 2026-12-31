@@ -383,16 +383,14 @@ function resolveInheritedPlanningType(
   isProjectForm: boolean,
   formKind: 'crop' | 'variety',
   crop: Crop | undefined,
-  draft: Partial<Crop>,
   parent: Partial<Crop> | null,
 ): PlanningType | null {
-  const isLinkedVariety = isProjectForm && formKind === 'variety' && Boolean(draft.crop_species);
-  if (isLinkedVariety) {
+  const isProjectVariety = isProjectForm && formKind === 'variety';
+  if (isProjectVariety && parent) {
     return effectiveCropPlanningType(parent);
   }
   if (
-    isProjectForm
-    && formKind === 'variety'
+    isProjectVariety
     && Boolean(crop?.general_crop)
     && Boolean(crop?.inherited_fields?.includes('planning_type'))
     && isPlanningType(crop?.effective_values?.planning_type)
@@ -559,13 +557,10 @@ export function CropForm({
 
   const selectedSpeciesCrop = useMemo(
     () => (crops ? findSpeciesCrop(formData as Crop, crops as Crop[]) : null),
-    // findSpeciesCrop only reads these fields off formData (via
-    // getCropSpeciesKey's crop_species -> crop_display_name -> name
-    // fallback); keying on the whole object means it re-scans `crops` on
-    // every keystroke in any unrelated field (yield, notes, ...), not just
-    // when the species identity actually changes.
+    // findSpeciesCrop only reads these fields off formData; keying on the whole
+    // object means it re-scans `crops` on every keystroke in any unrelated field.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [crops, formData.variety, formData.crop_species, formData.crop_display_name, formData.name],
+    [crops, formData.variety, formData.crop_species, formData.general_crop, formData.crop_display_name, formData.name],
   );
   const showVarietyValueLegend = Boolean(formData.variety && selectedSpeciesCrop);
   // The scientific name belongs to the species the crop was loaded with; once the
@@ -582,22 +577,21 @@ export function CropForm({
     formData.botanical_name || (formData.variety ? selectedSpeciesCrop?.botanical_name : ''),
     loadedSpeciesScientificName,
   ).derived ? loadedSpeciesScientificName : undefined;
+  const isProjectVariety = isProjectForm && formKind === 'variety';
   // A Sorte linked to a crop species takes crop family, nutrient demand and
   // rotation break from its general Kultur — those fields describe the species,
   // so the form shows them read-only here and they are edited on the Kultur.
-  const isSpeciesLinkedVariety = isProjectForm
-    && formKind === 'variety'
-    && Boolean(formData.crop_species);
-  const inheritedLight = !isProjectForm || isSpeciesLinkedVariety
+  // Without a crop species they stay editable on the Sorte (#3387).
+  const isSpeciesLinkedVariety = isProjectVariety && Boolean(formData.crop_species);
+  const inheritedLight = !isProjectForm || isProjectVariety
     ? selectedSpeciesCrop?.light_requirement ?? (
       crop?.inherited_fields?.includes('light_requirement') ? crop.effective_values?.light_requirement : undefined
     )
     : undefined;
-  const lifecycleParent = !isProjectForm || isSpeciesLinkedVariety ? selectedSpeciesCrop : null;
+  const lifecycleParent = !isProjectForm || isProjectVariety ? selectedSpeciesCrop : null;
   const inheritedLifecycle = resolveInheritedLifecycleValues(lifecycleParent, crop);
   const inheritedStandingTime = inheritedLifecycle.standingTime;
-  const hasInheritedPlanningTypeFromCrop = isProjectForm
-    && formKind === 'variety'
+  const hasInheritedPlanningTypeFromCrop = isProjectVariety
     && Boolean(crop?.general_crop)
     && Boolean(crop?.inherited_fields?.includes('planning_type'))
     && isPlanningType(crop?.effective_values?.planning_type);
@@ -606,12 +600,11 @@ export function CropForm({
     isProjectForm,
     formKind,
     crop,
-    formData,
     lifecycleParent,
   );
   const planningTypeMode: PlanningTypeFieldMode = !isProjectForm
     ? 'recommendation'
-    : (isSpeciesLinkedVariety || hasInheritedPlanningTypeFromCrop) ? 'inherit' : 'default';
+    : (isProjectVariety || hasInheritedPlanningTypeFromCrop) ? 'inherit' : 'default';
   const getFieldHighlightSx: GetVarietyFieldHighlightSx = useCallback((fields) => {
     if (!selectedSpeciesCrop) {
       return undefined;
@@ -766,14 +759,13 @@ export function CropForm({
   useEffect(() => {
     const nextInitial = buildInitialFormData(crop, initialDraft, unitSystem);
     setFormData(nextInitial);
-    const nextParent = !isProjectForm || (isProjectForm && formKind === 'variety' && Boolean(nextInitial.crop_species))
+    const nextParent = !isProjectForm || (isProjectForm && formKind === 'variety')
       ? (cropsRef.current ? findSpeciesCrop(nextInitial as Crop, cropsRef.current as Crop[]) : null)
       : null;
     const nextInheritedPlanningType = resolveInheritedPlanningType(
       isProjectForm,
       formKind,
       crop,
-      nextInitial,
       nextParent,
     );
     const nextEffective = isPlanningType(nextInitial.planning_type)
@@ -1567,7 +1559,7 @@ export function CropForm({
       await saveCrop(libraryPinnableFields.length > 0
         ? { ...dataToSave, library_pinned_fields: libraryPinnedFieldsForSave({
           ...formData,
-          plant_health: formData.plant_health ?? (isSpeciesLinkedVariety ? selectedSpeciesCrop?.plant_health : null),
+          plant_health: formData.plant_health ?? (isProjectVariety ? selectedSpeciesCrop?.plant_health : null),
         }) }
         : dataToSave);
       setSaveError('');
@@ -2039,7 +2031,7 @@ export function CropForm({
             <SpacingSection
               {...sectionProps}
               showEstimatedCanopy={isProjectForm}
-              inheritedCanopy={isSpeciesLinkedVariety ? selectedSpeciesCrop?.estimated_canopy_diameter_m : undefined}
+              inheritedCanopy={isProjectVariety ? selectedSpeciesCrop?.estimated_canopy_diameter_m : undefined}
             />
             <YieldSection {...sectionProps} showDefaultHarvestUnit={isProjectForm} />
             <SeedingSection
@@ -2056,8 +2048,8 @@ export function CropForm({
               localOptions={isProjectForm ? healthLocalOptions : []}
               allowLocal={isProjectForm}
               onChange={value => handleChange('plant_health', value)}
-              canInherit={isSpeciesLinkedVariety && Boolean(selectedSpeciesCrop)}
-              inheritedValue={isSpeciesLinkedVariety ? selectedSpeciesCrop?.plant_health : undefined}
+              canInherit={isProjectVariety && Boolean(selectedSpeciesCrop)}
+              inheritedValue={isProjectVariety ? selectedSpeciesCrop?.plant_health : undefined}
               sx={mergeVarietyFieldSx({}, getFieldHighlightSx('plant_health'), getFieldPinProps('plant_health')?.fieldSx)}
               pinButton={getFieldPinProps('plant_health')?.button}
               error={mergedErrors.plant_health}
@@ -2073,7 +2065,7 @@ export function CropForm({
                 t={t}
                 defaultColor={DEFAULT_DISPLAY_COLOR}
                 isVariety={formKind === 'variety'}
-                parentColor={isSpeciesLinkedVariety && selectedSpeciesCrop?.crop_species === formData.crop_species
+                parentColor={isProjectVariety && selectedSpeciesCrop
                   ? getCropDisplayColor(selectedSpeciesCrop) : undefined}
               />
             ) : null}

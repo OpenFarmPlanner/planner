@@ -56,6 +56,32 @@ describe('buildCropHierarchy', () => {
 
     expect(findSpeciesCrop(variety, [variety, general])).toBe(general);
   });
+
+  it('groups and finds a general crop by general_crop id even without a crop_species (#3387)', () => {
+    const general: Crop = { id: 11, name: 'Mangold', crop_species: null, variety: '', growth_duration_days: 50 };
+    const variety: Crop = { id: 12, name: 'Mangold', crop_species: null, general_crop: 11, variety: 'Bright Lights' };
+    const renamedVariety: Crop = { id: 13, name: 'Stielmangold', crop_species: null, general_crop: 11, variety: 'Lucullus' };
+
+    expect(findSpeciesCrop(variety, [variety, general])).toBe(general);
+    expect(findSpeciesCrop(renamedVariety, [renamedVariety, general])).toBe(general);
+
+    const rows = buildCropHierarchy([general, variety, renamedVariety]);
+    const speciesRow = rows.find((row) => row.kind === 'species');
+    expect(speciesRow?.crop).toBe(general);
+    expect(rows.filter((row) => row.kind === 'variety').map((row) => [row.crop?.id, row.parentId])).toEqual([
+      [12, speciesRow?.id],
+      [13, speciesRow?.id],
+    ]);
+    expect(withGroupGeneralCrops([renamedVariety], [general, variety, renamedVariety])).toEqual([
+      renamedVariety,
+      general,
+    ]);
+    expect(withGroupSiblingCrops([renamedVariety], [general, variety, renamedVariety])).toEqual([
+      general,
+      variety,
+      renamedVariety,
+    ]);
+  });
 });
 
 describe('withGroupGeneralCrops', () => {

@@ -137,8 +137,8 @@ export function CropGrowingMethodsSection({ crop, onSaved }: CropGrowingMethodsS
   const lock = useRef(false);
 
   const methods = offeredGrowingMethods(crop);
-  const isLinkedVariety = crop.crop_species != null && Boolean((crop.variety ?? '').trim());
-  const editable = Boolean(onSaved) && crop.id !== undefined && !isLinkedVariety;
+  const isVariety = Boolean((crop.variety ?? '').trim());
+  const editable = Boolean(onSaved) && crop.id !== undefined && !isVariety;
   if (methods.length === 0 && !editable) return null;
 
   const change = async (request: GrowingMethodChange): Promise<void> => {
@@ -196,7 +196,7 @@ export function CropGrowingMethodsSection({ crop, onSaved }: CropGrowingMethodsS
           </Button>
         ) : null}
       </Stack>
-      {!editable && isLinkedVariety ? (
+      {!editable && isVariety ? (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{t('crops:growingMethods.inheritedHint')}</Typography>
       ) : null}
       {error && !deleting ? <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert> : null}

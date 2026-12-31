@@ -680,9 +680,9 @@ class CompanionImportTests(CropCompanionTestCase):
                 name='Indexkultur', variety='Linked', crop_species=species, project=self.project,
             ),
             Crop.objects.create(name='Tomate', variety='Unlinked', project=self.project),
-            # A linked Sorte has the Kultur of its species only, never one by name.
+            # A variety of another species never links to a Kultur of a different species by name.
             Crop.objects.create(
-                name='Tomate', variety='Other species', crop_species=other_species,
+                name='Indexkultur', variety='Other species', crop_species=other_species,
                 project=self.project,
             ),
             Crop.objects.create(name='Ohne Kultur', variety='Sorte', project=self.project),

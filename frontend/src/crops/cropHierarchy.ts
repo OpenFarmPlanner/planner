@@ -7,6 +7,7 @@ export interface CropHierarchySource {
   name: string;
   variety?: string | null;
   crop_species?: number | null;
+  general_crop?: number | null;
   crop_species_name?: string | null;
   display_name?: string | null;
   crop_display_name?: string | null;
@@ -39,13 +40,39 @@ export const getCropSpeciesKey = (crop: CropHierarchySource): string => (
   crop.crop_species ? `species:${crop.crop_species}` : `name:${normalizeKey(getCropSpeciesLabel(crop))}`
 );
 
+export function indexCropsById<TCrop extends CropHierarchySource>(
+  crops: readonly TCrop[],
+): Map<number, TCrop> {
+  const byId = new Map<number, TCrop>();
+  crops.forEach((crop) => {
+    if (crop.id != null) {
+      byId.set(crop.id, crop);
+    }
+  });
+  return byId;
+}
+
+export function getCropGroupKey<TCrop extends CropHierarchySource>(
+  crop: TCrop,
+  cropsById?: ReadonlyMap<number, TCrop>,
+): string {
+  if ((crop.variety || '').trim() && crop.general_crop != null && cropsById) {
+    const general = cropsById.get(crop.general_crop);
+    if (general && !(general.variety || '').trim()) {
+      return getCropSpeciesKey(general);
+    }
+  }
+  return getCropSpeciesKey(crop);
+}
+
 export function buildCropHierarchy<TCrop extends CropHierarchySource>(
   crops: readonly TCrop[],
 ): CropHierarchyItem<TCrop>[] {
   const groups = new Map<string, TCrop[]>();
+  const cropsById = indexCropsById(crops);
 
   crops.forEach((crop) => {
-    const key = getCropSpeciesKey(crop);
+    const key = getCropGroupKey(crop, cropsById);
     const group = groups.get(key);
     if (group) {
       group.push(crop);
@@ -116,10 +143,11 @@ export function withGroupGeneralCrops<TCrop extends CropHierarchySource>(
   if (matches.length === 0) {
     return [...matches];
   }
+  const allById = indexCropsById(allCrops);
   const matchedKeys = new Set<string>();
   const keysWithGeneralCrop = new Set<string>();
   matches.forEach((crop) => {
-    const key = getCropSpeciesKey(crop);
+    const key = getCropGroupKey(crop, allById);
     matchedKeys.add(key);
     if (!(crop.variety || '').trim()) {
       keysWithGeneralCrop.add(key);
@@ -131,7 +159,7 @@ export function withGroupGeneralCrops<TCrop extends CropHierarchySource>(
     if ((crop.variety || '').trim()) {
       return;
     }
-    const key = getCropSpeciesKey(crop);
+    const key = getCropGroupKey(crop, allById);
     if (!matchedKeys.has(key) || keysWithGeneralCrop.has(key)) {
       return;
     }
@@ -163,8 +191,9 @@ export function withGroupSiblingCrops<TCrop extends CropHierarchySource>(
   if (matches.length === 0) {
     return [...matches];
   }
-  const matchedKeys = new Set(matches.map((crop) => getCropSpeciesKey(crop)));
-  return allCrops.filter((crop) => matchedKeys.has(getCropSpeciesKey(crop)));
+  const allById = indexCropsById(allCrops);
+  const matchedKeys = new Set(matches.map((crop) => getCropGroupKey(crop, allById)));
+  return allCrops.filter((crop) => matchedKeys.has(getCropGroupKey(crop, allById)));
 }
 
 /**
@@ -200,8 +229,26 @@ export function findSpeciesCrop<TCrop extends CropHierarchySource>(
   crop: TCrop | null | undefined,
   crops: readonly TCrop[],
 ): TCrop | null {
-  if (!crop?.variety) {
+  if (!crop || !(crop.variety || '').trim()) {
     return null;
+  }
+  if (crop.crop_species != null) {
+    const bySpecies = crops.find((candidate) => (
+      candidate.crop_species === crop.crop_species
+      && !(candidate.variety || '').trim()
+    ));
+    if (bySpecies) {
+      return bySpecies;
+    }
+  }
+  if (crop.general_crop != null) {
+    const byGeneralId = crops.find((candidate) => (
+      candidate.id === crop.general_crop
+      && !(candidate.variety || '').trim()
+    ));
+    if (byGeneralId) {
+      return byGeneralId;
+    }
   }
   const speciesKey = getCropSpeciesKey(crop);
   return crops.find((candidate) => (

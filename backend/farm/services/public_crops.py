@@ -581,15 +581,18 @@ _PUBLIC_REQUIRED_VALUE_FIELDS = frozenset({
 })
 
 
-def _required_fields_the_general_entry_lacks(crop: Crop) -> set[str]:
+def _required_fields_the_general_entry_lacks(
+    crop: Crop, crop_species: CropSpecies | None = None,
+) -> set[str]:
     """Required fields an existing general library entry leaves unset.
 
     Without a general entry the publication creates one from the Kultur, which
     then supplies the values, so nothing has to stay on the variety.
     """
-    if not crop.crop_species_id:
+    species = crop_species or (crop.crop_species if crop.crop_species_id else None)
+    if species is None:
         return set()
-    general_entry = find_general_public_crop(crop.crop_species)
+    general_entry = find_general_public_crop(species)
     if general_entry is None:
         return set()
     values = _copy_fields(general_entry)
@@ -602,8 +605,10 @@ def variety_fields_left_to_general_entry(
     crop: Crop,
     public_crop: PublicCrop | None = None,
     index: GeneralCropIndex | None = None,
+    *,
+    crop_species: CropSpecies | None = None,
 ) -> set[str]:
-    """Fields a species-linked Sorte only inherits; its entry leaves them to the general entry.
+    """Fields a Sorte only inherits; its entry leaves them to the general entry.
 
     The library resolves an unset field of a variety entry through its general
     entry, as a project resolves a Sorte through its Kultur. A value the Sorte
@@ -629,7 +634,7 @@ def variety_fields_left_to_general_entry(
         - set(CROP_SPECIES_INVARIANT_FIELDS)
     ) & set(CROP_COPY_FIELDS)
     if public_crop is None:
-        return inherited - _required_fields_the_general_entry_lacks(crop)
+        return inherited - _required_fields_the_general_entry_lacks(crop, crop_species)
     entry_values = _copy_fields(public_crop)
     return {field for field in inherited if is_unset_crop_value(entry_values.get(field))}
 
@@ -1678,26 +1683,42 @@ def build_public_crop_payload(
                 payload[field] = get_crop_field_value(general_source, field)
     # Locally pinned values are never shared: a create falls back to the
     # entry's default, an update keeps the entry's value.
-    left_out = set(effective_library_pinned_fields(crop))
-    if not is_general_entry and crop.crop_species_id:
-        # A species-linked variety entry does not own the species-invariant
-        # fields: a create falls back to the blank default and an update keeps
-        # whatever the entry already has (a moderator may have curated it;
-        # migration 0102 handles the bulk of the historical data). Values the
-        # Sorte only inherits from the private Kultur stay with the general
-        # entry the same way (#2417), unless the caller names them explicitly
-        # (a sync push the user chose).
-        left_out |= set(PUBLIC_SPECIES_INVARIANT_FIELDS)
-        left_out |= variety_fields_left_to_general_entry(crop) - set(explicit_fields)
-    # A free-text variety (no crop_species) has no species entry to hold these
-    # values, so it keeps its own — untouched from _copy_fields above.
-    for field in left_out:
+    for field in _public_payload_left_out_fields(
+        crop,
+        is_general_entry=is_general_entry,
+        effective_species=effective_species,
+        explicit_fields=explicit_fields,
+    ):
         payload.pop(field, None)
     payload.update(_new_entry_recommendation(
         crop, source_crop, effective_species,
         is_general_entry=is_general_entry, include=include_recommendation,
     ))
     return payload
+
+
+def _public_payload_left_out_fields(
+    crop: Crop,
+    *,
+    is_general_entry: bool,
+    effective_species: CropSpecies | None,
+    explicit_fields: Collection[str],
+) -> set[str]:
+    left_out = set(effective_library_pinned_fields(crop))
+    if is_general_entry:
+        return left_out
+    # A variety entry does not own the species-invariant fields when a species
+    # is assigned, and values the Sorte only inherits from its private Kultur
+    # stay with the general entry (#2417, #3387), unless the caller names them
+    # explicitly (a sync push the user chose).
+    if effective_species is not None:
+        left_out |= set(PUBLIC_SPECIES_INVARIANT_FIELDS)
+    if inherits_from_general_crop(crop):
+        left_out |= (
+            variety_fields_left_to_general_entry(crop, crop_species=effective_species)
+            - set(explicit_fields)
+        )
+    return left_out
 
 
 def _new_entry_recommendation(
@@ -3995,8 +4016,11 @@ def _resolve_public_variety(publish_as_general: bool) -> str | None:
 def find_variety_publication_parent(crop: Crop) -> Crop | None:
     if not is_variety_crop(crop):
         return None
+    general = get_general_crop(crop)
+    if general is not None:
+        return general
     if crop.crop_species_id:
-        return get_general_crop(crop)
+        return None
     return Crop.objects.filter(
         project_id=crop.project_id, crop_species__isnull=True,
         name_normalized=crop.name_normalized, variety_normalized__isnull=True,
@@ -4183,10 +4207,15 @@ class VarietyParentReviewContext:
     general_crops_by_species: Mapping[tuple[int, int], Crop]
     general_crops_by_name: Mapping[tuple[int, str], Crop]
     memberships: frozenset[tuple[int, int]]
+    general_crops_by_id: Mapping[int, Crop] = dataclass_field(default_factory=dict)
 
     def parent_for(self, source_crop: Crop) -> Crop | None:
         if not is_variety_crop(source_crop):
             return None
+        if source_crop.general_crop_id:
+            parent = self.general_crops_by_id.get(source_crop.general_crop_id)
+            if parent is not None and parent.project_id == source_crop.project_id:
+                return parent
         if source_crop.crop_species_id:
             return self.general_crops_by_species.get(
                 (source_crop.project_id, source_crop.crop_species_id),
@@ -4204,16 +4233,21 @@ def _proposal_source_crop_id(proposal: PublicCropChangeProposal) -> int | None:
 
 
 def _parent_crop_lookup_query(source_crops: Iterable[Crop]) -> Q | None:
+    general_ids: set[int] = set()
     species_pairs: set[tuple[int, int]] = set()
     name_pairs: set[tuple[int, str]] = set()
     for crop in source_crops:
         if not is_variety_crop(crop):
             continue
+        if crop.general_crop_id:
+            general_ids.add(crop.general_crop_id)
         if crop.crop_species_id:
             species_pairs.add((crop.project_id, crop.crop_species_id))
         else:
             name_pairs.add((crop.project_id, crop.name_normalized))
     query = Q()
+    if general_ids:
+        query |= Q(GENERAL_CROP_ROW_Q, pk__in=general_ids)
     if species_pairs:
         query |= Q(
             GENERAL_CROP_ROW_Q,
@@ -4227,15 +4261,16 @@ def _parent_crop_lookup_query(source_crops: Iterable[Crop]) -> Q | None:
             name_normalized__in={name for _, name in name_pairs},
             variety_normalized__isnull=True,
         )
-    return query if (species_pairs or name_pairs) else None
+    return query if (general_ids or species_pairs or name_pairs) else None
 
 
 def _load_parent_crops(
     source_crops: Iterable[Crop],
-) -> tuple[dict[tuple[int, int], Crop], dict[tuple[int, str], Crop]]:
+) -> tuple[dict[int, Crop], dict[tuple[int, int], Crop], dict[tuple[int, str], Crop]]:
     query = _parent_crop_lookup_query(source_crops)
     if query is None:
-        return {}, {}
+        return {}, {}, {}
+    by_id: dict[int, Crop] = {}
     by_species: dict[tuple[int, int], Crop] = {}
     by_name: dict[tuple[int, str], Crop] = {}
     parents = (
@@ -4246,11 +4281,12 @@ def _load_parent_crops(
         .order_by('-pk')
     )
     for parent in parents:
+        by_id[parent.pk] = parent
         if parent.crop_species_id is not None:
             by_species[(parent.project_id, parent.crop_species_id)] = parent
         elif parent.variety_normalized is None:
             by_name[(parent.project_id, parent.name_normalized)] = parent
-    return by_species, by_name
+    return by_id, by_species, by_name
 
 
 def _load_parent_memberships(
@@ -4295,13 +4331,14 @@ def preload_variety_parent_review_context(
     if not source_crop_ids:
         return VarietyParentReviewContext({}, {}, {}, frozenset())
     source_crops = {crop.pk: crop for crop in Crop.objects.filter(pk__in=source_crop_ids)}
-    by_species, by_name = _load_parent_crops(source_crops.values())
+    by_id, by_species, by_name = _load_parent_crops(source_crops.values())
     memberships = _load_parent_memberships(relevant, source_crops)
     return VarietyParentReviewContext(
         source_crops=source_crops,
         general_crops_by_species=by_species,
         general_crops_by_name=by_name,
         memberships=memberships,
+        general_crops_by_id=by_id,
     )
 
 
@@ -7580,7 +7617,11 @@ def _ensure_local_general_crop(
     """
     if not public_crop.variety_normalized or public_crop.crop_species_id is None:
         return
-    if find_general_crop(project.pk, public_crop.crop_species_id):
+    existing = find_general_crop(project.pk, public_crop.crop_species_id)
+    if existing is not None:
+        if crop.general_crop_id != existing.pk:
+            Crop.objects.filter(pk=crop.pk).update(general_crop_id=existing.pk)
+            crop.general_crop_id = existing.pk
         return
     general_public = find_general_public_crop(public_crop.crop_species)
     if general_public is None:
@@ -7598,11 +7639,14 @@ def _ensure_local_general_crop(
     ).exists()
     if name_taken:
         return
-    crop = _create_crop_from_public(
+    general = _create_crop_from_public(
         public_crop=general_public, project=project, establish_link=establish_link,
         language_code=language_code,
     )
-    _record_library_crop_revision(crop, None)
+    if crop.general_crop_id != general.pk:
+        Crop.objects.filter(pk=crop.pk).update(general_crop_id=general.pk)
+        crop.general_crop_id = general.pk
+    _record_library_crop_revision(general, None)
 
 
 def _library_copied_fields(payload: dict[str, Any]) -> set[str]:

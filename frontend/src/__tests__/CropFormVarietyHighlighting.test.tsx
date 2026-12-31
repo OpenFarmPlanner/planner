@@ -524,4 +524,98 @@ describe('CropForm section order', () => {
       cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing'], propagation_duration_days: 28,
     });
   });
+
+  it('shows inherited values on a species-less variety, keeps taxonomy editable, and saves without copying inherited values (#3387)', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const general: Crop = {
+      id: 30,
+      name: 'Mangold',
+      variety: '',
+      crop_species: null,
+      crop_family: 'Apiaceae',
+      nutrient_demand: 'medium',
+      rotation_break_years: 3,
+      row_spacing_cm: 35,
+      growth_duration_days: 50,
+      harvest_duration_days: 30,
+      cultivation_types: ['direct_sowing'],
+      cultivation_type: 'direct_sowing',
+    };
+    const variety: Crop = {
+      id: 31,
+      name: 'Mangold',
+      variety: 'Bright Lights',
+      crop_species: null,
+      general_crop: general.id,
+      crop_family: 'Asteraceae',
+      nutrient_demand: '',
+      rotation_break_years: null,
+      row_spacing_cm: undefined,
+      growth_duration_days: undefined,
+      harvest_duration_days: undefined,
+      cultivation_types: [],
+      inherited_fields: [
+        'nutrient_demand',
+        'rotation_break_years',
+        'row_spacing_cm',
+        'growth_duration_days',
+        'harvest_duration_days',
+        'cultivation_types',
+      ],
+      effective_values: {
+        crop_family: 'Asteraceae',
+        nutrient_demand: 'medium',
+        rotation_break_years: 3,
+        row_spacing_cm: 35,
+        growth_duration_days: 50,
+        harvest_duration_days: 30,
+        cultivation_types: ['direct_sowing'],
+      },
+    };
+
+    render(
+      <CropForm
+        crop={variety}
+        crops={[general, variety]}
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />
+    );
+
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /^form\.name/ })).toHaveFocus());
+
+    // Inherited values display like a species-linked variety.
+    expect(screen.getByLabelText('form.rowSpacingCm')).toHaveValue(35);
+    expect(screen.getByLabelText('form.growthDurationDays')).toHaveValue(50);
+    expect(screen.getByLabelText('form.harvestDurationDays')).toHaveValue(30);
+
+    // Without a crop species, crop family and rotation break stay editable (own value wins).
+    const cropFamilyField = screen.getByLabelText('form.cropFamily');
+    await waitFor(() => expect(cropFamilyField).toHaveValue('Asteraceae'));
+    expect(cropFamilyField).toBeEnabled();
+    expect(screen.getByLabelText('form.rotationBreakYears', { selector: 'input' })).toBeEnabled();
+
+    // Edit an unrelated own field and save: inherited values must not be stored as own values,
+    // and empty cultivation_types must stay [] instead of defaulting to pre_cultivation.
+    fireEvent.change(screen.getByLabelText('form.distanceWithinRowCm'), { target: { value: '25' } });
+    const saveButton = screen.getByRole('button', { name: 'form.save' });
+    await waitFor(() => expect(saveButton).toBeEnabled());
+    fireEvent.click(saveButton);
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    const saved = onSave.mock.calls[0][0];
+    expect(saved).toMatchObject({
+      distance_within_row_cm: 25,
+      crop_family: 'Asteraceae',
+      nutrient_demand: '',
+      rotation_break_years: null,
+      row_spacing_cm: undefined,
+      growth_duration_days: undefined,
+      harvest_duration_days: undefined,
+      cultivation_types: [],
+    });
+
+    const apiPayload = buildCropSavePayload(saved);
+    expect(apiPayload.cultivation_types).toEqual([]);
+  }, 20000);
 });
