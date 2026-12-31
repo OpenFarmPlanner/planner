@@ -698,17 +698,19 @@ describe('PublicCropSyncPanel', () => {
     function NotesLangHarness({
       notesLanguageCode,
       initialChoice = 'library',
-      initialTarget = 'de',
+      initialTarget,
+      changes = NOTES_CHANGES,
     }: {
       notesLanguageCode?: string;
       initialChoice?: PublicCropSyncChoice;
       initialTarget?: string;
+      changes?: PublicCropSyncFieldChange[];
     }) {
       const [choices, setChoices] = useState<PublicCropSyncChoices>({ notes: initialChoice, growth_duration_days: 'library' });
-      const [targetLang, setTargetLang] = useState(initialTarget);
+      const [targetLang, setTargetLang] = useState<string | undefined>(initialTarget);
       return (
         <PublicCropSyncPanel
-          changes={NOTES_CHANGES}
+          changes={changes}
           choices={choices}
           onChoicesChange={setChoices}
           requiresModeration={false}
@@ -720,7 +722,7 @@ describe('PublicCropSyncPanel', () => {
       );
     }
 
-    it('shows the two options only while fallback notes are shared and preselects the UI language', () => {
+    it('shows the two options only while fallback notes are shared and preselects the UI language when replaced', () => {
       render(<NotesLangHarness notesLanguageCode="en" />);
       expect(screen.queryByTestId('public-crop-sync-notes-language-choice')).not.toBeInTheDocument();
 
@@ -740,6 +742,33 @@ describe('PublicCropSyncPanel', () => {
 
       fireEvent.click(within(notesRow).getByRole('radio', { name: 'Nur lokal behalten' }));
       expect(screen.queryByTestId('public-crop-sync-notes-language-choice')).not.toBeInTheDocument();
+    });
+
+    it('preselects improving the loaded language when most of the fallback text is still present (#3393)', () => {
+      const correctedNotes: PublicCropSyncFieldChange[] = [
+        {
+          field: 'notes',
+          local_value: 'Prefers sunny spots and well-drained soil. Water regularly during dry spells.',
+          public_value: 'Prefers sunny locations and well-drained soil. Water regularly during dry spells.',
+          pushable: true,
+          pinnable: true,
+        },
+      ];
+      render(<NotesLangHarness notesLanguageCode="en" initialChoice="mine" changes={correctedNotes} />);
+      const group = screen.getByTestId('public-crop-sync-notes-language-choice');
+      const addRadio = within(group).getByRole('radio', { name: 'Als Version auf Deutsch hinzufügen' });
+      const improveRadio = within(group).getByRole('radio', { name: 'Version auf Englisch verbessern' });
+      expect(improveRadio).toBeChecked();
+      expect(addRadio).not.toBeChecked();
+
+      // A manual switch stays intact when toggling the row away and back.
+      fireEvent.click(addRadio);
+      expect(addRadio).toBeChecked();
+      const notesRow = screen.getByTestId('public-crop-sync-row-notes');
+      fireEvent.click(within(notesRow).getByRole('radio', { name: 'Nur lokal behalten' }));
+      fireEvent.click(within(notesRow).getByRole('radio', { name: 'Meinen Wert übernehmen' }));
+      expect(within(screen.getByTestId('public-crop-sync-notes-language-choice'))
+        .getByRole('radio', { name: 'Als Version auf Deutsch hinzufügen' })).toBeChecked();
     });
 
     it('hides the choice when notes were loaded in the UI language or written by the user', () => {

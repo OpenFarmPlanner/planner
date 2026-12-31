@@ -1,5 +1,6 @@
 import {
   buildKeepOwnValuesSelection,
+  getDefaultTargetNotesLanguage,
   splitSyncChoices,
   type PublicCropSyncChoices,
   type PublicCropSyncSubmitResult,
@@ -827,6 +828,14 @@ export function CropsPublishingWizardDialog({
 
   const { selection: syncSelection } = syncPreview;
   const syncPreviewLoaded = syncPreview.preview !== null;
+  const loadedNotesLanguageCode = normalizeLanguageTag(syncPreview.preview?.notes_language_code) ?? '';
+  const notesSyncChange = syncPreview.preview?.changes.find((change) => change.field === 'notes');
+  const defaultNotesTargetLanguage = getDefaultTargetNotesLanguage({
+    loadedText: notesSyncChange?.public_value,
+    editedText: notesSyncChange?.local_value,
+    loadedLanguageCode: loadedNotesLanguageCode,
+    uiLanguageCode: originalLanguageCode,
+  });
   const previewContributedGroups = (
     validationResult?.contributed_provenance_groups
     ?? currentParentContext?.preview?.contributed_provenance_groups
@@ -942,11 +951,10 @@ export function CropsPublishingWizardDialog({
     syncSubmittingRef.current = true;
     setSyncSubmitting(true);
     setSyncError('');
-    const loadedNotesLanguageCode = normalizeLanguageTag(syncPreview.preview.notes_language_code) ?? '';
     const notesLanguageCode = syncSelection.pushFields.includes('notes')
       ? (
         loadedNotesLanguageCode && loadedNotesLanguageCode !== originalLanguageCode
-          ? (notesTargetLanguageChoice || originalLanguageCode)
+          ? (notesTargetLanguageChoice || defaultNotesTargetLanguage)
           : (loadedNotesLanguageCode || originalLanguageCode)
       )
       : undefined;
@@ -1138,7 +1146,7 @@ export function CropsPublishingWizardDialog({
       keepMineLocally={!isSyncFlow}
       preferOwnValues={isSyncFlow}
       notesLanguageCode={syncPreview.preview?.notes_language_code}
-      targetNotesLanguageCode={notesTargetLanguageChoice ?? originalLanguageCode}
+      targetNotesLanguageCode={notesTargetLanguageChoice ?? defaultNotesTargetLanguage}
       onTargetNotesLanguageCodeChange={setNotesTargetLanguageChoice}
     />
   );

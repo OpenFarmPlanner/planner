@@ -37,6 +37,7 @@ import {
   canKeepSyncFieldLocally,
   countReplacedOwnSyncValues,
   getDefaultSyncChoice,
+  getDefaultTargetNotesLanguage,
   getSyncPinBlockedReasonKey,
   getSyncPullBlockedReasonKey,
   getSyncPushBlockedReasonKey,
@@ -695,7 +696,12 @@ function SyncFieldRow({
             row
             name={`${radioName}-notes-language`}
             aria-label={t('library.sync.notesLanguageAriaLabel')}
-            value={targetNotesLanguageCode || uiLanguage}
+            value={targetNotesLanguageCode || getDefaultTargetNotesLanguage({
+              loadedText: change.public_value,
+              editedText: change.local_value,
+              loadedLanguageCode: loadedNotesLanguageCode,
+              uiLanguageCode: uiLanguage,
+            })}
             onChange={(event) => onTargetNotesLanguageCodeChange?.(event.target.value)}
             data-testid="public-crop-sync-notes-language-choice"
             sx={{

@@ -6,8 +6,11 @@ import {
   buildUniformSyncChoices,
   countReplacedOwnSyncValues,
   getDefaultSyncChoice,
+  getDefaultTargetNotesLanguage,
   getSyncPinBlockedReasonKey,
   getSyncPushBlockedReasonKey,
+  IMPROVE_FALLBACK_NOTES_WORD_OVERLAP_THRESHOLD,
+  preservedNotesWordShare,
   splitSyncChoices,
 } from '../crops/publicCropSync';
 import { isEmptyPublicValue } from '../crop-library/components/publicCropLibrary/formatters';
@@ -283,5 +286,204 @@ describe('contributing on an already-linked crop (`preferOwnValues`, #3365)', ()
     expect(countReplacedOwnSyncValues(changes, ['propagation_duration_days', 'row_spacing_m', 'notes'])).toBe(0);
     expect(countReplacedOwnSyncValues(changes, ['growth_duration_days', 'propagation_duration_days'])).toBe(1);
     expect(countReplacedOwnSyncValues(changes, ['growth_duration_days', 'harvest_duration_days', 'row_spacing_m'])).toBe(2);
+  });
+});
+
+describe('fallback notes target language preselection (#3393)', () => {
+  it('preselects improving the loaded language when only a few words changed', () => {
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Prefers sunny locations and well-drained soil. Water regularly during dry spells.',
+      editedText: 'Prefers sunny spots and well-drained soil. Water regularly during hot, dry spells.',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('en');
+  });
+
+  it('preselects adding the UI language when fallback notes were replaced with a translation', () => {
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Prefers sunny locations and well-drained soil. Water regularly during dry spells.',
+      editedText: 'Bevorzugt sonnige Standorte und durchlässigen Boden. Bei Trockenheit regelmäßig gießen.',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('de');
+  });
+
+  it('preselects improving when a sentence is added to the existing fallback note', () => {
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Prefers sunny locations and well-drained soil.',
+      editedText: 'Prefers sunny locations and well-drained soil. Mulch in summer to keep moisture.',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('en');
+  });
+
+  it('handles empty, non-string, and punctuation-only inputs safely by defaulting to UI language', () => {
+    for (const [loadedText, editedText] of [
+      ['', 'Eigene Notiz'],
+      ['   \n\t  ', 'Eigene Notiz'],
+      [null, 'Eigene Notiz'],
+      [undefined, 'Eigene Notiz'],
+      ['English fallback', ''],
+      ['English fallback', '   '],
+      ['--- ... !!!', '--- ... ???'],
+    ] as const) {
+      expect(preservedNotesWordShare(loadedText, editedText)).toBe(0);
+      expect(getDefaultTargetNotesLanguage({
+        loadedText,
+        editedText,
+        loadedLanguageCode: 'en',
+        uiLanguageCode: 'de',
+      })).toBe('de');
+    }
+  });
+
+  it('ignores casing, Markdown syntax, and punctuation differences', () => {
+    expect(preservedNotesWordShare(
+      'Sow **thinly** in rows, 20 cm apart.',
+      'sow thinly in rows (20 cm apart)!',
+    )).toBe(1);
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Keep Soil Moist.',
+      editedText: 'keep soil moist!',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('en');
+  });
+
+  it('handles Unicode letters, diacritics, and NFC/NFD normalization', () => {
+    // NFD decomposed accents vs NFC precomposed accents in French.
+    expect(preservedNotesWordShare(
+      'Arrosage re\u0301gulier en e\u0301te\u0301.',
+      'Arrosage régulier en été et au printemps.',
+    )).toBe(1);
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Kräftiger Boden, regelmäßig gießen.',
+      editedText: 'Kräftiger, humoser Boden, regelmäßig gießen.',
+      loadedLanguageCode: 'de',
+      uiLanguageCode: 'en',
+    })).toBe('de');
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Så ytligt i väldränerad jord.',
+      editedText: 'Så ytligt i väldränerad, fuktig jord.',
+      loadedLanguageCode: 'sv',
+      uiLanguageCode: 'de',
+    })).toBe('sv');
+  });
+
+  it('keeps UI language preselected for translations that share numbers, units, cognates, or URLs', () => {
+    // Pure numbers are excluded when letter words exist, so measurements do not falsely trigger "improve".
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Sow 2 cm deep at 20 °C.',
+      editedText: '2 cm tief bei 20 °C säen.',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('de');
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Direct sow in April, 2 cm deep at 20 °C. Good for compost and mulch.',
+      editedText: 'Direktsaat im April, 2 cm tief bei 20 °C. Gut für Kompost und Mulch.',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('de');
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'See [planting guide](https://example.org/grow/vegetables/tomato/planting-guide) for details.',
+      editedText: 'Siehe [Pflanzanleitung](https://example.org/grow/vegetables/tomato/planting-guide) für Details.',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('de');
+  });
+
+  it('preselects improving when numbers are adjusted inside a fallback note or in numeric-only notes', () => {
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Sow 2 cm deep at 20 °C.',
+      editedText: 'Sow 3 cm deep at 22 °C.',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('en');
+    // Pure numeric note falls back to numeric tokens.
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: '15-20',
+      editedText: '15-25',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('en');
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: '15-20',
+      editedText: '30-40',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('de');
+  });
+
+  it('handles short 1–3 word notes and typo fixes predictably', () => {
+    // 1-word note: keeping the word and adding detail improves; replacing the sole word adds.
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Perennial',
+      editedText: 'Perennial herb',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('en');
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Perennial',
+      editedText: 'Mehrjährig',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('de');
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Tomato',
+      editedText: 'Tomate',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('de');
+
+    // 2-word note: fixing a typo in one word keeps 1/2 (threshold 0.5) -> improve; translating both -> add.
+    expect(preservedNotesWordShare('Water reglarly', 'Water regularly')).toBe(IMPROVE_FALLBACK_NOTES_WORD_OVERLAP_THRESHOLD);
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Water reglarly',
+      editedText: 'Water regularly',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('en');
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Water regularly',
+      editedText: 'Regelmäßig gießen',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('de');
+
+    // 3-word note: fixing a typo keeps 2/3 -> improve; translating keeps 0/3 -> add.
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Keep soil moits',
+      editedText: 'Keep soil moist',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('en');
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Keep soil moist',
+      editedText: 'Boden feucht halten',
+      loadedLanguageCode: 'en',
+      uiLanguageCode: 'de',
+    })).toBe('de');
+  });
+
+  it('respects word multiplicity when counting preserved words', () => {
+    expect(preservedNotesWordShare(
+      'in the morning, in the afternoon, in the evening',
+      'Morgens, mittags und abends in der Sonne',
+    )).toBeCloseTo(1 / 9);
+  });
+
+  it('returns the existing or UI language unchanged when loadedLanguageCode is empty or matches UI language', () => {
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'English text',
+      editedText: 'English text edited',
+      loadedLanguageCode: '',
+      uiLanguageCode: 'de',
+    })).toBe('de');
+    expect(getDefaultTargetNotesLanguage({
+      loadedText: 'Deutscher Text',
+      editedText: 'Komplett neuer Text',
+      loadedLanguageCode: 'de',
+      uiLanguageCode: 'de',
+    })).toBe('de');
   });
 });

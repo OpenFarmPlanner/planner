@@ -254,3 +254,74 @@ export function splitSyncChoices(
 export type PublicCropSyncSubmitResult =
   | { success: true }
   | { success: false; error: string; code?: string };
+
+/**
+ * Minimum share of words from the loaded fallback note that must still appear
+ * in the edited note to preselect improving the existing language version
+ * instead of adding a new version in the UI language (#3393).
+ */
+export const IMPROVE_FALLBACK_NOTES_WORD_OVERLAP_THRESHOLD = 0.5;
+
+const URL_PATTERN = /https?:\/\/[^\s)<>]+/gi;
+const WORD_TOKEN_PATTERN = /[\p{L}\p{N}]+/gu;
+const HAS_LETTER_PATTERN = /\p{L}/u;
+
+function extractComparableWords(text: string): string[] {
+  const normalized = text.normalize('NFC').replace(URL_PATTERN, ' ').toLowerCase();
+  const tokens = normalized.match(WORD_TOKEN_PATTERN) ?? [];
+  const letterTokens = tokens.filter((token) => HAS_LETTER_PATTERN.test(token));
+  return letterTokens.length > 0 ? letterTokens : tokens;
+}
+
+/**
+ * Share (0..1) of words from `loadedText` that still appear in `editedText`,
+ * respecting word multiplicity. Returns 0 when either text has no comparable
+ * words.
+ */
+export function preservedNotesWordShare(loadedText: unknown, editedText: unknown): number {
+  if (typeof loadedText !== 'string' || typeof editedText !== 'string') return 0;
+  const loadedWords = extractComparableWords(loadedText);
+  if (loadedWords.length === 0) return 0;
+  const editedWords = extractComparableWords(editedText);
+  if (editedWords.length === 0) return 0;
+
+  const remaining = new Map<string, number>();
+  for (const word of editedWords) {
+    remaining.set(word, (remaining.get(word) ?? 0) + 1);
+  }
+
+  let matched = 0;
+  for (const word of loadedWords) {
+    const count = remaining.get(word) ?? 0;
+    if (count > 0) {
+      matched += 1;
+      remaining.set(word, count - 1);
+    }
+  }
+  return matched / loadedWords.length;
+}
+
+/**
+ * Preselected target language when sharing edited fallback notes (#3393):
+ * preselect improving the loaded language version when at least half of the
+ * loaded note's words are still present; otherwise add as a UI-language
+ * version.
+ */
+export function getDefaultTargetNotesLanguage({
+  loadedText,
+  editedText,
+  loadedLanguageCode,
+  uiLanguageCode,
+}: {
+  loadedText: unknown;
+  editedText: unknown;
+  loadedLanguageCode: string;
+  uiLanguageCode: string;
+}): string {
+  if (!loadedLanguageCode || loadedLanguageCode === uiLanguageCode) {
+    return loadedLanguageCode || uiLanguageCode;
+  }
+  return preservedNotesWordShare(loadedText, editedText) >= IMPROVE_FALLBACK_NOTES_WORD_OVERLAP_THRESHOLD
+    ? loadedLanguageCode
+    : uiLanguageCode;
+}

@@ -1,0 +1,28 @@
+id = "3380-variety-plans-recalculate-on-general-crop-link"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Bekommt oder verliert eine geplante Sorte Wachstums- oder Erntedauer über ihre Kultur, aktualisieren sich Erntetermine und Beetbelegung automatisch."
+
+[text.en]
+summary = "When a planned variety gains or loses growth or harvest durations from its general crop, its harvest dates and bed occupancy now update automatically."
+
+[text.fr]
+summary = "Quand une variété planifiée reçoit ou perd les durées de sa culture générale, ses dates de récolte et l’occupation des planches se mettent à jour."
+
+[text.es]
+summary = "Cuando una variedad planificada recibe o pierde las duraciones de su cultivo general, sus fechas de cosecha y la ocupación del bancal se actualizan."
+
+[text.it]
+summary = "Quando una varietà pianificata riceve o perde le durate dalla coltura generale, le date di raccolta e l’occupazione dell’aiuola si aggiornano."
+
+[text.pt]
+summary = "Quando uma variedade planeada recebe ou perde as durações da cultura geral, as datas de colheita e a ocupação do canteiro atualizam-se."
+
+[text.nl]
+summary = "Krijgt of verliest een gepland ras de groei- of oogstduur van zijn algemene gewas, dan worden oogstdata en bedbezetting nu automatisch bijgewerkt."
+
+[text.sv]
+summary = "När en planerad sort får eller förlorar tillväxttid eller skördens längd från sin övergripande gröda uppdateras skördedatum och bäddbeläggning."
