@@ -1155,7 +1155,8 @@
         "withdrawn": "Este registo foi retirado e já não está na biblioteca de culturas.",
         "removed": "Este registo foi removido e já não está na biblioteca de culturas.",
         "openCropToRepublish": "Abrir cultura para publicar novamente",
-        "openSuccessor": "Abrir {{name}}"
+        "openSuccessor": "Abrir {{name}}",
+        "reason": "Motivo: {{reason}}"
       },
       "sections": {
         "general": "Informações gerais",
@@ -1912,7 +1913,8 @@
         "restore": "Restaurar",
         "restoreSuccess": "«{{name}}» foi restaurada e está novamente publicada.",
         "restoreError": "Não foi possível restaurar a cultura.",
-        "restoreSpeciesRejected": "A espécie cultivada foi rejeitada. O registo não pode ser publicado sob esta espécie.",
+        "restoreSpeciesRejected": "A espécie cultivada foi rejeitada. O registo não pode ser publicado sob esta espécie. Volta a ser possível quando a espécie cultivada for proposta novamente.",
+        "speciesRejected": "Espécie cultivada ainda rejeitada",
         "restoreSpeciesRetired": "A cultura pertence a uma espécie cultivada juntada ou substituída e não pode ser restaurada.",
         "loadError": "Não foi possível carregar as culturas removidas.",
         "reason": "Motivo",

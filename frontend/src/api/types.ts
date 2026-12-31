@@ -700,6 +700,11 @@ export interface PublicCropUnavailableError {
   source_crop_id?: number | null;
   /** Where the entry went when a crop species change withdrew it (#2762). */
   replaced_by?: CropSpeciesChangePointer | null;
+  /** Crop name in the request language; null unless the caller may know it (#3474). */
+  display_name?: string | null;
+  variety?: string | null;
+  /** Null unless the caller moderates the library. */
+  removal_reason?: PublicCropRemovalReason | null;
 }
 
 export interface PublicCropUpdateFieldChange {

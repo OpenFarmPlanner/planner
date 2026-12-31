@@ -152,7 +152,7 @@ Logo após aprovar uma única contribuição, a mensagem oferece **Anular** dura
 - Separador **Versões**, **Restaurar**: voltar a um estado anterior.
 - Menu **Moderação**: **Fontes e proteção**, **Atribuir outra espécie cultivada** ou **Remover da biblioteca** (com motivo).
 
-Um registo removido recupera-se no separador **Publicadas e removidas**, em **Culturas removidas**, com **Restaurar**. Enquanto a sua espécie cultivada estiver rejeitada ou deixar de ser selecionável, o registo não pode ser restaurado — no caso de uma espécie cultivada rejeitada, só depois de voltar a ser proposta ou de ser aprovada.
+Um registo removido recupera-se no separador **Publicadas e removidas**, em **Culturas removidas**, com **Restaurar**. Enquanto a sua espécie cultivada estiver rejeitada ou deixar de ser selecionável, o registo não pode ser restaurado — no caso de uma espécie cultivada rejeitada, só depois de voltar a ser proposta ou de ser aprovada. Na lista, um registo assim indica **Espécie cultivada ainda rejeitada**. Ao abrir um registo removido na biblioteca de culturas, o aviso indica a cultura, a variedade e o motivo.
 
 ### Anular ou reabrir uma rejeição
 

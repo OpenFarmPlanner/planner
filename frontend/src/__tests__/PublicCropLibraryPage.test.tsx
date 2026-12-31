@@ -3339,6 +3339,49 @@ describe('PublicCropLibraryPage', () => {
       });
     });
 
+    const unavailableEntry = (data: Record<string, unknown>) => ({
+      isAxiosError: true,
+      response: { status: 404, data: { public_crop_id: 21, source_crop_id: null, ...data } },
+    });
+
+    it('names a removed entry and why it was removed in the notice (#3474)', async () => {
+      authMocks.user.is_public_library_moderator = true;
+      publicCropApiMocks.get.mockRejectedValueOnce(unavailableEntry({
+        code: 'public_crop_removed', entry_status: 'removed', can_restore: true,
+        display_name: 'Buchweizen', variety: 'BIO', removal_reason: 'duplicate',
+      }));
+
+      renderPage(['/app/crop-library?cropId=21']);
+
+      expect(await screen.findByTestId('unavailable-entry-name')).toHaveTextContent('Buchweizen (BIO)');
+      expect(screen.getByText('Grund: Duplikat')).toBeInTheDocument();
+    });
+
+    it('names a withdrawn entry without a removal reason in the notice (#3474)', async () => {
+      publicCropApiMocks.get.mockRejectedValueOnce(unavailableEntry({
+        code: 'public_crop_withdrawn', entry_status: 'withdrawn', can_restore: false,
+        display_name: 'Buchweizen', variety: '', removal_reason: null,
+      }));
+
+      renderPage(['/app/crop-library?cropId=21']);
+
+      expect(await screen.findByTestId('unavailable-entry-name')).toHaveTextContent(/^Buchweizen$/);
+      expect(screen.queryByText(/^Grund:/)).not.toBeInTheDocument();
+    });
+
+    it('shows neither name nor reason when the response carries none (#3474)', async () => {
+      publicCropApiMocks.get.mockRejectedValueOnce(unavailableEntry({
+        code: 'public_crop_removed', entry_status: 'removed', can_restore: false,
+        display_name: null, variety: null, removal_reason: null,
+      }));
+
+      renderPage(['/app/crop-library?cropId=21']);
+
+      expect(await screen.findByText('Dieser Eintrag wurde entfernt und ist nicht mehr in der Kulturbibliothek.')).toBeInTheDocument();
+      expect(screen.queryByTestId('unavailable-entry-name')).not.toBeInTheDocument();
+      expect(screen.queryByText(/^Grund:/)).not.toBeInTheDocument();
+    });
+
     it('explains that an entry on a merged or replaced crop species cannot be restored (#2762)', async () => {
       const user = userEvent.setup();
       const snackbarSpy = vi.fn<(event: Event) => void>();
@@ -3399,7 +3442,7 @@ describe('PublicCropLibraryPage', () => {
         await waitFor(() => expect(snackbarSpy).toHaveBeenCalled());
         const event = snackbarSpy.mock.calls.at(-1)?.[0] as CustomEvent<GlobalSnackbarDetail>;
         expect(event.detail.message).toBe(
-          'Die Kulturart wurde abgelehnt. Der Eintrag kann unter dieser Kulturart nicht veröffentlicht werden.',
+          'Die Kulturart wurde abgelehnt. Der Eintrag kann unter dieser Kulturart nicht veröffentlicht werden. Das geht wieder, sobald die Kulturart erneut vorgeschlagen wurde.',
         );
         expect(screen.getByRole('button', { name: 'Wiederherstellen' })).toBeInTheDocument();
       } finally {

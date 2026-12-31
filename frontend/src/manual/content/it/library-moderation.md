@@ -152,7 +152,7 @@ Subito dopo aver approvato un singolo contributo, il messaggio offre **Annulla**
 - Scheda **Versioni**, **Ripristina**: tornare a uno stato precedente.
 - Menu **Moderazione**: **Fonti e protezione**, **Assegna un'altra specie coltivata** o **Rimuovi dalla biblioteca** (con motivo).
 
-Una voce rimossa si recupera nella scheda **Pubblicati e rimossi**, sotto **Colture rimosse**, con **Ripristina**. Finché la sua specie coltivata è rifiutata o non più selezionabile, la voce non può essere ripristinata — per una specie coltivata rifiutata, solo quando viene proposta di nuovo o approvata.
+Una voce rimossa si recupera nella scheda **Pubblicati e rimossi**, sotto **Colture rimosse**, con **Ripristina**. Finché la sua specie coltivata è rifiutata o non più selezionabile, la voce non può essere ripristinata — per una specie coltivata rifiutata, solo quando viene proposta di nuovo o approvata. Nell’elenco, una voce del genere riporta **Specie coltivata ancora rifiutata**. Se apri una voce rimossa nella biblioteca delle colture, l’avviso indica coltura, varietà e motivo.
 
 ### Annullare o riaprire un rifiuto
 
