@@ -92,6 +92,8 @@ class TestProjectScopedSupplierSlugMigrationWithLegacyIndex(MigrationTestBase):
         assert ['project_id', 'slug'] in unique_columns
         assert ['slug'] not in unique_columns
         assert constraints['farm_supplier_slug_13b135c5']['columns'] == ['slug']
+        if connection.vendor == 'postgresql':
+            assert 'farm_supplier_slug_13b135c5_like' in constraints
 
 
 @pytest.mark.django_db(transaction=True)
