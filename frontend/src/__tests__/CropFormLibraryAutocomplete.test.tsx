@@ -823,6 +823,25 @@ describe('CropForm library autocomplete (real BasicInfoSection)', () => {
   });
 });
 
+const serve = (...entries: PublicCrop[]) => {
+  publicCropListMock.mockImplementation((params: { q?: string; crop_species?: number }) => Promise.resolve({
+    data: {
+      results: params.crop_species == null ? entries : entries.filter((entry) => entry.crop_species === params.crop_species),
+    },
+  }));
+};
+
+const pickName = async (name: string) => {
+  fireEvent.change(getNameInput(), { target: { value: name.slice(0, 4) } });
+  fireEvent.click(await screen.findByRole('option', { name }));
+};
+
+const save = async (onSave: ReturnType<typeof vi.fn>) => {
+  fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+  return onSave.mock.calls[0][0] as Crop;
+};
+
 describe('CropForm keeps own values the library entry does not have (#3454)', () => {
   const RUCOLA = {
     id: 50, status: 'published', name: 'Rucola', display_name: 'Rucola', variety: '', crop_species: 7,
@@ -840,25 +859,6 @@ describe('CropForm keeps own values the library entry does not have (#3454)', ()
     cropDuplicateCheckMock.mockResolvedValue({ data: { exists: false } });
     supplierListMock.mockResolvedValue({ data: { results: [] } });
   });
-
-  const serve = (...entries: PublicCrop[]) => {
-    publicCropListMock.mockImplementation((params: { q?: string; crop_species?: number }) => Promise.resolve({
-      data: {
-        results: params.crop_species == null ? entries : entries.filter((entry) => entry.crop_species === params.crop_species),
-      },
-    }));
-  };
-
-  const pickName = async (name: string) => {
-    fireEvent.change(getNameInput(), { target: { value: name.slice(0, 4) } });
-    fireEvent.click(await screen.findByRole('option', { name }));
-  };
-
-  const save = async (onSave: ReturnType<typeof vi.fn>) => {
-    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
-    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    return onSave.mock.calls[0][0] as Crop;
-  };
 
   const renderRauke = () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
@@ -934,6 +934,166 @@ describe('CropForm keeps own values the library entry does not have (#3454)', ()
 
     expect(await save(onSave)).toMatchObject({
       crop_species: 8, crop_family: 'Brassicaceae', nutrient_demand: 'low', rotation_break_years: 5,
+    });
+  });
+});
+
+describe('CropForm drops the link of a pick when an own name is typed again (#3502)', () => {
+  const RUCOLA = {
+    id: 50, status: 'published', name: 'Rucola', display_name: 'Rucola', variety: '', crop_species: 7,
+    growth_duration_days: 55, version: 4,
+  } as unknown as PublicCrop;
+
+  const OWN: Crop = {
+    id: 301, name: 'Testkultur', variety: '', crop_species: null, growth_duration_days: 30,
+    source_public_crop: null, source_public_version: null, origin_type: 'manual',
+  };
+
+  const LINKED: Crop = {
+    ...OWN, source_public_crop: 60, source_public_version: 2, origin_type: 'imported',
+    is_modified_from_source: true,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cropDuplicateCheckMock.mockResolvedValue({ data: { exists: false } });
+    supplierListMock.mockResolvedValue({ data: { results: [] } });
+    serve(RUCOLA, { ...GENERAL_TOMATO, crop_species: 8 } as PublicCrop);
+  });
+
+  const renderCrop = (crop: Crop, formKind: 'crop' | 'variety' = 'crop') => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const onCancel = vi.fn();
+    render(<CropForm crop={crop} crops={[crop]} formKind={formKind} onSave={onSave} onCancel={onCancel} />);
+    return { onSave, onCancel };
+  };
+
+  const typeName = (value: string) => fireEvent.change(getNameInput(), { target: { value } });
+  const sourceHint = () => screen.queryByTestId('crop-library-source-hint');
+
+  const pickRucola = async () => {
+    await pickName('Rucola');
+    await waitFor(() => expect(sourceHint()).toBeInTheDocument());
+  };
+
+  it('leaves an unlinked crop unlinked and removes the note', async () => {
+    const { onSave } = renderCrop(OWN);
+
+    await pickRucola();
+    typeName('Testkultur');
+
+    expect(sourceHint()).not.toBeInTheDocument();
+    const saved = await save(onSave);
+    expect(saved).toMatchObject({
+      crop_species: null, source_public_crop: null, source_public_version: null, origin_type: 'manual',
+      growth_duration_days: 55,
+    });
+  });
+
+  it('gives a linked crop its previous link back after another pick', async () => {
+    const { onSave } = renderCrop(LINKED);
+
+    await pickRucola();
+    await pickName('Tomate');
+    await waitFor(() => expect(screen.getByLabelText('form.growthDurationDays')).toHaveValue(80));
+    typeName('Testkultur');
+
+    expect(sourceHint()).not.toBeInTheDocument();
+    expect(await save(onSave)).toMatchObject({
+      source_public_crop: 60, source_public_version: 2, origin_type: 'imported', is_modified_from_source: true,
+    });
+  });
+
+  it('keeps the link of a linked crop that is only renamed', async () => {
+    const { onSave } = renderCrop(LINKED);
+
+    typeName('Testkultur neu');
+
+    expect(await save(onSave)).toMatchObject({ name: 'Testkultur neu', source_public_crop: 60 });
+  });
+
+  it('links again when a suggestion is picked after the own name', async () => {
+    const { onSave } = renderCrop(OWN);
+
+    await pickRucola();
+    typeName('Testkultur');
+    await pickRucola();
+
+    expect(await save(onSave)).toMatchObject({ crop_species: 7, source_public_crop: 50 });
+  });
+
+  it('saves a pick that only changes the link', async () => {
+    const { onSave, onCancel } = renderCrop({ ...OWN, name: 'Rucola', crop_species: 7, growth_duration_days: 55 });
+
+    typeName('Ruco');
+    await pickRucola();
+
+    expect(await save(onSave)).toMatchObject({ source_public_crop: 50 });
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  describe('variety form', () => {
+    const VARIETY: Crop = { ...OWN, name: 'Tomate', variety: 'Eigene', crop_species: 7 };
+    const getVarietyInput = () => screen.getByRole('combobox', { name: /form\.variety/ });
+    const typeVariety = (value: string) => fireEvent.change(getVarietyInput(), { target: { value } });
+    const pickVariety = async () => {
+      // The Sorte suggestions load once the Name field has been searched.
+      typeName('Tomat');
+      typeName('Tomate');
+      await waitFor(() => expect(publicCropListMock).toHaveBeenCalledWith({ crop_species: 7 }, expect.any(AbortSignal)));
+      typeVariety('Money');
+      fireEvent.click(await screen.findByRole('option', { name: 'Moneymaker' }));
+      expect(sourceHint()).toBeInTheDocument();
+    };
+
+    beforeEach(() => serve(MONEYMAKER));
+
+    it.each([
+      ['an unlinked variety', VARIETY, null],
+      ['a linked variety', { ...VARIETY, source_public_crop: 60, source_public_version: 2 }, 60],
+    ])('drops the link of a picked Sorte when %s gets its own name again', async (_label, crop, link) => {
+      const { onSave } = renderCrop(crop as Crop, 'variety');
+
+      await pickVariety();
+      typeVariety('Eigene Zwei');
+
+      expect(sourceHint()).not.toBeInTheDocument();
+      expect(await save(onSave)).toMatchObject({ variety: 'Eigene Zwei', source_public_crop: link });
+    });
+
+    it('drops it in the Add-variety dialog as well', async () => {
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      render(<CropForm formKind="variety" initialDraft={{ name: 'Tomate', crop_species: 7 }} onSave={onSave} onCancel={() => {}} />);
+
+      await pickVariety();
+      typeVariety('Eigene');
+
+      expect(sourceHint()).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'form.create' }));
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      expect(onSave.mock.calls[0][0].source_public_crop).toBeFalsy();
+    });
+
+    it('drops the link of a picked Sorte when the name is typed again', async () => {
+      const { onSave } = renderCrop(VARIETY, 'variety');
+
+      await pickVariety();
+      typeName('Eigene Kultur');
+
+      expect(sourceHint()).not.toBeInTheDocument();
+      expect(await save(onSave)).toMatchObject({ crop_species: null, source_public_crop: null });
+    });
+
+    it('keeps the link of a picked name suggestion while the own Sorte name is typed', async () => {
+      serve(GENERAL_TOMATO);
+      const { onSave } = renderCrop({ ...VARIETY, crop_species: null, name: 'Eigene Kultur' }, 'variety');
+
+      await pickName('Tomate');
+      await waitFor(() => expect(sourceHint()).toBeInTheDocument());
+      typeVariety('Eigene Zwei');
+
+      expect(sourceHint()).toBeInTheDocument();
+      expect(await save(onSave)).toMatchObject({ source_public_crop: 40 });
     });
   });
 });
