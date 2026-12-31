@@ -164,7 +164,14 @@
         "copyPreviewFollowup_other": "Época seguinte {{label}}: serão copiadas {{copied}} de {{count}} séries.",
         "copyPreviewFollowup_many": "Época seguinte {{label}}: serão copiadas {{copied}} de {{count}} séries."
       },
-      "outOfRangeError_many": "Não é possível criar a época de {{period}} porque {{count}} séries existentes estão fora desse período: {{examples}}. Ajuste o padrão de épocas nas definições do projeto e volte a criar a época."
+      "outOfRangeError_many": "Não é possível criar a época de {{period}} porque {{count}} séries existentes estão fora desse período: {{examples}}. Ajuste o padrão de épocas nas definições do projeto e volte a criar a época.",
+      "restored": {
+        "withPlans_one": "A época eliminada {{label}} será restaurada com {{count}} série.",
+        "withPlans_many": "A época eliminada {{label}} será restaurada com {{count}} séries.",
+        "withPlans_other": "A época eliminada {{label}} será restaurada com {{count}} séries.",
+        "empty": "A época eliminada {{label}} será restaurada.",
+        "copyConflict": "As séries copiadas não cabem ao lado das restauradas, por isso nada foi criado. Desative «Copiar os planos de cultivo»."
+      }
     },
     "renameDialog": {
       "title": "Mudar nome da época",

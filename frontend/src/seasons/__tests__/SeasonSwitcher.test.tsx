@@ -825,4 +825,150 @@ describe('SeasonSwitcher', () => {
       expect(list.getByText('Berechnete Pflanzenzahl 240 → 120')).toBeVisible();
     });
   });
+
+  describe('a deleted season that comes back (#3350)', () => {
+    const period = { start_date: '2026-09-01', end_date: '2027-08-31' };
+    const options = (planCount: number): SeasonCreationOptions => ({
+      ...consecutiveCreationOptions,
+      copy_preview: { ...consecutiveCreationOptions.copy_preview, adopt: { total: 3, copied: 3, skipped: 0 } },
+      restored_seasons: { adopt: { label: '26/27', planting_plan_count: planCount }, transition: null, manual: null },
+    });
+    // The season after a gap: the pattern period was deleted, the transition period was not.
+    const gapOptions: SeasonCreationOptions = {
+      ...options(2),
+      due_period: { start_date: '2027-01-01', end_date: '2027-12-31' },
+      transition: { kind: 'gap', start_date: '2026-09-01', end_date: '2026-12-31' },
+      seamless_period: { start_date: '2026-09-01', end_date: '2026-12-31' },
+      copy_sources: { adopt: copySources, transition: copySources, manual: [] },
+      copy_preview: {
+        adopt: { total: 3, copied: 3, skipped: 0 }, transition: { total: 3, copied: 1, skipped: 0 },
+        transition_followup: { total: 3, copied: 2, skipped: 0 }, manual: null,
+      },
+      restored_seasons: { adopt: { label: '2027', planting_plan_count: 2 }, transition: null, manual: null },
+    };
+    const renderDialog = (creationOptions: SeasonCreationOptions, extra: Partial<UseActiveSeasonReturn> = {}) => {
+      const createSeason = vi.fn().mockResolvedValue({ ...seasons[0], id: 3 });
+      const controller = {
+        seasons,
+        dueSuggestion: { due: true, ...creationOptions.due_period },
+        seasonCreationOptions: creationOptions,
+        createSeason,
+        switchSeason: vi.fn(),
+        ...extra,
+      } as unknown as UseActiveSeasonReturn;
+      render(<SeasonCreateSuggestionDialog controller={controller} open onClose={vi.fn()} onEditSeasonPattern={vi.fn()} />);
+      return { createSeason };
+    };
+    const copyCheckbox = () => screen.getByRole('checkbox', { name: /Anbaupläne übernehmen/ });
+    const notice = () => screen.getByTestId('season-restore-notice');
+    const create = () => screen.getByRole('button', { name: 'Anlegen' });
+
+    it('announces the restored plans and copies nothing by default', async () => {
+      const user = userEvent.setup();
+      const { createSeason } = renderDialog(options(1));
+
+      expect(notice()).toHaveTextContent('Die gelöschte Saison 26/27 wird mit 1 Anbauplan wiederhergestellt.');
+      expect(copyCheckbox()).not.toBeChecked();
+      expect(screen.queryByTestId('season-copy-preview')).not.toBeInTheDocument();
+      await user.click(create());
+
+      expect(createSeason).toHaveBeenCalledWith(period.start_date, period.end_date, undefined);
+    });
+
+    it('names both numbers when the user copies as well', async () => {
+      const user = userEvent.setup();
+      const { createSeason } = renderDialog(options(2));
+
+      await user.click(copyCheckbox());
+
+      expect(notice()).toHaveTextContent('wird mit 2 Anbauplänen wiederhergestellt.');
+      expect(screen.getByTestId('season-copy-preview')).toHaveTextContent('Alle 3 Anbaupläne aus 25/26 werden übernommen.');
+      await user.click(create());
+      expect(createSeason).toHaveBeenCalledWith(period.start_date, period.end_date, 2);
+    });
+
+    it('announces a deleted season that had no plans without a number', () => {
+      renderDialog(options(0));
+
+      expect(notice()).toHaveTextContent('Die gelöschte Saison 26/27 wird wiederhergestellt.');
+      expect(copyCheckbox()).not.toBeChecked();
+    });
+
+    it('follows the chosen period until the user decides, then keeps the choice', async () => {
+      const user = userEvent.setup();
+      renderDialog(gapOptions);
+      creationOptionsMock.mockReset().mockResolvedValue({
+        data: {
+          ...gapOptions,
+          copy_source_season_id: 2,
+          copy_sources: { adopt: [], transition: [], manual: copySources },
+          copy_preview: { manual: { total: 3, copied: 3, skipped: 0 } },
+          restored_seasons: { adopt: gapOptions.restored_seasons!.adopt, transition: null, manual: null },
+        },
+      });
+
+      await user.click(screen.getByRole('radio', { name: /Lücke übernehmen/ }));
+      expect(copyCheckbox()).not.toBeChecked();
+      await user.click(screen.getByRole('radio', { name: /Beginn manuell wählen/ }));
+      expect(await screen.findByTestId('season-copy-preview')).toBeInTheDocument();
+      expect(copyCheckbox()).toBeChecked();
+      expect(screen.queryByTestId('season-restore-notice')).not.toBeInTheDocument();
+
+      await user.click(copyCheckbox());
+      await user.click(copyCheckbox());
+      await user.click(screen.getByRole('radio', { name: /Lücke übernehmen/ }));
+
+      expect(copyCheckbox()).toBeChecked();
+      expect(notice()).toHaveTextContent('2027');
+    });
+
+    it('announces the restored follow-up season of the transition option', async () => {
+      const user = userEvent.setup();
+      renderDialog(gapOptions);
+
+      await user.click(screen.getByRole('radio', { name: /Übergangssaison anlegen/ }));
+
+      expect(notice()).toHaveTextContent('Die gelöschte Saison 2027 wird mit 2 Anbauplänen wiederhergestellt.');
+      expect(copyCheckbox()).not.toBeChecked();
+    });
+
+    it('waits for a manual start to say what comes back', async () => {
+      const user = userEvent.setup();
+      let respond: (response: { data: SeasonCreationOptions }) => void = () => {};
+      creationOptionsMock.mockReset().mockImplementation(() => new Promise(resolve => { respond = resolve; }));
+      renderDialog(gapOptions);
+
+      await user.click(screen.getByRole('radio', { name: /Beginn manuell wählen/ }));
+      expect(create()).toBeDisabled();
+      await act(async () => respond({
+        data: {
+          ...gapOptions,
+          copy_sources: { adopt: [], transition: [], manual: copySources },
+          copy_preview: { ...gapOptions.copy_preview, manual: { total: 3, copied: 3, skipped: 0 } },
+          restored_seasons: { adopt: null, transition: null, manual: { label: '26/27', planting_plan_count: 4 } },
+        },
+      }));
+
+      expect(notice()).toHaveTextContent('26/27');
+      expect(notice()).toHaveTextContent('4 Anbauplänen');
+      expect(copyCheckbox()).not.toBeChecked();
+      expect(create()).toBeEnabled();
+    });
+
+    it('explains copies that do not fit and keeps the input', async () => {
+      const user = userEvent.setup();
+      const createSeason = vi.fn().mockRejectedValue({
+        isAxiosError: true,
+        response: { status: 409, data: { code: 'layout_overlapping_footprint' } },
+      } as AxiosError);
+      renderDialog(options(1), { createSeason });
+
+      await user.click(copyCheckbox());
+      await user.click(create());
+
+      expect(await screen.findByText(/passen nicht neben die wiederhergestellten, deshalb wurde nichts angelegt/)).toBeVisible();
+      expect(copyCheckbox()).toBeChecked();
+      expect(screen.getByRole('heading', { name: 'Saison 26/27 anlegen?' })).toBeInTheDocument();
+    });
+  });
 });

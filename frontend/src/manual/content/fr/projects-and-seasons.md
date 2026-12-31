@@ -42,6 +42,8 @@ Les séries appartiennent toujours à une saison. Les saisons régulières duren
 
 Si le modèle ne suit pas directement la dernière saison, choisissez de garder l’écart ou le chevauchement, de créer une saison de transition ou de fixer vous-même le début.
 
+Si une saison de cette période a été supprimée auparavant, **Créer** la restaure avec ses séries. La boîte de dialogue indique leur nombre et **Copier les plans de culture** est d’abord désactivé. Si vous l’activez, les séries copiées s’ajoutent.
+
 ### Reprendre les données d’une saison antérieure
 
 **Copier les données** dans le menu d’une saison copie les séries d’une saison antérieure :

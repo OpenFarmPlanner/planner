@@ -42,6 +42,8 @@ Las series pertenecen siempre a una temporada. Las temporadas regulares duran do
 
 Si el patrón no enlaza sin huecos con la última temporada, elige si mantienes el hueco o el solapamiento, creas una temporada de transición o fijas tú el inicio.
 
+Si antes se eliminó una temporada de este periodo, **Crear** la restaura con sus series. El diálogo indica cuántas son y **Copiar los planes de cultivo** aparece desactivado. Si lo activas, las series copiadas se añaden a ellas.
+
 ### Copiar datos de una temporada anterior
 
 **Copiar datos** en el menú de una temporada copia series de una temporada anterior:
