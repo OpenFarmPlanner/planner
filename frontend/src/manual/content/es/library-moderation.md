@@ -37,7 +37,7 @@ En **Ajustes de la cuenta** elige **Renunciar al rol de moderador** y confirma. 
 
 Para aprobar hay que aplicar al menos un grupo. En una ficha nueva, el nombre y la especie de cultivo se toman siempre; si son erróneos, rechaza toda la contribución.
 
-Si exactamente ese mismo valor de la misma persona ya no fue aceptado para esta ficha, el cuadro marca el campo con **No aceptado anteriormente**, la fecha, el comentario anterior y el enlace **Abrir contribución anterior** (con su decisión y sus mensajes). El aviso no aparece si el valor ha cambiado, ni tras deshacer una aprobación o reabrir un rechazo.
+Si exactamente ese mismo valor de la misma persona ya no fue aceptado para esta ficha, el cuadro marca el campo con **No aceptado anteriormente**, la fecha, cualquier comentario escrito para ese campo y el enlace **Abrir contribución anterior** (con su decisión y sus mensajes). Cualquier comentario general de una decisión anterior aparece una sola vez encima de la lista de valores (indicando los campos afectados si hay varios comentarios distintos o si uno solo aplica a parte de los valores marcados). El aviso no aparece si el valor ha cambiado, ni tras deshacer una aprobación o reabrir un rechazo.
 
 Cuando una contribución añade notas en un idioma que la ficha aún no tiene, el grupo también muestra las **Notas originales** de la ficha con su idioma como referencia junto a **Actual** (**Sin definir**); la decisión solo afecta a la versión en el idioma propuesto.
 

@@ -37,7 +37,7 @@ Nas **Definições da conta**, escolhe-se **Deixar a função de moderação** e
 
 Para aprovar, pelo menos um grupo tem de ser aplicado. Num registo novo, o nome e a espécie cultivada são sempre aceites; se estiverem errados, rejeita-se a contribuição inteira.
 
-Se exatamente o mesmo valor da mesma pessoa já não tiver sido aceite para este registo, a janela assinala o campo com **Não aceite anteriormente**, a data, o comentário anterior e a ligação **Abrir contribuição anterior** (com a decisão e as mensagens). A indicação não aparece para um valor alterado, nem depois de uma aprovação anulada ou de uma rejeição reaberta.
+Se exatamente o mesmo valor da mesma pessoa já não tiver sido aceite para este registo, a janela assinala o campo com **Não aceite anteriormente**, a data, qualquer comentário escrito para esse campo e a ligação **Abrir contribuição anterior** (com a decisão e as mensagens). Qualquer comentário geral de uma decisão anterior aparece uma única vez acima da lista de valores (indicando os campos abrangidos quando existem vários comentários diferentes ou quando um comentário se aplica apenas a parte dos valores assinalados). A indicação não aparece para um valor alterado, nem depois de uma aprovação anulada ou de uma rejeição reaberta.
 
 Quando uma contribuição acrescenta notas num idioma que o registo ainda não tem, o grupo mostra também as **Notas originais** do registo com o respetivo idioma como referência junto de **Atual** (**Não definido**); a decisão diz respeito apenas à versão no idioma proposto.
 

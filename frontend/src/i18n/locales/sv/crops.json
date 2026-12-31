@@ -1639,7 +1639,8 @@
           "earlierDeclined": {
             "labelWithDate": "Tidigare inte godkänt · {{date}}",
             "label": "Tidigare inte godkänt",
-            "openContribution": "Öppna tidigare bidrag"
+            "openContribution": "Öppna tidigare bidrag",
+            "generalNoteLabel": "Tidigare återkoppling från moderator"
           }
         },
         "revisionChip": "Rev. {{revision}}",

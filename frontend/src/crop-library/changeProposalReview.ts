@@ -7,7 +7,9 @@
  */
 import type { TFunction } from 'i18next';
 import type {
+  PublicCropEarlierDeclinedDecision,
   PublicCropModerationSuggestion,
+  PublicCropModeratorNote,
   PublicCropProposalGroupDecision,
   PublicCropProposalGroupDecisionValue,
   PublicCropProposalGroupReview,
@@ -167,4 +169,37 @@ export function groupLabel(
 
 export function proposedGroupFields(group: PublicCropProposalGroupReview): string[] {
   return group.fields.filter((field) => field in group.proposed);
+}
+
+/**
+ * Groups earlier general notes from `earlier_declined_values` by identical text
+ * in the display order of `openFields` (#3432), matching the contributor's sync
+ * panel (`readable_decision_notes`).
+ */
+export function collectEarlierGeneralNotes(
+  openFields: readonly string[],
+  earlierDeclinedByField: Readonly<Record<string, PublicCropEarlierDeclinedDecision>> | undefined,
+): { notes: PublicCropModeratorNote[]; markedCount: number } {
+  if (!earlierDeclinedByField) {
+    return { notes: [], markedCount: 0 };
+  }
+  const grouped = new Map<string, string[]>();
+  let markedCount = 0;
+  for (const field of openFields) {
+    const decision = earlierDeclinedByField[field];
+    if (!decision) continue;
+    markedCount += 1;
+    const generalNote = (decision.general_note ?? '').trim();
+    if (!generalNote) continue;
+    const existing = grouped.get(generalNote);
+    if (existing) {
+      existing.push(field);
+    } else {
+      grouped.set(generalNote, [field]);
+    }
+  }
+  return {
+    notes: Array.from(grouped, ([note, fields]) => ({ note, fields })),
+    markedCount,
+  };
 }

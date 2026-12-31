@@ -5,10 +5,8 @@ import {
   Box,
   Button,
   CircularProgress,
-  Divider,
   FormControlLabel,
   FormHelperText,
-  Paper,
   Radio,
   RadioGroup,
   Stack,
@@ -27,6 +25,7 @@ import { FALLBACK_LANGUAGE, getLanguageDisplayName, normalizeLanguageTag } from 
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { RichTextViewer } from '../components/data-grid/RichTextViewer';
 import type { PublicCropModeratorNote, PublicCropSyncFieldChange } from '../api/types';
+import { ModeratorGeneralNotesBox } from '../crop-library/components/ModeratorGeneralNotesBox';
 import {
   formatPublicCropValueInFormUnits,
   getPublicCropFormUnitFieldLabel,
@@ -822,15 +821,7 @@ export function PublicCropSyncPanel({
   }
 
   const visibleFieldSet = new Set(changes.map((change) => change.field));
-  const visibleGeneralNotes = (moderatorNotes ?? [])
-    .map((entry) => ({
-      note: entry.note.trim(),
-      fields: entry.fields.filter((field) => visibleFieldSet.has(field)),
-    }))
-    .filter((entry) => entry.note !== '' && entry.fields.length > 0);
   const notAcceptedCount = changes.filter((change) => change.not_accepted).length;
-  const showGeneralNoteFields = visibleGeneralNotes.length > 1
-    || (notAcceptedCount > 0 && visibleGeneralNotes.some((entry) => entry.fields.length < notAcceptedCount));
 
   const { local: localValues, library: libraryValues } = comparisonSides(changes, cropValues);
   const choiceOptions = { allowLocal, preferOwnValues };
@@ -899,43 +890,15 @@ export function PublicCropSyncPanel({
 
   return (
     <Stack ref={containerRef} spacing={1}>
-      {visibleGeneralNotes.length > 0 ? (
-        <Paper
-          variant="outlined"
-          data-testid="public-crop-sync-general-notes"
-          sx={{ p: 1.5, borderRadius: 1, bgcolor: 'action.hover', minWidth: 0 }}
-        >
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-            {t('library.contributions.moderatorCommentLabel')}
-          </Typography>
-          <Stack spacing={1} divider={<Divider flexItem />}>
-            {visibleGeneralNotes.map((entry, index) => (
-              <Box
-                key={`${entry.note}-${entry.fields.join(',')}`}
-                data-testid={`public-crop-sync-general-note-${index}`}
-                sx={{ minWidth: 0 }}
-              >
-                {showGeneralNoteFields ? (
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    data-testid={`public-crop-sync-general-note-fields-${index}`}
-                    sx={{ display: 'block', fontWeight: 600, overflowWrap: 'anywhere', mb: 0.25 }}
-                  >
-                    {entry.fields.map((field) => getPublicCropFormUnitFieldLabel(field, t, measurements)).join(', ')}
-                  </Typography>
-                ) : null}
-                <Typography
-                  variant="body2"
-                  sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}
-                >
-                  {entry.note}
-                </Typography>
-              </Box>
-            ))}
-          </Stack>
-        </Paper>
-      ) : null}
+      <ModeratorGeneralNotesBox
+        notes={moderatorNotes}
+        visibleFields={visibleFieldSet}
+        markedCount={notAcceptedCount}
+        heading={t('library.contributions.moderatorCommentLabel')}
+        formatFieldLabel={(field) => getPublicCropFormUnitFieldLabel(field, t, measurements)}
+        containerTestId="public-crop-sync-general-notes"
+        entryTestIdPrefix="public-crop-sync-general-note"
+      />
       <Box
         aria-label={t('library.sync.ariaLabel')}
         // `clip`, not `hidden`: it rounds the corners without becoming a scroll

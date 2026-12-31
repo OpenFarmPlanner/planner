@@ -41,6 +41,7 @@ import { formatHistoryChangeValue, getCropFieldLabel } from '../../pages/cropsHi
 import {
   canAcceptGroup,
   canRejectGroup,
+  collectEarlierGeneralNotes,
   countGroupDecisions,
   groupLabel,
   isResolvableConflict,
@@ -55,6 +56,7 @@ import {
   type GroupProvenanceDrafts,
 } from '../provenanceGroups';
 import { FieldProvenanceIndicator } from './FieldProvenanceIndicator';
+import { ModeratorGeneralNotesBox } from './ModeratorGeneralNotesBox';
 import { MODERATION_PAGE_PATH } from '../moderationTabs';
 import { useMeasurements } from '../../hooks/useMeasurements';
 import type { Measurements } from '../../utils/measurements';
@@ -685,6 +687,7 @@ export default function ChangeProposalGroupReview({
   onProvenanceChange,
 }: ChangeProposalGroupReviewProps) {
   const { t } = useTranslation('crops');
+  const measurements = useMeasurements();
   const [showNoOps, setShowNoOps] = useState(false);
   const [showInherited, setShowInherited] = useState(false);
   const open = openGroups(review);
@@ -693,6 +696,10 @@ export default function ChangeProposalGroupReview({
   const inheritedCount = Object.keys(review.inherited).length;
   const isNewEntry = review.kind === 'new_publish';
   const recordedByGroup = new Map(review.decisions.map((item) => [item.group, item]));
+  const openFields = open.flatMap(proposedGroupFields);
+  const { notes: earlierGeneralNotes, markedCount: earlierDeclinedCount } = readOnly
+    ? { notes: [], markedCount: 0 }
+    : collectEarlierGeneralNotes(openFields, review.earlier_declined_values);
   return (
     <Stack spacing={1.5}>
       {review.inherits_from ? (
@@ -719,6 +726,16 @@ export default function ChangeProposalGroupReview({
             />
           ) : null}
         </Stack>
+      ) : null}
+      {!readOnly ? (
+        <ModeratorGeneralNotesBox
+          notes={earlierGeneralNotes}
+          markedCount={earlierDeclinedCount}
+          heading={t('library.moderation.contributions.groups.earlierDeclined.generalNoteLabel')}
+          formatFieldLabel={(field) => getCropFieldLabel(field, t, measurements)}
+          containerTestId="proposal-earlier-general-notes"
+          entryTestIdPrefix="proposal-earlier-general-note"
+        />
       ) : null}
       {open.map((group) => (
         <GroupDecisionCard
