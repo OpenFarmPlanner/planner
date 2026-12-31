@@ -129,6 +129,7 @@ def convert_crop_layout(view, plan, data):
     )
     proposed.layout = {}
     proposed.area_usage_sqm = proposed.row_count = proposed.row_length_m = None
+    proposed.row_plant_count = None
     if plan.quantity is not None:
         raise ConversionConflict('protected')
     scene = data.get('graphic_scene')

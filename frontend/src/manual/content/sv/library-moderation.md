@@ -39,6 +39,8 @@ För att godkänna måste minst en grupp tillämpas. I en ny post tas namn och v
 
 Om exakt samma värde från samma person tidigare inte har godkänts för den här posten markerar dialogrutan fältet med **Tidigare inte godkänt**, datumet, den tidigare återkopplingen och länken **Öppna tidigare bidrag** (med beslutet och meddelandena). Hänvisningen visas inte för ett ändrat värde och inte heller efter ett ångrat godkännande eller ett återöppnat avslag.
 
+När ett bidrag lägger till anteckningar på ett språk som posten ännu inte har visar gruppen också postens **Originalanteckningar** med språket som referens bredvid **Nuvarande** (**Ej angivet**); beslutet gäller bara den föreslagna språkversionen.
+
 ### När värden har ändrats under tiden
 
 Har ett värde ändrats i biblioteket efter förslaget ser du **Vid inskickandet**, **Nuvarande** och **Föreslaget**. **Behåll nuvarande värde** är förvalt; med **Använd föreslaget värde** ersätter du det nyare värdet. Ändras posten medan du granskar sparas ingenting, och du granskar det nya läget. Har postens växtart eller status ändrats, eller ska en äldre version återställas, kan en konflikt bara avvisas.
@@ -92,7 +94,7 @@ Ett förslag på en ny växtart finns på fliken **Växtarter**. Ta ställning t
 - **Det är en egen växtart:** **Godkänn**. I dialogrutan **Godkänn växtart** kontrollerar du namnen på de språk som krävs och fältet **Latinskt namn**.
 - **Det är ett annat namn eller en sort:** ta hand om posterna först. Avvisa öppna bidrag och skriv under vilken växtart (och som vilken sort) de kan delas på nytt. Koppla redan synliga poster rätt i grödbiblioteket med **Tilldela en annan växtart** i menyn **Moderering**; bara en administratör kan byta sortens namn där. Lägg till det andra namnet som synonym eller regionalt namn med **Redigera växtart**. Avvisa sedan förslaget.
 
-> **Obs!** **Avvisa** på ett förslag om växtart kan inte ångras. Synliga poster under den växtarten tas bort ur biblioteket; sidan anger först hur många och ber om bekräftelse. Lämna förslaget öppet om du är osäker.
+> **Obs!** **Avvisa** på ett förslag om växtart kan bara tas tillbaka med **Ångra** i omkring 12 sekunder direkt efteråt; därefter går det inte längre. Synliga poster under den växtarten tas bort ur biblioteket när förslaget avvisas; sidan anger först hur många och ber om bekräftelse. Lämna förslaget öppet om du är osäker.
 
 ### Finns posten redan?
 
@@ -152,7 +154,7 @@ En borttagen post hämtar du tillbaka på fliken **Publicerat och borttaget** un
 
 ### Ångra eller öppna en avvisning igen
 
-Direkt efter avvisningen återför **Ångra** bidraget utan att bidragsgivaren får någon avisering. Senare byter du listan till **Avvisat** och väljer **Öppna igen**. Ingen ny avisering skickas.
+Direkt efter avvisningen återför **Ångra** bidraget utan att bidragsgivaren får någon avisering. Senare byter du listan till **Avvisat** och väljer **Öppna igen**. Ingen ny avisering skickas. Även avvisningen av ett förslag på växtart kan tas tillbaka med **Ångra** i omkring 12 sekunder direkt efteråt — inklusive de poster som togs bort och växtartskorrigeringar som avbröts i samma steg, utan att aviseringar skickas; ett avvisat förslag på växtart kan inte öppnas igen senare.
 
 ### Ångra ett direktpublicerat bidrag
 
@@ -180,7 +182,7 @@ En ansluten AI-assistent kan lämna ett förslag, till exempel **AI-förslag: Av
 
 På fliken **Växtarter** ändrar du med **Redigera växtart** namn, synonymer, regionala namn, det latinska namnet och EPPO-koden. Där hanterar du också om en växtart fungerar som **Artgrupp** för samodling; innan markeringen tas bort visar en förhandsvisning berörda relationer.
 
-Om du avvisar ett förslag på en växtart som har poster i biblioteket frågar modereringssidan först och anger hur många poster som tas bort. Utan sådana poster gäller **Avvisa** direkt.
+Om du avvisar ett förslag på en växtart som har poster i biblioteket frågar modereringssidan först och anger hur många poster som tas bort. Utan sådana poster gäller **Avvisa** direkt. I båda fallen visar meddelandet **Ångra** i omkring 12 sekunder direkt efteråt.
 
 Under **Ändringar av växtarter** delar du en växtart, slår ihop flera eller ersätter en med en annan:
 

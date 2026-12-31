@@ -123,6 +123,9 @@ export const EDITABLE_CELL_CLASS = 'ofp-cell-editable';
 /** Marks an edited cell whose value was rejected on save. */
 export const SAVE_ERROR_CELL_CLASS = 'ofp-cell-save-error';
 
+/** Marks an unlocked dialog-edited cell (e.g. bed) while its row is in edit mode. */
+export const DIALOG_EDIT_ACTIVE_CELL_CLASS = 'ofp-cell-dialog-editing';
+
 /**
  * Common styles for MUI DataGrid components
  */
@@ -198,6 +201,17 @@ export const dataGridSx = {
     backgroundColor: (theme: Theme) => getPrimaryOverlay(theme, EDITING_ROW_BACKGROUND_ALPHA),
   },
   [NORMAL_EDITING_CELL_SELECTOR]: {
+    boxShadow: (theme: Theme) => getDataGridCellFocusRing(theme),
+  },
+  [`& .MuiDataGrid-cell.${DIALOG_EDIT_ACTIVE_CELL_CLASS}`]: {
+    padding: 0,
+    overflow: 'hidden',
+    backgroundColor: (theme: Theme) => getPrimaryOverlay(theme, EDITING_ROW_BACKGROUND_ALPHA),
+    boxShadow: (theme: Theme) => getDataGridCellFocusRing(theme),
+    cursor: 'pointer',
+  },
+  [`& .MuiDataGrid-cell.${DIALOG_EDIT_ACTIVE_CELL_CLASS}:focus, & .MuiDataGrid-cell.${DIALOG_EDIT_ACTIVE_CELL_CLASS}:focus-within`]: {
+    overflow: 'hidden',
     boxShadow: (theme: Theme) => getDataGridCellFocusRing(theme),
   },
   '& .MuiDataGrid-cell--editing .MuiInputBase-root': {

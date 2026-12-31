@@ -1968,10 +1968,15 @@ grid then refuses to let the user edit (and Tab skips the cell).
 
 Stored harvest dates remain a **write-time snapshot**, but reads can derive a
 missing date from the current effective timing without writing it back. The
-snapshot is recomputed when a plan is saved, when its own crop timing
-changes, and when a general Kultur timing change affects Sorten that inherit
-that exact field. Existing plans are not bulk-recalculated during deployment or
-from GET endpoints just because a value became resolvable through inheritance.
+snapshot (including the stored operational dates used for bed occupancy, the
+crop calendar and Graphic) is recomputed when a plan is saved, when its own
+crop or growing-method timing changes, when a general Kultur timing change
+affects Sorten that inherit that field, and when a crop save (creating,
+linking, unlinking, moving, soft-deleting or restoring a Kultur or Sorte, or
+changing a variety name between general and variety, including a group species
+sync) changes which general Kultur a Sorte inherits from. Existing plans that
+were already stale before a save are not bulk-recalculated during deployment or
+from GET endpoints.
 
 **The edit dialog.** `CropForm` merges the resolved values into the form
 (`buildInheritedValueBaseline`), so a field the Sorte does not override shows
@@ -2759,11 +2764,24 @@ three affected actions are blocked on both sides:
   `PublicCrop.display_name()` always defers to the linked species' name
   (see below) — without this cleanup, an entry published while a proposal was
   still under review would keep showing the rejected species' name forever.
-- **Confirmed before reject (#3245).** The rejection has no undo, so the
-  moderation page first counts the published entries of the species
+- **Confirmed before reject (#3245) and short undo window (#3400).** Because
+  rejecting removes other contributors' published entries, the moderation page
+  first counts the published entries of the species
   (`GET /public-crops/?crop_species=<id>&page_size=1`, the same set the removal
   takes) and asks for confirmation when there are any. Without entries,
   **Reject** applies at once, like the other rejections on that page.
+  In both cases, `reject()` issues a short-lived `rejection_undo` token for
+  `REJECTION_UNDO_WINDOW_SECONDS` (12 s, shared with contribution rejection
+  undo) and holds the proposer, removed-entry contributor, and cancelled-relink
+  notifications until that deadline (`visible_at`). Calling
+  `POST /api/crop-species/<id>/undo-reject/` with that token within the window
+  (same rejecting moderator, session-only) atomically restores the species
+  proposal to `proposed` with cleared review metadata, republishes only the
+  entries removed by that rejection, restores only the species relink requests
+  cancelled by that rejection, and deletes the held notifications. If the window
+  expired (`409 rejection_undo_expired`) or the species or any affected
+  entry/relink changed in the meantime (`409 rejection_undo_conflict`), nothing
+  is modified.
 
 Either decision also notifies the proposer through
 `crops.services.notify_species_proposal_reviewed()` — see
@@ -2897,27 +2915,42 @@ same readers as in "Beiträge aus diesem Projekt"
 and an empty `moderator_notes` list. A pinned field is not marked: that
 decision is already made.
 
-Preselection (`getDefaultSyncChoice` in `crops/publicCropSync.ts`), the same
-when linking and in the sync of a linked crop: only the library has a value
--> library; only the local crop has one -> mine; both set and different ->
-library (library entries are reviewed data, #730, which replaced an earlier
-link/update mode that preselected mine in the update flow); an already
-pinned field -> "Nur lokal"; in the sync of a linked crop also a value a
-moderator did not accept, unless it cannot be pinned. A field the user may not push (`name`, a
-foreign `variety`, an empty local value) always starts on, and stays on, the
-library side with a tooltip on the disabled option. Whenever a link is
-recorded for values that differ from the entry (a link without
-`pull_fields`, or the general Kultur linked alongside a Sorte publish to the
-entry created from the Sorte's values), the baseline is withheld, the pull
-case 2 opens instead, and the library values are what that dialog applies. "Alle aus Bibliothek" / "Alle meine Werte" sit as text
-buttons under the column headings and set every row at once, and a live summary below counts both directions with i18n plurals
-("… werden in deine Kultur übernommen, … werden in der Kulturbibliothek
-aktualisiert.", a part is dropped when its count is 0; for a moderated
-contributor the push part reads "… werden zur Prüfung eingereicht"). Without
-differences it shows "Keine Abweichungen zum öffentlichen Eintrag." and no
-choice UI. "Nur lokal" (above) is the "linked but intentionally different"
-state: a pinned field is excluded from every later diff, so it never leaves a
-standing push or pull action.
+Preselection (`getDefaultSyncChoice` in `crops/publicCropSync.ts`):
+- Initial linking and importing (`preferOwnValues: false`): only the library
+  has a value -> library; only the local crop has one -> mine (or "Nur lokal"
+  when `keepPrivateValuesLocally` is set during initial linking); both set and
+  different -> library (library entries are reviewed data, #730).
+- Syncing / contributing on an already-linked crop (`preferOwnValues: true`,
+  opened via **Zur Bibliothek beitragen**, #3365): both set and different ->
+  "Meine Kultur" (share) when `pushable`, otherwise "Nur lokal" where
+  `pinnable`, otherwise library. Only the library has a value (empty local
+  value) -> library with the other two options disabled and the empty-value
+  tooltip. A value a variety only inherits from its private general crop
+  (`local_inherited`) stays on the library side so it is never shared by
+  accident (#2417). An already pinned field and a value a moderator did not
+  accept (`not_accepted`, #3232) stay on "Nur lokal" where pinnable (otherwise
+  library, never preselected for re-proposing).
+- A field the user may not push (`name`, a foreign `variety`, an empty local
+  value) disables "Meine Kultur" with a tooltip on the disabled option. Whenever
+  a link is recorded for values that differ from the entry (a link without
+  `pull_fields`, or the general Kultur linked alongside a Sorte publish to the
+  entry created from the Sorte's values), the baseline is withheld, the pull
+  case 2 opens instead, and the library values are what that dialog applies.
+  "Alle aus Bibliothek" / "Alle meine Werte" (or "Alle teilen" / "Alle nur
+  lokal") sit as text buttons under the column headings and set every row at
+  once, and a live summary below counts the chosen directions with i18n plurals
+  ("… werden in deine Kultur übernommen, … werden in der Kulturbibliothek
+  aktualisiert.", a part is dropped when its count is 0; for a moderated
+  contributor the push part reads "… werden zur Prüfung eingereicht"). In the
+  linked-crop sync (`preferOwnValues: true`), when one or more chosen library
+  values replace a non-empty, non-inherited value of the crop, the pull part
+  adds the update dialog's count ("…, davon ersetzt 1 deinen eigenen Wert.",
+  reusing `library.publicUpdate.summaryApplyWithOwn` and
+  `library.publicUpdate.summaryReplacesOwn`, #3365). Without differences it
+  shows "Keine Abweichungen zum öffentlichen Eintrag." and no choice UI. "Nur
+  lokal" (above) is the "linked but intentionally different" state: a pinned
+  field is excluded from every later diff, so it never leaves a standing push
+  or pull action.
 
 On confirm the link runs in three steps. (1) `link-public-crop` with
 `pull_fields`: `link_project_crop_to_public_reference()` links the crop

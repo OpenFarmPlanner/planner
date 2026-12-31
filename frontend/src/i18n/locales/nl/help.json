@@ -216,7 +216,7 @@
         {
           "title": "Let op",
           "points": [
-            "‘Afwijzen’ bij een voorstel voor een gewassoort kan niet ongedaan worden gemaakt. Staan er items van die soort in de bibliotheek, dan vraagt de pagina eerst om bevestiging en noemt het aantal."
+            "‘Afwijzen’ bij een voorstel voor een gewassoort kan direct daarna ongeveer 12 seconden lang ongedaan worden gemaakt; daarna niet meer. Staan er items van die soort in de bibliotheek, dan vraagt de pagina eerst om bevestiging en noemt het aantal."
           ]
         }
       ]

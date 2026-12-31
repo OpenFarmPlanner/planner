@@ -23,6 +23,7 @@ import type {
   PublicCropChangeProposalStatus,
   PublicCropEarlierDeclinedDecision,
   PublicCropFieldProvenanceStatus,
+  PublicCropNotesOriginalReference,
   PublicCropProposalFieldState,
   PublicCropProposalGroupDecision,
   PublicCropProposalGroupDecisionValue,
@@ -33,6 +34,7 @@ import {
   segmentedToggleButtonGroupSx,
   segmentedToggleButtonSx,
 } from '../../components/buttons/segmentedControlStyles';
+import { ExpandableLinkifiedText } from '../../components/text/ExpandableLinkifiedText';
 import { useTranslation } from '../../i18n';
 import { getLanguageDisplayName } from '../../i18n/languages';
 import { formatHistoryChangeValue, getCropFieldLabel } from '../../pages/cropsHistoryUtils';
@@ -60,6 +62,8 @@ import { formatCalendarDate } from '../../utils/dateFormat';
 
 /** The backend's bound for a note to the contributor (#2422). */
 const GROUP_NOTE_MAX_LENGTH = 2000;
+/** Matches the sync panel's collapsed line limit for long note text (#3392). */
+const NOTES_REFERENCE_MAX_LINES = 4;
 
 const VALUE_GRID_SX = {
   display: 'grid',
@@ -174,6 +178,49 @@ function EarlierDeclinedNotice({
           {t('library.moderation.contributions.groups.earlierDeclined.openContribution')}
         </Link>
       </Box>
+    </Stack>
+  );
+}
+
+function OriginalNotesReference({
+  reference,
+  uiLanguage,
+  t,
+}: {
+  reference: PublicCropNotesOriginalReference;
+  uiLanguage: string;
+  t: Translate;
+}) {
+  const languageName = getLanguageDisplayName(reference.language_code, uiLanguage);
+  return (
+    <Stack
+      spacing={0.5}
+      data-testid="proposal-group-notes-original-reference"
+      sx={{
+        px: 1.25,
+        py: 0.75,
+        borderRadius: 1,
+        borderLeft: 3,
+        borderColor: 'divider',
+        bgcolor: 'action.hover',
+        minWidth: 0,
+      }}
+    >
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}
+      >
+        {t('library.moderation.contributions.groups.notesOriginalReference', { language: languageName })}
+      </Typography>
+      <ExpandableLinkifiedText
+        text={reference.text}
+        maxLines={NOTES_REFERENCE_MAX_LINES}
+        variant="body2"
+        color="text.primary"
+        showMoreLabel={t('library.sync.showFullValue')}
+        showLessLabel={t('library.sync.showLessValue')}
+      />
     </Stack>
   );
 }
@@ -416,6 +463,13 @@ function GroupDecisionCard({
             t={t}
           />
         ))}
+        {group.notes_original_reference?.language_code && group.notes_original_reference.text.trim() ? (
+          <OriginalNotesReference
+            reference={group.notes_original_reference}
+            uiLanguage={i18n.resolvedLanguage ?? i18n.language}
+            t={t}
+          />
+        ) : null}
         {showCurrentProvenance || showProposedProvenance ? (
           <Stack
             spacing={0.75}

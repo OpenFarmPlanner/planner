@@ -1417,7 +1417,7 @@ describe('CropsPublishingWizardDialog', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('The library entry changed.');
     });
 
-    it('keeps an already pinned field locally and sends it as a pin', async () => {
+    it('keeps an already pinned field locally and preselects differing own values for sharing', async () => {
       publicSyncPreviewMock.mockResolvedValue({
         data: {
           public_crop_id: 55,
@@ -1441,10 +1441,63 @@ describe('CropsPublishingWizardDialog', () => {
       fireEvent.click(submit);
 
       await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledWith(expect.objectContaining({
-        pullFields: ['thousand_kernel_weight_g'],
-        pushFields: [],
+        pullFields: [],
+        pushFields: ['thousand_kernel_weight_g'],
         pinFields: ['harvest_duration_days'],
       })));
+    });
+
+    it('preselects a changed own value to share/propose and warns in the summary when switching to Bibliothek (#3365)', async () => {
+      publicSyncPreviewMock.mockResolvedValue({
+        data: {
+          public_crop_id: 55,
+          public_version: 6,
+          requires_moderation: true,
+          changes: [
+            { field: 'growth_duration_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
+            { field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: true, pinnable: true },
+            {
+              field: 'propagation_duration_days', local_value: null, public_value: 14,
+              pushable: false, push_blocked_reason: 'empty', pinnable: false, pin_blocked_reason: 'empty',
+            },
+          ],
+        },
+      });
+      const onSyncPublicCrop = vi.fn().mockResolvedValue({ success: true });
+      const { unmount } = renderWizard({ ...CROP, variety: '', source_public_crop: 55 }, { onSyncPublicCrop });
+
+      const growthRow = await screen.findByTestId('public-crop-sync-row-growth_duration_days');
+      expect(within(growthRow).getByRole('radio', { name: 'Meinen Wert übernehmen' })).toBeChecked();
+      const propagationRow = screen.getByTestId('public-crop-sync-row-propagation_duration_days');
+      expect(within(propagationRow).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).toBeChecked();
+      expect(within(propagationRow).getByRole('radio', { name: 'Meinen Wert übernehmen' })).toBeDisabled();
+      expect(within(propagationRow).getByRole('radio', { name: 'Nur lokal behalten' })).toBeDisabled();
+      expect(screen.getByTestId('public-crop-sync-summary')).toHaveTextContent(
+        '1 Wert wird in deine Kultur übernommen, 2 Werte werden zur Prüfung eingereicht.',
+      );
+
+      // Confirming without changing anything submits the grower's own changed values.
+      fireEvent.click(screen.getByRole('button', { name: 'Abgleichen' }));
+      await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledWith(expect.objectContaining({
+        pullFields: ['propagation_duration_days'],
+        pushFields: ['growth_duration_days', 'harvest_duration_days'],
+        pinFields: [],
+      })));
+      unmount();
+
+      // Choosing Bibliothek for own values reports singular and plural replaced-own counts.
+      renderWizard({ ...CROP, variety: '', source_public_crop: 55 }, { onSyncPublicCrop: vi.fn().mockResolvedValue({ success: true }) });
+      const row1 = await screen.findByTestId('public-crop-sync-row-growth_duration_days');
+      fireEvent.click(within(row1).getByRole('radio', { name: 'Aus Bibliothek übernehmen' }));
+      expect(screen.getByTestId('public-crop-sync-summary')).toHaveTextContent(
+        '2 Werte werden in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert. 1 Wert wird zur Prüfung eingereicht.',
+      );
+
+      const row2 = screen.getByTestId('public-crop-sync-row-harvest_duration_days');
+      fireEvent.click(within(row2).getByRole('radio', { name: 'Aus Bibliothek übernehmen' }));
+      expect(screen.getByTestId('public-crop-sync-summary')).toHaveTextContent(
+        '3 Werte werden in deine Kultur übernommen, davon ersetzen 2 deine eigenen Werte.',
+      );
     });
 
     it('offers the field-by-field sync instead of pushing every difference', async () => {
@@ -1486,7 +1539,7 @@ describe('CropsPublishingWizardDialog', () => {
       })));
     });
 
-    it('asks for the license before pushing values, preselecting the one-sided local value', async () => {
+    it('asks for the license before pushing values, preselecting the differing own values', async () => {
       const onSyncPublicCrop = vi.fn().mockResolvedValue({ success: true });
       renderWizard(ownedGeneralCrop, { onSyncPublicCrop, termsAlreadyAccepted: false });
 
@@ -1501,8 +1554,8 @@ describe('CropsPublishingWizardDialog', () => {
 
       await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledWith(expect.objectContaining({
         acceptedPublicLibraryTerms: true,
-        pullFields: ['thousand_kernel_weight_g'],
-        pushFields: ['harvest_duration_days'],
+        pullFields: [],
+        pushFields: ['thousand_kernel_weight_g', 'harvest_duration_days'],
       })));
     });
 
@@ -1515,6 +1568,148 @@ describe('CropsPublishingWizardDialog', () => {
       expect(await screen.findByText('Keine Abweichungen zum öffentlichen Eintrag.')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Abgleichen' })).toBeDisabled();
       expect(screen.queryByRole('button', { name: 'Alle aus Bibliothek' })).not.toBeInTheDocument();
+    });
+
+    it('preselects and submits improving the fallback language when fallback notes were only corrected (#3393)', async () => {
+      publicSyncPreviewMock.mockResolvedValue({
+        data: {
+          public_crop_id: 55,
+          public_version: 6,
+          requires_moderation: false,
+          notes_language_code: 'en',
+          changes: [
+            {
+              field: 'notes',
+              local_value: 'Prefers sunny spots and well-drained soil. Water regularly during dry spells.',
+              public_value: 'Prefers sunny locations and well-drained soil. Water regularly during dry spells.',
+              pushable: true,
+              pinnable: true,
+            },
+          ],
+        },
+      });
+      const onSyncPublicCrop = vi.fn().mockResolvedValue({ success: true });
+      renderWizard({ ...CROP, variety: '', source_public_crop: 55 }, { onSyncPublicCrop });
+
+      const group = await screen.findByTestId('public-crop-sync-notes-language-choice');
+      const addRadio = within(group).getByRole('radio', { name: 'Als Version auf Deutsch hinzufügen' });
+      const improveRadio = within(group).getByRole('radio', { name: 'Version auf Englisch verbessern' });
+      expect(improveRadio).toBeChecked();
+      expect(addRadio).not.toBeChecked();
+
+      const submit = screen.getByRole('button', { name: 'Abgleichen' });
+      await waitFor(() => expect(submit).toBeEnabled());
+      fireEvent.click(submit);
+
+      await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledWith(expect.objectContaining({
+        pushFields: ['notes'],
+        notesLanguageCode: 'en',
+      })));
+    });
+
+    it('preselects and submits adding the UI language when fallback notes were replaced with a translation (#3393)', async () => {
+      publicSyncPreviewMock.mockResolvedValue({
+        data: {
+          public_crop_id: 55,
+          public_version: 6,
+          requires_moderation: false,
+          notes_language_code: 'en',
+          changes: [
+            {
+              field: 'notes',
+              local_value: 'Bevorzugt sonnige Standorte und durchlässigen Boden. Bei Trockenheit regelmäßig gießen.',
+              public_value: 'Prefers sunny locations and well-drained soil. Water regularly during dry spells.',
+              pushable: true,
+              pinnable: true,
+            },
+          ],
+        },
+      });
+      const onSyncPublicCrop = vi.fn().mockResolvedValue({ success: true });
+      renderWizard({ ...CROP, variety: '', source_public_crop: 55 }, { onSyncPublicCrop });
+
+      const group = await screen.findByTestId('public-crop-sync-notes-language-choice');
+      const addRadio = within(group).getByRole('radio', { name: 'Als Version auf Deutsch hinzufügen' });
+      const improveRadio = within(group).getByRole('radio', { name: 'Version auf Englisch verbessern' });
+      expect(addRadio).toBeChecked();
+      expect(improveRadio).not.toBeChecked();
+
+      const submit = screen.getByRole('button', { name: 'Abgleichen' });
+      await waitFor(() => expect(submit).toBeEnabled());
+      fireEvent.click(submit);
+
+      await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledWith(expect.objectContaining({
+        pushFields: ['notes'],
+        notesLanguageCode: 'de',
+      })));
+    });
+
+    it('keeps a manual fallback-notes language choice while the dialog stays open (#3393)', async () => {
+      publicSyncPreviewMock.mockResolvedValue({
+        data: {
+          public_crop_id: 55,
+          public_version: 6,
+          requires_moderation: false,
+          notes_language_code: 'en',
+          changes: [
+            {
+              field: 'notes',
+              local_value: 'Prefers sunny spots and well-drained soil. Water regularly during dry spells.',
+              public_value: 'Prefers sunny locations and well-drained soil. Water regularly during dry spells.',
+              pushable: true,
+              pinnable: true,
+            },
+          ],
+        },
+      });
+      const onSyncPublicCrop = vi.fn().mockResolvedValue({ success: true });
+      renderWizard({ ...CROP, variety: '', source_public_crop: 55 }, { onSyncPublicCrop });
+
+      const group = await screen.findByTestId('public-crop-sync-notes-language-choice');
+      const addRadio = within(group).getByRole('radio', { name: 'Als Version auf Deutsch hinzufügen' });
+      expect(within(group).getByRole('radio', { name: 'Version auf Englisch verbessern' })).toBeChecked();
+
+      // Switch manually to "Add as German", toggle notes away and back, and verify the manual choice persists.
+      fireEvent.click(addRadio);
+      expect(addRadio).toBeChecked();
+      const notesRow = screen.getByTestId('public-crop-sync-row-notes');
+      fireEvent.click(within(notesRow).getByRole('radio', { name: 'Nur lokal behalten' }));
+      expect(screen.queryByTestId('public-crop-sync-notes-language-choice')).not.toBeInTheDocument();
+      fireEvent.click(within(notesRow).getByRole('radio', { name: 'Meinen Wert übernehmen' }));
+      expect(within(screen.getByTestId('public-crop-sync-notes-language-choice'))
+        .getByRole('radio', { name: 'Als Version auf Deutsch hinzufügen' })).toBeChecked();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Abgleichen' }));
+      await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledWith(expect.objectContaining({
+        pushFields: ['notes'],
+        notesLanguageCode: 'de',
+      })));
+    });
+
+    it('shows no notes language choice when notes match the UI language or have no loaded language (#3393)', async () => {
+      for (const notesLanguageCode of ['de', '']) {
+        publicSyncPreviewMock.mockResolvedValue({
+          data: {
+            public_crop_id: 55,
+            public_version: 6,
+            requires_moderation: false,
+            notes_language_code: notesLanguageCode,
+            changes: [
+              {
+                field: 'notes',
+                local_value: 'Sonniger Standort, regelmäßig gießen.',
+                public_value: 'Sonniger Standort.',
+                pushable: true,
+                pinnable: true,
+              },
+            ],
+          },
+        });
+        const { unmount } = renderWizard({ ...CROP, variety: '', source_public_crop: 55 });
+        await screen.findByTestId('public-crop-sync-row-notes');
+        expect(screen.queryByTestId('public-crop-sync-notes-language-choice')).not.toBeInTheDocument();
+        unmount();
+      }
     });
   });
 

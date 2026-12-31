@@ -5,6 +5,7 @@ import {
   createDialogEditCellRequests,
   DialogEditCellContext,
   useDialogEditCellOpenRequest,
+  useDialogEditRowEditing,
 } from '../components/data-grid/DialogEditCellContext';
 
 function Probe({ rowId, field, onOpen, onRender }: {
@@ -70,5 +71,42 @@ describe('dialog editor requests', () => {
     requests.consumeRequest(original.token);
     expect(requests.getRequest('7:bed')).toBeNull();
     expect(requests.getRequest('8:bed')?.token).toBeGreaterThan(original.token);
+  });
+
+  it('tracks row edit mode per row without re-rendering unrelated rows', () => {
+    const requests = createDialogEditCellRequests();
+    const targetStates: boolean[] = [];
+    const unrelatedRender = vi.fn();
+
+    function RowModeProbe({ rowId, onState, onRender }: {
+      rowId?: string | number;
+      onState?: (editing: boolean) => void;
+      onRender?: () => void;
+    }) {
+      const editing = useDialogEditRowEditing(rowId);
+      onRender?.();
+      onState?.(editing);
+      return null;
+    }
+
+    render(
+      <DialogEditCellContext.Provider value={requests}>
+        <RowModeProbe rowId={7} onState={(editing) => targetStates.push(editing)} />
+        <RowModeProbe rowId={8} onRender={unrelatedRender} />
+      </DialogEditCellContext.Provider>,
+    );
+    unrelatedRender.mockClear();
+
+    act(() => requests.setEditingRows(new Set(['7'])));
+    expect(targetStates).toEqual([false, true]);
+    expect(unrelatedRender).not.toHaveBeenCalled();
+
+    act(() => requests.setEditingRows(new Set()));
+    expect(targetStates).toEqual([false, true, false]);
+    expect(unrelatedRender).not.toHaveBeenCalled();
+
+    act(() => requests.setEditingRows(new Set(['7'])));
+    expect(targetStates).toEqual([false, true, false, true]);
+    expect(unrelatedRender).not.toHaveBeenCalled();
   });
 });

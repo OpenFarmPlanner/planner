@@ -63,11 +63,12 @@ PLANTING_PLAN_COPY_FIELDS = (
     'clearing_date',
     'quantity',
     'area_usage_sqm',
-    # Explicit rows (#961) travel with the plan unchanged; nothing rescales them.
+    # Explicit rows (#961, #3407) travel with the plan unchanged; nothing rescales them.
     'row_count',
     'row_length_m',
     'row_spacing_m',
     'in_row_spacing_m',
+    'row_plant_count',
     'parcel_rotation_basis',
     'notes',
 )
@@ -336,9 +337,31 @@ def _season_copy_fields(plan: PlantingPlan, crop_index: GeneralCropIndex | None)
         )
         fields['planned_sowing_date'] = plan.actual_sowing_date or planned.get('sowing')
     planned_start, planned_end = plan.planned_harvest_dates(crop_index)
-    fields['harvest_date'] = plan.actual_harvest_start_date or planned_start
-    fields['harvest_end_date'] = plan.recorded_harvest_end_date or planned_end
+    harvest_start = plan.actual_harvest_start_date or planned_start
+    fields['harvest_date'] = harvest_start
+    if plan.recorded_harvest_end_date is not None:
+        fields['harvest_end_date'] = plan.recorded_harvest_end_date
+    elif (
+        not plan.is_perennial_planting
+        and not plan.harvest_end_date_is_explicit
+        and plan.actual_harvest_start_date is not None
+    ):
+        fields['harvest_end_date'] = plan.harvest_end_from(harvest_start, crop_index)
+    else:
+        fields['harvest_end_date'] = planned_end
     return fields
+
+
+def _sync_harvest_end_from_fixed_start(
+    copy: PlantingPlan, crop_index: GeneralCropIndex,
+) -> None:
+    """Keep an unfixed harvest end aligned with a fixed harvest start (#3370)."""
+    if (
+        copy.harvest_date_is_explicit
+        and not copy.harvest_end_date_is_explicit
+        and not copy.is_perennial_planting
+    ):
+        copy.harvest_end_date = copy.harvest_end_from(copy.harvest_date, crop_index)
 
 
 def _keep_equivalent_dates_computed(
@@ -346,16 +369,35 @@ def _keep_equivalent_dates_computed(
 ) -> None:
     """Keep crop-derived dates when they still match the shifted fallback exactly."""
     derived = plan_event_dates(PlantingPlan(
-        crop=copy.crop, cultivation_type=copy.cultivation_type, planting_date=copy.planting_date,
+        crop=copy.crop,
+        cultivation_type=copy.cultivation_type,
+        growing_method=copy.growing_method,
+        planning_type=copy.planning_type,
+        planting_date=copy.planting_date,
     ), crop_index)
     for field, actual_field, event, flag_field in COMPUTED_COPY_DATE_FIELDS:
         actual = getattr(source, actual_field)
+        expected = derived.get(event)
+        follows_fixed_start = (
+            field == 'harvest_end_date'
+            and copy.harvest_date_is_explicit
+            and not copy.is_perennial_planting
+        )
+        if follows_fixed_start:
+            expected = copy.harvest_end_from(copy.harvest_date, crop_index)
+            if not source.harvest_end_date_is_explicit and actual is None:
+                copy.harvest_end_date = expected
         value = getattr(copy, field)
-        if getattr(source, field) is None and actual is None and value == derived.get(event):
+        if (
+            not follows_fixed_start
+            and getattr(source, field) is None
+            and actual is None
+            and value == expected
+        ):
             setattr(copy, field, None)
         if flag_field is not None:
             explicit = (
-                getattr(source, flag_field) or actual is not None or value != derived.get(event)
+                getattr(source, flag_field) or actual is not None or value != expected
             )
             setattr(copy, flag_field, value is not None and explicit)
 
@@ -447,6 +489,8 @@ def build_planting_plan_copies(
             continue
         if use_actual_dates:
             _keep_equivalent_dates_computed(plan, copy, crop_index)
+        else:
+            _sync_harvest_end_from_fixed_start(copy, crop_index)
         pairs.append((plan, copy))
     return pairs, skipped_count, continuing_count, unconfigured_count
 
@@ -764,6 +808,8 @@ def _build_distributed_plan_copies(
             continue
         if use_actual_dates:
             _keep_equivalent_dates_computed(plan, copy, crop_index)
+        else:
+            _sync_harvest_end_from_fixed_start(copy, crop_index)
         per_target[route].append((plan, copy))
 
     return per_target, skipped_count, continuing_count, unconfigured_count

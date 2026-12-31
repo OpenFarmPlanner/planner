@@ -251,6 +251,13 @@ class PlantingPlan(TimestampedModel):
             'null uses the crop value.'
         ),
     )
+    row_plant_count = models.PositiveIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1)],
+        help_text=(
+            'Optional fixed total plant count for explicit rows; '
+            'null calculates from rows × floor(row length / in-row spacing).'
+        ),
+    )
     # Optional graphical placement in the bed (#1582); farm/services/plant_layouts.py.
     layout = models.JSONField(
         default=dict, blank=True,
@@ -364,6 +371,25 @@ class PlantingPlan(TimestampedModel):
             return None, None
         return self.harvest_dates_from(self.planting_date, general_crop_index)
 
+    def harvest_end_from(
+        self,
+        harvest_start: date | None,
+        general_crop_index: dict[int, Crop] | None = None,
+    ) -> date | None:
+        """Return harvest end from ``harvest_start`` using effective crop timing."""
+        if harvest_start is None or not self.crop:
+            return None
+        harvest_duration_days = self._effective_crop_days(
+            'harvest_duration_days',
+            general_crop_index,
+        )
+        if harvest_duration_days is None:
+            return None
+        try:
+            return harvest_start + timedelta(days=harvest_duration_days)
+        except OverflowError:
+            return None
+
     def harvest_dates_from(
         self,
         start: date,
@@ -387,16 +413,7 @@ class PlantingPlan(TimestampedModel):
             harvest_date = start + timedelta(days=growth_duration_days)
         except OverflowError:
             return None, None
-        harvest_duration_days = self._effective_crop_days(
-            'harvest_duration_days',
-            general_crop_index,
-        )
-        if harvest_duration_days is None:
-            return harvest_date, None
-        try:
-            return harvest_date, harvest_date + timedelta(days=harvest_duration_days)
-        except OverflowError:
-            return harvest_date, None
+        return harvest_date, self.harvest_end_from(harvest_date, general_crop_index)
 
     def planned_harvest_dates(
         self, general_crop_index: dict[int, Crop] | None = None,
@@ -405,6 +422,8 @@ class PlantingPlan(TimestampedModel):
         start, end = self.calculate_effective_harvest_dates(general_crop_index)
         if start is not None or self.harvest_date_is_explicit:
             start = self.harvest_date or start
+        if self.harvest_date_is_explicit and not self.is_perennial_planting:
+            end = self.harvest_end_from(start, general_crop_index)
         if end is not None or self.harvest_end_date_is_explicit:
             end = self.harvest_end_date or end
         return start, end
@@ -522,7 +541,7 @@ class PlantingPlan(TimestampedModel):
         active_end = self.clearing_date or self.harvest_end_date
 
         if active_end is None and self.crop_id:
-            _, active_end = self.calculate_effective_harvest_dates()
+            _, active_end = self.planned_harvest_dates()
 
         if active_end is None:
             return None
@@ -613,17 +632,22 @@ class PlantingPlan(TimestampedModel):
                 'rotation_conflict_accepted_by',
             }
 
-    def recalculate_harvest_dates(self) -> None:
+    def recalculate_harvest_dates(
+        self, general_crop_index: dict[int, Crop] | None = None,
+    ) -> None:
         """Calculate stored harvest dates from the crop's effective timing.
 
         "Effective" means a Sorte without its own duration uses the one from its
-        general Kultur (see farm/services/crop_inheritance.py). The dates
-        stay a snapshot taken at save time: already-stored plans are not
-        recalculated just because a value became resolvable.
+        general Kultur (see farm/services/crop_inheritance.py). The dates stay a
+        write-time snapshot: they are recomputed when the plan is saved, when
+        effective crop or growing-method timing changes, or when a crop save
+        changes which general Kultur a Sorte inherits from.
         """
-        start, end = self.calculate_effective_harvest_dates()
+        start, end = self.calculate_effective_harvest_dates(general_crop_index)
         if not self.harvest_date_is_explicit:
             self.harvest_date = start
+        elif not self.is_perennial_planting:
+            end = self.harvest_end_from(self.harvest_date, general_crop_index)
         if not self.harvest_end_date_is_explicit:
             self.harvest_end_date = end
 

@@ -39,6 +39,8 @@ To approve, at least one group must be applied. For a new entry, its name and cr
 
 If the exact same value from the same contributor was previously not accepted for this entry, the dialog marks the field with **Previously not accepted**, the date, the earlier feedback and the link **Open earlier contribution** (with its decision and messages). The hint does not appear for a changed value, or after an undone approval or reopened rejection.
 
+When a contribution adds notes in a language the entry does not have yet, the group also shows the entry's **Original notes** with their language as a reference alongside **Current** (**Not set**); the decision applies only to the proposed language version.
+
 ### When values have changed in the meantime
 
 If a value was changed in the library after the proposal, you see **When submitted**, **Current** and **Proposed**. **Keep current value** is preselected; **Use proposed value** replaces the newer value. If the entry changes while you are reviewing, nothing is saved and you review the new state. If the entry's crop species or status changed, or an old version is to be restored, you can only reject a conflict.
@@ -92,7 +94,7 @@ A proposal for a new crop species is in the tab **Crop species**. Decide it befo
 - **It is a crop species of its own:** **Approve**. In the dialog **Approve crop species** you check the names in the required languages and the field **Latin name**.
 - **It is another name or a variety:** deal with the entries first. Reject open contributions with a note saying under which crop species (and as which variety) they can be shared again. Assign entries that are already visible correctly in the crop library with **Assign a different crop species** in the **Moderation** menu; only an admin can rename the variety there. Add another name as a synonym or regional name with **Edit crop species**. Then reject the proposal.
 
-> **Caution:** **Reject** on a crop species proposal cannot be undone. Visible entries under that crop species are removed from the library; the page first says how many and asks you to confirm. If you are unsure, leave the proposal open.
+> **Caution:** **Reject** on a crop species proposal can only be taken back with **Undo** for about 12 seconds right afterwards; after that it cannot. Visible entries under that crop species are removed from the library when you reject it; the page first says how many and asks you to confirm. If you are unsure, leave the proposal open.
 
 ### Does the entry already exist?
 
@@ -152,7 +154,7 @@ You bring a removed entry back in the tab **Published & removed** under **Remove
 
 ### Undoing or reopening a rejection
 
-Right after rejecting, **Undo** brings the contribution back without the contributor being notified. Later, switch the list to **Rejected** and choose **Reopen**. No new notification is sent.
+Right after rejecting, **Undo** brings the contribution back without the contributor being notified. Later, switch the list to **Rejected** and choose **Reopen**. No new notification is sent. Rejecting a crop species proposal can also be taken back with **Undo** for about 12 seconds right afterwards — together with the entries removed and crop species corrections cancelled by it, without sending notifications; a rejected crop species proposal cannot be reopened later.
 
 ### Reverting a directly published contribution
 
@@ -180,7 +182,7 @@ A connected AI assistant can record a suggestion, for example **AI suggestion: R
 
 In the tab **Crop species**, **Edit crop species** changes names, synonyms, regional names, the Latin name and the EPPO code. There you also manage whether a crop species serves as a **Species group** for companion planting; before the flag is removed, a preview shows the affected companions.
 
-If you reject a crop species proposal that has entries in the library, the moderation page asks first and says how many entries will be removed. Without such entries, **Reject** takes effect at once.
+If you reject a crop species proposal that has entries in the library, the moderation page asks first and says how many entries will be removed. Without such entries, **Reject** takes effect at once. In both cases, the message shows **Undo** for about 12 seconds right afterwards.
 
 Under **Crop species changes** you split a crop species, merge several or replace one with another:
 

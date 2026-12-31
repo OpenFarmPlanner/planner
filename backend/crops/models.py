@@ -5,6 +5,7 @@ import secrets
 from typing import Any
 
 from django.conf import settings
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -89,6 +90,35 @@ class CropSpecies(models.Model):
     )
     reviewed_at = models.DateTimeField(null=True, blank=True)
     review_note = models.TextField(blank=True)
+    rejection_undo_token = models.CharField(
+        max_length=64,
+        null=True,
+        blank=True,
+        help_text=(
+            'Opaque token returned only to the rejecting moderator to undo an accidental '
+            'species proposal rejection during the undo window; cleared on undo or later '
+            'decisions (#3400).'
+        ),
+    )
+    rejection_undo_expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text=(
+            'Deadline until which the active species rejection can be undone; matches the '
+            'delayed rejection notifications visibility timestamp (#3400).'
+        ),
+    )
+    rejection_undo_snapshot = models.JSONField(
+        default=dict,
+        null=True,
+        blank=True,
+        encoder=DjangoJSONEncoder,
+        help_text=(
+            'State captured at rejection time so undoing restores the proposal, only the '
+            'entries and corrections affected by this rejection, and drops held notifications '
+            '(#3400).'
+        ),
+    )
 
     class Meta:
         ordering = ['name']

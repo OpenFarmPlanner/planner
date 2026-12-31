@@ -1,0 +1,29 @@
+id = "3400-undo-crop-species-rejection"
+category = "new"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Das Ablehnen eines Kulturart-Vorschlags lässt sich direkt danach kurz rückgängig machen — samt entfernten Einträgen, Korrekturen und Benachrichtigungen."
+
+[text.en]
+summary = "Rejecting a crop species proposal can now be briefly undone right afterwards — restoring removed entries, waiting corrections, and suppressing notifications."
+
+[text.fr]
+summary = "Le refus d’une proposition d’espèce cultivée peut désormais être brièvement annulé juste après, en rétablissant les fiches, corrections et notifications."
+
+[text.es]
+summary = "Rechazar una propuesta de especie de cultivo ahora se puede deshacer brevemente justo después, restaurando fichas, correcciones y notificaciones."
+
+[text.it]
+summary = "Il rifiuto di una proposta di specie coltivata si può ora annullare brevemente subito dopo, ripristinando voci, correzioni e notifiche."
+
+[text.pt]
+summary = "Rejeitar uma proposta de espécie cultivada pode agora ser anulado brevemente logo depois, restaurando entradas, correções e notificações."
+
+[text.nl]
+summary = "Het afwijzen van een gewassoortvoorstel kan direct daarna kort ongedaan worden gemaakt — inclusief verwijderde items, correcties en meldingen."
+
+[text.sv]
+summary = "Avvisningen av ett växtartsförslag kan nu ångras en kort stund direkt efteråt — med borttagna poster, korrigeringar och aviseringar återställda."

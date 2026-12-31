@@ -15,9 +15,9 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 
-from farm.measurements import inch_spacing_area, trim_measurement
+from farm.measurements import LENGTH_PLACES, inch_spacing_area, trim_measurement
 from farm.models import PlantingPlan
 from farm.services.crop_inheritance import GeneralCropIndex
 from farm.services.growing_methods import resolve_plan_crop_field, resolve_plan_plants_per_m2
@@ -29,6 +29,9 @@ PLANT_COUNT_BLOCKER_MISSING_ROW_LENGTH = 'missing_row_length'
 PLANT_COUNT_METHOD_INDIVIDUAL = 'individual'
 PLANT_COUNT_METHOD_ROWS = 'rows'
 PLANT_COUNT_METHOD_AREA = 'area'
+
+_MIN_IN_ROW_SPACING_M = Decimal('0.001')
+_ROW_TOLERANCE = Decimal('1e-9')
 
 
 @dataclass(frozen=True)
@@ -92,12 +95,58 @@ def plants_in_rows(row_count: int, row_length_m: Decimal, in_row_spacing_m: Deci
     ``tests/fixtures/explicit_rows.json``.
     """
     # A tiny tolerance keeps 5 m at 0.25 m spacing at exactly 20 plants per row.
-    return row_count * math.floor(row_length_m / in_row_spacing_m + Decimal('1e-9'))
+    return row_count * math.floor(row_length_m / in_row_spacing_m + _ROW_TOLERANCE)
+
+
+def plants_in_fullest_row(plant_count: int, row_count: int) -> int:
+    """Plants in the fullest row when ``plant_count`` is spread across ``row_count`` rows."""
+    return (plant_count + row_count - 1) // row_count
+
+
+def row_length_for_plant_count(
+    plant_count: int, row_count: int, in_row_spacing_m: Decimal,
+) -> Decimal:
+    """Row length in metres holding ``plant_count`` across ``row_count`` rows.
+
+    Uses ``in_row_spacing_m`` and is pinned to ``planting-plans/explicitRows.ts``
+    by ``tests/fixtures/explicit_rows.json`` (#3407).
+    """
+    length = Decimal(plants_in_fullest_row(plant_count, row_count)) * in_row_spacing_m
+    return trim_measurement(length.quantize(Decimal(1).scaleb(-LENGTH_PLACES)), 3)
+
+
+def in_row_spacing_for_plant_count(
+    plant_count: int,
+    row_count: int,
+    row_length_m: Decimal,
+    step_m: Decimal = _MIN_IN_ROW_SPACING_M,
+) -> Decimal | None:
+    """Largest spacing (multiple of ``step_m``) that fits ``plant_count`` in ``row_count`` rows.
+
+    Rounded down so every plant fits on ``row_length_m``; returns None below the minimum 1 mm.
+    Pinned to ``planting-plans/explicitRows.ts`` by ``tests/fixtures/explicit_rows.json`` (#3407).
+    """
+    if plant_count <= 0 or row_count <= 0 or row_length_m <= 0 or step_m <= 0:
+        return None
+    per_row = plants_in_fullest_row(plant_count, row_count)
+    steps = int(
+        ((row_length_m / Decimal(per_row)) / step_m + _ROW_TOLERANCE).to_integral_value(
+            rounding=ROUND_FLOOR,
+        )
+    )
+    if steps < 1:
+        return None
+    spacing = (Decimal(steps) * step_m).quantize(Decimal(1).scaleb(-LENGTH_PLACES))
+    if spacing < _MIN_IN_ROW_SPACING_M:
+        return None
+    return trim_measurement(spacing, 3)
 
 
 def _row_plant_count(
     plan: PlantingPlan, general_crop_index: GeneralCropIndex | None,
 ) -> PlantCountResult:
+    if not plan.layout and plan.row_plant_count is not None:
+        return PlantCountResult(count=plan.row_plant_count)
     blockers: list[str] = []
     if not plan.row_length_m:
         blockers.append(PLANT_COUNT_BLOCKER_MISSING_ROW_LENGTH)

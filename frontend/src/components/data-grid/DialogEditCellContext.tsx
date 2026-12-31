@@ -24,7 +24,9 @@ export const buildDialogEditCellKey = (rowId: GridRowId, field: string): string 
 export function createDialogEditCellRequests() {
   let request: DialogEditCellRequest | null = null;
   let token = 0;
+  let editingRowKeys = new Set<string>();
   const listeners = new Map<string, Set<() => void>>();
+  const rowEditingListeners = new Map<string, Set<() => void>>();
   const publish = (next: DialogEditCellRequest | null) => {
     const previousKey = request?.cellKey;
     request = next;
@@ -53,13 +55,54 @@ export function createDialogEditCellRequests() {
     consumeRequest: (handledToken: number): void => {
       if (request?.token === handledToken) publish(null);
     },
+    setEditingRows: (nextKeys: ReadonlySet<string>): void => {
+      const changed = new Set<string>();
+      editingRowKeys.forEach((key) => {
+        if (!nextKeys.has(key)) changed.add(key);
+      });
+      nextKeys.forEach((key) => {
+        if (!editingRowKeys.has(key)) changed.add(key);
+      });
+      if (changed.size === 0) return;
+      editingRowKeys = new Set(nextKeys);
+      changed.forEach((key) => {
+        rowEditingListeners.get(key)?.forEach(notify => notify());
+      });
+    },
+    isRowEditing: (rowKey: string): boolean => editingRowKeys.has(rowKey),
+    subscribeRowEditing: (rowKey: string, notify: () => void): (() => void) => {
+      const current = rowEditingListeners.get(rowKey) ?? new Set();
+      current.add(notify);
+      rowEditingListeners.set(rowKey, current);
+      return () => {
+        current.delete(notify);
+        if (current.size === 0) rowEditingListeners.delete(rowKey);
+      };
+    },
   };
 }
 
 export type DialogEditCellContextValue = ReturnType<typeof createDialogEditCellRequests>;
 export const DialogEditCellContext = createContext<DialogEditCellContextValue | null>(null);
 const getEmptySnapshot = () => null;
+const getFalseSnapshot = () => false;
 const unsubscribeEmpty = () => {};
+
+/**
+ * Reports whether `rowId` is currently in row edit mode inside `EditableDataGrid`,
+ * updating only listeners for rows whose mode changed.
+ */
+export function useDialogEditRowEditing(rowId: GridRowId | undefined): boolean {
+  const context = useContext(DialogEditCellContext);
+  const rowKey = rowId === undefined ? null : String(rowId);
+  const subscribe = useCallback((notify: () => void) => (
+    rowKey !== null ? context?.subscribeRowEditing(rowKey, notify) ?? unsubscribeEmpty : unsubscribeEmpty
+  ), [context, rowKey]);
+  const getSnapshot = useCallback(() => (
+    rowKey !== null ? context?.isRowEditing(rowKey) ?? false : false
+  ), [context, rowKey]);
+  return useSyncExternalStore(subscribe, getSnapshot, getFalseSnapshot);
+}
 
 /**
  * Runs `onOpenRequested` once per explicit edit request for the cell identified

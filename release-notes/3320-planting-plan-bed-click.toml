@@ -1,0 +1,28 @@
+id = "3320-planting-plan-bed-click"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Beim Bearbeiten einer Anbauplan-Zeile öffnet ein Klick auf die Anbaufläche direkt die Auswahl; das Feld zeigt nun Rahmen und Auswahlpfeil."
+
+[text.en]
+summary = "While editing a planting-plan row, one click on the growing area opens the picker directly, and the field now shows a frame and dropdown arrow."
+
+[text.fr]
+summary = "Lors de la modification d’une ligne du tableau de planification, un clic sur la surface de culture ouvre directement le sélecteur, avec cadre et flèche."
+
+[text.es]
+summary = "Al editar una fila de planificación, un clic en la superficie de cultivo abre directamente el selector y el campo muestra marco y flecha."
+
+[text.it]
+summary = "Mentre modifichi una riga del piano di coltivazione, un clic sulla superficie coltivata apre subito il selettore, ora con bordo e freccia."
+
+[text.pt]
+summary = "Ao editar uma linha do plano de cultivo, um clique na área de cultivo abre logo o seletor, agora com moldura e seta de seleção."
+
+[text.nl]
+summary = "Tijdens het bewerken van een rij in de teeltplanning opent één klik op het teeltoppervlak direct de keuze; het veld toont nu een kader en keuzepijl."
+
+[text.sv]
+summary = "När du redigerar en rad i odlingsplanen öppnar ett klick på odlingsytan väljaren direkt, och fältet visar nu ram och pil."

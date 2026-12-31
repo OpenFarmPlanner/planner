@@ -20,6 +20,33 @@ export interface PublicCropSyncChoiceOptions {
   allowLocal?: boolean;
   /** Initial linking keeps private-only values pinned instead of leaving an open contribution. */
   keepPrivateValuesLocally?: boolean;
+  /**
+   * Contributing on an already-linked crop ("Zur Bibliothek beitragen"):
+   * differing own values default to sharing ("Meine Kultur") when pushable,
+   * or staying local ("Nur lokal") when pinnable.
+   */
+  preferOwnValues?: boolean;
+}
+
+/** Whether the project crop carries a value of its own on this diff row. */
+export function hasSyncLocalValue(change: PublicCropSyncFieldChange): boolean {
+  return change.push_blocked_reason !== 'empty' && !isEmptyPublicValue(change.local_value);
+}
+
+/**
+ * How many fields pulled from the library replace a value the crop already
+ * carries itself (excluding empty fields and values a variety only inherits
+ * from its private general crop).
+ */
+export function countReplacedOwnSyncValues(
+  changes: readonly PublicCropSyncFieldChange[],
+  pullFields: readonly string[],
+): number {
+  const byField = new Map(changes.map((change) => [change.field, change]));
+  return pullFields.filter((field) => {
+    const change = byField.get(field);
+    return Boolean(change && !change.local_inherited && hasSyncLocalValue(change));
+  }).length;
 }
 
 /**
@@ -86,34 +113,40 @@ export function getSyncPullBlockedReasonKey(
 export type PublicCropSyncChoices = Record<string, PublicCropSyncChoice>;
 
 /**
- * The preselection for one field: only the library has a value -> take it;
- * only the local crop has one -> push it; both set and different -> the
- * library's value wins. When in doubt, the library (reviewed by its
- * maintainers) is trusted over a local edit whose origin the user may not
- * remember, whether this is the first link or an update of an already-linked
- * crop.
- * A field the user may not push (the fixed Kulturart name, a Sorte rename on
- * someone else's entry), or a value the Sorte only inherits from its private
- * Kultur, always starts on the library side.
+ * The preselection for one field:
+ * - Already pinned or declined by a moderator -> "Nur lokal" where pinnable.
+ * - Empty local value, or a value a variety only inherits from its private
+ *   general crop -> library.
+ * - First-time linking / importing (`preferOwnValues: false`): only the local
+ *   crop has a value -> "Meine Kultur" (or "Nur lokal" when
+ *   `keepPrivateValuesLocally`); both set and different -> library.
+ * - Contributing on an already-linked crop (`preferOwnValues: true`, #3365):
+ *   both set and different -> "Meine Kultur" when pushable, else "Nur lokal"
+ *   where pinnable, else library.
  */
 export function getDefaultSyncChoice(
   change: PublicCropSyncFieldChange,
-  { allowLocal = false, keepPrivateValuesLocally = false }: PublicCropSyncChoiceOptions = {},
+  { allowLocal = false, keepPrivateValuesLocally = false, preferOwnValues = false }: PublicCropSyncChoiceOptions = {},
 ): PublicCropSyncChoice {
+  // A value a moderator did not accept is never preselected for re-proposing:
+  // keep it locally where possible, otherwise fall back to the library side.
+  if (change.not_accepted) {
+    return allowLocal && canKeepSyncFieldLocally(change) ? 'local' : 'library';
+  }
   // A field the user already pinned stays pinned unless they release it here.
-  // So does a value a moderator did not accept: confirming never replaces it.
-  if (allowLocal && (change.pinned || change.not_accepted) && canKeepSyncFieldLocally(change)) return 'local';
-  if (!change.pushable) return 'library';
+  if (allowLocal && change.pinned && canKeepSyncFieldLocally(change)) return 'local';
+  if (!hasSyncLocalValue(change)) return 'library';
   // A value the variety only inherits from the private general crop is a
   // project default, not variety data: sharing it is an explicit choice.
   if (change.local_inherited) return 'library';
+  if (!change.pushable) {
+    return preferOwnValues && allowLocal && canKeepSyncFieldLocally(change) ? 'local' : 'library';
+  }
   const hasPublicValue = !isEmptyPublicValue(change.public_value);
-  const hasLocalValue = !isEmptyPublicValue(change.local_value);
-  if (!hasLocalValue) return 'library';
   if (!hasPublicValue) {
     return allowLocal && keepPrivateValuesLocally && canKeepSyncFieldLocally(change) ? 'local' : 'mine';
   }
-  return 'library';
+  return preferOwnValues ? 'mine' : 'library';
 }
 
 export function buildDefaultSyncChoices(
@@ -221,3 +254,74 @@ export function splitSyncChoices(
 export type PublicCropSyncSubmitResult =
   | { success: true }
   | { success: false; error: string; code?: string };
+
+/**
+ * Minimum share of words from the loaded fallback note that must still appear
+ * in the edited note to preselect improving the existing language version
+ * instead of adding a new version in the UI language (#3393).
+ */
+export const IMPROVE_FALLBACK_NOTES_WORD_OVERLAP_THRESHOLD = 0.5;
+
+const URL_PATTERN = /https?:\/\/[^\s)<>]+/gi;
+const WORD_TOKEN_PATTERN = /[\p{L}\p{N}]+/gu;
+const HAS_LETTER_PATTERN = /\p{L}/u;
+
+function extractComparableWords(text: string): string[] {
+  const normalized = text.normalize('NFC').replace(URL_PATTERN, ' ').toLowerCase();
+  const tokens = normalized.match(WORD_TOKEN_PATTERN) ?? [];
+  const letterTokens = tokens.filter((token) => HAS_LETTER_PATTERN.test(token));
+  return letterTokens.length > 0 ? letterTokens : tokens;
+}
+
+/**
+ * Share (0..1) of words from `loadedText` that still appear in `editedText`,
+ * respecting word multiplicity. Returns 0 when either text has no comparable
+ * words.
+ */
+export function preservedNotesWordShare(loadedText: unknown, editedText: unknown): number {
+  if (typeof loadedText !== 'string' || typeof editedText !== 'string') return 0;
+  const loadedWords = extractComparableWords(loadedText);
+  if (loadedWords.length === 0) return 0;
+  const editedWords = extractComparableWords(editedText);
+  if (editedWords.length === 0) return 0;
+
+  const remaining = new Map<string, number>();
+  for (const word of editedWords) {
+    remaining.set(word, (remaining.get(word) ?? 0) + 1);
+  }
+
+  let matched = 0;
+  for (const word of loadedWords) {
+    const count = remaining.get(word) ?? 0;
+    if (count > 0) {
+      matched += 1;
+      remaining.set(word, count - 1);
+    }
+  }
+  return matched / loadedWords.length;
+}
+
+/**
+ * Preselected target language when sharing edited fallback notes (#3393):
+ * preselect improving the loaded language version when at least half of the
+ * loaded note's words are still present; otherwise add as a UI-language
+ * version.
+ */
+export function getDefaultTargetNotesLanguage({
+  loadedText,
+  editedText,
+  loadedLanguageCode,
+  uiLanguageCode,
+}: {
+  loadedText: unknown;
+  editedText: unknown;
+  loadedLanguageCode: string;
+  uiLanguageCode: string;
+}): string {
+  if (!loadedLanguageCode || loadedLanguageCode === uiLanguageCode) {
+    return loadedLanguageCode || uiLanguageCode;
+  }
+  return preservedNotesWordShare(loadedText, editedText) >= IMPROVE_FALLBACK_NOTES_WORD_OVERLAP_THRESHOLD
+    ? loadedLanguageCode
+    : uiLanguageCode;
+}

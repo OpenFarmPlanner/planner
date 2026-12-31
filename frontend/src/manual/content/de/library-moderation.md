@@ -39,6 +39,8 @@ Zum Annehmen muss mindestens eine Gruppe übernommen werden. Bei einem neuen Ein
 
 Wurde genau dieser Wert derselben Person für diesen Eintrag schon einmal nicht übernommen, markiert der Dialog das Feld mit **Schon einmal nicht übernommen**, dem Datum, der früheren Rückmeldung und dem Link **Früheren Beitrag öffnen** (mit dessen Entscheidung und Nachrichten). Bei einem geänderten Wert, nach einer rückgängig gemachten Freigabe oder einer wieder geöffneten Ablehnung erscheint der Hinweis nicht.
 
+Fügt ein Beitrag Notizen in einer Sprache hinzu, die der Eintrag noch nicht hat, zeigt die Gruppe neben **Aktuell** (**Nicht gesetzt**) zusätzlich die **Originalnotizen** des Eintrags mit ihrer Sprache als Referenz; die Entscheidung betrifft nur die vorgeschlagene Sprachversion.
+
 ### Wenn sich Werte inzwischen geändert haben
 
 Wurde ein Wert seit dem Vorschlag in der Bibliothek geändert, siehst du **Bei Einreichung**, **Aktuell** und **Vorschlag**. Vorausgewählt ist **Aktuellen Wert behalten**; mit **Vorschlag übernehmen** ersetzt du den neueren Wert. Ändert sich der Eintrag während deiner Prüfung, wird nichts gespeichert und du prüfst den neuen Stand. Wurden Kulturart oder Status des Eintrags geändert, oder soll eine alte Version wiederhergestellt werden, kannst du einen Konflikt nur ablehnen.
@@ -92,7 +94,7 @@ Einen Vorschlag für eine neue Kulturart findest du im Reiter **Kulturarten**. E
 - **Es ist eine eigene Kulturart:** **Annehmen**. Im Dialog **Kulturart annehmen** prüfst du die Namen in den verlangten Sprachen und das Feld **Lateinischer Name**.
 - **Es ist ein anderer Name oder eine Sorte:** Kläre zuerst die Einträge. Offene Beiträge lehnst du mit dem Hinweis ab, unter welcher Kulturart (und als welche Sorte) sie neu geteilt werden können. Bereits sichtbare Einträge ordnest du in der Kulturbibliothek über das Menü **Moderation** mit **Andere Kulturart zuordnen** richtig zu; die Sorte kann dabei nur ein Admin umbenennen. Einen anderen Namen trägst du über **Kulturart bearbeiten** als Synonym oder Regionalname ein. Danach lehnst du den Vorschlag ab.
 
-> **Achtung:** **Ablehnen** bei einem Kulturart-Vorschlag lässt sich nicht rückgängig machen. Sichtbare Einträge unter dieser Kulturart werden dabei aus der Bibliothek entfernt; die Seite nennt vorher ihre Zahl und fragt nach. Bist du unsicher, lass den Vorschlag offen.
+> **Achtung:** **Ablehnen** bei einem Kulturart-Vorschlag lässt sich nur direkt danach etwa 12 Sekunden lang mit **Rückgängig** zurücknehmen; danach nicht mehr. Sichtbare Einträge unter dieser Kulturart werden beim Ablehnen aus der Bibliothek entfernt; die Seite nennt vorher ihre Zahl und fragt nach. Bist du unsicher, lass den Vorschlag offen.
 
 ### Gibt es den Eintrag schon?
 
@@ -152,7 +154,7 @@ Einen entfernten Eintrag holst du im Reiter **Veröffentlicht & entfernt** unter
 
 ### Ablehnung rückgängig machen oder wieder öffnen
 
-Direkt nach der Ablehnung stellt **Rückgängig** den Beitrag wieder her, ohne dass die einreichende Person benachrichtigt wird. Später wechselst du in der Liste auf **Abgelehnt** und wählst **Wieder öffnen**. Dabei geht keine neue Benachrichtigung hinaus.
+Direkt nach der Ablehnung stellt **Rückgängig** den Beitrag wieder her, ohne dass die einreichende Person benachrichtigt wird. Später wechselst du in der Liste auf **Abgelehnt** und wählst **Wieder öffnen**. Dabei geht keine neue Benachrichtigung hinaus. Auch das Ablehnen eines Kulturart-Vorschlags lässt sich direkt danach etwa 12 Sekunden lang mit **Rückgängig** zurücknehmen — samt den dabei entfernten Einträgen und abgebrochenen Kulturart-Korrekturen, ohne dass Benachrichtigungen verschickt werden; später wieder öffnen lässt sich ein abgelehnter Kulturart-Vorschlag nicht.
 
 ### Direkt veröffentlichten Beitrag zurücknehmen
 
@@ -180,7 +182,7 @@ Ein verbundener KI-Assistent kann einen Vorschlag hinterlegen, etwa **KI-Vorschl
 
 Im Reiter **Kulturarten** änderst du mit **Kulturart bearbeiten** Namen, Synonyme, Regionalnamen, den lateinischen Namen und den EPPO-Code. Dort verwaltest du auch, ob eine Kulturart als **Sammelart** für Nachbarschaften dient; beim Entfernen der Markierung zeigt eine Vorschau die betroffenen Nachbarschaften.
 
-Lehnst du einen Kulturart-Vorschlag ab, unter dem Einträge in der Bibliothek stehen, fragt die Moderationsseite vorher nach und nennt, wie viele Einträge dabei entfernt werden. Ohne solche Einträge gilt **Ablehnen** sofort.
+Lehnst du einen Kulturart-Vorschlag ab, unter dem Einträge in der Bibliothek stehen, fragt die Moderationsseite vorher nach und nennt, wie viele Einträge dabei entfernt werden. Ohne solche Einträge gilt **Ablehnen** sofort. In beiden Fällen zeigt die Meldung direkt danach etwa 12 Sekunden lang **Rückgängig**.
 
 Unter **Kulturart-Änderungen** teilst du eine Kulturart auf, führst mehrere zusammen oder ersetzt eine durch eine andere:
 

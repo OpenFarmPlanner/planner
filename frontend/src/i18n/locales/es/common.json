@@ -296,6 +296,7 @@
     "row_length_m": "Longitud de fila",
     "row_spacing_m": "Distancia entre filas",
     "in_row_spacing_m": "Distancia entre plantas",
+    "row_plant_count": "Número de plantas",
     "planned_harvest_start_date": "Inicio de cosecha",
     "notes": "Notas"
   },

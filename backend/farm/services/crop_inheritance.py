@@ -587,6 +587,9 @@ def sync_crop_species_across_crop_group(
     general_rows = [member for member in members if not member.variety_normalized]
     if len(general_rows) > 1:
         raise GeneralCropIdentityConflict()
+    old_general_species_ids = {
+        general.crop_species_id for general in general_rows if general.crop_species_id is not None
+    }
     for general in general_rows:
         general.crop_species_id = crop.crop_species_id
         validate_general_crop_identity(general)
@@ -596,6 +599,8 @@ def sync_crop_species_across_crop_group(
     updated = changed_members.update(
         crop_species_id=crop.crop_species_id, updated_at=timezone.now(),
     )
+    if hasattr(crop, '_resolved_general_crop'):
+        del crop._resolved_general_crop
     with internal_project_versions():
         for member in changed_members.order_by('pk'):
             record_entity_revision(
@@ -606,7 +611,52 @@ def sync_crop_species_across_crop_group(
     from farm.services.growing_methods import reconcile_offered_growing_methods
 
     reconcile_offered_growing_methods(crop.project_id, {crop.pk, *(m.pk for m in members)})
+    _recalculate_plans_after_group_species_sync(
+        crop,
+        members=members,
+        general_rows=general_rows,
+        old_general_species_ids=old_general_species_ids,
+    )
     return updated
+
+
+def _recalculate_plans_after_group_species_sync(
+    crop: Crop,
+    *,
+    members: Sequence[Crop],
+    general_rows: Sequence[Crop],
+    old_general_species_ids: set[int],
+) -> None:
+    """Recalculate variety plans whose effective timing changed through a group species sync."""
+    affected = Q()
+    variety_member_ids = [
+        member.pk for member in members
+        if member.variety_normalized
+        and (member.growth_duration_days is None or member.harvest_duration_days is None)
+    ]
+    if variety_member_ids:
+        affected |= Q(crop_id__in=variety_member_ids)
+    if general_rows:
+        affected_species_ids = {crop.crop_species_id, *old_general_species_ids}
+        affected |= (
+            Q(
+                crop__project_id=crop.project_id,
+                crop__crop_species_id__in=affected_species_ids,
+                crop__variety_normalized__isnull=False,
+            )
+            & ~Q(crop__variety_normalized='')
+            & (
+                Q(crop__growth_duration_days__isnull=True)
+                | Q(crop__harvest_duration_days__isnull=True)
+            )
+        )
+    if not affected:
+        return
+    crop._recalculate_plan_dates(
+        PlantingPlan.objects.filter(
+            affected, project_id=crop.project_id,
+        ).select_related('crop', 'growing_method'),
+    )
 
 
 def crop_group_rows_to_sync(

@@ -135,6 +135,8 @@
     "activeSeasonRequired": "Lege zuerst eine Saison an.",
     "rowsNeedRowCount": "Gib die Reihenanzahl ein, um Reihen zu planen.",
     "rowsNotForIndividualPlants": "Einzelpflanzen werden einzeln gezählt; Reihen gelten nur für Flächenplanungen.",
+    "rowPlantCountExceedsBed": "Für diese Reihen und Beetmaße passen höchstens {{limit}} Pflanzen.",
+    "rowPlantCountExceedsRows": "In diese Reihen passen höchstens {{limit}} Pflanzen.",
     "growingMethodNotOffered": "Dieses Anbauverfahren gehört nicht zur gewählten Kultur.",
     "growingMethodCultivationTypeMismatch": "Die Anbauart passt nicht zum gewählten Anbauverfahren."
   },
@@ -755,6 +757,9 @@
     "required": "Nötig für die Pflanzenanzahl",
     "rowSpacingForArea": "Nötig für die belegte Fläche",
     "areaChange": "{{from}} → {{to}} {{unit}}",
+    "countChange": "{{from}} → {{to}}",
+    "tooManyPlants_one": "In {{count}} Reihe mit {{spacing}} Abstand passen höchstens {{max}} Pflanzen.",
+    "tooManyPlants_other": "In {{count}} Reihen mit {{spacing}} Abstand passen höchstens {{max}} Pflanzen.",
     "areaMismatch": "Die belegte Fläche passt nicht zu den Reihen.",
     "adjustArea": "Fläche an die Reihen anpassen ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Zu wenig freie Beetfläche ({{requested}} nötig, {{available}} frei). Es wurde nichts gespeichert.",

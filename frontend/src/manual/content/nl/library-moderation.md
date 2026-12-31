@@ -39,6 +39,8 @@ Om goed te keuren moet minstens één groep worden toegepast. Bij een nieuw item
 
 Als precies dezelfde waarde van dezelfde persoon voor dit item al eerder niet is overgenomen, markeert het venster het veld met **Eerder niet overgenomen**, de datum, de eerdere feedback en de link **Eerdere bijdrage openen** (met de beslissing en berichten). De melding verschijnt niet bij een gewijzigde waarde en ook niet na een ongedaan gemaakte goedkeuring of een heropende afwijzing.
 
+Voegt een bijdrage notities toe in een taal die het item nog niet heeft, dan toont de groep naast **Huidig** (**Niet ingesteld**) ook de **Originele notities** van het item met de taal als referentie; de beslissing geldt alleen voor de voorgestelde taalversie.
+
 ### Als waarden intussen zijn gewijzigd
 
 Is een waarde na het voorstel in de bibliotheek gewijzigd, dan zie je **Bij indienen**, **Huidig** en **Voorgesteld**. **Huidige waarde behouden** is vooraf gekozen; met **Voorstel overnemen** vervang je de nieuwere waarde. Verandert het item terwijl je beoordeelt, dan wordt niets opgeslagen en beoordeel je de nieuwe stand. Zijn gewassoort of status van het item gewijzigd, of moet een oude versie worden hersteld, dan kun je een conflict alleen afwijzen.
@@ -92,7 +94,7 @@ Een voorstel voor een nieuwe gewassoort staat op het tabblad **Gewassoorten**. B
 - **Het is een eigen gewassoort:** **Goedkeuren**. In het venster **Gewassoort goedkeuren** controleer je de namen in de vereiste talen en het veld **Latijnse naam**.
 - **Het is een andere naam of een ras:** regel eerst de items. Wijs openstaande bijdragen af met de opmerking onder welke gewassoort (en als welk ras) ze opnieuw gedeeld kunnen worden. Wijs al zichtbare items in de gewassenbibliotheek juist toe met **Een andere gewassoort toewijzen** in het menu **Moderatie**; alleen een beheerder kan daar het ras hernoemen. Voeg de andere naam met **Gewassoort bewerken** toe als synoniem of regionale naam. Wijs daarna het voorstel af.
 
-> **Let op:** **Afwijzen** bij een voorstel voor een gewassoort kan niet ongedaan worden gemaakt. Zichtbare items onder die gewassoort worden uit de bibliotheek verwijderd; de pagina noemt eerst het aantal en vraagt om bevestiging. Twijfel je, laat het voorstel dan openstaan.
+> **Let op:** **Afwijzen** bij een voorstel voor een gewassoort kan alleen direct daarna ongeveer 12 seconden lang met **Ongedaan maken** worden teruggedraaid; daarna niet meer. Zichtbare items onder die gewassoort worden bij afwijzing uit de bibliotheek verwijderd; de pagina noemt eerst het aantal en vraagt om bevestiging. Twijfel je, laat het voorstel dan openstaan.
 
 ### Bestaat het item al?
 
@@ -152,7 +154,7 @@ Een verwijderd item haal je op het tabblad **Gepubliceerd en verwijderd** bij **
 
 ### Een afwijzing ongedaan maken of heropenen
 
-Direct na de afwijzing zet **Ongedaan maken** de bijdrage terug zonder dat de inzender een melding krijgt. Later zet je de lijst op **Afgewezen** en kies je **Heropenen**. Er gaat geen nieuwe melding uit.
+Direct na de afwijzing zet **Ongedaan maken** de bijdrage terug zonder dat de inzender een melding krijgt. Later zet je de lijst op **Afgewezen** en kies je **Heropenen**. Er gaat geen nieuwe melding uit. Ook het afwijzen van een voorstel voor een gewassoort kan direct daarna ongeveer 12 seconden lang met **Ongedaan maken** worden teruggedraaid — inclusief de daarbij verwijderde items en afgebroken gewassoortcorrecties, zonder dat er meldingen worden verstuurd; een afgewezen gewassoortvoorstel kan later niet meer worden heropend.
 
 ### Een direct gepubliceerde bijdrage terugdraaien
 
@@ -180,7 +182,7 @@ Een verbonden AI-assistent kan een voorstel achterlaten, bijvoorbeeld **AI-sugge
 
 Op het tabblad **Gewassoorten** wijzig je met **Gewassoort bewerken** namen, synoniemen, regionale namen, de Latijnse naam en de EPPO-code. Daar beheer je ook of een gewassoort als **Soortengroep** voor combinatieteelt dient; voordat de markering verdwijnt, toont een voorbeeld de betrokken combinaties.
 
-Wijs je een voorstel voor een gewassoort af waarvan items in de bibliotheek staan, dan vraagt de moderatiepagina eerst om bevestiging en noemt ze hoeveel items worden verwijderd. Zonder zulke items werkt **Afwijzen** meteen.
+Wijs je een voorstel voor een gewassoort af waarvan items in de bibliotheek staan, dan vraagt de moderatiepagina eerst om bevestiging en noemt ze hoeveel items worden verwijderd. Zonder zulke items werkt **Afwijzen** meteen. In beide gevallen toont de melding direct daarna ongeveer 12 seconden lang **Ongedaan maken**.
 
 Onder **Gewassoortwijzigingen** splits je een gewassoort, voeg je er meerdere samen of vervang je de ene door de andere:
 

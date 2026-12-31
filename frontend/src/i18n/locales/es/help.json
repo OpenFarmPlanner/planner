@@ -216,7 +216,7 @@
         {
           "title": "Atención",
           "points": [
-            "«Rechazar» una propuesta de especie de cultivo no se puede deshacer. Si la biblioteca tiene fichas de esa especie, la página pregunta antes e indica cuántas son."
+            "«Rechazar» una propuesta de especie de cultivo se puede deshacer durante unos 12 segundos justo después; pasado ese tiempo, ya no. Si la biblioteca tiene fichas de esa especie, la página pregunta antes e indica cuántas son."
           ]
         }
       ]

@@ -15,6 +15,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -227,7 +228,14 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
             'is_species_group': False,
         }
         if revivable is not None:
-            save_kwargs.update(reviewed_by=None, reviewed_at=None, review_note='')
+            save_kwargs.update(
+                reviewed_by=None,
+                reviewed_at=None,
+                review_note='',
+                rejection_undo_token=None,
+                rejection_undo_expires_at=None,
+                rejection_undo_snapshot={},
+            )
             if not is_moderator:
                 save_kwargs.update(eppo_code='', eppo_source_url='')
         species = serializer.save(**save_kwargs)
@@ -343,6 +351,19 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         has_translations = 'translations' in serializer.validated_data
         with transaction.atomic():
             species = serializer.save()
+            if (
+                species.rejection_undo_token is not None
+                or species.rejection_undo_expires_at is not None
+                or species.rejection_undo_snapshot
+            ):
+                species.rejection_undo_token = None
+                species.rejection_undo_expires_at = None
+                species.rejection_undo_snapshot = {}
+                species.save(update_fields=[
+                    'rejection_undo_token',
+                    'rejection_undo_expires_at',
+                    'rejection_undo_snapshot',
+                ])
             after = species_snapshot(species)
             changes = {
                 key: {'before': before[key], 'after': after[key]}
@@ -752,9 +773,13 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
             species.reviewed_by = request.user
             species.reviewed_at = timezone.now()
             species.review_note = review_note
+            species.rejection_undo_token = None
+            species.rejection_undo_expires_at = None
+            species.rejection_undo_snapshot = {}
             species.save(update_fields=[
                 'name', 'name_normalized', 'scientific_name', 'eppo_code', 'eppo_source_url',
                 'status', 'reviewed_by', 'reviewed_at', 'review_note',
+                'rejection_undo_token', 'rejection_undo_expires_at', 'rejection_undo_snapshot',
             ])
             services.sync_public_crop_names_for_species(species, user=request.user)
         services.apply_public_crop_species_relinks_for_approved_species(species, request.user)
@@ -762,21 +787,59 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(species).data)
 
     @action(detail=True, methods=['post'], url_path='reject')
-    def reject(self, request, pk=None):
+    def reject(self, request: Request, pk: str | None = None) -> Response:
         if not is_public_library_moderator(request.user):
             return self._moderator_required_response()
-        review_note = (request.data.get('review_note') or '').strip()
-        with transaction.atomic():
-            species = CropSpecies.objects.select_for_update().get(pk=pk)
-            if not species.is_pending:
-                return self._proposal_status_error()
-            species.status = CropSpecies.STATUS_REJECTED
-            species.reviewed_by = request.user
-            species.reviewed_at = timezone.now()
-            species.review_note = review_note
-            species.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'review_note'])
-            services.remove_public_crops_for_rejected_species(species, request.user)
-        services.notify_species_proposal_reviewed(species)
+        body_error = self._invalid_body_response(request)
+        if body_error is not None:
+            return body_error
+        raw_note = request.data.get('review_note')
+        review_note = raw_note.strip() if isinstance(raw_note, str) else ''
+        try:
+            species = services.reject_crop_species_proposal(
+                species_id=pk or '',
+                moderator=request.user,
+                review_note=review_note,
+            )
+        except CropSpecies.DoesNotExist:
+            raise Http404('No CropSpecies matches the given query.') from None
+        except services.CropSpeciesRejectionError as error:
+            return api_error_response(
+                code=error.code,
+                detail=error.detail,
+                status_code=error.status_code,
+            )
+        data = dict(self.get_serializer(species).data)
+        if species.rejection_undo_token and species.rejection_undo_expires_at:
+            data['rejection_undo'] = {
+                'token': species.rejection_undo_token,
+                'expires_at': species.rejection_undo_expires_at.isoformat(),
+                'window_seconds': services.REJECTION_UNDO_WINDOW_SECONDS,
+            }
+        return Response(data)
+
+    @action(detail=True, methods=['post'], url_path='undo-reject')
+    def undo_reject(self, request: Request, pk: str | None = None) -> Response:
+        """Undo a recent crop species proposal rejection within its undo window (#3400)."""
+        if not is_public_library_moderator(request.user):
+            return self._moderator_required_response()
+        body_error = self._invalid_body_response(request)
+        if body_error is not None:
+            return body_error
+        try:
+            species = services.undo_reject_crop_species_proposal(
+                species_id=pk or '',
+                moderator=request.user,
+                undo_token=request.data.get('undo_token'),
+            )
+        except CropSpecies.DoesNotExist:
+            raise Http404('No CropSpecies matches the given query.') from None
+        except services.CropSpeciesRejectionError as error:
+            return api_error_response(
+                code=error.code,
+                detail=error.detail,
+                status_code=error.status_code,
+            )
         return Response(self.get_serializer(species).data)
 
     @action(detail=True, methods=['get'], url_path='unflag-preview')

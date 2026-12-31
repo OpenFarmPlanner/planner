@@ -1,8 +1,9 @@
 import { isAxiosError } from 'axios';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Alert, Box, Button, Checkbox, FormControlLabel, IconButton, Stack, TextField, Typography } from '@mui/material';
 import Rotate90DegreesCcwIcon from '@mui/icons-material/Rotate90DegreesCcw';
 import { plantingPlanAPI } from '../api/api';
+import { extractApiErrorMessage } from '../api/errors';
 import type { BedCapacityConflict, PlantingPlan, PlantingPlanDetail } from '../api/types';
 import { AppTooltip } from '../components/AppTooltip';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
@@ -12,10 +13,13 @@ import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import { formatPlanArea } from '../pages/plantingPlansUtils';
+import { useCalculatedMarker } from '../pages/useCalculatedMarker';
 import { isSameMeasurement, type MeasurementKind, type UnitSystem } from '../utils/measurementConversion';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 import {
-  hasExplicitRows, plantsInRows, roundAreaSqm, rowsAreaSqm, suggestNumericRows, toPositiveNumber,
+  hasExplicitRows, inRowSpacingForPlantCount, METRIC_IN_ROW_SPACING_STEP_M, plantsInRows,
+  roundAreaSqm, rowLengthForPlantCount, rowsAreaSqm, suggestNumericRows, suggestRowsForPlantCount,
+  toPositiveNumber, US_IN_ROW_SPACING_STEP_M,
 } from './explicitRows';
 import { ReuseRowSettings } from './ReuseRowSettings';
 import { preferredRowDirection, type RowDirection } from './plantLayouts';
@@ -33,11 +37,14 @@ interface PlantingPlanRowsProps {
   onDirtyChange: (dirty: boolean) => void;
 }
 
+type AutoField = 'plantCount' | 'rowLength' | 'inRowSpacing';
+
 interface RowDraft {
   rowCount: string;
   rowLength: number | null;
   inRowSpacingCm: number | null;
   rowSpacingCm: number | null;
+  plantCount: string;
   areaSqm: number | null;
 }
 
@@ -46,10 +53,12 @@ type SpacingField = 'inRowSpacingCm' | 'rowSpacingCm';
 interface RowEditor {
   values: RowDraft;
   direction: RowDirection;
+  autoField: AutoField;
   inherited: Record<SpacingField, boolean>;
 }
 
 const MAX_ROW_COUNT = 32767;
+const MAX_PLANT_COUNT = 2147483647;
 const toCentimetres = (metres: number | null): number | null => (
   metres === null ? null : Number((metres * 100).toFixed(6))
 );
@@ -67,18 +76,26 @@ const draftOf = (plan: PlantingPlan, system: UnitSystem): RowDraft => ({
   rowLength: toPositiveNumber(plan.row_length_m),
   inRowSpacingCm: toCentimetres(toPositiveNumber(plan.in_row_spacing_m)),
   rowSpacingCm: toCentimetres(toPositiveNumber(plan.row_spacing_m)),
+  plantCount: plan.row_plant_count ? String(plan.row_plant_count) : '',
   areaSqm: planArea(plan.area_usage_sqm, system),
 });
 
-const parseRowCount = (value: string): number | null => {
+const parsePositiveInt = (value: string, max: number): number | null => {
   const trimmed = value.trim();
   if (!/^\d+$/.test(trimmed)) return null;
   const count = Number(trimmed);
-  return count >= 1 && count <= MAX_ROW_COUNT ? count : null;
+  return count >= 1 && count <= max ? count : null;
 };
 
+const parseRowCount = (value: string): number | null => parsePositiveInt(value, MAX_ROW_COUNT);
+const parsePlantCount = (value: string): number | null => parsePositiveInt(value, MAX_PLANT_COUNT);
+
+const combineDescribedBy = (helperId: string | undefined, markerId: string | undefined): string | undefined => (
+  [helperId, markerId].filter(Boolean).join(' ') || undefined
+);
+
 /**
- * The plan's plant count and its optional explicit rows (#961): concise facts,
+ * The plan's plant count and its optional explicit rows (#961, #3407): concise facts,
  * an opt-in editor with a live result, and an explicit, previewed way back to
  * the area estimate. Individual plants have their own section.
  */
@@ -86,14 +103,40 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const { t } = useTranslation(['plantingPlans', 'common', 'fields']);
   const measurements = useMeasurements();
   const { system } = measurements;
+  const spacingStepM = system === 'us_customary' ? US_IN_ROW_SPACING_STEP_M : METRIC_IN_ROW_SPACING_STEP_M;
+  const rowLengthId = useId();
+  const inRowSpacingId = useId();
+  const plantCountId = useId();
+  const initialAutoField = (values: RowDraft): AutoField => {
+    const fixedPlants = parsePlantCount(values.plantCount);
+    if (fixedPlants === null) return 'plantCount';
+    const count = parseRowCount(values.rowCount);
+    const inRowM = toPositiveNumber(toMetres(values.inRowSpacingCm) ?? toPositiveNumber(plan.crop_in_row_spacing_m));
+    if (count !== null && values.rowLength !== null && inRowM !== null) {
+      const expectedLength = rowLengthForPlantCount(fixedPlants, count, inRowM);
+      if (expectedLength !== null && !isSameMeasurement(values.rowLength, expectedLength, 'length', system)) {
+        const expectedSpacing = inRowSpacingForPlantCount(fixedPlants, count, values.rowLength, spacingStepM);
+        if (expectedSpacing !== null && Math.abs(expectedSpacing - inRowM) <= 1e-6) {
+          return 'inRowSpacing';
+        }
+      }
+    }
+    return 'rowLength';
+  };
   const [editor, setEditor] = useState<RowEditor | null>(() => {
     if (!editable || !hasExplicitRows(plan) || !['row_length_m', 'row_spacing_m', 'in_row_spacing_m'].includes(demandField ?? '')) return null;
     const values = draftOf(plan, system);
-    return { values, direction: preferredRowDirection(toPositiveNumber(plan.bed_dimensions?.length_m),
-      toPositiveNumber(plan.bed_dimensions?.width_m)), inherited: {
-      inRowSpacingCm: values.inRowSpacingCm === null, rowSpacingCm: values.rowSpacingCm === null,
-    } };
+    return {
+      values,
+      direction: preferredRowDirection(toPositiveNumber(plan.bed_dimensions?.length_m), toPositiveNumber(plan.bed_dimensions?.width_m)),
+      autoField: initialAutoField(values),
+      inherited: {
+        inRowSpacingCm: values.inRowSpacingCm === null, rowSpacingCm: values.rowSpacingCm === null,
+      },
+    };
   });
+  const [plantCountFocused, setPlantCountFocused] = useState(false);
+  const [plantCountCleared, setPlantCountCleared] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -126,6 +169,7 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     value == null ? null : toPositiveNumber(enteredMetres(value, plan.row_length_m))
   );
   const ownRowSpacingM = (centimetreValue: number | null) => enteredMetres(toMetres(centimetreValue), plan.row_spacing_m);
+  const ownInRowSpacingM = (centimetreValue: number | null) => enteredMetres(toMetres(centimetreValue), plan.in_row_spacing_m);
   const cropInRowM = toPositiveNumber(plan.crop_in_row_spacing_m);
   const cropRowM = toPositiveNumber(plan.crop_row_spacing_m);
   const cropInRowCm = toCentimetres(cropInRowM);
@@ -142,10 +186,21 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
       : method === 'rows' ? number(count) : t('rows.estimate', { value: number(count) })
   );
 
+  // An area plan with a plant count entered in the table carries that count into Specify rows (#3407).
+  const enteredAreaPlantCount = !rows && typeof plan.quantity === 'number' && Number.isInteger(plan.quantity)
+    && plan.quantity >= 1 && plan.quantity <= MAX_PLANT_COUNT
+    && (plan.plants_count == null || plan.quantity === plan.plants_count)
+    ? plan.quantity : null;
+
   const initial = draftOf(plan, system);
+  const initialEffectiveInRowCm = initial.inRowSpacingCm ?? cropInRowCm;
   const changeEditor = (next: RowEditor | null) => {
     setEditor(next);
-    if (next === null && demandField) onCloseDemandField?.();
+    if (next === null) {
+      setPlantCountFocused(false);
+      setPlantCountCleared(false);
+      if (demandField) onCloseDemandField?.();
+    }
     onDirtyChange(next !== null && JSON.stringify(next.values) !== JSON.stringify(initial));
   };
   const withCalculatedArea = (values: RowDraft, direction: RowDirection): RowDraft => {
@@ -157,8 +212,55 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     });
     return calculated === null ? values : { ...values, areaSqm: calculated };
   };
+  const adaptRowLength = (values: RowDraft, direction: RowDirection): RowDraft => {
+    const fixedPlants = parsePlantCount(values.plantCount);
+    const count = parseRowCount(values.rowCount);
+    const inRowM = toPositiveNumber(ownInRowSpacingM(values.inRowSpacingCm) ?? cropInRowM);
+    if (fixedPlants !== null && count !== null && inRowM !== null) {
+      const nextLength = rowLengthForPlantCount(fixedPlants, count, inRowM);
+      if (nextLength !== null) {
+        return withCalculatedArea({ ...values, rowLength: nextLength }, direction);
+      }
+    }
+    return withCalculatedArea(values, direction);
+  };
+  const adaptInRowSpacing = (
+    values: RowDraft,
+    direction: RowDirection,
+    inherited: Record<SpacingField, boolean>,
+  ): { values: RowDraft; inherited: Record<SpacingField, boolean> } => {
+    const fixedPlants = parsePlantCount(values.plantCount);
+    const count = parseRowCount(values.rowCount);
+    const length = enteredRowLength(values.rowLength);
+    if (fixedPlants !== null && count !== null && length !== null) {
+      const nextSpacingM = inRowSpacingForPlantCount(fixedPlants, count, length, spacingStepM);
+      if (nextSpacingM !== null) {
+        const nextCm = toCentimetres(nextSpacingM);
+        const matchesCrop = cropInRowCm !== null && nextCm !== null && Math.abs(nextCm - cropInRowCm) <= 1e-6;
+        const useInherited = matchesCrop && initial.inRowSpacingCm === null;
+        return {
+          values: withCalculatedArea({ ...values, inRowSpacingCm: useInherited ? null : nextCm }, direction),
+          inherited: { ...inherited, inRowSpacingCm: useInherited },
+        };
+      }
+    }
+    return { values: withCalculatedArea(values, direction), inherited };
+  };
   const rowSuggestion = (direction: RowDirection, rowSpacingCm: number | null) => suggestNumericRows(
     bedLength, bedWidth, direction, allocation, toPositiveNumber(ownRowSpacingM(rowSpacingCm) ?? cropRowM),
+  );
+  const plantCountRowSuggestion = (
+    direction: RowDirection,
+    fixedPlants: number,
+    rowSpacingCm: number | null,
+    inRowSpacingCm: number | null,
+  ) => suggestRowsForPlantCount(
+    bedLength,
+    bedWidth,
+    direction,
+    fixedPlants,
+    toPositiveNumber(ownRowSpacingM(rowSpacingCm) ?? cropRowM),
+    toPositiveNumber(ownInRowSpacingM(inRowSpacingCm) ?? cropInRowM),
   );
   const suggestedDraft = (values: RowDraft, direction: RowDirection, keepUnknown = false): RowDraft => {
     const suggestion = rowSuggestion(direction, values.rowSpacingCm);
@@ -166,37 +268,146 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
       : suggestion.count ? String(Math.min(suggestion.count, MAX_ROW_COUNT)) : '';
     return { ...values, rowLength: suggestion.length ?? (keepUnknown ? values.rowLength : null), rowCount: count };
   };
+  const suggestedFixedCountDraft = (values: RowDraft, direction: RowDirection, fixedPlants: number): RowDraft => {
+    const suggestion = plantCountRowSuggestion(direction, fixedPlants, values.rowSpacingCm, values.inRowSpacingCm);
+    if (suggestion.count !== null || suggestion.length !== null) {
+      const count = suggestion.count ? String(Math.min(suggestion.count, MAX_ROW_COUNT)) : '';
+      return withCalculatedArea({
+        ...values,
+        plantCount: String(fixedPlants),
+        rowCount: count,
+        rowLength: suggestion.length,
+      }, direction);
+    }
+    return { ...suggestedDraft(values, direction), plantCount: String(fixedPlants) };
+  };
   const changeDraft = (values: RowDraft) => {
     if (editor) changeEditor({ ...editor, values });
   };
   const open = () => {
     setSaveError('');
-    changeEditor({ values: rows ? initial : suggestedDraft(initial, defaultDirection), direction: defaultDirection,
-      inherited: { inRowSpacingCm: initial.inRowSpacingCm === null, rowSpacingCm: initial.rowSpacingCm === null } });
+    setPlantCountCleared(false);
+    if (rows) {
+      changeEditor({
+        values: initial,
+        direction: defaultDirection,
+        autoField: initialAutoField(initial),
+        inherited: { inRowSpacingCm: initial.inRowSpacingCm === null, rowSpacingCm: initial.rowSpacingCm === null },
+      });
+      return;
+    }
+    if (enteredAreaPlantCount !== null) {
+      changeEditor({
+        values: suggestedFixedCountDraft(initial, defaultDirection, enteredAreaPlantCount),
+        direction: defaultDirection,
+        autoField: 'rowLength',
+        inherited: { inRowSpacingCm: initial.inRowSpacingCm === null, rowSpacingCm: initial.rowSpacingCm === null },
+      });
+      return;
+    }
+    changeEditor({
+      values: suggestedDraft(initial, defaultDirection),
+      direction: defaultDirection,
+      autoField: 'plantCount',
+      inherited: { inRowSpacingCm: initial.inRowSpacingCm === null, rowSpacingCm: initial.rowSpacingCm === null },
+    });
   };
   const switchDirection = () => {
     if (!editor) return;
     const direction = editor.direction === 'along_length' ? 'across_width' : 'along_length';
+    const fixedPlants = editor.autoField === 'plantCount' ? null : parsePlantCount(editor.values.plantCount);
+    if (fixedPlants !== null) {
+      changeEditor({
+        ...editor,
+        direction,
+        autoField: 'rowLength',
+        values: suggestedFixedCountDraft(editor.values, direction, fixedPlants),
+      });
+      return;
+    }
     changeEditor({
       ...editor, values: withCalculatedArea(suggestedDraft(editor.values, direction), direction), direction,
     });
   };
-  const defaults = suggestedDraft({ ...initial,
-    inRowSpacingCm: cropInRowCm === null ? initial.inRowSpacingCm : null,
-    rowSpacingCm: cropRowCm === null ? initial.rowSpacingCm : null,
-    areaSqm: initial.areaSqm,
-  }, defaultDirection, true);
-  const restoreDefaults = () => changeEditor({ values: defaults, direction: defaultDirection,
-    inherited: { inRowSpacingCm: defaults.inRowSpacingCm === null, rowSpacingCm: defaults.rowSpacingCm === null } });
+  const defaultValues = (() => {
+    const base: RowDraft = {
+      ...initial,
+      inRowSpacingCm: cropInRowCm === null ? initial.inRowSpacingCm : null,
+      rowSpacingCm: cropRowCm === null ? initial.rowSpacingCm : null,
+      plantCount: enteredAreaPlantCount !== null ? String(enteredAreaPlantCount) : '',
+      areaSqm: initial.areaSqm,
+    };
+    return enteredAreaPlantCount !== null
+      ? suggestedFixedCountDraft(base, defaultDirection, enteredAreaPlantCount)
+      : suggestedDraft(base, defaultDirection, true);
+  })();
+  const restoreDefaults = () => {
+    setPlantCountCleared(false);
+    changeEditor({
+      values: defaultValues,
+      direction: defaultDirection,
+      autoField: enteredAreaPlantCount !== null ? 'rowLength' : 'plantCount',
+      inherited: { inRowSpacingCm: defaultValues.inRowSpacingCm === null, rowSpacingCm: defaultValues.rowSpacingCm === null },
+    });
+  };
   const changeSpacing = (field: SpacingField, value: number | null, cropValue: number | null) => {
     if (!editor) return;
     const inherits = value === null || editor.inherited[field];
     const nextValues = { ...editor.values, [field]: inherits && value === cropValue ? null : value };
-    changeEditor({
-      ...editor,
-      inherited: { ...editor.inherited, [field]: inherits },
-      values: field === 'rowSpacingCm' ? withCalculatedArea(nextValues, editor.direction) : nextValues,
-    });
+    const nextInherited = { ...editor.inherited, [field]: inherits };
+    if (field === 'rowSpacingCm') {
+      changeEditor({
+        ...editor,
+        inherited: nextInherited,
+        values: withCalculatedArea(nextValues, editor.direction),
+      });
+      return;
+    }
+    if (editor.autoField !== 'plantCount') {
+      changeEditor({
+        ...editor,
+        autoField: 'rowLength',
+        inherited: nextInherited,
+        values: adaptRowLength(nextValues, editor.direction),
+      });
+      return;
+    }
+    changeEditor({ ...editor, inherited: nextInherited, values: nextValues });
+  };
+  const handleRowCountChange = (raw: string) => {
+    if (!editor) return;
+    const nextValues = { ...editor.values, rowCount: raw };
+    if (editor.autoField === 'plantCount') {
+      changeEditor({ ...editor, values: withCalculatedArea(nextValues, editor.direction) });
+      return;
+    }
+    changeEditor({ ...editor, autoField: 'rowLength', values: adaptRowLength(nextValues, editor.direction) });
+  };
+  const handleRowLengthChange = (value: number | null) => {
+    if (!editor) return;
+    const nextValues = { ...editor.values, rowLength: value };
+    if (editor.autoField === 'plantCount') {
+      changeEditor({ ...editor, values: withCalculatedArea(nextValues, editor.direction) });
+      return;
+    }
+    const adapted = adaptInRowSpacing(nextValues, editor.direction, editor.inherited);
+    changeEditor({ ...editor, autoField: 'inRowSpacing', values: adapted.values, inherited: adapted.inherited });
+  };
+  const handlePlantCountChange = (raw: string) => {
+    if (!editor) return;
+    if (raw.trim() === '') {
+      setPlantCountCleared(plantCountFocused);
+      changeEditor({ ...editor, autoField: 'plantCount', values: { ...editor.values, plantCount: '' } });
+      return;
+    }
+    setPlantCountCleared(false);
+    const nextValues = { ...editor.values, plantCount: raw };
+    const parsed = parsePlantCount(raw);
+    if (parsed === null) {
+      changeEditor({ ...editor, autoField: 'rowLength', values: nextValues });
+      return;
+    }
+    changeEditor({ ...editor, autoField: 'rowLength', values: adaptRowLength(nextValues, editor.direction) });
   };
   const close = () => {
     changeEditor(null);
@@ -228,6 +439,9 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
         }
       }
     }
+    if (isAxiosError(error) && error.response?.status === 400) {
+      return extractApiErrorMessage(error, t, t('rows.saveFailed'), 'plan_save');
+    }
     return t('rows.saveFailed');
   };
   const patch = async (payload: Partial<PlantingPlan>, checkBedArea = false) => {
@@ -253,18 +467,58 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const rowLength = enteredRowLength(draft?.rowLength);
   const inRowSpacingCm = draft?.inRowSpacingCm ?? cropInRowCm;
   const rowSpacingCm = draft?.rowSpacingCm ?? cropRowCm;
-  const suggestion = editor ? rowSuggestion(editor.direction, editor.values.rowSpacingCm) : null;
-  const noRowsFit = suggestion?.count === 0 && draft?.rowCount === ''
-    && isSameMeasurement(rowLength, suggestion.length, 'length', system);
-  const canReset = bedLength !== null || bedWidth !== null || cropInRowCm !== null || cropRowCm !== null;
-  const ownInRowM = enteredMetres(toMetres(draft?.inRowSpacingCm ?? null), plan.in_row_spacing_m);
+  const fixedPlantCount = draft && editor?.autoField !== 'plantCount' ? parsePlantCount(draft.plantCount) : null;
+  const plantCountTextInvalid = draft !== null && draft.plantCount.trim() !== '' && parsePlantCount(draft.plantCount) === null;
+  const ownInRowM = ownInRowSpacingM(draft?.inRowSpacingCm ?? null);
   const ownRowM = ownRowSpacingM(draft?.rowSpacingCm ?? null);
+  const effectiveInRowM = toPositiveNumber(ownInRowM ?? cropInRowM);
+  const calculatedPlants = rowCount !== null && rowLength !== null && effectiveInRowM !== null
+    ? plantsInRows(rowCount, rowLength, effectiveInRowM) : null;
+  const suggestion = editor ? (
+    fixedPlantCount !== null
+      ? plantCountRowSuggestion(editor.direction, fixedPlantCount, editor.values.rowSpacingCm, editor.values.inRowSpacingCm)
+      : rowSuggestion(editor.direction, editor.values.rowSpacingCm)
+  ) : null;
+  const noRowsFit = suggestion?.count === 0 && draft?.rowCount === ''
+    && (fixedPlantCount !== null || isSameMeasurement(rowLength, suggestion.length, 'length', system));
+  const canReset = bedLength !== null || bedWidth !== null || cropInRowCm !== null || cropRowCm !== null;
   const normalizedDraftArea = draft ? planArea(draft.areaSqm, system) : null;
   const areaChanged = draft !== null && !isSameMeasurement(normalizedDraftArea, initial.areaSqm, 'area', system);
   const areaEnlarged = areaChanged && normalizedDraftArea !== null
     && (initial.areaSqm === null || normalizedDraftArea > initial.areaSqm);
-  // An incomplete draft is something to correct, even while it still equals the plan.
-  const nothingToSave = JSON.stringify(draft) === JSON.stringify(initial) && rowCount !== null && rowLength !== null;
+
+  const alongBedSideM = editor ? (editor.direction === 'along_length' ? bedLength : bedWidth) : null;
+  const tooManyPlantsError = (() => {
+    if (!editor || editor.autoField === 'plantCount' || fixedPlantCount === null || rowCount === null) return '';
+    if (editor.autoField === 'rowLength' && alongBedSideM !== null && effectiveInRowM !== null) {
+      const neededLength = rowLengthForPlantCount(fixedPlantCount, rowCount, effectiveInRowM);
+      if (neededLength !== null && neededLength > alongBedSideM + 1e-9) {
+        const maxPlants = plantsInRows(rowCount, alongBedSideM, effectiveInRowM);
+        return t('rows.tooManyPlants', {
+          count: rowCount, max: number(maxPlants), spacing: centimetres(toCentimetres(effectiveInRowM)!),
+        });
+      }
+    }
+    if (editor.autoField === 'inRowSpacing' && rowLength !== null) {
+      if (inRowSpacingForPlantCount(fixedPlantCount, rowCount, rowLength, spacingStepM) === null) {
+        const maxPlants = plantsInRows(rowCount, rowLength, METRIC_IN_ROW_SPACING_STEP_M);
+        return t('rows.tooManyPlants', {
+          count: rowCount, max: number(maxPlants), spacing: centimetres(0.1),
+        });
+      }
+      if (alongBedSideM !== null && rowLength > alongBedSideM + 1e-9 && effectiveInRowM !== null) {
+        const maxPlants = plantsInRows(rowCount, alongBedSideM, effectiveInRowM);
+        return t('rows.tooManyPlants', {
+          count: rowCount, max: number(maxPlants), spacing: centimetres(toCentimetres(effectiveInRowM)!),
+        });
+      }
+    }
+    return '';
+  })();
+
+  // An incomplete or invalid draft is something to correct, even while it still equals the plan.
+  const nothingToSave = JSON.stringify(draft) === JSON.stringify(initial)
+    && rowCount !== null && rowLength !== null && !tooManyPlantsError && !plantCountTextInvalid;
 
   // Saved plans whose stored area differs from the rows rule show a neutral suggestion (#3177).
   const savedRowCount = parseRowCount(initial.rowCount);
@@ -278,24 +532,34 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     && initial.areaSqm !== null && expectedSavedArea !== null
     && !isSameMeasurement(expectedSavedArea, initial.areaSqm, 'area', system);
 
-  // Entries that do not parse are red while typing; missing ones only after a save attempt (#2711).
+  // Entries that do not parse are red while typing; missing ones and bed-length limits on save (#2711, #3407).
   const rowCountError = draft !== null && rowCount === null ? t('rows.invalid.rowCount') : '';
   const rowLengthError = draft !== null && rowLength === null ? t('rows.invalid.positive') : '';
+  const plantCountError = plantCountTextInvalid ? t('rows.invalid.rowCount') : tooManyPlantsError;
   const positive = (value: number | null) => value !== null && value <= 0 ? t('rows.invalid.positive') : '';
   const fields = useSubmitFieldErrors({
     rowCount: rowCountError,
     rowLength: rowLengthError,
     inRow: positive(ownInRowM),
     rowSpacing: positive(ownRowM),
+    plantCount: plantCountError,
     areaSqm: positive(draft?.areaSqm ?? null),
   });
+
+  const rowLengthMarker = useCalculatedMarker(editor?.autoField === 'rowLength');
+  const inRowSpacingMarker = useCalculatedMarker(editor?.autoField === 'inRowSpacing');
+  const plantCountMarker = useCalculatedMarker(editor?.autoField === 'plantCount');
+
   if (plan.plant_count_method === 'individual') return null;
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!draft || nothingToSave || saving || plan.layout || !fields.validate() || rowCount === null || rowLength === null) return;
+    const nextRowPlantCount = editor?.autoField === 'plantCount' ? null : fixedPlantCount;
+    const includePlantCount = nextRowPlantCount !== null || plan.row_plant_count != null;
     const payload: Partial<PlantingPlan> = {
       row_count: rowCount, row_length_m: rowLength, in_row_spacing_m: ownInRowM, row_spacing_m: ownRowM,
+      ...(includePlantCount ? { row_plant_count: nextRowPlantCount } : {}),
       ...(areaChanged && normalizedDraftArea !== null ? { area_usage_sqm: normalizedDraftArea } : {}),
     };
     if (await patch(payload, areaEnlarged)) close();
@@ -316,8 +580,7 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     const totalLength = rowCount * rowLength;
     const parts = [system === 'metric' ? t('rows.previewMetres', { value: number(totalLength) })
       : t('rows.previewFeet', { value: measurements.number(totalLength, 'length'), unit: measurements.unit('length') })];
-    const spacing = toPositiveNumber(ownInRowM ?? cropInRowM);
-    const planned = spacing ? plantsInRows(rowCount, rowLength, spacing) : null;
+    const planned = fixedPlantCount !== null ? fixedPlantCount : calculatedPlants;
     parts.push(planned === null ? t('rows.missing.inRowSpacing')
       : t('rows.previewPlants', { count: planned, formatted: number(planned) }));
     if (planned !== plan.plants_count && plan.plants_count !== null && plan.plants_count !== undefined) {
@@ -337,6 +600,38 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     usesCropSpacing ? t('rows.inheritedSpacing') : '',
   ].filter(Boolean).join(' ');
   const positiveError = (value: number | null) => value !== null && value <= 0;
+
+  const rowLengthErrorText = fields.messageFor('rowLength') || (draft?.rowLength !== null ? rowLengthError : '');
+  const rowLengthHelperText = rowLengthErrorText || (
+    editor?.autoField === 'rowLength' && initial.rowLength !== null && rowLength !== null
+      && !isSameMeasurement(rowLength, initial.rowLength, 'length', system)
+      ? t('rows.areaChange', {
+        from: measurements.number(initial.rowLength, 'length'),
+        to: measurements.number(rowLength, 'length'),
+        unit: measurements.unit('length'),
+      })
+      : undefined
+  );
+  const inRowHelperText = positiveError(ownInRowM) ? t('rows.invalid.positive')
+    : inRowSpacingCm === null ? t('rows.required')
+      : editor?.autoField === 'inRowSpacing' && initialEffectiveInRowCm !== null
+        && !isSameMeasurement(inRowSpacingCm, initialEffectiveInRowCm, 'smallLength', system)
+        ? t('rows.areaChange', {
+          from: measurements.number(initialEffectiveInRowCm, 'smallLength'),
+          to: measurements.number(inRowSpacingCm, 'smallLength'),
+          unit: measurements.unit('smallLength'),
+        })
+        : undefined;
+  const plantCountErrorText = fields.messageFor('plantCount') || (plantCountTextInvalid ? t('rows.invalid.rowCount') : '');
+  const plantCountHelperText = plantCountErrorText || (
+    editor?.autoField === 'plantCount' && plan.plants_count != null && calculatedPlants !== null
+      && calculatedPlants !== plan.plants_count
+      ? t('rows.countChange', { from: number(plan.plants_count), to: number(calculatedPlants) })
+      : undefined
+  );
+  const displayedPlantCount = editor?.autoField === 'plantCount'
+    ? (plantCountCleared ? '' : calculatedPlants !== null ? String(calculatedPlants) : '')
+    : (draft?.plantCount ?? '');
   const areaHelperText = positiveError(draft?.areaSqm ?? null) ? t('rows.invalid.positive')
     : areaChanged && initial.areaSqm !== null && normalizedDraftArea !== null
       ? t('rows.areaChange', {
@@ -396,22 +691,21 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
                 disabled={saving} inputRef={fields.inputRefFor('rowCount')}
                 error={Boolean(fields.messageFor('rowCount')) || (draft.rowCount.trim() !== '' && rowCount === null)}
                 helperText={fields.messageFor('rowCount') || (draft.rowCount.trim() !== '' ? rowCountError : '') || undefined}
-                onChange={event => {
-                  if (editor) {
-                    changeEditor({ ...editor, values: withCalculatedArea({ ...draft, rowCount: event.target.value }, editor.direction) });
-                  }
-                }}
+                onChange={event => handleRowCountChange(event.target.value)}
                 slotProps={{ htmlInput: { inputMode: 'numeric' } }} />
               <Stack direction="row" spacing={0.5} sx={{ alignItems: 'flex-start', minWidth: 0 }}>
-                <MeasurementField kind="length" autoFocus={demandField === 'row_length_m'} size="small" fullWidth required label={fieldLabel('rowLength', 'length')} value={draft.rowLength}
+                <MeasurementField id={rowLengthId} kind="length" autoFocus={demandField === 'row_length_m'} size="small" fullWidth required
+                  label={fieldLabel('rowLength', 'length')} value={draft.rowLength}
                   disabled={saving} inputRef={fields.inputRefFor('rowLength')}
                   error={Boolean(fields.messageFor('rowLength')) || (draft.rowLength !== null && rowLength === null)}
-                  helperText={fields.messageFor('rowLength') || (draft.rowLength !== null ? rowLengthError : '') || undefined}
-                  onValueChange={value => {
-                    if (editor) {
-                      changeEditor({ ...editor, values: withCalculatedArea({ ...draft, rowLength: value }, editor.direction) });
-                    }
-                  }} />
+                  helperText={rowLengthHelperText}
+                  slotProps={{
+                    htmlInput: {
+                      'aria-describedby': combineDescribedBy(rowLengthHelperText ? `${rowLengthId}-helper-text` : undefined, rowLengthMarker.describedBy),
+                    },
+                    input: { endAdornment: rowLengthMarker.endAdornment },
+                  }}
+                  onValueChange={handleRowLengthChange} />
                 {canSwitch && <AppTooltip title={t('fields:graphical.cropLayout.switchDirection')} describeChild>
                   <span>
                     <IconButton aria-label={t('fields:graphical.cropLayout.switchDirection')} disabled={saving}
@@ -421,16 +715,40 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
                   </span>
                 </AppTooltip>}
               </Stack>
-              <MeasurementField kind="smallLength" autoFocus={demandField === 'in_row_spacing_m'} size="small" label={fieldLabel('inRowSpacing', 'smallLength')} value={inRowSpacingCm}
+              <MeasurementField id={inRowSpacingId} kind="smallLength" autoFocus={demandField === 'in_row_spacing_m'} size="small"
+                label={fieldLabel('inRowSpacing', 'smallLength')} value={inRowSpacingCm}
                 disabled={saving} error={positiveError(ownInRowM)} inputRef={fields.inputRefFor('inRow')}
-                helperText={positiveError(ownInRowM) ? t('rows.invalid.positive')
-                  : inRowSpacingCm === null ? t('rows.required') : undefined}
+                helperText={inRowHelperText}
+                slotProps={{
+                  htmlInput: {
+                    'aria-describedby': combineDescribedBy(inRowHelperText ? `${inRowSpacingId}-helper-text` : undefined, inRowSpacingMarker.describedBy),
+                  },
+                  input: { endAdornment: inRowSpacingMarker.endAdornment },
+                }}
                 onValueChange={value => changeSpacing('inRowSpacingCm', value, cropInRowCm)} />
-              <MeasurementField kind="smallLength" autoFocus={demandField === 'row_spacing_m'} size="small" label={fieldLabel('rowSpacing', 'smallLength')} value={rowSpacingCm}
+              <MeasurementField kind="smallLength" autoFocus={demandField === 'row_spacing_m'} size="small"
+                label={fieldLabel('rowSpacing', 'smallLength')} value={rowSpacingCm}
                 disabled={saving} error={positiveError(ownRowM)} inputRef={fields.inputRefFor('rowSpacing')}
                 helperText={positiveError(ownRowM) ? t('rows.invalid.positive')
                   : rowSpacingCm === null ? t('rows.rowSpacingForArea') : undefined}
                 onValueChange={value => changeSpacing('rowSpacingCm', value, cropRowCm)} />
+              <TextField id={plantCountId} size="small" label={t('rows.plants')} value={displayedPlantCount}
+                disabled={saving} inputRef={fields.inputRefFor('plantCount')}
+                error={Boolean(plantCountErrorText)}
+                helperText={plantCountHelperText}
+                onFocus={() => setPlantCountFocused(true)}
+                onBlur={() => {
+                  setPlantCountFocused(false);
+                  setPlantCountCleared(false);
+                }}
+                onChange={event => handlePlantCountChange(event.target.value)}
+                slotProps={{
+                  htmlInput: {
+                    inputMode: 'numeric',
+                    'aria-describedby': combineDescribedBy(plantCountHelperText ? `${plantCountId}-helper-text` : undefined, plantCountMarker.describedBy),
+                  },
+                  input: { endAdornment: plantCountMarker.endAdornment },
+                }} />
               <MeasurementField kind="area" size="small" label={fieldLabel('areaSqm', 'area')} value={draft.areaSqm}
                 disabled={saving} error={positiveError(draft.areaSqm)} inputRef={fields.inputRefFor('areaSqm')}
                 helperText={areaHelperText}
@@ -439,17 +757,25 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
             {!rows && editor && projectId && <ReuseRowSettings plan={plan} projectId={projectId} disabled={saving}
               target={{ length: bedLength, width: bedWidth, area: allocation, direction: editor.direction,
                 cropRowSpacing: cropRowM, cropPlantSpacing: cropInRowM }}
-              onApply={source => changeEditor({ direction: source.direction,
-                values: { rowCount: String(source.count), rowLength: source.length,
-                  inRowSpacingCm: toCentimetres(source.ownPlantSpacing), rowSpacingCm: toCentimetres(source.ownRowSpacing),
-                  areaSqm: initial.areaSqm },
-                inherited: { inRowSpacingCm: source.ownPlantSpacing === null, rowSpacingCm: source.ownRowSpacing === null } })} />}
+              onApply={source => {
+                setPlantCountCleared(false);
+                changeEditor({
+                  direction: source.direction,
+                  autoField: 'plantCount',
+                  values: {
+                    rowCount: String(source.count), rowLength: source.length,
+                    inRowSpacingCm: toCentimetres(source.ownPlantSpacing), rowSpacingCm: toCentimetres(source.ownRowSpacing),
+                    plantCount: '', areaSqm: initial.areaSqm,
+                  },
+                  inherited: { inRowSpacingCm: source.ownPlantSpacing === null, rowSpacingCm: source.ownRowSpacing === null },
+                });
+              }} />}
             {hint && <Typography variant="body2" color="text.secondary">{hint}</Typography>}
             {noRowsFit && <Alert severity="info">{t('rows.noFullRow')}</Alert>}
             <Typography role="status" variant="body2">{preview}</Typography>
             {saveError && <Alert severity="error">{saveError}</Alert>}
             <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-              {canReset && <Button onClick={restoreDefaults} disabled={saving || JSON.stringify(draft) === JSON.stringify(defaults)}>
+              {canReset && <Button onClick={restoreDefaults} disabled={saving || JSON.stringify(draft) === JSON.stringify(defaultValues)}>
                 {t('rows.restoreDefaults')}
               </Button>}
               <Button onClick={close} disabled={saving}>{t('common:actions.cancel')}</Button>

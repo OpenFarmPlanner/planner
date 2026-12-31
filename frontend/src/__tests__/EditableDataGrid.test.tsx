@@ -5,8 +5,10 @@ import userEvent from '@testing-library/user-event';
 import { useGridApiRef, type GridColDef } from '@mui/x-data-grid';
 import { AxiosError } from 'axios';
 import { EditableDataGrid, type EditableDataGridCommandApi } from '../components/data-grid/DataGrid';
+import { useDialogEditCellOpenRequest } from '../components/data-grid/DialogEditCellContext';
 import { rejectSaveWithFieldErrors } from '../components/data-grid/types';
 import { SelectEditCellContext } from '../components/data-grid/SelectEditCellContext';
+import { DIALOG_EDIT_ACTIVE_CELL_CLASS } from '../components/data-grid/styles';
 import { createGridApiMock, createGridRow, type TestGridRow } from './helpers/factories';
 import { mockT } from './helpers/testI18n';
 import { useEditHint } from '../components/data-grid/useEditHint';
@@ -198,7 +200,21 @@ vi.mock('@mui/x-data-grid', async () => {
               }
               if (typeof col.renderCell === 'function') {
                 return (
-                  <div key={`${row.id}-${col.field}`}>
+                  <div
+                    key={`${row.id}-${col.field}`}
+                    role="gridcell"
+                    data-field={col.field}
+                    data-cell-class={getCellClassName?.({ id: row.id, field: col.field, row, isEditable: col.editable !== false }) ?? ''}
+                    onClick={(event) => {
+                      onCellClick?.({ id: row.id, field: col.field, isEditable: col.editable !== false, row }, event);
+                    }}
+                    onDoubleClick={(event) => {
+                      onCellDoubleClick?.({ id: row.id, field: col.field, isEditable: col.editable !== false, row }, event);
+                    }}
+                    onKeyDown={(event) => {
+                      onCellKeyDown?.({ id: row.id, field: col.field, isEditable: col.editable !== false, row }, event);
+                    }}
+                  >
                     {col.renderCell({ id: row.id, row, value: row[col.field as keyof TestGridRow] } as never)}
                   </div>
                 );
@@ -233,7 +249,7 @@ vi.mock('@mui/x-data-grid', async () => {
                         apiRef.current.state.focus.cell = { id: row.id, field: col.field };
                       }
                       onRowSelectionModelChange?.({ type: 'include', ids: new Set([row.id]) });
-                      onCellClick?.({ id: row.id, field: col.field, isEditable: col.editable !== false }, event);
+                      onCellClick?.({ id: row.id, field: col.field, isEditable: col.editable !== false, row }, event);
                     }}
                     onDoubleClick={(event) => {
                       onCellDoubleClick?.({ id: row.id, field: col.field, isEditable: col.editable !== false, row }, event);
@@ -1676,6 +1692,136 @@ describe('EditableDataGrid', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Enter speichern 1' }));
       await waitFor(() => expect(updateSpy).toHaveBeenCalledWith(1, expect.objectContaining({ area_sqm: 42 })));
+    });
+
+    it('opens on single click in a new row and an edited saved row, but requires double click in a non-edited row (#3320)', async () => {
+      const opened: Array<{ rowId: string | number; query?: string }> = [];
+      function DialogCellProbe({ rowId, onIconClick }: { rowId: string | number; onIconClick?: () => void }) {
+        useDialogEditCellOpenRequest(rowId, 'area_sqm', (query) => {
+          opened.push({ rowId, query });
+        });
+        return (
+          <div>
+            <span data-testid={`dialog-text-${rowId}`}>Anbaufläche wählen</span>
+            <button type="button" data-testid={`dialog-icon-${rowId}`} onClick={(event) => {
+              event.stopPropagation();
+              onIconClick?.();
+            }}>
+              Fruchtfolge
+            </button>
+          </div>
+        );
+      }
+
+      const onIconClick = vi.fn();
+      const props = baseProps(() => null);
+      const probeColumns: GridColDef[] = [
+        { field: 'name', headerName: 'Name', editable: true },
+        {
+          field: 'area_sqm',
+          headerName: 'Anbaufläche',
+          editable: false,
+          renderCell: (params) => <DialogCellProbe rowId={params.id} onIconClick={onIconClick} />,
+        },
+        { field: 'notes', headerName: 'Notizen', editable: true },
+      ];
+
+      render(
+        <EditableDataGrid
+          {...props}
+          columns={probeColumns}
+          dialogEditFields={['area_sqm']}
+          showDeleteAction={false}
+        />,
+      );
+
+      // 1. Non-edited row: single click only selects, no edit class; double click opens.
+      const savedText = await screen.findByTestId('dialog-text-1');
+      const savedCell = savedText.closest('[role="gridcell"]') as HTMLElement;
+      expect(savedCell.getAttribute('data-cell-class')).not.toContain(DIALOG_EDIT_ACTIVE_CELL_CLASS);
+      fireEvent.click(savedText);
+      expect(opened).toEqual([]);
+      fireEvent.doubleClick(savedText);
+      await waitFor(() => expect(opened).toEqual([{ rowId: 1, query: undefined }]));
+
+      // 2. Saved row in edit mode: gets edit class; single click opens; inner icon click does not open.
+      opened.length = 0;
+      fireEvent.doubleClick(screen.getByRole('button', { name: 'Zelle 1-name' }));
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
+      expect(savedCell.getAttribute('data-cell-class')).toContain(DIALOG_EDIT_ACTIVE_CELL_CLASS);
+
+      fireEvent.click(screen.getByTestId('dialog-icon-1'));
+      expect(onIconClick).toHaveBeenCalledTimes(1);
+      expect(opened).toEqual([]);
+
+      fireEvent.click(savedText);
+      await waitFor(() => expect(opened).toEqual([{ rowId: 1, query: undefined }]));
+
+      // Enter also opens the picker and Escape cancels edit mode.
+      opened.length = 0;
+      fireEvent.keyDown(savedCell, { key: 'Enter' });
+      await waitFor(() => expect(opened).toEqual([{ rowId: 1, query: undefined }]));
+      fireEvent.click(screen.getByRole('button', { name: 'ESC 1' }));
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('view'));
+      expect(savedCell.getAttribute('data-cell-class')).not.toContain(DIALOG_EDIT_ACTIVE_CELL_CLASS);
+
+      // 3. New row: starts in edit mode with edit class; single click opens the picker.
+      opened.length = 0;
+      fireEvent.click(screen.getByLabelText('Neu'));
+      const newText = await screen.findByTestId('dialog-text--1');
+      const newCell = newText.closest('[role="gridcell"]') as HTMLElement;
+      expect(screen.getByTestId('mode--1')).toHaveTextContent('edit');
+      expect(newCell.getAttribute('data-cell-class')).toContain(DIALOG_EDIT_ACTIVE_CELL_CLASS);
+      fireEvent.click(newText);
+      await waitFor(() => expect(opened).toEqual([{ rowId: -1, query: undefined }]));
+    });
+
+    it('never styles or opens a locked dialog-edited cell on single click and still explains why on edit attempt (#3320)', async () => {
+      const opened: Array<string | number> = [];
+      function LockedProbe({ rowId }: { rowId: string | number }) {
+        useDialogEditCellOpenRequest(rowId, 'area_sqm', () => {
+          opened.push(rowId);
+        });
+        return <span data-testid={`locked-dialog-text-${rowId}`}>Gesperrte Fläche</span>;
+      }
+
+      const props = baseProps(() => null);
+      const lockedColumns: GridColDef[] = [
+        { field: 'name', headerName: 'Name', editable: true },
+        {
+          field: 'area_sqm',
+          headerName: 'Anbaufläche',
+          editable: false,
+          renderCell: (params) => <LockedProbe rowId={params.id} />,
+        },
+      ];
+
+      render(
+        <EditableDataGrid
+          {...props}
+          columns={lockedColumns}
+          dialogEditFields={['area_sqm']}
+          getCellReadOnlyReason={(_row, field) => (field === 'area_sqm' ? 'Fläche ist hier gesperrt.' : null)}
+          showDeleteAction={false}
+        />,
+      );
+
+      const text = await screen.findByTestId('locked-dialog-text-1');
+      const cell = text.closest('[role="gridcell"]') as HTMLElement;
+
+      // Enter row edit mode through another editable column.
+      fireEvent.doubleClick(screen.getByRole('button', { name: 'Zelle 1-name' }));
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
+
+      // Locked growing area shows neither edit class nor opens on single click.
+      expect(cell.getAttribute('data-cell-class')).not.toContain(DIALOG_EDIT_ACTIVE_CELL_CLASS);
+      fireEvent.click(text);
+      expect(opened).toEqual([]);
+
+      // Double click still explains why the cell is locked.
+      fireEvent.doubleClick(cell, { button: 0 });
+      expect(opened).toEqual([]);
+      expect(await screen.findByText('Fläche ist hier gesperrt.')).toBeVisible();
     });
   });
 

@@ -291,7 +291,7 @@ class GrowingMethodPlanningTest(GrowingMethodTestCase):
         self.assertEqual(str(response.data['harvest_date']), '2026-06-01')
         self.assertEqual(
             str(response.data['harvest_end_date']),
-            str(planting + timedelta(days=100 + 10)),
+            str(date(2026, 6, 1) + timedelta(days=10)),
         )
 
     def test_timing_hints_check_only_the_chosen_methods_windows(self):

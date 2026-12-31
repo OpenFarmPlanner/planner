@@ -57,6 +57,7 @@ from rest_framework.exceptions import ValidationError as ApiValidationError
 
 from crops.models import CropSpecies
 from crops.plant_families import coerce_plant_family_key
+from crops.services import REJECTION_UNDO_WINDOW_SECONDS
 from farm.crop_light import normalize_crop_light
 from farm.history.records import _serialize_instance
 from farm.models import (
@@ -197,10 +198,9 @@ BULK_BLOCKER_IDENTITY_CHANGE = 'identity_change'
 # reasoned rejection, short enough to read in a notification.
 REVIEW_NOTE_MAX_LENGTH = 2000
 
-# Short grace window during which a single rejection can be undone and its
-# proposer notification is held before becoming visible (#2380). Slightly longer
-# than the 10 s snackbar so a click right before auto-hide still succeeds.
-REJECTION_UNDO_WINDOW_SECONDS = 12
+# Short grace window during which a single rejection (contribution or crop
+# species proposal) can be undone and its notifications are held before
+# becoming visible (#2380, #3400); shared from `crops.services`.
 # Same grace window for undoing a single approval (#3164).
 APPROVAL_UNDO_WINDOW_SECONDS = REJECTION_UNDO_WINDOW_SECONDS
 
@@ -249,6 +249,9 @@ class FieldGroupReview:
     # Language version a notes proposal edits (#3069); ``None`` for other groups
     # or proposals submitted without an explicit language.
     notes_language_code: str | None = None
+    # Original-language notes shown as read-only reference when a proposal adds
+    # a new language version (#3392); ``None`` otherwise.
+    notes_original_reference: dict[str, str] | None = None
 
     @property
     def decidable(self) -> bool:
@@ -272,6 +275,7 @@ class FieldGroupReview:
             'current_provenance': self.current_provenance,
             'proposed_provenance': self.proposed_provenance,
             'notes_language_code': self.notes_language_code,
+            'notes_original_reference': self.notes_original_reference,
         }
 
 
@@ -844,21 +848,41 @@ def _review_restore(proposal: PublicCropChangeProposal, public_crop: PublicCrop)
 
 def _edit_review_snapshot(
     proposal: PublicCropChangeProposal, public_crop: PublicCrop, fields: Iterable[str],
-) -> tuple[dict[str, Any], str | None]:
-    """The entry's current values an edit is compared with, and the language of its notes.
+) -> tuple[dict[str, Any], str | None, dict[str, str] | None]:
+    """The entry's current values an edit is compared with, notes language and original reference.
 
     A notes edit is compared with the entry's note in the proposal's language, without
     another language as a fallback (#3069, #3234). The language is ``None`` when the
     proposal does not edit notes or was stored without a language.
+
+    When a proposal adds notes in a language the entry does not have yet and the
+    entry already has notes in its original language, the original-language note
+    is returned as read-only reference context (#3392).
     """
     snapshot = dict(build_public_crop_snapshot(public_crop))
+    proposed_data = proposal.proposed_data or {}
     notes_language = (
-        normalize_language_code((proposal.proposed_data or {}).get(NOTES_LANGUAGE_KEY))
+        normalize_language_code(proposed_data.get(NOTES_LANGUAGE_KEY))
         if 'notes' in fields else ''
     )
+    notes_original_reference: dict[str, str] | None = None
     if notes_language:
-        snapshot['notes'] = public_crop_note_in_language(public_crop, notes_language)[0]
-    return snapshot, notes_language or None
+        original_lang = normalize_language_code(public_crop.original_language_code)
+        current_note = public_crop_note_in_language(public_crop, notes_language)[0]
+        snapshot['notes'] = current_note
+        if (
+            is_unset_crop_value(current_note)
+            and not is_unset_crop_value(proposed_data.get('notes'))
+            and original_lang
+            and original_lang != notes_language
+        ):
+            original_text = public_crop_note_in_language(public_crop, original_lang)[0]
+            if not is_unset_crop_value(original_text):
+                notes_original_reference = {
+                    'language_code': original_lang,
+                    'text': original_text,
+                }
+    return snapshot, notes_language or None, notes_original_reference
 
 
 def _review_edit(
@@ -874,7 +898,9 @@ def _review_edit(
         return _review(proposal, public_crop, status=REVIEW_INVALID, errors=errors), {}
     prepared = prepare_public_crop_edit_values(public_crop, data)
     proposed_values = {field: json_safe(value) for field, value in prepared.items()}
-    snapshot, notes_language = _edit_review_snapshot(proposal, public_crop, proposed_values)
+    snapshot, notes_language, notes_original_reference = _edit_review_snapshot(
+        proposal, public_crop, proposed_values,
+    )
     species_entry = _species_entry(public_crop, lock=lock)
     species_snapshot = build_public_crop_snapshot(species_entry) if species_entry else {}
     base_state = proposal.base_state or {}
@@ -908,6 +934,7 @@ def _review_edit(
                 for field, value in proposed.items()
             },
             notes_language_code=notes_language if 'notes' in fields else None,
+            notes_original_reference=notes_original_reference if 'notes' in fields else None,
             **_group_provenance_kwargs(
                 public_crop, key, species_entry=species_entry, proposal=proposal,
             ),
@@ -1229,7 +1256,9 @@ def _decided_edit_diff(
     proposed_data = proposal.proposed_data or {}
     fields = proposed_fields(proposed_data)
     proposed_values = {field: json_safe(proposed_data[field]) for field in fields}
-    snapshot, notes_language = _edit_review_snapshot(proposal, public_crop, fields)
+    snapshot, notes_language, notes_original_reference = _edit_review_snapshot(
+        proposal, public_crop, fields,
+    )
     species_entry = _species_entry(public_crop)
     species_snapshot = build_public_crop_snapshot(species_entry) if species_entry else {}
     recorded = (proposal.base_state or {}).get('fields') or None
@@ -1264,6 +1293,9 @@ def _decided_edit_diff(
                 for field, value in proposed.items()
             },
             notes_language_code=notes_language if 'notes' in group_fields else None,
+            notes_original_reference=(
+                notes_original_reference if 'notes' in group_fields else None
+            ),
             **_group_provenance_kwargs(
                 public_crop, key, species_entry=species_entry, proposal=proposal,
             ),
