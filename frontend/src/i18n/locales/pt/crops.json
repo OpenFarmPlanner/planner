@@ -1636,6 +1636,7 @@
           "base": "Ao submeter",
           "proposed": "Proposto",
           "withoutValue": "Sem este valor",
+          "notesOriginalReference": "Notas originais ({{language}})",
           "changes": {
             "added": "Novo",
             "changed": "Alterado",

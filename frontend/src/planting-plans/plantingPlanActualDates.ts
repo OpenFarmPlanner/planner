@@ -8,8 +8,8 @@ import { isPlanningType } from '../crops/siteHealth';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
 import { planCropDuration } from './planGrowingMethod';
 import {
-  getExplicitPropagationStart, getHarvestDatesFromPlantingDate, getPlanPropagationInfo, getPlantingDateFromHarvestStart,
-  isDirectSowingPlan, getPlanSowingSchedule, getPlantingDateFromSowingDate,
+  getExplicitPropagationStart, getHarvestDatesFromPlantingDate, getHarvestEndFromHarvestStart, getPlanPropagationInfo,
+  getPlantingDateFromHarvestStart, isDirectSowingPlan, getPlanSowingSchedule, getPlantingDateFromSowingDate,
 } from '../pages/planSowingDate';
 import { formatDateToAPI, parseIsoDate } from '../utils/isoDate';
 
@@ -117,8 +117,15 @@ export const isHarvestStartLinked = (plan: ActivityDatePlan & HarvestStartPlan, 
   getPlannedHarvestReadOnlyReason(plan, 'harvest_date', crop) === null
 );
 
-/** The row with the harvest its planting date leads to, for an edit that is not saved yet (#3212). */
+/** The row with the harvest its planting date or fixed harvest start leads to, for an edit that is not saved yet (#3212, #3370). */
 export function withLinkedHarvestDates<T extends ActivityDatePlan & HarvestStartPlan>(plan: T, crop?: Crop): T {
+  const fixedStart = plan.harvest_date_is_explicit && !plan.isNew ? toIsoDateString(plan.harvest_date) : null;
+  if (fixedStart && parseIsoDate(fixedStart)) {
+    if (!crop || plan.harvest_end_date_is_explicit || plan.carried_over || plan.seasonal_harvest || isPerennialRow(plan, crop)) {
+      return plan;
+    }
+    return { ...plan, harvest_end_date: getHarvestEndFromHarvestStart(fixedStart, plan, crop) };
+  }
   const planting = toIsoDateString(plan.planting_date);
   if (!planting || !parseIsoDate(planting) || !isHarvestStartLinked(plan, crop)) return plan;
   const { harvest_date, harvest_end_date } = getHarvestDatesFromPlantingDate(planting, plan, crop);

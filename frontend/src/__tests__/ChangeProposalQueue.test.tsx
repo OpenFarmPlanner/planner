@@ -3353,4 +3353,43 @@ describe('confirming before discarding unsaved review input (#3352)', () => {
   });
 });
 
+describe('original-language notes reference (#3392)', () => {
+  it('shows original-language notes alongside "Aktuell: Nicht gesetzt" and approves normally', async () => {
+    const user = userEvent.setup();
+    const item = proposal({
+      proposed_data: { notes: 'Kräftige Sorte, regelmäßig gießen.' } as Partial<PublicCrop>,
+    });
+    const notesGroup: PublicCropProposalGroupReview = {
+      key: 'notes',
+      fields: ['notes'],
+      status: 'apply',
+      base: { notes: { value: '', effective: '', inherited_from: null } },
+      current: { notes: { value: '', effective: '', inherited_from: null } },
+      proposed: { notes: 'Kräftige Sorte, regelmäßig gießen.' },
+      changes: { notes: 'added' },
+      decidable: true,
+      rejectable: true,
+      notes_language_code: 'de',
+      notes_original_reference: {
+        language_code: 'en',
+        text: 'Vigorous variety, water regularly.',
+      },
+    };
+    const { onReview } = renderQueue({
+      proposals: [item],
+      loadReview: () => Promise.resolve(groupReview(item, { groups: [notesGroup] })),
+    });
 
+    const panel = await openReview(user);
+    const notesRegion = within(panel).getByRole('region', { name: 'Notizen' });
+    expect(within(notesRegion).getByTestId('proposal-group-notes-language-notes')).toHaveTextContent('Deutsch');
+    expect(within(notesRegion).getByText('Nicht gesetzt')).toBeVisible();
+    const reference = within(notesRegion).getByTestId('proposal-group-notes-original-reference');
+    expect(reference).toHaveTextContent('Originalnotizen (Englisch)');
+    expect(reference).toHaveTextContent('Vigorous variety, water regularly.');
+
+    await user.click(within(panel).getByRole('button', { name: 'Annehmen' }));
+    expect(onReview).toHaveBeenCalledOnce();
+    expect(onReview.mock.calls[0][1]).toBe('approve');
+  });
+});

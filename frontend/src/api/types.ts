@@ -1188,6 +1188,14 @@ export interface PublicCropProposalGroupReview {
   proposed_provenance?: PublicCropFieldProvenance | null;
   /** Target language version when this group modifies notes (#3069). */
   notes_language_code?: string | null;
+  /** Original-language notes shown as read-only reference when adding a new language version (#3392). */
+  notes_original_reference?: PublicCropNotesOriginalReference | null;
+}
+
+/** Original-language notes shown as read-only reference when adding a new language version (#3392). */
+export interface PublicCropNotesOriginalReference {
+  language_code: string;
+  text: string;
 }
 
 export type PublicCropProposalReviewStatus =

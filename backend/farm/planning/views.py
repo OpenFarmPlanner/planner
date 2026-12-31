@@ -344,6 +344,12 @@ def _capacity_interval(
         if removal is not None:
             return removal, None, True
     harvest_start, harvest_end = draft.calculate_effective_harvest_dates(crop_index)
+    if same_crop and not perennial:
+        if existing_plan.harvest_date_is_explicit:
+            harvest_start = existing_plan.harvest_date
+            harvest_end = draft.harvest_end_from(harvest_start, crop_index)
+        if existing_plan.harvest_end_date_is_explicit:
+            harvest_end = existing_plan.harvest_end_date
     derived_end = harvest_end or harvest_start
     if perennial:
         return derived_end, None, True
@@ -1909,7 +1915,8 @@ class PlantingPlanViewSet(
                 'crop_id', 'clearing_date', 'cultivation_type', 'planning_type',
                 'actual_sowing_date', 'actual_transplanting_date',
                 'actual_harvest_start_date', 'recorded_harvest_end_date',
-                'growing_method_id',
+                'growing_method_id', 'harvest_date', 'harvest_date_is_explicit',
+                'harvest_end_date', 'harvest_end_date_is_explicit',
             ).first()
             if existing_plan is None:
                 return api_error_response(code='exclude_plan_not_found', detail='exclude_plan_id not found in active project.', status_code=status.HTTP_400_BAD_REQUEST)
@@ -2022,6 +2029,7 @@ class PlantingPlanViewSet(
                 'actual_sowing_date', 'actual_transplanting_date', 'growing_method_id',
                 'actual_harvest_start_date', 'recorded_harvest_end_date',
                 'planting_date', 'harvest_date', 'harvest_date_is_explicit',
+                'harvest_end_date', 'harvest_end_date_is_explicit',
             ).first()
         method, method_error = _draft_growing_method(
             request.query_params, crop, existing_plan, service.general_crop_index,
@@ -2052,12 +2060,6 @@ class PlantingPlanViewSet(
                 detail='clearing_date must be greater than or equal to planting_date.',
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
-        if (
-            existing_plan is not None and existing_plan.harvest_date_is_explicit
-            and existing_plan.crop_id == crop.pk and not params['perennial']
-            and existing_plan.planting_date == params['planting_date']
-        ):
-            harvest_start = existing_plan.harvest_date
         start, end, harvest_start = _capacity_occupancy(
             draft, existing_plan, service.general_crop_index,
             start_date=params['planting_date'],

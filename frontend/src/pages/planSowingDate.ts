@@ -215,6 +215,17 @@ export interface PlanHarvestDates {
 }
 
 /**
+ * The harvest end a harvest start on `harvestStartIso` leads to, as the backend's
+ * `PlantingPlan.harvest_end_from`; pinned by `tests/fixtures/plan_harvest_dates.json` (#3370).
+ */
+export function getHarvestEndFromHarvestStart(
+  harvestStartIso: string, plan: PlanTimingFields, crop: Crop | undefined,
+): string | null {
+  const harvestDays = planCropDuration(crop, plan.growing_method, 'harvest_duration_days');
+  return typeof harvestDays === 'number' ? shiftIsoDate(harvestStartIso, harvestDays) : null;
+}
+
+/**
  * The harvest a field start on `plantingDateIso` leads to, as the backend's
  * `PlantingPlan.harvest_dates_from`; both are pinned by
  * `tests/fixtures/plan_harvest_dates.json` (#3212).
@@ -224,10 +235,9 @@ export function getHarvestDatesFromPlantingDate(
 ): PlanHarvestDates {
   const growthDays = planCropDuration(crop, plan.growing_method, 'growth_duration_days');
   const start = typeof growthDays === 'number' ? shiftIsoDate(plantingDateIso, growthDays) : null;
-  const harvestDays = planCropDuration(crop, plan.growing_method, 'harvest_duration_days');
   return {
     harvest_date: start,
-    harvest_end_date: start && typeof harvestDays === 'number' ? shiftIsoDate(start, harvestDays) : null,
+    harvest_end_date: start ? getHarvestEndFromHarvestStart(start, plan, crop) : null,
   };
 }
 

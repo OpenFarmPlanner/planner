@@ -1,0 +1,29 @@
+id = "3392-moderation-original-notes-reference"
+category = "improved"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Fügt ein Beitrag Notizen in einer neuen Sprache hinzu, zeigt die Moderation jetzt die Originalnotizen des Eintrags mit ihrer Sprache als Referenz."
+
+[text.en]
+summary = "When a contribution adds notes in a new language, moderation now shows the entry’s original-language notes alongside their language as a reference."
+
+[text.fr]
+summary = "Quand une contribution ajoute des notes dans une nouvelle langue, la modération affiche les notes originales de la fiche avec leur langue en référence."
+
+[text.es]
+summary = "Cuando una contribución añade notas en un nuevo idioma, la moderación muestra ahora las notas originales de la ficha con su idioma como referencia."
+
+[text.it]
+summary = "Quando un contributo aggiunge note in una nuova lingua, la moderazione mostra ora le note originali della voce con la relativa lingua come riferimento."
+
+[text.pt]
+summary = "Quando uma contribuição acrescenta notas num novo idioma, a moderação mostra agora as notas originais do registo com o respetivo idioma como referência."
+
+[text.nl]
+summary = "Wanneer een bijdrage notities in een nieuwe taal toevoegt, toont de moderatie nu de originele notities van het item met de taal als referentie."
+
+[text.sv]
+summary = "När ett bidrag lägger till anteckningar på ett nytt språk visar modereringen nu postens originalanteckningar med språket som referens."

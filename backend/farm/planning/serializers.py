@@ -1477,7 +1477,12 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
                 flag = f'{field}_is_explicit'
                 if flag not in data:
                     setattr(proposed, flag, False)
-        if current is None or crop_changed or proposed.planting_date != current.planting_date:
+        if (
+            current is None or crop_changed
+            or proposed.planting_date != current.planting_date
+            or proposed.growing_method_id != current.growing_method_id
+            or proposed.planning_type != current.planning_type
+        ):
             proposed.recalculate_harvest_dates()
         proposed.apply_operational_dates()
 
@@ -1668,6 +1673,41 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
         if plan_cultivation_type(plan, self._general_crop_index(plan)) != 'pre_cultivation':
             attrs.update(dict.fromkeys(fields))
 
+    @staticmethod
+    def _apply_requested_harvest_dates(
+        attrs: dict[str, Any],
+        proposed: PlantingPlan,
+        requested: set[str],
+        dates: dict[str, date | None],
+    ) -> None:
+        automatic_start, automatic_end = proposed.calculate_effective_harvest_dates()
+        if 'harvest_date' in requested:
+            value = attrs['harvest_date']
+            attrs['harvest_date_is_explicit'] = proposed.harvest_date_is_explicit = (
+                value is not None
+            )
+            attrs['harvest_date'] = proposed.harvest_date = dates['harvest_date'] = (
+                value if value is not None else automatic_start
+            )
+        recalculated_end = (
+            proposed.harvest_end_from(dates['harvest_date'])
+            if proposed.harvest_date_is_explicit
+            else automatic_end
+        )
+        if 'harvest_end_date' in requested:
+            value = attrs['harvest_end_date']
+            attrs['harvest_end_date_is_explicit'] = proposed.harvest_end_date_is_explicit = (
+                value is not None
+            )
+            end_value = value if value is not None else recalculated_end
+            attrs['harvest_end_date'] = proposed.harvest_end_date = dates['harvest_end_date'] = (
+                end_value
+            )
+        elif 'harvest_date' in requested and not proposed.harvest_end_date_is_explicit:
+            attrs['harvest_end_date'] = proposed.harvest_end_date = dates['harvest_end_date'] = (
+                recalculated_end
+            )
+
     def _apply_planned_harvest_dates(self, attrs: dict[str, Any]) -> None:
         requested = attrs.keys() & PLANNED_HARVEST_DATE_FIELDS
         current = self.instance
@@ -1701,13 +1741,8 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
         dates = dict(zip(
             PLANNED_HARVEST_DATE_FIELDS, proposed.planned_harvest_dates(), strict=True,
         ))
-        automatic = dict(zip(
-            PLANNED_HARVEST_DATE_FIELDS, proposed.calculate_effective_harvest_dates(), strict=True,
-        ))
-        for field in requested:
-            value = attrs[field]
-            attrs[f'{field}_is_explicit'] = value is not None
-            attrs[field] = dates[field] = value if value is not None else automatic[field]
+        if requested:
+            self._apply_requested_harvest_dates(attrs, proposed, requested, dates)
         start, end = (dates[field] for field in PLANNED_HARVEST_DATE_FIELDS)
         if start is not None and start < proposed.planting_date:
             raise PlannedHarvestDateInvalid({
