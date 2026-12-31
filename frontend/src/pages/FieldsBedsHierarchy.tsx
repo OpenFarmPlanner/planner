@@ -1950,10 +1950,10 @@ function FieldsBedsHierarchy({
   const sizingContents = useMemo<GridSizingContents<HierarchyRow>>(() => ({
     rows: sizingRows,
     ready: !loading && !plantingPlanHierarchyLoading && rotationStatus !== 'loading',
-    scope: `${gridLocale}:${activeSeasonId ?? ''}:${isMobileViewport}:${showInlinePlantCount}:${measurements.system}`,
+    scope: `${gridLocale}:${activeSeasonId ?? ''}:${isMobileViewport}:${showPersistentContextMenuButton}:${showInlinePlantCount}:${measurements.system}`,
     measurements: {
       name: {
-        cell: row => measureHierarchyName(row, t, showInlinePlantCount),
+        cell: row => measureHierarchyName(row, t, showInlinePlantCount, showPersistentContextMenuButton),
         headerExtra: isMobileViewport ? 0 : 72,
         defaultMax: 420,
       },
@@ -1968,7 +1968,7 @@ function FieldsBedsHierarchy({
       },
     },
   }), [sizingRows, loading, plantingPlanHierarchyLoading, rotationStatus, gridLocale, activeSeasonId,
-    showInlinePlantCount, isMobileViewport, measurements.system, t]);
+    showInlinePlantCount, showPersistentContextMenuButton, isMobileViewport, measurements.system, t]);
   const columnSizing = useGridColumnSizing(columns, "fieldsBedsHierarchy", userId, projectId, sizingContents);
   useGridColumnAutoFit(gridApiRef, columnSizing.autoFit);
 
