@@ -39,6 +39,8 @@ Om goed te keuren moet minstens één groep worden toegepast. Bij een nieuw item
 
 Als precies dezelfde waarde van dezelfde persoon voor dit item al eerder niet is overgenomen, markeert het venster het veld met **Eerder niet overgenomen**, de datum, eventuele feedback voor dat veld en de link **Eerdere bijdrage openen** (met de beslissing en berichten). Algemene feedback uit een eerdere beslissing staat eenmaal boven de lijst met waarden (met de betrokken velden als er meerdere verschillende opmerkingen zijn of als een opmerking maar voor een deel van de gemarkeerde waarden geldt). De melding verschijnt niet bij een gewijzigde waarde en ook niet na een ongedaan gemaakte goedkeuring of een heropende afwijzing.
 
+Verbetert een bijdrage bestaande notities, dan zijn toegevoegde woorden onder **Voorgesteld** onderstreept en verwijderde onder **Huidig** doorgestreept.
+
 Voegt een bijdrage notities toe in een taal die het item nog niet heeft, dan toont de groep naast **Huidig** (**Niet ingesteld**) ook de **Originele notities** van het item met de taal als referentie; de beslissing geldt alleen voor de voorgestelde taalversie.
 
 ### Als waarden intussen zijn gewijzigd

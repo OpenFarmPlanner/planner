@@ -1,0 +1,27 @@
+id = "note-changes-marked"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Beim Teilen mit der Bibliothek und in der Prüfung siehst du, welche Wörter in den Notizen neu oder entfernt sind."
+
+[text.en]
+summary = "When sharing with the library and in the review, you now see which words in the notes were added or removed."
+
+[text.fr]
+summary = "Au partage avec la bibliothèque et à la relecture, les mots ajoutés ou supprimés dans les notes sont désormais marqués."
+
+[text.es]
+summary = "Al compartir con la biblioteca y al revisar, ahora ves qué palabras de las notas se han añadido o eliminado."
+
+[text.it]
+summary = "Quando condividi con la biblioteca e nella revisione, ora vedi quali parole delle note sono state aggiunte o tolte."
+
+[text.pt]
+summary = "Ao partilhar com a biblioteca e na revisão, vê agora que palavras das notas foram acrescentadas ou removidas."
+
+[text.nl]
+summary = "Bij het delen met de bibliotheek en in de beoordeling zie je nu welke woorden in de notities nieuw of verwijderd zijn."
+
+[text.sv]
+summary = "När du delar med biblioteket och i granskningen ser du nu vilka ord i anteckningarna som lagts till eller tagits bort."

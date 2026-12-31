@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextValue } from '../auth/authContextShared';
@@ -1396,6 +1396,84 @@ describe('ChangeProposalQueue field-group review', () => {
       const panel = await screen.findByRole('dialog');
       expect(await within(panel).findByText(reason)).toBeVisible();
     });
+  });
+});
+
+describe('ChangeProposalQueue changed words in notes (#3445)', () => {
+  const NOTE = 'Ab März vorziehen. Nach den Eisheiligen auspflanzen.';
+  const openNotes = async (overrides: Partial<PublicCropProposalGroupReview>) => {
+    const user = userEvent.setup();
+    renderQueue({
+      loadReview: (item) => Promise.resolve(groupReview(item, {
+        groups: [group({ key: 'notes', changes: { notes: 'changed' }, ...overrides })],
+      })),
+    });
+    await openReview(user);
+    return groupSection('Notizen');
+  };
+  const markedWords = (section: HTMLElement, tag: 'ins' | 'del') => Array.from(
+    section.querySelectorAll(`${tag}[data-change]`),
+    (mark) => Array.from(mark.childNodes)
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .map((node) => node.textContent)
+      .join(''),
+  );
+
+  it('marks added words in the proposal and removed words in the current note', async () => {
+    const section = await openNotes({
+      current: { notes: state(NOTE) },
+      proposed: { notes: 'Ab April vorziehen. Nach den Eisheiligen auspflanzen. Reichlich gießen.' },
+    });
+
+    expect(markedWords(section, 'ins')).toEqual(['April', 'Reichlich gießen.']);
+    expect(markedWords(section, 'del')).toEqual(['März']);
+    expect(section.querySelector('del')).toHaveTextContent('Anfang Streichung: März Ende Streichung');
+    expect(section.querySelector('ins')).toHaveTextContent('Anfang Ergänzung: April Ende Ergänzung');
+  });
+
+  it('marks every word of a note that is removed', async () => {
+    const section = await openNotes({ current: { notes: state(NOTE) }, proposed: { notes: '' } });
+
+    expect(markedWords(section, 'del')).toEqual([NOTE]);
+    expect(section).toHaveTextContent('VorschlagNicht gesetzt');
+  });
+
+  it('marks nothing for a new language version, neither against the empty value nor the original', async () => {
+    const section = await openNotes({
+      current: { notes: state('') },
+      proposed: { notes: 'Sow indoors from March.' },
+      notes_language_code: 'en',
+      notes_original_reference: { language_code: 'de', text: NOTE },
+    });
+
+    expect(section.querySelector('[data-change]')).toBeNull();
+    expect(within(section).getByTestId('proposal-group-notes-original-reference')).toHaveTextContent(NOTE);
+  });
+
+  it('does not compare a note the variety only inherits, nor a text in another language', async () => {
+    const inherited = await openNotes({
+      current: { notes: state('', 7, NOTE) },
+      proposed: { notes: `${NOTE} Reichlich gießen.` },
+    });
+    expect(inherited.querySelector('[data-change]')).toBeNull();
+    cleanup();
+
+    const otherLanguage = await openNotes({
+      current: { notes: state(NOTE) },
+      proposed: { notes: 'Sow indoors from March and plant out after the frost.' },
+    });
+    expect(otherLanguage.querySelector('[data-change]')).toBeNull();
+  });
+
+  it('says when only whitespace differs', async () => {
+    const section = await openNotes({
+      current: { notes: state(NOTE) },
+      proposed: { notes: NOTE.replace('. ', '.\n\n') },
+    });
+
+    expect(section.querySelector('[data-change]')).toBeNull();
+    expect(within(section).getByTestId('proposal-notes-difference'))
+      .toHaveTextContent('Nur Formatierung oder Links unterscheiden sich.');
   });
 });
 
