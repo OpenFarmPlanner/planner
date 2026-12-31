@@ -206,7 +206,10 @@ export function rowsAreaSqm(
 }
 
 export type ExplicitRowFields = Required<
-  Pick<PlantingPlan, 'row_count' | 'row_length_m' | 'row_spacing_m' | 'in_row_spacing_m' | 'row_plant_count'>
+  Pick<
+    PlantingPlan,
+    'row_count' | 'row_length_m' | 'row_spacing_m' | 'in_row_spacing_m' | 'row_plant_count' | 'row_area_is_explicit'
+  >
 >;
 
 /** The explicit rows a copy of the plan carries over, or null for any other plan. */
@@ -217,6 +220,7 @@ export const explicitRowFields = (plan: PlantingPlan): ExplicitRowFields | null 
     row_spacing_m: plan.row_spacing_m ?? null,
     in_row_spacing_m: plan.in_row_spacing_m ?? null,
     row_plant_count: plan.row_plant_count ?? null,
+    row_area_is_explicit: Boolean(plan.row_area_is_explicit),
   } : null
 );
 

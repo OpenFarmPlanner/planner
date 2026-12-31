@@ -3055,4 +3055,204 @@ def test_fixed_row_plant_count_validation_consumers_graphic_and_saved_plans():
     ]
 
 
+@pytest.mark.django_db
+def test_deliberate_occupied_area_on_explicit_row_plans():
+    """Deliberate area on explicit rows suppresses mismatch until row geometry changes (#3355)."""
+    from farm.models import ParcelRotationGroup, ParcelRotationMember
+
+    today = timezone.localdate()
+    client, project, crop, bed = _inheritance_fixture('deliberate-row-area')
+    season = Season.objects.create(
+        project=project, start_date=today, end_date=today + timedelta(days=364),
+    )
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
+    _measured_bed(bed, '1.2', '20')
+    crop.row_spacing_m = 0.30
+    crop.distance_within_row_m = 0.30
+    crop.save(update_fields=['row_spacing_m', 'distance_within_row_m'])
+    root = '/openfarmplanner/api/planting-plans/'
+
+    # Legacy mismatched row plan starts unmarked (False) and keeps its stored area.
+    legacy = PlantingPlan.objects.create(
+        project=project, season=season, crop=crop, bed=bed,
+        planting_date=today, cultivation_type='direct_sowing',
+        area_usage_sqm=Decimal('24.00'), row_count=2, row_length_m=Decimal('20.000'),
+    )
+    second_field = Field.objects.create(
+        project=project, location=bed.field.location, name='Parcel B',
+        length_m=20.0, width_m=1.2, area_sqm=24.0,
+    )
+    Bed.objects.create(
+        project=project, field=second_field, name='Bed B1',
+        length_m=20.0, width_m=1.2, area_sqm=24.0,
+    )
+    group = ParcelRotationGroup.objects.create(project=project, name='Group 1')
+    ParcelRotationMember.objects.create(project=project, group=group, field=bed.field, position=0)
+    ParcelRotationMember.objects.create(
+        project=project, group=group, field=second_field, position=1,
+    )
+    assert client.get(f'{root}{legacy.pk}/').json()['row_area_is_explicit'] is False
+
+    # Saving an unrelated edit in the table (repeating unchanged area) does not mark a legacy plan.
+    table_notes = client.patch(f'{root}{legacy.pk}/', {
+        'notes': 'Keep legacy notice', 'area_input_value': 24, 'area_input_unit': 'M2',
+    }, format='json')
+    assert table_notes.status_code == 200, table_notes.content
+    assert table_notes.json()['row_area_is_explicit'] is False
+
+    # One-click adjustment sets calculated area and keeps row_area_is_explicit False.
+    adjusted = client.patch(f'{root}{legacy.pk}/', {
+        'area_usage_sqm': '12.00', 'row_area_is_explicit': False,
+    }, format='json')
+    assert adjusted.status_code == 200, adjusted.content
+    assert Decimal(adjusted.json()['area_usage_sqm']) == Decimal('12.00')
+    assert adjusted.json()['row_area_is_explicit'] is False
+
+    # Overwriting area to 15 in the row editor stores 15 and sets row_area_is_explicit=True.
+    deliberate = client.patch(f'{root}{legacy.pk}/', {
+        'row_count': 2, 'row_length_m': '20', 'in_row_spacing_m': None,
+        'row_spacing_m': None, 'area_usage_sqm': '15.00', 'row_area_is_explicit': True,
+    }, format='json')
+    assert deliberate.status_code == 200, deliberate.content
+    assert Decimal(deliberate.json()['area_usage_sqm']) == Decimal('15.00')
+    assert deliberate.json()['row_area_is_explicit'] is True
+    assert client.get(f'{root}{legacy.pk}/').json()['row_area_is_explicit'] is True
+
+    # Changing only in-row spacing or row_plant_count keeps area and the deliberate mark.
+    in_row_only = client.patch(f'{root}{legacy.pk}/', {
+        'row_count': 2, 'row_length_m': '20', 'in_row_spacing_m': '0.25', 'row_spacing_m': None,
+    }, format='json')
+    assert in_row_only.status_code == 200, in_row_only.content
+    assert Decimal(in_row_only.json()['area_usage_sqm']) == Decimal('15.00')
+    assert in_row_only.json()['row_area_is_explicit'] is True
+
+    fixed_count_only = client.patch(f'{root}{legacy.pk}/', {
+        'row_plant_count': 120,
+    }, format='json')
+    assert fixed_count_only.status_code == 200, fixed_count_only.content
+    assert Decimal(fixed_count_only.json()['area_usage_sqm']) == Decimal('15.00')
+    assert fixed_count_only.json()['row_area_is_explicit'] is True
+
+    # Changing row_count (area following rows) resets the mark; re-typing in same save marks again.
+    rows_changed = client.patch(f'{root}{legacy.pk}/', {
+        'row_count': 3, 'row_length_m': '20', 'area_usage_sqm': '18.00',
+    }, format='json')
+    assert rows_changed.status_code == 200, rows_changed.content
+    assert rows_changed.json()['row_area_is_explicit'] is False
+
+    both_changed = client.patch(f'{root}{legacy.pk}/', {
+        'row_count': 2, 'row_length_m': '20', 'area_usage_sqm': '15.00',
+        'row_area_is_explicit': True,
+    }, format='json')
+    assert both_changed.status_code == 200, both_changed.content
+    assert both_changed.json()['row_area_is_explicit'] is True
+
+    # Changing row_length_m resets the mark; typing area in the table sets it again.
+    length_changed = client.patch(f'{root}{legacy.pk}/', {
+        'row_length_m': '15', 'area_usage_sqm': '9.00',
+    }, format='json')
+    assert length_changed.status_code == 200, length_changed.content
+    assert length_changed.json()['row_area_is_explicit'] is False
+
+    table_area = client.patch(f'{root}{legacy.pk}/', {
+        'area_input_value': 11, 'area_input_unit': 'M2',
+    }, format='json')
+    assert table_area.status_code == 200, table_area.content
+    assert Decimal(table_area.json()['area_usage_sqm']) == Decimal('11.00')
+    assert table_area.json()['row_area_is_explicit'] is True
+
+    # Changing row_spacing_m resets the mark; direct API area PATCH sets it again.
+    spacing_changed = client.patch(f'{root}{legacy.pk}/', {
+        'row_spacing_m': '0.40', 'area_usage_sqm': '12.00',
+    }, format='json')
+    assert spacing_changed.status_code == 200, spacing_changed.content
+    assert spacing_changed.json()['row_area_is_explicit'] is False
+
+    direct_area = client.patch(f'{root}{legacy.pk}/', {'area_usage_sqm': '14.00'}, format='json')
+    assert direct_area.status_code == 200, direct_area.content
+    assert direct_area.json()['row_area_is_explicit'] is True
+
+    # Tabular project export includes row_area_is_explicit=True.
+    export = client.get('/openfarmplanner/api/project-tabular-export/').json()['domains']
+    plan_cols = [col['key'] for col in export['planting_plan']['columns']]
+    exported = dict(zip(plan_cols, export['planting_plan']['rows'][0], strict=True))
+    assert exported['row_area_is_explicit'] is True
+
+    # Season copy and parcel rotation copy preserve row_area_is_explicit=True.
+    next_season_resp = client.post('/openfarmplanner/api/seasons/', {
+        'start_date': (season.end_date + timedelta(days=1)).isoformat(),
+        'end_date': (season.end_date + timedelta(days=365)).isoformat(),
+    }, format='json')
+    assert next_season_resp.status_code == 201, next_season_resp.content
+    next_season_id = next_season_resp.json()['id']
+
+    plain_copy = client.post(
+        f'/openfarmplanner/api/seasons/{next_season_id}/copy-from/',
+        {'source_season_id': season.pk, 'rotate_parcels': False}, format='json',
+    )
+    assert plain_copy.status_code == 200, plain_copy.content
+    copied = PlantingPlan.objects.get(project=project, season_id=next_season_id)
+    assert copied.row_area_is_explicit is True
+    assert copied.area_usage_sqm == Decimal('14.00')
+
+    third_season_resp = client.post('/openfarmplanner/api/seasons/', {
+        'start_date': (season.end_date + timedelta(days=366)).isoformat(),
+        'end_date': (season.end_date + timedelta(days=730)).isoformat(),
+    }, format='json')
+    assert third_season_resp.status_code == 201, third_season_resp.content
+    third_season_id = third_season_resp.json()['id']
+    rot_preview = client.get(
+        f'/openfarmplanner/api/seasons/{third_season_id}/copy-preview/',
+        {'source_season_id': next_season_id, 'rotate_parcels': True},
+    )
+    assert rot_preview.status_code == 200, rot_preview.content
+    rot_copy = client.post(
+        f'/openfarmplanner/api/seasons/{third_season_id}/copy-from/',
+        {
+            'source_season_id': next_season_id,
+            'rotate_parcels': True,
+            'parcel_rotation_fingerprint': rot_preview.json()['parcel_rotation']['fingerprint'],
+        },
+        format='json',
+    )
+    assert rot_copy.status_code == 200, rot_copy.content
+    rotated = PlantingPlan.objects.get(project=project, season_id=third_season_id)
+    assert rotated.row_area_is_explicit is True
+    assert rotated.area_usage_sqm == Decimal('14.00')
+
+    # Duplicating via POST preserves row_area_is_explicit=True.
+    dup = client.post(root, {
+        'crop': crop.pk, 'bed': bed.pk, 'planting_date': today.isoformat(),
+        'cultivation_type': 'direct_sowing', 'area_usage_sqm': '6.00',
+        'row_count': 1, 'row_length_m': '15', 'row_spacing_m': '0.40',
+        'row_area_is_explicit': True,
+    }, format='json')
+    assert dup.status_code == 201, dup.content
+    assert dup.json()['row_area_is_explicit'] is True
+
+    # Placing in Graphic clears row_area_is_explicit; removing rows also clears it.
+    placed_layout = {
+        'kind': 'rows', 'x_m': 0, 'y_m': 0, 'width_m': 1.2, 'length_m': 10,
+        'direction': 'along_length', 'margin_width_m': 0.2,
+    }
+    place_payload = {
+        'layout': placed_layout, 'expected_updated_at': direct_area.json()['updated_at'],
+    }
+    place_preview = client.post(
+        f'{root}{legacy.pk}/layout-placement/', place_payload, format='json',
+    )
+    assert place_preview.status_code == 200, place_preview.content
+    placed = client.post(f'{root}{legacy.pk}/layout-placement/', {
+        **place_payload, 'confirmed_allocation': place_preview.json()['after'],
+    }, format='json')
+    assert placed.status_code == 200, placed.content
+    assert placed.json()['row_area_is_explicit'] is False
+
+    dup_id = dup.json()['id']
+    removed_rows = client.patch(f'{root}{dup_id}/', {'row_count': None}, format='json')
+    assert removed_rows.status_code == 200, removed_rows.content
+    assert removed_rows.json()['row_area_is_explicit'] is False
+
+
+
 

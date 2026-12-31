@@ -248,6 +248,7 @@
       "repeat_count": "Aantal herhalingen",
       "repeat_interval_days": "Herhalingsinterval (dagen)",
       "rotation_conflict_accepted_at": "Vruchtwisselingsconflict geaccepteerd op",
+      "row_area_is_explicit": "Bezet oppervlak opgegeven",
       "runs_across_parcel": "Dwars op het perceel",
       "scale": "Schaal",
       "size_bytes": "Bestandsgrootte (bytes)",

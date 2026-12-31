@@ -69,6 +69,7 @@ PLANTING_PLAN_COPY_FIELDS = (
     'row_spacing_m',
     'in_row_spacing_m',
     'row_plant_count',
+    'row_area_is_explicit',
     'parcel_rotation_basis',
     'notes',
 )
