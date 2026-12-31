@@ -575,7 +575,7 @@ DEFAULT_FROM_EMAIL = _env_str('DEFAULT_FROM_EMAIL', 'OpenFarmPlanner <info@openf
 SUPPORT_CONTACT_EMAIL = _env_str('SUPPORT_CONTACT_EMAIL', 'info@openfarmplanner.org')
 ADMIN_NOTIFICATION_EMAIL = _env_str('ADMIN_NOTIFICATION_EMAIL', 'info@openfarmplanner.org')
 SERVER_EMAIL = _env_str('SERVER_EMAIL', EMAIL_HOST_USER)
-# Recipients of Django's generic "500 error" emails (AdminEmailHandler, sent
+# Recipients of the generic "500 error" emails (config/error_reports.py, sent
 # only when DEBUG is False). Comma-separated addresses; empty disables them.
 ADMINS = [(address, address) for address in _env_list('ADMINS')]
 
@@ -1071,10 +1071,11 @@ LOGGING = {
             'filters': ['require_debug_false'],
         },
         # Django's default 'django' logger setup, redeclared so the admin
-        # emails skip rejected hosts and duplicate registration failure alerts.
+        # emails carry a minimal report (config/error_reports.py) and skip
+        # rejected hosts and duplicate registration failure alerts.
         'mail_admins': {
             'level': 'ERROR',
-            'class': 'django.utils.log.AdminEmailHandler',
+            'class': 'config.error_reports.OperatorEmailHandler',
             'filters': [
                 'require_debug_false', 'skip_registration_alerted', 'skip_disallowed_host_emails',
             ],
