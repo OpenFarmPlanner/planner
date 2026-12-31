@@ -55,6 +55,7 @@ import {
   editModeEditorArrowKeys,
   getRowIdFromElement,
   GRID_VIEW_CONTROL_AND_PORTAL_SELECTOR,
+  isDialogInteraction,
   isEnterSaveInputTarget,
 } from './domEventTargets';
 import type { GridCellProps, GridColDef, GridRowsProp, GridRowModesModel, GridRowId, GridSortModel, GridFilterModel, GridCellParams, GridRenderCellParams, GridRowParams, GridPaginationModel, GridEventListener } from '@mui/x-data-grid';
@@ -241,13 +242,6 @@ declare module '@mui/x-data-grid' {
     resolveReadOnlyReason?: ReadOnlyCellReason;
   }
 }
-
-// The click that answers a dialog opened by the row's own save (a choice or a
-// validation) lands outside the row; like the pointer guard, it is not a row exit.
-const isDialogInteraction = (event: unknown): boolean => {
-  const target = (event as { target?: unknown } | null)?.target;
-  return target instanceof Element && target.closest('.MuiDialog-root') !== null;
-};
 
 const isUnsavedNewRow = <T extends EditableRow>(row: T): boolean =>
   Boolean(row.isNew) || Number(row.id) < 0;
