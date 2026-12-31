@@ -347,6 +347,7 @@ erDiagram
 ```mermaid
 erDiagram
     Project ||--o{ Crop : owns
+    Crop ||--o{ Crop : "general_crop (nullable, SET_NULL)"
     Project ||--o{ Supplier : has
     Crop ||--o{ CropSupplierData : "per-supplier seed data"
     Supplier ||--o{ CropSupplierData : supplies
@@ -364,6 +365,11 @@ erDiagram
   every variety it grows, including growing parameters and history. It's
   soft-deletable (`deleted_at`); the default manager (`objects`) hides
   soft-deleted rows, `all_objects` doesn't (used by restore flows).
+  Each variety stores its owning same-project general crop directly on
+  `general_crop` (`null=True`, `on_delete=SET_NULL`, `related_name='varieties'`,
+  migrations `farm.0235_crop_general_crop` and
+  `farm.0236_backfill_crop_general_crop`, #3387), so inheritance does not
+  depend on `crop_species`.
   Renaming a crop group is atomic; a conflicting active general name in the
   same project returns 409 `crop_name_conflict` without partial saves. See
   [crop-library-architecture.md](./crop-library-architecture.md#sorte--kultur-value-inheritance).

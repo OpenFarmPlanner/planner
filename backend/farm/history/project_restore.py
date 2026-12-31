@@ -507,9 +507,68 @@ def _validated_rows(project: Project, state: ProjectState) -> dict[type, dict[in
 
                 row["name_normalized"] = normalize_text(row["name"]) or ""
                 row["variety_normalized"] = normalize_text(row.get("variety"))
+                row.setdefault("general_crop_id", None)
             result[model][int(key)] = row
+    _resolve_legacy_crop_general_links(result[Crop], state["crop"])
     _validate_relations(result, _snapshot_growing_method_ids(state))
     return result
+
+
+def _index_legacy_general_crops(
+    crop_rows: dict[int, dict[str, Any]], *, active: bool,
+) -> tuple[dict[int, int], dict[str, tuple[int, int | None]]]:
+    by_species: dict[int, int] = {}
+    by_name: dict[str, tuple[int, int | None]] = {}
+    for pk in sorted(crop_rows):
+        row = crop_rows[pk]
+        if row.get("variety_normalized") or ((row.get("deleted_at") is None) != active):
+            continue
+        species_id = row.get("crop_species_id")
+        if species_id is not None:
+            by_species.setdefault(species_id, pk)
+        name_norm = row.get("name_normalized") or ""
+        if name_norm:
+            by_name.setdefault(name_norm, (pk, species_id))
+    return by_species, by_name
+
+
+def _match_legacy_general_crop(
+    row: dict[str, Any],
+    by_species: dict[int, int],
+    by_name: dict[str, tuple[int, int | None]],
+) -> int | None:
+    species_id = row.get("crop_species_id")
+    if species_id is not None and species_id in by_species:
+        return by_species[species_id]
+    name_norm = row.get("name_normalized") or ""
+    if name_norm in by_name:
+        cand_pk, cand_species = by_name[name_norm]
+        if species_id is None or cand_species is None or cand_species == species_id:
+            return cand_pk
+    return None
+
+
+def _resolve_legacy_crop_general_links(
+    crop_rows: dict[int, dict[str, Any]], raw_snapshots: dict[str, dict[str, Any]],
+) -> None:
+    """Assign ``general_crop_id`` for pre-#3387 snapshots that did not record it."""
+    active_by_species, active_by_name = _index_legacy_general_crops(crop_rows, active=True)
+    deleted_by_species, deleted_by_name = _index_legacy_general_crops(crop_rows, active=False)
+    all_by_species = {**deleted_by_species, **active_by_species}
+    all_by_name = {**deleted_by_name, **active_by_name}
+
+    for pk, row in crop_rows.items():
+        if "general_crop_id" in raw_snapshots.get(str(pk), {}):
+            continue
+        if not row.get("variety_normalized"):
+            row["general_crop_id"] = None
+            continue
+        is_active = row.get("deleted_at") is None
+        row["general_crop_id"] = _match_legacy_general_crop(
+            row,
+            active_by_species if is_active else all_by_species,
+            active_by_name if is_active else all_by_name,
+        )
 
 
 def _validate_relations(
@@ -763,12 +822,64 @@ def _apply_validated_state(
         if old is not None and old["name"] != row["name"]:
             ParcelRotationGroup.objects.filter(project=project, pk=pk).update(name=f"{prefix}{pk}")
     _write_target_rows(project, target, state, current)
+    _create_missing_general_crops_after_restore(project, crop_rows, state["crop"])
     # Restored rows bypass save(); keep the dated geometry timeline in step.
     try:
         reconcile_project_geometry(project)
     except GeometryHistoryConflict as exc:
         raise ProjectRestoreGeometryConflict("protected dated geometry history") from exc
     reconcile_media_orphans(project.pk)
+
+
+def _create_missing_general_crops_after_restore(
+    project: Project,
+    crop_rows: dict[int, dict[str, Any]],
+    raw_snapshots: dict[str, dict[str, Any]],
+) -> None:
+    """Create missing general crops for active pre-#3387 varieties that lacked one."""
+    from farm.services.crop_inheritance import GENERAL_CROP_ROW_Q, find_general_crop_for_variety
+
+    missing_pks = [
+        pk for pk in sorted(crop_rows)
+        if "general_crop_id" not in raw_snapshots.get(str(pk), {})
+        and crop_rows[pk].get("deleted_at") is None
+        and crop_rows[pk].get("variety_normalized")
+        and crop_rows[pk].get("general_crop_id") is None
+    ]
+    if not missing_pks:
+        return
+    for variety in Crop.objects.filter(project=project, pk__in=missing_pks).order_by("pk"):
+        if variety.general_crop_id is not None:
+            continue
+        general = find_general_crop_for_variety(
+            project.pk,
+            crop_species_id=variety.crop_species_id,
+            name_normalized=variety.name_normalized,
+            exclude_pk=variety.pk,
+        )
+        if general is None:
+            if variety.crop_species_id is not None and variety.name_normalized:
+                name_taken = (
+                    Crop.objects.filter(
+                        GENERAL_CROP_ROW_Q,
+                        project=project,
+                        name_normalized=variety.name_normalized,
+                        crop_species__isnull=False,
+                    )
+                    .exclude(crop_species_id=variety.crop_species_id)
+                    .exists()
+                )
+                if name_taken:
+                    continue
+            general = Crop(
+                project=project,
+                crop_species_id=variety.crop_species_id,
+                name=variety.name,
+                variety="",
+            )
+            general._bypass_project_capacity = True
+            general.save(record_history=False)
+        Crop.objects.filter(pk=variety.pk).update(general_crop_id=general.pk)
 
 
 def _prepare_restored_uploads(project: Project, state: ProjectState, current: ProjectState) -> None:
@@ -859,7 +970,15 @@ def _write_target_rows(
     for model, _label in PROJECT_STATE_MODELS:
         manager = _model_manager(model)
         _stage_target_conflicts(model, project, target[model], current[_label])
-        for pk, row in target[model].items():
+        items = (
+            sorted(
+                target[model].items(),
+                key=lambda item: (item[1].get("general_crop_id") is not None, item[0]),
+            )
+            if model is Crop
+            else target[model].items()
+        )
+        for pk, row in items:
             if str(pk) in current[_label]:
                 if state[_label][str(pk)] == current[_label][str(pk)]:
                     continue

@@ -657,7 +657,7 @@ class PlantingPlanModelTest(TestCase):
     def test_variety_plan_recalculates_when_species_link_added_in_either_order(self):
         planting_date = date(2024, 3, 1)
 
-        # Order 1: general crop is linked first, then the planned variety is linked.
+        # Order 1: general crop is linked first, then a variety of another group is linked.
         species_a = CropSpecies.objects.create(name='Beta vulgaris')
         Crop.objects.create(
             name='Beetroot',
@@ -668,7 +668,7 @@ class PlantingPlanModelTest(TestCase):
             project=self.project,
         )
         sorte_a = Crop.objects.create(
-            name='Beetroot',
+            name='Rote Bete',
             variety='Chioggia',
             project=self.project,
         )
@@ -691,7 +691,7 @@ class PlantingPlanModelTest(TestCase):
         self.assertEqual(plan_a.operational_harvest_end_date, plan_a.harvest_end_date)
         self.assertEqual(plan_a.occupancy_end_date, plan_a.harvest_end_date)
 
-        # Order 2: planned variety is linked first, then the existing general crop is linked.
+        # Order 2: planned variety is linked first, then a differently named general crop is linked.
         species_b = CropSpecies.objects.create(name='Raphanus sativus')
         sorte_b = Crop.objects.create(
             name='Radish',
@@ -700,7 +700,7 @@ class PlantingPlanModelTest(TestCase):
             project=self.project,
         )
         general_b = Crop.objects.create(
-            name='Radish',
+            name='Radieschen',
             variety='',
             growth_duration_days=28,
             harvest_duration_days=7,
@@ -792,9 +792,16 @@ class PlantingPlanModelTest(TestCase):
         self.assertEqual(plan.operational_harvest_end_date, plan.harvest_end_date)
         self.assertEqual(plan.occupancy_end_date, plan.harvest_end_date)
 
-        # Unlinking clears stored dates and returns occupancy to the planting date.
+        # Removing crop_species keeps general_crop and preserves inherited harvest dates (#3387).
         sorte.crop_species = None
         sorte.save(update_fields=['crop_species'])
+        plan.refresh_from_db()
+        self.assertEqual(plan.harvest_date, planting_date + timedelta(days=80))
+        self.assertEqual(plan.harvest_end_date, planting_date + timedelta(days=100))
+
+        # Detaching general_crop explicitly clears stored dates and returns occupancy to planting.
+        sorte.general_crop = None
+        sorte.save(update_fields=['general_crop'])
         plan.refresh_from_db()
         self.assertIsNone(plan.harvest_date)
         self.assertIsNone(plan.harvest_end_date)
@@ -802,7 +809,7 @@ class PlantingPlanModelTest(TestCase):
         self.assertIsNone(plan.operational_harvest_end_date)
         self.assertEqual(plan.occupancy_end_date, planting_date)
 
-        # Re-linking to species_a and then unlinking the general crop clears the variety's plan.
+        # Re-linking to species_a and then removing crop_species on general_a keeps inheritance.
         sorte.crop_species = species_a
         sorte.save(update_fields=['crop_species'])
         plan.refresh_from_db()
@@ -811,11 +818,8 @@ class PlantingPlanModelTest(TestCase):
         general_a.crop_species = None
         general_a.save(update_fields=['crop_species'])
         plan.refresh_from_db()
-        self.assertIsNone(plan.harvest_date)
-        self.assertIsNone(plan.harvest_end_date)
-        self.assertIsNone(plan.operational_harvest_start_date)
-        self.assertIsNone(plan.operational_harvest_end_date)
-        self.assertEqual(plan.occupancy_end_date, planting_date)
+        self.assertEqual(plan.harvest_date, planting_date + timedelta(days=50))
+        self.assertEqual(plan.harvest_end_date, planting_date + timedelta(days=60))
 
     def test_variety_plan_recalculates_when_variety_name_toggles_general_role(self):
         from farm.models import EntityRevision
@@ -951,7 +955,8 @@ class PlantingPlanModelTest(TestCase):
         )
 
         sorte.crop_species = None
-        sorte.save(update_fields=['crop_species'])
+        sorte.general_crop = None
+        sorte.save(update_fields=['crop_species', 'general_crop'])
         plan.refresh_from_db()
         self.assertIsNone(plan.harvest_date)
 
@@ -973,11 +978,11 @@ class PlantingPlanModelTest(TestCase):
             status=PublicCrop.STATUS_PUBLISHED,
             original_language_code='en',
         )
-        Crop.objects.create(
+        general = Crop.objects.create(
             name='Fennel',
             variety='',
-            growth_duration_days=75,
-            harvest_duration_days=20,
+            growth_duration_days=None,
+            harvest_duration_days=None,
             project=self.project,
         )
         sorte = Crop.objects.create(
@@ -1008,11 +1013,10 @@ class PlantingPlanModelTest(TestCase):
         self.assertIsNone(plan.harvest_date)
         self.assertIsNone(sibling_plan.harvest_date)
 
-        link_project_crop_to_public_reference(
-            crop=sorte,
-            public_crop=public_variety,
-            pull_fields=[],
-        )
+        # Updating durations on the species-less general crop immediately updates both plans.
+        general.growth_duration_days = 75
+        general.harvest_duration_days = 20
+        general.save(update_fields=['growth_duration_days', 'harvest_duration_days'])
 
         expected_start = planting_date + timedelta(days=75)
         expected_end = expected_start + timedelta(days=20)
@@ -1023,6 +1027,22 @@ class PlantingPlanModelTest(TestCase):
             self.assertEqual(item.operational_harvest_start_date, expected_start)
             self.assertEqual(item.operational_harvest_end_date, expected_end)
             self.assertEqual(item.occupancy_end_date, expected_end)
+
+        # Linking one variety to the library syncs the species across the whole group
+        # and keeps all inherited plan dates intact.
+        link_project_crop_to_public_reference(
+            crop=sorte,
+            public_crop=public_variety,
+            pull_fields=[],
+        )
+        general.refresh_from_db()
+        sibling_sorte.refresh_from_db()
+        self.assertEqual(general.crop_species_id, species.pk)
+        self.assertEqual(sibling_sorte.crop_species_id, species.pk)
+        for item in (plan, sibling_plan):
+            item.refresh_from_db()
+            self.assertEqual(item.harvest_date, expected_start)
+            self.assertEqual(item.harvest_end_date, expected_end)
 
     def test_variety_plan_recalculation_checks_bed_layout_conflicts(self):
         from decimal import Decimal
@@ -1045,7 +1065,7 @@ class PlantingPlanModelTest(TestCase):
             project=self.project,
         )
         sorte = Crop.objects.create(
-            name='Tomato',
+            name='Nightshade',
             variety='Harzfeuer',
             project=self.project,
         )

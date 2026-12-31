@@ -1,20 +1,24 @@
 """Effective crop values for Sorten that inherit from their general Kultur.
 
-A project holds one general Kultur per crop species (a ``Crop`` row with
-``crop_species`` set and an empty ``variety``) plus any number of Sorten (rows
-with the same ``crop_species`` and a variety). A Sorte only stores the values it
-actually overrides; every field it leaves unset falls back to the general
-Kultur's value. This module owns that fallback so the API, the planning
+Every variety (Sorte) in a project belongs to a general Kultur stored directly
+on ``Crop.general_crop`` (a ``Crop`` row with an empty ``variety`` in the same
+project). A Sorte only stores the values it actually overrides; every field it
+leaves unset falls back to its general Kultur's value, with or without a
+``crop_species``. This module owns that fallback so the API, the planning
 calculations and the crop-library UI all resolve it the same way.
 
-Free-text Sorten (no ``crop_species``) have no general Kultur to fall back to
-and therefore always resolve to their own values.
+``crop_family``, ``nutrient_demand`` and ``rotation_break_years`` stay editable
+on a variety without a ``crop_species`` (its own value wins); with a
+``crop_species`` they belong to the general Kultur.
 """
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -182,7 +186,41 @@ _EMPTY_UNIT_PLACEHOLDER = '-'
 
 _UNRESOLVED = object()
 
-GeneralCropIndex = dict[int, Crop]
+@dataclass(frozen=True)
+class GeneralCropIndex:
+    """All active general Kulturen of one project, loaded in a single query.
+
+    ``by_id`` maps ``general.pk -> general`` for direct resolution through
+    ``Crop.general_crop_id``. ``by_species`` maps ``crop_species_id -> general``
+    (lowest primary key wins ties) for species checks and #3013 fallback.
+    """
+
+    by_id: dict[int, Crop] = dataclass_field(default_factory=dict)
+    by_species: dict[int, Crop] = dataclass_field(default_factory=dict)
+
+    def __bool__(self) -> bool:
+        return bool(self.by_id or self.by_species)
+
+    def __getitem__(self, species_id: int) -> Crop:
+        return self.by_species[species_id]
+
+    def get(self, species_id: int, default: Crop | None = None) -> Crop | None:
+        return self.by_species.get(species_id, default)
+
+    def shallow_copy(self) -> GeneralCropIndex:
+        copied_by_id = {pk: copy.copy(crop) for pk, crop in self.by_id.items()}
+        copied_by_species = {
+            species_id: copied_by_id.get(crop.pk, copy.copy(crop))
+            for species_id, crop in self.by_species.items()
+        }
+        return GeneralCropIndex(by_id=copied_by_id, by_species=copied_by_species)
+
+    def update_crop(self, crop: Crop) -> None:
+        self.by_id[crop.pk] = crop
+        if crop.crop_species_id is not None:
+            existing = self.by_species.get(crop.crop_species_id)
+            if existing is None or existing.pk == crop.pk or crop.pk < existing.pk:
+                self.by_species[crop.crop_species_id] = crop
 
 
 GENERAL_CROP_ROW_Q = Q(variety_normalized__isnull=True) | Q(variety_normalized='')
@@ -212,6 +250,52 @@ def find_general_crop(
     if for_update:
         queryset = queryset.select_for_update()
     return queryset.order_by('pk').first()
+
+
+def find_general_crop_for_variety(
+    project_id: int | None,
+    *,
+    crop_species_id: int | None = None,
+    name_normalized: str = '',
+    exclude_pk: int | None = None,
+    for_update: bool = False,
+) -> Crop | None:
+    """Resolve the active general Kultur a variety belongs to, without creating one.
+
+    Matches in priority order:
+    1. Lowest-ID active general crop with the same ``crop_species_id`` (when set).
+    2. The unique active general crop with the same ``name_normalized``, unless
+       both the variety and that general crop carry different ``crop_species_id``s.
+    """
+    if project_id is None:
+        return None
+    if crop_species_id is not None:
+        by_species = find_general_crop(
+            project_id, crop_species_id, exclude_pk=exclude_pk, for_update=for_update,
+        )
+        if by_species is not None:
+            return by_species
+    if not name_normalized:
+        return None
+    queryset = Crop.objects.filter(
+        GENERAL_CROP_ROW_Q,
+        project_id=project_id,
+        name_normalized=name_normalized,
+    )
+    if exclude_pk is not None:
+        queryset = queryset.exclude(pk=exclude_pk)
+    if for_update:
+        queryset = queryset.select_for_update()
+    by_name = queryset.order_by('pk').first()
+    if by_name is None:
+        return None
+    if (
+        crop_species_id is not None
+        and by_name.crop_species_id is not None
+        and by_name.crop_species_id != crop_species_id
+    ):
+        return None
+    return by_name
 
 
 class GeneralCropIdentityConflict(APIException):
@@ -379,6 +463,87 @@ def validate_crop_identity(crop: Crop, *, restored_from: datetime | None = None)
         raise CropVarietyConflict()
 
 
+def _resolve_existing_general_crop_for_variety(
+    variety: Crop, name_normalized: str,
+) -> Crop | None:
+    if variety.crop_species_id is not None:
+        general = find_general_crop(
+            variety.project_id, variety.crop_species_id, exclude_pk=variety.pk,
+        )
+        if general is not None:
+            return general
+    if variety.general_crop_id is not None:
+        candidate = (
+            Crop.objects
+            .filter(
+                GENERAL_CROP_ROW_Q,
+                pk=variety.general_crop_id,
+                project_id=variety.project_id,
+            )
+            .exclude(pk=variety.pk)
+            .first()
+        )
+        if candidate is not None and not (
+            variety.crop_species_id is not None
+            and candidate.crop_species_id is not None
+            and candidate.crop_species_id != variety.crop_species_id
+        ):
+            return candidate
+    return find_general_crop_for_variety(
+        variety.project_id,
+        crop_species_id=variety.crop_species_id,
+        name_normalized=name_normalized,
+        exclude_pk=variety.pk,
+    )
+
+
+def _name_taken_by_other_species(variety: Crop, name_normalized: str) -> bool:
+    if variety.crop_species_id is None or not name_normalized:
+        return False
+    return (
+        Crop.objects
+        .filter(
+            GENERAL_CROP_ROW_Q,
+            project_id=variety.project_id,
+            name_normalized=name_normalized,
+            crop_species__isnull=False,
+        )
+        .exclude(crop_species_id=variety.crop_species_id)
+        .exists()
+    )
+
+
+def _attach_variety_general_crop(
+    variety: Crop, general: Crop, *, record_link_revision: bool,
+) -> None:
+    if variety.general_crop_id == general.pk:
+        return
+    variety.general_crop_id = general.pk
+    variety.__dict__.pop('_resolved_general_crop', None)
+    if variety.pk is None:
+        return
+    Crop.objects.filter(pk=variety.pk).update(general_crop_id=general.pk)
+    if not record_link_revision:
+        return
+    from farm.history.records import (
+        _entity_display_name,
+        _serialize_instance,
+        internal_project_versions,
+        record_entity_revision,
+    )
+
+    with internal_project_versions():
+        record_entity_revision(
+            project=variety.project,
+            entity_type='crop',
+            object_id=variety.pk,
+            action=EntityRevision.ACTION_UPDATED,
+            snapshot=_serialize_instance(variety),
+            display_name=_entity_display_name(variety),
+            changed_fields=['general_crop_id'],
+        )
+
+
 @transaction.atomic
 def ensure_general_crop_for_variety(
     variety: Crop,
@@ -386,8 +551,9 @@ def ensure_general_crop_for_variety(
     copy_values: bool = False,
     promote_fields: Sequence[str] = (),
     creation_origin: str | None = None,
+    record_link_revision: bool = True,
 ) -> Crop | None:
-    """Ensure a linked Sorte has a general Kultur and seed explicitly written gaps.
+    """Ensure a Sorte has a general Kultur and seed explicitly written gaps.
 
     ``promote_fields`` names the species-invariant fields this write actually
     sent (see :func:`promote_species_invariant_values`); they belong on the
@@ -396,38 +562,29 @@ def ensure_general_crop_for_variety(
     did not send is left alone, so a routine Sorte edit never relocates a raw
     value behind the caller's back.
     """
-    if not inherits_from_general_crop(variety):
+    from farm.utils import normalize_text
+
+    if not is_variety_crop(variety):
         return None
 
     lock_crop_project(variety.project_id)
     fields_to_copy = tuple(promote_fields) + (
         CROP_OPTIONAL_GENERAL_COPY_FIELDS if copy_values else ()
     )
-    general = find_general_crop(variety.project_id, variety.crop_species_id)
+    name_normalized = variety.name_normalized or normalize_text(variety.name) or ''
+    general = _resolve_existing_general_crop_for_variety(variety, name_normalized)
     if general is None:
         # unique_general_crop_name_per_project scopes by name alone, not by
         # crop_species, so a general Kultur for an unrelated species can already
-        # own this name. Creating one here would collide with that constraint;
-        # skip auto-creation instead of failing the variety save over a name
-        # that isn't this variety's to claim.
-        name_taken_by_other_species = (
-            Crop.objects
-            .filter(
-                GENERAL_CROP_ROW_Q,
-                project_id=variety.project_id,
-                name_normalized=variety.name_normalized,
-            )
-            .exclude(crop_species_id=variety.crop_species_id)
-            .exists()
-        )
-        if name_taken_by_other_species:
+        # own this name. Skip auto-creation instead of failing the variety save.
+        if _name_taken_by_other_species(variety, name_normalized):
             return None
         defaults: dict[str, Any] = {
             field: get_crop_field_value(variety, field)
             for field in fields_to_copy
             if not is_unset_crop_value(get_crop_field_value(variety, field))
         }
-        return Crop.objects.create(
+        general = Crop.objects.create(
             project_id=variety.project_id,
             crop_species_id=variety.crop_species_id,
             name=variety.name,
@@ -435,16 +592,19 @@ def ensure_general_crop_for_variety(
             creation_origin=creation_origin,
             **crop_model_kwargs(defaults),
         )
+    else:
+        changed_fields = [
+            field
+            for field in fields_to_copy
+            if is_unset_crop_value(get_crop_field_value(general, field))
+            and not is_unset_crop_value(get_crop_field_value(variety, field))
+        ]
+        for field in changed_fields:
+            set_crop_field_value(general, field, get_crop_field_value(variety, field))
+        if changed_fields:
+            general.save(update_fields=changed_fields)
 
-    changed_fields: list[str] = []
-    for field in fields_to_copy:
-        general_value = get_crop_field_value(general, field)
-        variety_value = get_crop_field_value(variety, field)
-        if is_unset_crop_value(general_value) and not is_unset_crop_value(variety_value):
-            set_crop_field_value(general, field, variety_value)
-            changed_fields.append(field)
-    if changed_fields:
-        general.save(update_fields=changed_fields)
+    _attach_variety_general_crop(variety, general, record_link_revision=record_link_revision)
     return general
 
 
@@ -453,20 +613,19 @@ def clear_species_invariant_overrides(
     *,
     fields: Sequence[str] | None = None,
 ) -> list[str]:
-    """Drop raw species-invariant values stored on a linked Sorte.
+    """Drop raw species-invariant values stored on a species-linked Sorte.
 
     These fields belong to the general Kultur; a value on the Sorte is never
     read (see :func:`forces_species_invariant_inheritance`) and would only be
-    dead weight. Free-text Sorten, general Kulturen and linked orphans without
-    a general Kultur are left untouched (nothing to inherit from, so the raw
-    column is the only copy of the value).
+    dead weight. Varieties without a crop species, general Kulturen and linked
+    orphans without a general Kultur are left untouched.
 
     ``fields`` restricts the reset to the named columns; API writes pass the
     fields they just promoted so a legacy value on an untouched column is not
     dropped as a side effect. Returns the field names that were reset, empty
     when there was nothing to do.
     """
-    if not inherits_from_general_crop(crop):
+    if not is_species_linked_variety(crop):
         return []
     selected = SPECIES_INVARIANT_UNSET_VALUES if fields is None else {
         field: SPECIES_INVARIANT_UNSET_VALUES[field]
@@ -495,16 +654,16 @@ def promote_species_invariant_values(
     """Move the species-invariant values this write sent onto the general Kultur.
 
     The three species-invariant fields describe the species, not the Sorte, so a
-    value the API accepted for a linked Sorte is stored on the general Kultur and
-    cleared from the Sorte. Only a gap is filled: a general Kultur that already
-    holds a value keeps it, because ``CropSerializer`` rejects a contradicting
-    Sorte value before it ever gets here.
+    value the API accepted for a species-linked Sorte is stored on the general
+    Kultur and cleared from the Sorte. Only a gap is filled: a general Kultur
+    that already holds a value keeps it, because ``CropSerializer`` rejects a
+    contradicting Sorte value before it ever gets here.
 
     Does nothing for a linked orphan (no general Kultur): its raw column is the
     only copy of the value. Returns the changes actually recorded on the
     general Kultur so the initiating variety's history can show them.
     """
-    if not fields or not inherits_from_general_crop(variety):
+    if not fields or not is_species_linked_variety(variety):
         return {}
     # Same lookup the serializer validated against, so a row this write was
     # checked against is also the row the values land on.
@@ -543,25 +702,16 @@ def sync_crop_species_across_crop_group(
     *,
     previous_species_id: int | None = None,
 ) -> int:
-    """Hand a crop's crop species to the species-less rows of its Kultur group.
+    """Hand a crop's crop species to the rows of its Kultur group.
 
-    A Kultur group has no table of its own: its rows belong together through
-    their ``crop_species`` as soon as one of them is linked to a species, and
-    through their name while none is — the same grouping the frontend's
-    ``getCropSpeciesKey`` and ``CropViewSet._rename_sibling_crops`` use.
-    Linking a single Sorte to a species therefore splits its group in two: the
-    linked Sorte on one side, the general Kultur and the remaining Sorten on
-    the other, which shows up as two Kulturen of the same name in the crop
-    tree and stops the Sorte from inheriting its general Kultur's values. Rows
-    that already carry a *different* species are a deliberately separate group
-    and stay untouched.
+    On a general crop, its varieties adopt the species. On a variety, if the
+    project already has another general crop of that species the variety moves
+    there instead and its former group stays untouched; otherwise its whole
+    group (its general crop and sibling varieties) adopts the species.
 
-    ``previous_species_id`` is for the public library's "Kulturart korrigieren"
-    correction, where the crop does not gain a species but *moves* between two:
-    its group's rows carry the old species rather than none, so without this
-    they would stay behind and the group would end up split across the wrong
-    and the corrected species. Rows on any other species remain a deliberately
-    separate group and stay untouched either way.
+    ``previous_species_id`` is for changes where the crop moves between two
+    species rather than gaining one from none. Rows on any unrelated species
+    stay untouched.
 
     Returns the number of rows that adopted the species. They are written
     through the queryset so adopting the species preserves their divergence
@@ -575,7 +725,7 @@ def sync_crop_species_across_crop_group(
     )
     from farm.models import EntityRevision
 
-    if not crop.crop_species_id or not crop.name_normalized:
+    if not crop.crop_species_id:
         return 0
     lock_crop_project(crop.project_id)
     rows = crop_group_rows_to_sync(
@@ -620,6 +770,55 @@ def sync_crop_species_across_crop_group(
     return updated
 
 
+@transaction.atomic
+def clear_crop_species_on_group_varieties(
+    general: Crop,
+    *,
+    previous_species_id: int | None,
+) -> int:
+    """Clear ``crop_species`` on varieties of ``general`` that carried ``previous_species_id``.
+
+    Varieties keep their ``general_crop`` link so they stay below ``general``
+    and keep all inherited values (#3387). Varieties linked to a public library
+    entry or holding species-specific properties keep their species so they
+    remain valid.
+    """
+    from farm.history.records import (
+        _entity_display_name,
+        _serialize_instance,
+        internal_project_versions,
+        record_entity_revision,
+    )
+    from farm.models import EntityRevision
+
+    if general.variety_normalized or not previous_species_id:
+        return 0
+    lock_crop_project(general.project_id)
+    members = list(
+        Crop.objects.filter(
+            project_id=general.project_id,
+            general_crop_id=general.pk,
+            crop_species_id=previous_species_id,
+            source_public_crop__isnull=True,
+        )
+        .exclude(GENERAL_CROP_ROW_Q)
+        .order_by('pk')
+    )
+    members = [member for member in members if not (member.specific_properties or {})]
+    if not members:
+        return 0
+    changed_members = Crop.objects.filter(pk__in=[member.pk for member in members])
+    updated = changed_members.update(crop_species_id=None, updated_at=timezone.now())
+    with internal_project_versions():
+        for member in changed_members.order_by('pk'):
+            record_entity_revision(
+                project=general.project, entity_type='crop', object_id=member.pk,
+                action=EntityRevision.ACTION_UPDATED, snapshot=_serialize_instance(member),
+                display_name=_entity_display_name(member), changed_fields=['crop_species_id'],
+            )
+    return updated
+
+
 def _recalculate_plans_after_group_species_sync(
     crop: Crop,
     *,
@@ -637,14 +836,15 @@ def _recalculate_plans_after_group_species_sync(
     if variety_member_ids:
         affected |= Q(crop_id__in=variety_member_ids)
     if general_rows:
+        general_ids = [general.pk for general in general_rows]
         affected_species_ids = {crop.crop_species_id, *old_general_species_ids}
         affected |= (
-            Q(
-                crop__project_id=crop.project_id,
-                crop__crop_species_id__in=affected_species_ids,
-                crop__variety_normalized__isnull=False,
-            )
+            Q(crop__project_id=crop.project_id, crop__variety_normalized__isnull=False)
             & ~Q(crop__variety_normalized='')
+            & (
+                Q(crop__general_crop_id__in=general_ids)
+                | Q(crop__crop_species_id__in=affected_species_ids)
+            )
             & (
                 Q(crop__growth_duration_days__isnull=True)
                 | Q(crop__harvest_duration_days__isnull=True)
@@ -673,15 +873,37 @@ def crop_group_rows_to_sync(
     values. ``target_species_id`` is passed explicitly rather than read off
     ``crop`` so the same set resolves before and after the move.
     """
+    if crop.variety_normalized:
+        existing_target_general = find_general_crop(
+            crop.project_id, target_species_id, exclude_pk=crop.pk,
+        )
+        if (
+            existing_target_general is not None
+            and existing_target_general.pk != crop.general_crop_id
+        ):
+            return Crop.objects.none()
+
     group_filter = Q(crop_species__isnull=True)
     if previous_species_id and previous_species_id != target_species_id:
         group_filter |= Q(crop_species_id=previous_species_id)
+
+    root_id = crop.general_crop_id if crop.variety_normalized else crop.pk
+    membership = Q()
+    if root_id is not None:
+        membership |= Q(pk=root_id) | Q(general_crop_id=root_id)
+    if crop.name_normalized:
+        membership |= Q(name_normalized=crop.name_normalized, general_crop_id__isnull=True)
+        if root_id is None:
+            membership |= Q(name_normalized=crop.name_normalized)
+    if not membership:
+        return Crop.objects.none()
+
     return (
         Crop.objects
         .filter(
             group_filter,
+            membership,
             project_id=crop.project_id,
-            name_normalized=crop.name_normalized,
         )
         .exclude(pk=crop.pk)
     )
@@ -707,50 +929,88 @@ def is_variety_crop(crop: Crop | None) -> bool:
     return bool(crop is not None and (crop.variety or '').strip())
 
 
-def inherits_from_general_crop(crop: Crop | None) -> bool:
-    """Whether the row is a Sorte that is linked to a crop species at all."""
+def is_species_linked_variety(crop: Crop | None) -> bool:
+    """Whether the row is a Sorte with an official ``crop_species`` link."""
     return is_variety_crop(crop) and bool(crop.crop_species_id)
 
 
+def inherits_from_general_crop(crop: Crop | None) -> bool:
+    """Whether the row is a Sorte that inherits unset values from its general Kultur."""
+    return is_variety_crop(crop)
+
+
 def build_general_crop_index(project_id: int | None) -> GeneralCropIndex:
-    """Map ``crop_species_id`` to the project's general Kultur for that species.
+    """Load all active general Kulturen of one project in a single query.
 
     One query for a whole page of crops, so serializers can resolve the
-    fallback per row without an N+1. Ties (more than one varietyless row for the
-    same species, which the UI does not create but the data model allows) are
+    fallback per row without an N+1. Ties per species (legacy #3013 data) are
     broken by the lowest primary key so the result stays stable.
     """
     if project_id is None:
-        return {}
+        return GeneralCropIndex()
     general_crops = (
         Crop.objects
-        .filter(GENERAL_CROP_ROW_Q, project_id=project_id, crop_species__isnull=False)
+        .filter(GENERAL_CROP_ROW_Q, project_id=project_id)
         # Descending, so the lowest primary key is the one left standing below.
         .order_by('-pk')
     )
-    return {general.crop_species_id: general for general in general_crops}
+    by_id: dict[int, Crop] = {}
+    by_species: dict[int, Crop] = {}
+    for general in general_crops:
+        by_id[general.pk] = general
+        if general.crop_species_id is not None:
+            by_species[general.crop_species_id] = general
+    return GeneralCropIndex(by_id=by_id, by_species=by_species)
+
+
+def _lookup_general_crop_from_index(
+    crop: Crop, index: GeneralCropIndex | Mapping[int, Crop],
+) -> Crop | None:
+    if not isinstance(index, GeneralCropIndex):
+        return index.get(crop.crop_species_id) if crop.crop_species_id else None
+    if crop.general_crop_id is not None:
+        general = index.by_id.get(crop.general_crop_id)
+        if general is not None and general.pk != crop.pk:
+            return general
+    if crop.crop_species_id is not None:
+        general = index.by_species.get(crop.crop_species_id)
+        if general is not None and general.pk != crop.pk:
+            return general
+    return None
 
 
 def get_general_crop(
     crop: Crop | None,
-    index: GeneralCropIndex | None = None,
+    index: GeneralCropIndex | Mapping[int, Crop] | None = None,
 ) -> Crop | None:
     """The general Kultur a Sorte inherits from, or ``None``.
 
+    Resolves through the stored ``general_crop_id`` first; if that row is no
+    longer active (e.g. a deleted duplicate general crop in a #3013 group) or
+    unset on an unsaved row, falls back to ``crop_species_id``.
+
     Pass ``index`` (see :func:`build_general_crop_index`) when resolving many
-    crops at once. Without it the lookup is a single query per crop, cached
-    on the instance so repeated field resolution stays cheap.
+    crops at once. Without it the lookup is cached on the instance so repeated
+    field resolution stays cheap.
     """
     if not inherits_from_general_crop(crop):
         return None
     if index is not None:
-        # The index only holds varietyless rows, so a Sorte can never find itself.
-        return index.get(crop.crop_species_id)
+        return _lookup_general_crop_from_index(crop, index)
 
     cached = getattr(crop, '_resolved_general_crop', _UNRESOLVED)
     if cached is not _UNRESOLVED:
         return cached
-    resolved = find_general_crop(crop.project_id, crop.crop_species_id, exclude_pk=crop.pk)
+    resolved: Crop | None = None
+    if crop.general_crop_id is not None:
+        resolved = (
+            Crop.objects
+            .filter(GENERAL_CROP_ROW_Q, pk=crop.general_crop_id, project_id=crop.project_id)
+            .exclude(pk=crop.pk)
+            .first()
+        )
+    if resolved is None and crop.crop_species_id is not None:
+        resolved = find_general_crop(crop.project_id, crop.crop_species_id, exclude_pk=crop.pk)
     crop._resolved_general_crop = resolved
     return resolved
 
@@ -767,12 +1027,11 @@ def forces_species_invariant_inheritance(crop: Crop | None, field: str) -> bool:
     """Whether ``field`` must come from the general Kultur when one exists.
 
     ``crop_family``, ``nutrient_demand`` and ``rotation_break_years`` describe
-    the crop species, not a single variety. A linked Sorte therefore uses the
-    general Kultur's value whenever that row exists. A legacy linked orphan is
-    the safety exception: its raw value remains effective because it is the
-    only available copy.
+    the crop species, not a single variety. A species-linked Sorte therefore
+    uses the general Kultur's value whenever that row exists. A variety without
+    a crop species keeps these fields editable and its own value wins (#3387).
     """
-    return field in CROP_SPECIES_INVARIANT_FIELDS and inherits_from_general_crop(crop)
+    return field in CROP_SPECIES_INVARIANT_FIELDS and is_species_linked_variety(crop)
 
 
 def resolve_crop_field(

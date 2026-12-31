@@ -824,8 +824,6 @@ def _simulate_parent_safe_updates(
     groups: Sequence[BulkFieldGroup],
     simulated_index: GeneralCropIndex,
 ) -> None:
-    if not parent.crop_species_id:
-        return
     safe_fields = [
         field
         for group in groups
@@ -839,7 +837,7 @@ def _simulate_parent_safe_updates(
     remote = _copy_fields(public_crop)
     for field in safe_fields:
         _set_project_library_value(parent_copy, field, remote[field], index=simulated_index)
-    simulated_index[parent.crop_species_id] = parent_copy
+    simulated_index.update_crop(parent_copy)
 
 
 def _unavailable_reason(public_crop: PublicCrop) -> str | None:
@@ -896,7 +894,7 @@ def _evaluate_crop_plan_item(
     public_crop_name: str | None,
     general_index: GeneralCropIndex,
     simulated_index: GeneralCropIndex,
-    eligible_parent_species: set[int],
+    eligible_parent_ids: set[int],
 ) -> BulkCropPlanItem:
     is_variety = is_variety_crop(crop)
     parent = get_general_crop(crop, general_index) if is_variety else None
@@ -959,7 +957,8 @@ def _evaluate_crop_plan_item(
     )
     inherits_from_parent = bool(
         is_variety
-        and crop.crop_species_id in eligible_parent_species
+        and parent is not None
+        and parent.pk in eligible_parent_ids
         and raw_changes
         and not has_actionable_incoming
         and not any(g.classification != CLASSIFICATION_PROTECTED_PIN for g in groups)
@@ -975,8 +974,8 @@ def _evaluate_crop_plan_item(
             has_trusted_baseline=baseline is not None,
         )
 
-    if not is_variety and crop.crop_species_id:
-        eligible_parent_species.add(crop.crop_species_id)
+    if not is_variety:
+        eligible_parent_ids.add(crop.pk)
         _simulate_parent_safe_updates(crop, public_crop, groups, simulated_index)
 
     return _plan_item(
@@ -1050,10 +1049,8 @@ def _build_plan(
 
     # Evaluate general crops first so varieties in the same selection see
     # parent safe updates instead of double-counting or freezing inherited values.
-    simulated_index: GeneralCropIndex = {
-        species_id: copy.copy(general) for species_id, general in general_index.items()
-    }
-    eligible_parent_species: set[int] = set()
+    simulated_index = general_index.shallow_copy()
+    eligible_parent_ids: set[int] = set()
     general_crops = [crop for crop in crops if not is_variety_crop(crop)]
     variety_crops = [crop for crop in crops if is_variety_crop(crop)]
     items_by_id = {
@@ -1063,7 +1060,7 @@ def _build_plan(
             public_crop_name=public_names.get(crop.pk),
             general_index=general_index,
             simulated_index=simulated_index,
-            eligible_parent_species=eligible_parent_species,
+            eligible_parent_ids=eligible_parent_ids,
         )
         for crop in [*general_crops, *variety_crops]
     }
@@ -1431,8 +1428,8 @@ def _apply_single_eligible_crop(
             remaining_conflict_count=item.conflict_count,
         ), {key: 0 for key in counts}
 
-    if not item.is_variety and crop.crop_species_id:
-        general_index[crop.crop_species_id] = crop
+    if not item.is_variety:
+        general_index.update_crop(crop)
 
     return _crop_outcome(
         item,
@@ -1504,7 +1501,7 @@ def _execute_plan_updates(
     eligible_varieties = [
         item for item in plan.items if item.status == 'eligible' and item.is_variety
     ]
-    general_index = dict(plan.general_index)
+    general_index = plan.general_index.shallow_copy()
     outcomes_by_id: dict[int, dict[str, Any]] = {}
     totals = {
         'applied_safe_updates': 0,

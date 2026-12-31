@@ -316,7 +316,7 @@ describe('Crops save payload', () => {
     });
   });
 
-  it('still defaults empty cultivation_types to pre_cultivation on general and unlinked crops (#2569)', () => {
+  it('still defaults empty cultivation_types to pre_cultivation on general crops while leaving unlinked varieties empty (#2569, #3387)', () => {
     const generalPayload = buildCropSavePayload({
       id: 10,
       name: 'Karotte',
@@ -335,7 +335,8 @@ describe('Crops save payload', () => {
       cultivation_type: '',
       cultivation_types: [],
     } as Crop);
-    expect(unlinkedPayload.cultivation_types).toEqual(['pre_cultivation']);
+    expect(unlinkedPayload.cultivation_types).toEqual([]);
+    expect(unlinkedPayload.cultivation_type).toBe('');
   });
 
   it('includes supplier_data row ids so nested records update instead of duplicate create', async () => {

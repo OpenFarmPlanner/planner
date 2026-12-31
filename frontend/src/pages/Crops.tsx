@@ -75,7 +75,7 @@ import { useTopbarContextActions } from '../hooks/useTopbarContextActions';
 import {
   DeleteUndoSnackbar,
 } from '../components/data-grid';
-import { getCropSpeciesKey } from '../crops/cropHierarchy';
+import { getCropGroupKey, indexCropsById } from '../crops/cropHierarchy';
 import type { PublishVarietySelection } from '../crops/publishVarieties';
 import { buildVarietyInheritanceBaseline, buildVarietyTimingWindowBaseline } from '../crops/varietyValueSource';
 import { normalizeCropIdentityValue } from '../crops/cropIdentity';
@@ -473,19 +473,23 @@ function Crops() {
   const [publishWizardOpen, setPublishWizardOpen] = useState(false);
   const publishWizardFocusRef = useRef<{ origin: HTMLElement | null; returnRowId?: string } | null>(null);
   const [unlinkCrop, setUnlinkCrop] = useState<Crop | null>(null);
+  const cropsById = useMemo(() => indexCropsById(crops), [crops]);
   // "Verknüpfte Sorten bleiben verknüpft." is only worth saying when there are some.
   const unlinkCropHasLinkedVarieties = useMemo(() => {
     if (!unlinkCrop || (unlinkCrop.variety ?? '').trim()) {
       return false;
     }
-    const speciesKey = getCropSpeciesKey(unlinkCrop);
+    const speciesKey = getCropGroupKey(unlinkCrop, cropsById);
     return crops.some((candidate) => (
       candidate.id !== unlinkCrop.id
       && Boolean((candidate.variety ?? '').trim())
-      && getCropSpeciesKey(candidate) === speciesKey
+      && (
+        (unlinkCrop.id != null && candidate.general_crop === unlinkCrop.id)
+        || getCropGroupKey(candidate, cropsById) === speciesKey
+      )
       && Boolean(candidate.source_public_crop || candidate.owned_public_crop_id)
     ));
-  }, [crops, unlinkCrop]);
+  }, [crops, cropsById, unlinkCrop]);
 
   const [unlinkError, setUnlinkError] = useState('');
   const [unlinkSubmitting, setUnlinkSubmitting] = useState(false);
@@ -511,13 +515,16 @@ function Crops() {
     if (!selectedCrop || (selectedCrop.variety ?? '').trim()) {
       return [];
     }
-    const speciesKey = getCropSpeciesKey(selectedCrop);
+    const speciesKey = getCropGroupKey(selectedCrop, cropsById);
     return crops.filter((candidate) => (
       candidate.id !== selectedCrop.id
       && Boolean((candidate.variety ?? '').trim())
-      && getCropSpeciesKey(candidate) === speciesKey
+      && (
+        (selectedCrop.id != null && candidate.general_crop === selectedCrop.id)
+        || getCropGroupKey(candidate, cropsById) === speciesKey
+      )
     ));
-  }, [crops, selectedCrop]);
+  }, [crops, cropsById, selectedCrop]);
 
   // The contributor's own withdrawn entry comes back with one confirmation: the
   // wizard would open its field-by-field sync, which needs a published entry.
@@ -727,6 +734,9 @@ function Crops() {
       ...buildVarietyInheritanceBaseline(speciesCrop),
       timing_windows: buildVarietyTimingWindowBaseline(speciesCrop),
       crop_species: speciesCrop.crop_species ?? null,
+      general_crop: !(speciesCrop.variety || '').trim()
+        ? (speciesCrop.id ?? null)
+        : (speciesCrop.general_crop ?? null),
       name: speciesCrop.name,
       variety: '',
     });

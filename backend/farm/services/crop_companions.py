@@ -39,6 +39,7 @@ from farm.models import Crop, CropCompanion, EntityRevision, PlantingPlan
 from farm.services.crop_inheritance import (
     ensure_general_crop_for_variety,
     find_general_crop,
+    get_general_crop,
     lock_crop_project,
 )
 from farm.utils import normalize_text
@@ -134,14 +135,18 @@ class KulturIndex:
     def kultur_id(self, crop: Crop) -> int | None:
         if is_kultur(crop):
             return crop.id
+        if crop.general_crop_id and crop.general_crop_id in self.family_by_id:
+            return crop.general_crop_id
         if crop.crop_species_id and crop.crop_species_id in self.by_species:
             return self.by_species[crop.crop_species_id]
         return self.by_name.get(crop.name_normalized or '')
 
     def existing_kultur_id(self, crop: Crop) -> int | None:
-        """The id of the Kultur :func:`find_kultur` finds: a linked Sorte only by its species."""
+        """The id of the Kultur :func:`find_kultur` finds."""
         if is_kultur(crop):
             return crop.id
+        if crop.general_crop_id and crop.general_crop_id in self.family_by_id:
+            return crop.general_crop_id
         if crop.crop_species_id:
             return self.by_species.get(crop.crop_species_id)
         return self.by_name.get(crop.name_normalized or '')
@@ -164,8 +169,11 @@ def find_kultur(crop: Crop) -> Crop | None:
     """The crop's existing Kultur, as :func:`ensure_kultur` finds it; never creates one."""
     if is_kultur(crop):
         return crop
+    resolved = get_general_crop(crop)
+    if resolved is not None:
+        return resolved
     if crop.crop_species_id:
-        return find_general_crop(crop.project_id, crop.crop_species_id)
+        return None
     return Crop.objects.filter(
         project_id=crop.project_id,
         name_normalized=crop.name_normalized,
@@ -175,20 +183,14 @@ def find_kultur(crop: Crop) -> Crop | None:
 
 @transaction.atomic
 def ensure_kultur(crop: Crop) -> Crop:
-    """The crop's Kultur, created when its group has none yet.
-
-    A species-linked Sorte gets its Kultur the way the crop form creates one;
-    an unlinked Sorte gets a general crop with its name.
-    """
+    """The crop's Kultur, created when its group has none yet."""
     if is_kultur(crop):
         return crop
     lock_crop_project(crop.project_id)
     existing = find_kultur(crop)
     if existing is not None:
         return existing
-    if crop.crop_species_id:
-        return ensure_general_crop_for_variety(crop) or crop
-    return Crop.objects.create(project_id=crop.project_id, name=crop.name, variety='')
+    return ensure_general_crop_for_variety(crop) or crop
 
 
 @dataclass(frozen=True)
