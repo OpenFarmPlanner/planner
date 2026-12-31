@@ -814,7 +814,7 @@ describe("MobilePlanFormDialog", () => {
       renderDialog(emptyForm);
       await choose(user, "Anbauart", "Pflanzung mit gekauften Pflanzen");
       await choose(user, "Kultur (Sorte)", "Zwiebel");
-      expect(typeField()).toHaveTextContent("Pflanzung mit gekauften Pflanzen");
+      expect(typeField()).toHaveTextContent("Pfl. Zukauf");
       await choose(user, "Kultur (Sorte)", "Karotte");
       expect(typeField()).toHaveTextContent("Direktsaat");
     });

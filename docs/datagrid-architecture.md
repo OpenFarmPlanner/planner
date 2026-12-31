@@ -619,9 +619,9 @@ also when it is opened from a crop: `cultivationForNewPlan()` in
 (a Sorte its Kultur's), never bought-in plants. A type the user picked (kept as
 `picked_cultivation_type` in the form state; a duplicate counts as picked)
 stays while the new crop allows it (`getAllowedCultivationTypesForCrop()`):
-bought-in plants only with a crop that can be transplanted. Without a crop the type is empty and the sowing date is disabled without
-a message. Editing a plan never changes its type by itself, and the table does
-not fill in a type.
+bought-in plants only with a crop that can be transplanted. Without a crop the
+type is empty and the sowing date is disabled without a message. Editing a plan
+never changes its type by itself, and the table does not fill in a type.
 
 ### Direct sowing: one date, one column (#3208)
 
