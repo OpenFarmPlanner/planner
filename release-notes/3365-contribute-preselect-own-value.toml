@@ -1,0 +1,28 @@
+id = "3365-contribute-preselect-own-value"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Beim Beitragen zur Kulturbibliothek sind deine geänderten Werte jetzt vorausgewählt, und die Zusammenfassung warnt vor ersetzten eigenen Werten."
+
+[text.en]
+summary = "When contributing to the crop library, your changed values are now preselected, and the summary warns when choosing Library replaces own values."
+
+[text.fr]
+summary = "Lors d’une contribution à la bibliothèque, vos valeurs modifiées sont désormais présélectionnées et le résumé signale les valeurs propres remplacées."
+
+[text.es]
+summary = "Al contribuir a la biblioteca de cultivos, tus valores modificados aparecen preseleccionados y el resumen avisa si se reemplazan valores propios."
+
+[text.it]
+summary = "Quando contribuisci alla biblioteca delle colture, i tuoi valori modificati sono ora preselezionati e il riepilogo segnala i valori propri sostituiti."
+
+[text.pt]
+summary = "Ao contribuir para a biblioteca de culturas, os valores alterados ficam pré-selecionados e o resumo avisa quando valores próprios são substituídos."
+
+[text.nl]
+summary = "Bij bijdragen aan de gewassenbibliotheek zijn je gewijzigde waarden nu vooraf gekozen, en de samenvatting meldt hoeveel eigen waarden worden vervangen."
+
+[text.sv]
+summary = "När du bidrar till grödbiblioteket är dina ändrade värden nu förvalda, och sammanfattningen visar hur många egna värden som ersätts om du väljer Bibliotek."

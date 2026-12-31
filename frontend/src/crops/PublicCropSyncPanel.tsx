@@ -35,6 +35,7 @@ import {
 import {
   buildUniformSyncChoices,
   canKeepSyncFieldLocally,
+  countReplacedOwnSyncValues,
   getDefaultSyncChoice,
   getSyncPinBlockedReasonKey,
   getSyncPullBlockedReasonKey,
@@ -78,6 +79,13 @@ interface PublicCropSyncPanelProps {
    * name the direction of each choice.
    */
   allowLocal?: boolean;
+  /**
+   * Contributing on an already-linked crop ("Zur Bibliothek beitragen", #3365):
+   * differing own values default to sharing (or "Nur lokal" when not shareable)
+   * and the summary warns how many own values are replaced when the user picks
+   * "Bibliothek".
+   */
+  preferOwnValues?: boolean;
   /** Parent linking offers the library value and one choice to keep the project value. */
   libraryOrOwn?: boolean;
   /**
@@ -778,6 +786,7 @@ export function PublicCropSyncPanel({
   disabled = false,
   keepMineLocally = false,
   allowLocal = false,
+  preferOwnValues = false,
   libraryOrOwn = false,
   allowShare = true,
   summary: summaryOverride,
@@ -818,7 +827,7 @@ export function PublicCropSyncPanel({
     || (notAcceptedCount > 0 && visibleGeneralNotes.some((entry) => entry.fields.length < notAcceptedCount));
 
   const { local: localValues, library: libraryValues } = comparisonSides(changes, cropValues);
-  const choiceOptions = { allowLocal };
+  const choiceOptions = { allowLocal, preferOwnValues };
   const resolvedChanges = unresolvedFields ? changes.filter(change => !unresolvedFields.has(change.field)) : changes;
   const { pullFields, pushFields, pinFields } = splitSyncChoices(resolvedChanges, choices, choiceOptions);
   const setChoice = (field: string, choice: PublicCropSyncChoice) => {
@@ -846,21 +855,33 @@ export function PublicCropSyncPanel({
     const pushedToLibrary = choice === 'mine' && change.pushable;
     return !pinnedLocally && !pushedToLibrary;
   }).length;
+  const replacedOwnCount = preferOwnValues
+    ? countReplacedOwnSyncValues(resolvedChanges, pullFields)
+    : 0;
+  const pullBasePart = pullFields.length ? t('library.sync.summaryPull', { count: pullFields.length }) : null;
+  const pullPart = pullBasePart && replacedOwnCount > 0
+    ? t('library.publicUpdate.summaryApplyWithOwn', {
+      apply: pullBasePart,
+      own: t('library.publicUpdate.summaryReplacesOwn', { count: replacedOwnCount }),
+    })
+    : pullBasePart;
   const summaryParts = [
-    pullFields.length ? t('library.sync.summaryPull', { count: pullFields.length }) : null,
+    pullPart,
     pushFields.length ? mineSummary() : null,
     pinFields.length ? t('library.sync.summaryLocal', { count: pinFields.length }) : null,
     skippedPullCount ? t('library.sync.summarySkippedPull', { count: skippedPullCount }) : null,
   ].filter((part): part is string => part !== null);
-  const summary = summaryParts.length >= 4
-    ? t('library.sync.summarySingle', { part: summaryParts.join(', ') })
-    : summaryParts.length === 3
-      ? t('library.sync.summaryThree', { first: summaryParts[0], second: summaryParts[1], third: summaryParts[2] })
-      : summaryParts.length === 2
-        ? t('library.sync.summaryBoth', { pull: summaryParts[0], push: summaryParts[1] })
-        : summaryParts.length === 1
-          ? t('library.sync.summarySingle', { part: summaryParts[0] })
-          : '';
+  const summary = replacedOwnCount > 0
+    ? summaryParts.map((part) => t('library.sync.summarySingle', { part })).join(' ')
+    : summaryParts.length >= 4
+      ? t('library.sync.summarySingle', { part: summaryParts.join(', ') })
+      : summaryParts.length === 3
+        ? t('library.sync.summaryThree', { first: summaryParts[0], second: summaryParts[1], third: summaryParts[2] })
+        : summaryParts.length === 2
+          ? t('library.sync.summaryBoth', { pull: summaryParts[0], push: summaryParts[1] })
+          : summaryParts.length === 1
+            ? t('library.sync.summarySingle', { part: summaryParts[0] })
+            : '';
   const shownSummary = summaryOverride === undefined ? summary : summaryOverride;
 
   const setAll = (choice: PublicCropSyncChoice) => onChoicesChange(buildUniformSyncChoices(changes, choice));
@@ -1022,6 +1043,7 @@ export function PublicCropSyncPanel({
         data-testid="public-crop-sync-summary"
         aria-live="polite"
         sx={{
+          ...wholeWordWrapSx,
           // Pinned above the dialog footer while the rows scroll, so the totals
           // stay fully readable. The negative offset (the dialog content's
           // bottom padding, theme: 20px) keeps no row peeking out below it.

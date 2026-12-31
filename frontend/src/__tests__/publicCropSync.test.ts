@@ -4,6 +4,7 @@ import {
   buildDefaultSyncChoices,
   buildKeepOwnValuesSelection,
   buildUniformSyncChoices,
+  countReplacedOwnSyncValues,
   getDefaultSyncChoice,
   getSyncPinBlockedReasonKey,
   getSyncPushBlockedReasonKey,
@@ -213,5 +214,74 @@ describe('a value a moderator did not accept (#3232)', () => {
     expect(getDefaultSyncChoice(notAccepted, { allowLocal: true })).toBe('local');
     expect(getDefaultSyncChoice({ ...notAccepted, pinnable: false }, { allowLocal: true })).toBe('library');
     expect(getDefaultSyncChoice(notAccepted)).toBe('library');
+    expect(getDefaultSyncChoice(notAccepted, { allowLocal: true, preferOwnValues: true })).toBe('local');
+    expect(getDefaultSyncChoice({ ...notAccepted, pinnable: false }, { allowLocal: true, preferOwnValues: true })).toBe('library');
+  });
+});
+
+describe('contributing on an already-linked crop (`preferOwnValues`, #3365)', () => {
+  const opts = { allowLocal: true, preferOwnValues: true } as const;
+
+  it('preselects "Meine Kultur" when both sides differ and the field can be shared', () => {
+    expect(getDefaultSyncChoice(change({ local_value: 95, public_value: 90, pushable: true, pinnable: true }), opts))
+      .toBe('mine');
+    expect(getDefaultSyncChoice(change({ field: 'notes', local_value: 'Eigene Notiz', public_value: 'Text', pushable: true, pinnable: true }), opts))
+      .toBe('mine');
+    expect(getDefaultSyncChoice(
+      change({ field: 'companions', local_value: [{ family: 'Alliaceae' }], public_value: [{ family: 'Brassicaceae' }], pushable: true, pinnable: true }),
+      opts,
+    )).toBe('mine');
+  });
+
+  it('preselects "Nur lokal" when a differing own value cannot be shared but can be pinned, else falls back to library', () => {
+    expect(getDefaultSyncChoice(change({ local_value: 95, public_value: 90, pushable: false, pinnable: true }), opts))
+      .toBe('local');
+    expect(getDefaultSyncChoice(change({ field: 'notes', local_value: 'Eigene Notiz', public_value: 'Text', pushable: false, pinnable: true }), opts))
+      .toBe('local');
+    expect(getDefaultSyncChoice(change({ field: 'name', local_value: 'Tomate', public_value: 'Tomato', pushable: false, pinnable: false }), opts))
+      .toBe('library');
+    expect(getDefaultSyncChoice(change({ field: 'nutrient_demand', local_value: 'high', public_value: 'low', pushable: false, pinnable: false, pin_blocked_reason: 'species_invariant' }), opts))
+      .toBe('library');
+    // Without allowLocal, non-pushable fields fall back to library.
+    expect(getDefaultSyncChoice(change({ local_value: 95, public_value: 90, pushable: false, pinnable: true }), { preferOwnValues: true }))
+      .toBe('library');
+  });
+
+  it('keeps an empty project value on the library side', () => {
+    expect(getDefaultSyncChoice(
+      change({ local_value: null, public_value: 90, pushable: false, push_blocked_reason: 'empty', pinnable: false, pin_blocked_reason: 'empty' }),
+      opts,
+    )).toBe('library');
+    expect(getDefaultSyncChoice(
+      change({ field: 'notes', local_value: '', public_value: 'Text', pushable: false, push_blocked_reason: 'empty', pinnable: false, pin_blocked_reason: 'empty' }),
+      opts,
+    )).toBe('library');
+    expect(getDefaultSyncChoice(
+      change({ field: 'companions', local_value: [], public_value: [{ family: 'Brassicaceae' }], pushable: false, push_blocked_reason: 'empty', pinnable: false, pin_blocked_reason: 'empty' }),
+      opts,
+    )).toBe('library');
+  });
+
+  it('keeps pinned values on "Nur lokal" and inherited values on the library side', () => {
+    expect(getDefaultSyncChoice(change({ local_value: 95, public_value: 90, pushable: true, pinned: true, pinnable: true }), opts))
+      .toBe('local');
+    expect(getDefaultSyncChoice(change({ local_value: 95, public_value: 90, pushable: true, pinnable: true, local_inherited: true }), opts))
+      .toBe('library');
+    expect(getDefaultSyncChoice(change({ local_value: 95, public_value: null, pushable: true, pinnable: true, local_inherited: true }), opts))
+      .toBe('library');
+  });
+
+  it('counts only non-empty, non-inherited pulled fields as replaced own values', () => {
+    const changes: PublicCropSyncFieldChange[] = [
+      change({ field: 'growth_duration_days', local_value: 95, public_value: 90 }),
+      change({ field: 'harvest_duration_days', local_value: 20, public_value: 25, pinned: true, pinnable: true }),
+      change({ field: 'propagation_duration_days', local_value: null, public_value: 14, pushable: false, push_blocked_reason: 'empty' }),
+      change({ field: 'row_spacing_m', local_value: 0.4, public_value: 0.3, local_inherited: true }),
+      change({ field: 'notes', local_value: '', public_value: 'Text', pushable: false, push_blocked_reason: 'empty' }),
+    ];
+    expect(countReplacedOwnSyncValues(changes, [])).toBe(0);
+    expect(countReplacedOwnSyncValues(changes, ['propagation_duration_days', 'row_spacing_m', 'notes'])).toBe(0);
+    expect(countReplacedOwnSyncValues(changes, ['growth_duration_days', 'propagation_duration_days'])).toBe(1);
+    expect(countReplacedOwnSyncValues(changes, ['growth_duration_days', 'harvest_duration_days', 'row_spacing_m'])).toBe(2);
   });
 });
