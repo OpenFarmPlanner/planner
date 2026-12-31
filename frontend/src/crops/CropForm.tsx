@@ -21,7 +21,7 @@ import { effectiveCropPlanningType } from './planningType';
 import { isPlanningType, type PlanningType } from './siteHealth';
 import { SiteHealthSection } from './sections/SiteHealthSection';
 import { PlantHealthField } from './sections/PlantHealthField';
-import { collectLocalPlantHealth, mergeOfficialPlantHealth } from './plantHealth';
+import { collectLocalPlantHealth } from './plantHealth';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from '../i18n';
@@ -119,6 +119,8 @@ import { buildLibraryFieldPinProps, type GetLibraryFieldPinProps } from './libra
 import { PublicCropSyncPanel } from './PublicCropSyncPanel';
 import { buildDefaultSyncChoices, type PublicCropSyncChoices } from './publicCropSync';
 import { pickLibraryChoices, pickLibraryLinkValues, planLibraryLink } from './libraryLink';
+import { buildLibraryValuesFromPublicCrop } from './libraryValueFill';
+import { useLibraryValueFill } from './useLibraryValueFill';
 import type { PublicCropSyncFieldChange } from '../api/types';
 import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formValidation';
 import { useMeasurements } from '../hooks/useMeasurements';
@@ -688,6 +690,7 @@ export function CropForm({
   // Name suggestion; the species entries are fetched by the variety-options
   // effect anyway, so this avoids a second request for the same rows.
   const pendingSpeciesPrefillRef = useRef<number | null>(null);
+  const { apply: applyLibraryFill, reset: resetLibraryFill } = useLibraryValueFill();
   // isDirty alone would also fire for purely programmatic state changes (e.g.
   // auto-selecting a public crop template); userInteracted is set at every
   // real edit site, so pairing it here keeps "unsaved changes" tied to an
@@ -776,6 +779,7 @@ export function CropForm({
     setFirstVarietyName('');
     setFirstVarietyPublicCrop(null);
     pendingSpeciesPrefillRef.current = null;
+    resetLibraryFill();
     setErrors({});
     setServerFieldErrors({});
     setInvalidRotationBreakText(null);
@@ -790,7 +794,7 @@ export function CropForm({
     resetSupplierEntries(nextInitial.supplier_data?.length ?? 0);
     isSavingRef.current = false;
     setUserInteracted(false);
-  }, [crop, formKind, initialDraft, isProjectForm, resetSupplierEntries, unitSystem]);
+  }, [crop, formKind, initialDraft, isProjectForm, resetLibraryFill, resetSupplierEntries, unitSystem]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
@@ -1059,6 +1063,7 @@ export function CropForm({
    *
    * `preserveVariety` keeps the variety the user already typed — species-level
    * ("general crop") entries carry an empty variety and must never clear it.
+   * A value the entry does not have keeps the crop's own (`applyLibraryValues`).
    */
   const applyPublicCropDraft = useCallback((
     publicCrop: PublicCrop,
@@ -1066,26 +1071,21 @@ export function CropForm({
   ) => {
     setPublicCropSearchTerm(getPublicCropDraftName(publicCrop));
     setLibraryEntryPickedInDialog(true);
-    const draft = buildDraftFromPublicCrop(publicCrop, unitSystem);
+    const draft = buildLibraryValuesFromPublicCrop(publicCrop, unitSystem);
+    if (preserveVariety) delete draft.variety;
+    if (preserveSpecificProperties) delete draft.specific_properties;
     if (!tabTouchedByUserRef.current && isPlanningType(draft.planning_type)) {
       setActivePlanningTab(draft.planning_type);
     }
     setFormData((prev) => {
-      const merged: Partial<Crop> = {
-        ...prev,
-        ...draft,
-        plant_health: mergeOfficialPlantHealth(prev.plant_health, draft.plant_health),
-        ...(preserveVariety ? { variety: prev.variety } : {}),
-        ...(preserveSpecificProperties ? { specific_properties: prev.specific_properties } : {}),
-      };
-      const isLinkedVarietyDraft = isProjectForm && formKind === 'variety' && merged.crop_species != null;
-      const updated = isLinkedVarietyDraft
-        ? syncSpeciesInvariantFieldsForLinkedVariety(
-          prev,
-          merged,
-          findGeneralCropForSpecies(merged.crop_species, cropsRef.current, crop?.id),
+      const isLinkedVarietyDraft = isProjectForm && formKind === 'variety' && draft.crop_species != null;
+      const { filled: updated } = applyLibraryFill(prev, draft, isLinkedVarietyDraft
+        ? (restored, filled) => syncSpeciesInvariantFieldsForLinkedVariety(
+          restored,
+          filled,
+          findGeneralCropForSpecies(filled.crop_species, cropsRef.current, crop?.id),
         )
-        : merged;
+        : undefined);
       if (isLinkedVarietyDraft) {
         setInvalidRotationBreakText(null);
       }
@@ -1097,7 +1097,7 @@ export function CropForm({
       validateAndSet(updated);
       return updated;
     });
-  }, [crop?.id, formKind, isProjectForm, unitSystem, validateAndSet]);
+  }, [applyLibraryFill, crop?.id, formKind, isProjectForm, unitSystem, validateAndSet]);
 
   const handlePublicCropSelect = useCallback((publicCrop: PublicCrop | null) => {
     if (!publicCrop) {
@@ -1214,15 +1214,16 @@ export function CropForm({
     }
     pendingSpeciesPrefillRef.current = cropSpeciesId;
     setFormData((prev) => {
-      const merged: Partial<Crop> = { ...prev, crop_species: cropSpeciesId };
       const isLinkedVarietyDraft = isProjectForm && formKind === 'variety';
       const updated = isLinkedVarietyDraft
-        ? syncSpeciesInvariantFieldsForLinkedVariety(
-          prev,
-          merged,
-          findGeneralCropForSpecies(cropSpeciesId, cropsRef.current, crop?.id),
-        )
-        : merged;
+        ? applyLibraryFill(prev, { crop_species: cropSpeciesId }, (restored, filled) => (
+          syncSpeciesInvariantFieldsForLinkedVariety(
+            restored,
+            filled,
+            findGeneralCropForSpecies(cropSpeciesId, cropsRef.current, crop?.id),
+          )
+        )).filled
+        : { ...prev, crop_species: cropSpeciesId };
       if (isLinkedVarietyDraft) {
         setInvalidRotationBreakText(null);
       }
@@ -1234,6 +1235,7 @@ export function CropForm({
     });
   }, [
     applyLibraryEntry,
+    applyLibraryFill,
     canLinkOnCreate,
     crop?.id,
     formData.crop_species,
@@ -1325,22 +1327,22 @@ export function CropForm({
     setFirstVarietyPublicCrop(matched);
     if (matched?.crop_species != null) {
       applySpeciesGeneralPrefill(matched.crop_species, matched.specific_property_profile);
-      setFormData((prev) => ({ ...prev, specific_properties: { ...(matched.specific_properties ?? {}) } }));
+      setFormData((prev) => applyLibraryFill(prev, { specific_properties: matched.specific_properties }).filled);
     }
     setIsDirty(true);
     setUserInteracted(true);
-  }, [applySpeciesGeneralPrefill, varietyPublicCrops]);
+  }, [applyLibraryFill, applySpeciesGeneralPrefill, varietyPublicCrops]);
 
   const handleApplyFirstVarietySuggestion = useCallback(() => {
     if (!matchedFirstVarietyOption) return;
     setFirstVarietyPublicCrop(matchedFirstVarietyOption);
     if (matchedFirstVarietyOption.crop_species != null) {
       applySpeciesGeneralPrefill(matchedFirstVarietyOption.crop_species, matchedFirstVarietyOption.specific_property_profile);
-      setFormData((prev) => ({ ...prev, specific_properties: { ...(matchedFirstVarietyOption.specific_properties ?? {}) } }));
+      setFormData((prev) => applyLibraryFill(prev, { specific_properties: matchedFirstVarietyOption.specific_properties }).filled);
     }
     setIsDirty(true);
     setUserInteracted(true);
-  }, [applySpeciesGeneralPrefill, matchedFirstVarietyOption]);
+  }, [applyLibraryFill, applySpeciesGeneralPrefill, matchedFirstVarietyOption]);
 
   // The library entry the typed variety text matches exactly. Same purpose as
   // matchedFirstVarietyOption above, for the "add variety to existing crop" form.

@@ -366,6 +366,91 @@ describe('useHierarchyGridFocus', () => {
   });
 });
 
+describe('followSavedRow', () => {
+  const focusCellOfRow = (rowId: string): HTMLElement => {
+    const row = document.createElement('div');
+    row.setAttribute('role', 'row');
+    row.dataset.id = rowId;
+    const cell = document.createElement('div');
+    cell.setAttribute('role', 'gridcell');
+    cell.tabIndex = -1;
+    row.appendChild(cell);
+    document.body.appendChild(row);
+    cell.focus();
+    return cell;
+  };
+
+  // The save starts with the draft selected; `selectedWhileSaving` is what the
+  // user selected before it resolved.
+  const follow = ({ focusedRowId, selectedWhileSaving = 'field--1' }: {
+    focusedRowId?: string;
+    selectedWhileSaving?: string;
+  }) => {
+    const setCellFocus = vi.fn();
+    const selectRow = vi.fn();
+    const rows = [...ROWS, makeRow('field--1')];
+    const { result, rerender } = renderHook(
+      ({ selectedRowId }: { selectedRowId: string }) =>
+        useHierarchyGridFocus({
+          gridApiRef: { current: { setCellFocus } },
+          rowModesModel: {},
+          rows,
+          selectRow,
+          selectedRowId,
+          treeActive: true,
+        }),
+      { initialProps: { selectedRowId: 'location-1' } },
+    );
+    // The caller still holds the function from the render that started the save.
+    const { followSavedRow } = result.current;
+    act(() => {
+      rerender({ selectedRowId: selectedWhileSaving });
+    });
+    const focused = focusedRowId ? focusCellOfRow(focusedRowId) : null;
+    setCellFocus.mockClear();
+    selectRow.mockClear();
+    let focusSavedRow: boolean | undefined;
+    act(() => {
+      focusSavedRow = followSavedRow('field--1', 'field-3');
+    });
+    const keptFocus = focused !== null && document.activeElement === focused;
+    const selected = selectRow.mock.calls.map(([rowId]) => rowId as string);
+    act(() => {
+      rerender({ selectedRowId: selected[0] ?? selectedWhileSaving });
+    });
+    document.body.innerHTML = '';
+    return { focusSavedRow, keptFocus, selected, setCellFocus };
+  };
+
+  it('moves selection and focus from the draft row to the saved row', () => {
+    const { focusSavedRow, keptFocus, selected } = follow({ focusedRowId: 'field--1' });
+
+    expect(focusSavedRow).toBe(true);
+    expect(keptFocus).toBe(false);
+    expect(selected).toEqual(['field-3']);
+  });
+
+  it('leaves selection and focus on a row the user moved to while saving', () => {
+    const { focusSavedRow, keptFocus, selected, setCellFocus } = follow({
+      focusedRowId: 'field-2',
+      selectedWhileSaving: 'field-2',
+    });
+
+    expect(focusSavedRow).toBe(false);
+    expect(keptFocus).toBe(true);
+    expect(selected).toEqual([]);
+    expect(setCellFocus).not.toHaveBeenCalled();
+  });
+
+  it('selects the saved row without taking focus from outside the table', () => {
+    const { focusSavedRow, selected, setCellFocus } = follow({});
+
+    expect(focusSavedRow).toBe(false);
+    expect(selected).toEqual(['field-3']);
+    expect(setCellFocus).not.toHaveBeenCalled();
+  });
+});
+
 describe('isFocusOnOtherRowCell', () => {
   const renderRowWithCell = (rowId: string): HTMLElement => {
     const row = document.createElement('div');

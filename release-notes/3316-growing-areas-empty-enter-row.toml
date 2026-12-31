@@ -4,25 +4,25 @@ highlight = false
 link = "/app/fields-beds"
 
 [text.de]
-summary = "Enter ohne Namen hält neue Parzellen und Beete in den Anbauflächen mit Hinweis offen; nach Escape ändert Tippen die Zeile darüber nicht mehr."
+summary = "Neue Parzellen und Beete bleiben nach dem Speichern ausgewählt und ohne Namen mit Hinweis offen; Weitertippen, auch nach Escape, ändert keine andere Zeile."
 
 [text.en]
-summary = "Pressing Enter without a name keeps new fields and beds open in Growing areas with an error; typing after Escape no longer overwrites the row above."
+summary = "New fields and beds stay selected after saving and stay open without a name; typing on, even after Escape, no longer changes another row in Growing areas."
 
 [text.fr]
-summary = "Appuyer sur Entrée sans nom garde les nouvelles parcelles et planches ouvertes avec une erreur ; après Échap, la saisie ne modifie plus la ligne au-dessus."
+summary = "Les nouvelles parcelles et planches restent sélectionnées après l’enregistrement et ouvertes sans nom ; la saisie ne modifie plus une autre ligne."
 
 [text.es]
-summary = "Pulsar Intro sin nombre mantiene abiertas las nuevas parcelas y bancales con un aviso; tras Escape, escribir ya no modifica la fila superior."
+summary = "Las parcelas y los bancales nuevos quedan seleccionados al guardar y abiertos si no tienen nombre; al seguir escribiendo ya no cambia otra fila."
 
 [text.it]
-summary = "Premere Invio senza nome lascia aperti nuovi appezzamenti e aiuole con un avviso; dopo Esc, scrivere non modifica più la riga sopra."
+summary = "Nuovi appezzamenti e aiuole restano selezionati dopo il salvataggio e aperti se senza nome; continuando a scrivere non si modifica più un’altra riga."
 
 [text.pt]
-summary = "Premir Enter sem nome mantém abertos novos canteiros e parcelas com um aviso; após Esc, escrever deixa de alterar a linha acima."
+summary = "Parcelas e canteiros novos ficam selecionados após guardar e abertos se não tiverem nome; continuar a escrever já não altera outra linha."
 
 [text.nl]
-summary = "Enter zonder naam houdt nieuwe percelen en bedden open met een foutmelding; na Escape overschrijft typen de bovenliggende rij niet meer."
+summary = "Nieuwe percelen en bedden blijven na het opslaan geselecteerd en zonder naam open; verder typen wijzigt geen andere rij meer, ook niet na Escape."
 
 [text.sv]
-summary = "Retur utan namn håller nya skiften och bäddar öppna med ett felmeddelande; efter Escape skriver text inte längre över raden ovanför."
+summary = "Nya skiften och bäddar förblir markerade när de sparats och öppna utan namn; fortsatt skrivande ändrar inte längre någon annan rad, inte heller efter Escape."
