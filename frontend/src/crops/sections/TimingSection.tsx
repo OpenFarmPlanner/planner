@@ -119,7 +119,8 @@ export function TimingSection({
     : (formData.cultivation_type ? [formData.cultivation_type as CultivationType] : []);
   const isDirectSowingOnly = selectedCultivationTypes.length === 1 && selectedCultivationTypes[0] === 'direct_sowing';
   const propagationTooLong = !effectivePerennial && !isDirectSowingOnly
-    && (formData.propagation_duration_days ?? 0) > (formData.growth_duration_days ?? 0);
+    && formData.propagation_duration_days != null && formData.growth_duration_days != null
+    && formData.propagation_duration_days > formData.growth_duration_days;
   const cultivationTypePin = getFieldPinProps?.('cultivation_types');
   const growthDurationPin = getFieldPinProps?.('growth_duration_days');
   const harvestDurationPin = getFieldPinProps?.('harvest_duration_days');
@@ -153,7 +154,7 @@ export function TimingSection({
           label={t('form.growthDurationDays')}
           placeholder={t('form.growthDurationDaysPlaceholder')}
           value={formData.growth_duration_days ?? ''}
-          onChange={e => onChange('growth_duration_days', e.target.value === '' ? 0 : parseInt(e.target.value, 10))}
+          onChange={e => onChange('growth_duration_days', e.target.value === '' ? null : parseInt(e.target.value, 10))}
           error={Boolean(errors.growth_duration_days)}
           helperText={errors.growth_duration_days}
           slotProps={{
@@ -173,7 +174,7 @@ export function TimingSection({
           label={t('form.harvestDurationDays')}
           placeholder={t('form.harvestDurationDaysPlaceholder')}
           value={formData.harvest_duration_days ?? ''}
-          onChange={e => onChange('harvest_duration_days', e.target.value === '' ? 0 : parseInt(e.target.value, 10))}
+          onChange={e => onChange('harvest_duration_days', e.target.value === '' ? null : parseInt(e.target.value, 10))}
           error={Boolean(errors.harvest_duration_days)}
           helperText={errors.harvest_duration_days}
           slotProps={{
@@ -383,7 +384,7 @@ export function TimingSection({
           type="number"
           label={t('form.propagationDurationDays')}
           value={formData.propagation_duration_days ?? ''}
-          onChange={e => onChange('propagation_duration_days', e.target.value === '' ? undefined : parseInt(e.target.value, 10))}
+          onChange={e => onChange('propagation_duration_days', e.target.value === '' ? null : parseInt(e.target.value, 10))}
           disabled={isDirectSowingOnly}
           error={Boolean(errors.propagation_duration_days) || propagationTooLong}
           helperText={errors.propagation_duration_days || (propagationTooLong ? t('form.propagationDurationDaysTooLong') : undefined)}
