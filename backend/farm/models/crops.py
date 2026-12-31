@@ -1029,6 +1029,22 @@ class Crop(TimestampedModel):
             if kwargs.get('update_fields') is not None:
                 kwargs['update_fields'] = set(kwargs['update_fields']) | {'notes_language_code'}
 
+    def _sync_normalized_fields(self, kwargs: dict[str, Any]) -> None:
+        from farm.utils import normalize_text
+
+        self.name_normalized = normalize_text(self.name) or ''
+        self.variety_normalized = normalize_text(self.variety)
+        update_fields = kwargs.get('update_fields')
+        if update_fields is None:
+            return
+        names = set(update_fields)
+        if 'name' in names:
+            names.add('name_normalized')
+        if 'variety' in names:
+            names.add('variety_normalized')
+        if len(names) != len(update_fields):
+            kwargs['update_fields'] = names
+
     @transaction.atomic
     def save(self, *args: Any, record_history: bool = True, **kwargs: Any) -> None:
         """Save the crop, with an optional caller-owned completed revision.
@@ -1037,8 +1053,6 @@ class Crop(TimestampedModel):
         crop snapshot itself in the same transaction. Plan changes are always
         recorded here.
         """
-        from farm.utils import normalize_text
-
         self._ensure_project_capacity()
         previous = None
         if self.pk:
@@ -1055,9 +1069,7 @@ class Crop(TimestampedModel):
         if self.source_public_crop_id and not self.derived_from_public_crop_id:
             self.derived_from_public_crop_id = self.source_public_crop_id
 
-        # Always update normalized fields based on current values
-        self.name_normalized = normalize_text(self.name) or ''
-        self.variety_normalized = normalize_text(self.variety)
+        self._sync_normalized_fields(kwargs)
         self._clear_blank_notes_language(kwargs)
         # A blank variety color is inherited. Only general crops own a base color.
         update_fields = kwargs.get('update_fields')
@@ -1081,18 +1093,13 @@ class Crop(TimestampedModel):
                 self.project_id, media_ids={key for key in (previous_image, current_image) if key},
                 record_history=True,
             )
-        timing_changed_fields = [
-            field for field in ('growth_duration_days', 'harvest_duration_days')
-            if field in changed_fields
-        ]
-        if timing_changed_fields:
-            self._recalculate_related_planting_plan_dates(timing_changed_fields)
+        self._reconcile_growing_method_offers(changed_fields)
+        self._recalculate_related_planting_plan_dates(previous, current, changed_fields)
         if previous_starts:
             from farm.services.bed_capacity import check_crop_recorded_bed_starts
 
             check_crop_recorded_bed_starts(self, previous_starts)
         self._synchronize_harvest_tasks(previous, current, changed_fields)
-        self._reconcile_growing_method_offers(changed_fields)
         if record_history:
             self._record_save_revision(current, previous, changed_fields)
 
@@ -1125,6 +1132,7 @@ class Crop(TimestampedModel):
         previous_windows = self.timing_window_snapshot() if previous else []
         previous_methods = self.growing_method_snapshot() if previous else []
         super().save(*args, **kwargs)
+        self.__dict__.pop('_resolved_general_crop', None)
 
         current = Crop.all_objects.filter(pk=self.pk).values().first() or {}
         current['timing_windows'] = self._save_pending_timing_windows(previous_windows)
@@ -1345,11 +1353,30 @@ class Crop(TimestampedModel):
             changed_fields=changed_fields,
         )
 
-    def _recalculate_related_planting_plan_dates(self, changed_timing_fields: list[str]) -> None:
-        """Update stored planting-plan harvest dates after crop timing changes."""
-        self._recalculate_plan_dates(
-            self._planting_plans_affected_by_timing_change(changed_timing_fields),
-        )
+    @staticmethod
+    def _general_crop_species_id(row: dict[str, Any] | None) -> int | None:
+        if row is None or row.get('deleted_at') is not None:
+            return None
+        if (row.get('variety') or '').strip():
+            return None
+        return row.get('crop_species_id')
+
+    @staticmethod
+    def _inheriting_variety_species_id(row: dict[str, Any] | None) -> int | None:
+        if row is None or not (row.get('variety') or '').strip():
+            return None
+        return row.get('crop_species_id')
+
+    def _recalculate_related_planting_plan_dates(
+        self,
+        previous: dict[str, Any] | None,
+        current: dict[str, Any],
+        changed_fields: list[str],
+    ) -> None:
+        """Update stored planting-plan harvest dates after crop timing or inheritance changes."""
+        plans = self._planting_plans_affected_by_timing_change(previous, current, changed_fields)
+        if plans is not None:
+            self._recalculate_plan_dates(plans)
 
     def _recalculate_plan_dates(
         self,
@@ -1368,29 +1395,38 @@ class Crop(TimestampedModel):
             check_crop_layout_allocations,
             harvest_timing_expands_bed_occupancy,
         )
+        from farm.services.crop_inheritance import (
+            build_general_crop_index,
+            inherits_from_general_crop,
+        )
 
         from .planning import PlantingPlan
+
+        plan_list = list(plans)
+        extra_record_ids = list(record_plan_ids)
+        if not plan_list and not extra_record_ids:
+            return
+
+        needs_general_index = any(inherits_from_general_crop(plan.crop) for plan in plan_list)
+        general_crop_index = (
+            build_general_crop_index(self.project_id) if needs_general_index else {}
+        )
 
         plans_to_update = []
         extended_allocations = []
         date_changes: dict[int, list[str]] = {}
         now = timezone.now()
         rule = SuccessionRule.for_project(self.project)
-        for plan in plans:
-            # These plans are this crop's by definition. Handing them the
-            # already-loaded instance saves a crop fetch per plan and lets
-            # them share this instance's cached general-Kultur lookup.
+        for plan in plan_list:
             if plan.crop_id == self.pk:
                 plan.crop = self
-            elif plan.crop is not None:
-                plan.crop._resolved_general_crop = self
             previous_harvest_date = plan.harvest_date
             previous_harvest_end_date = plan.harvest_end_date
             previous_operational = (
                 plan.operational_harvest_start_date, plan.operational_harvest_end_date,
             )
-            plan.recalculate_harvest_dates()
-            operational_changed = plan.apply_operational_dates()
+            plan.recalculate_harvest_dates(general_crop_index)
+            operational_changed = plan.apply_operational_dates(general_crop_index)
             if (
                 plan.harvest_date != previous_harvest_date
                 or plan.harvest_end_date != previous_harvest_end_date
@@ -1409,7 +1445,7 @@ class Crop(TimestampedModel):
                     if getattr(plan, field) != before
                 ]
 
-        for plan_id in record_plan_ids:
+        for plan_id in extra_record_ids:
             date_changes.setdefault(plan_id, []).append("growing_method_id")
         if plans_to_update:
             PlantingPlan.objects.bulk_update(
@@ -1425,56 +1461,101 @@ class Crop(TimestampedModel):
         changes: dict[int, list[str]],
         snapshot_extras: Mapping[int, dict[str, Any]] | None = None,
     ) -> None:
-        from farm.history.records import _entity_display_name, record_entity_revision
+        from farm.history.records import _entity_display_name, record_entity_revisions_bulk
 
         from .planning import PlantingPlan
 
+        extras = snapshot_extras or {}
+        entries = []
         for plan in PlantingPlan.objects.filter(
             project_id=self.project_id,
             pk__in=changes,
-        ).select_related("crop", "bed"):
+        ).select_related("crop", "bed", "parcel", "site").order_by("pk"):
             values = {
                 field.attname: getattr(plan, field.attname) for field in plan._meta.concrete_fields
             }
             values["_project_version_internal"] = True
-            values.update((snapshot_extras or {}).get(plan.pk, {}))
-            record_entity_revision(
-                project=self.project,
-                entity_type="planting_plan",
-                object_id=plan.pk,
-                action=EntityRevision.ACTION_UPDATED,
-                snapshot=json.loads(json.dumps(values, cls=DjangoJSONEncoder)),
-                display_name=_entity_display_name(plan),
-                changed_fields=changes[plan.pk],
+            values.update(extras.get(plan.pk, {}))
+            entries.append({
+                "entity_type": "planting_plan",
+                "object_id": plan.pk,
+                "action": EntityRevision.ACTION_UPDATED,
+                "snapshot": json.loads(json.dumps(values, cls=DjangoJSONEncoder)),
+                "display_name": _entity_display_name(plan),
+                "changed_fields": changes[plan.pk],
+            })
+        record_entity_revisions_bulk(project=self.project, entries=entries)
+
+    def _inherited_timing_plans_q(
+        self,
+        previous: dict[str, Any] | None,
+        current: dict[str, Any],
+        timing_changed_fields: list[str],
+    ) -> Q:
+        was_general = self._general_crop_species_id(previous)
+        is_general = self._general_crop_species_id(current)
+        variety_filter = (
+            Q(crop__project_id=self.project_id, crop__variety_normalized__isnull=False)
+            & ~Q(crop__variety_normalized='')
+        )
+        if was_general != is_general:
+            changed_species = {was_general} if was_general is not None else set()
+            has_new_timing = (
+                previous is not None
+                or current.get('growth_duration_days') is not None
+                or current.get('harvest_duration_days') is not None
             )
+            if is_general is not None and has_new_timing:
+                changed_species.add(is_general)
+            if not changed_species:
+                return Q()
+            return (
+                variety_filter
+                & Q(crop__crop_species_id__in=changed_species)
+                & (
+                    Q(crop__growth_duration_days__isnull=True)
+                    | Q(crop__harvest_duration_days__isnull=True)
+                )
+            )
+        if is_general is None or not timing_changed_fields:
+            return Q()
+        inherited_timing = Q()
+        for field in timing_changed_fields:
+            inherited_timing |= Q(**{f'crop__{field}__isnull': True})
+        return variety_filter & Q(crop__crop_species_id=is_general) & inherited_timing
 
     def _planting_plans_affected_by_timing_change(
-        self, changed_timing_fields: list[str]
-    ) -> models.QuerySet:
-        """Return direct plans plus Sorte plans inheriting the changed timing."""
+        self,
+        previous: dict[str, Any] | None,
+        current: dict[str, Any],
+        changed_fields: list[str],
+    ) -> models.QuerySet | None:
+        """Return direct plans plus Sorte plans whose effective timing may have changed."""
         from .planning import PlantingPlan
 
-        direct_plans = Q(crop_id=self.pk)
-        inherited_plans = Q()
-        is_general_crop = self.crop_species_id is not None and self.variety_normalized is None
-        if is_general_crop:
-            inherited_timing = Q()
-            if "growth_duration_days" in changed_timing_fields:
-                inherited_timing |= Q(crop__growth_duration_days__isnull=True)
-            if "harvest_duration_days" in changed_timing_fields:
-                inherited_timing |= Q(crop__harvest_duration_days__isnull=True)
-            if inherited_timing:
-                inherited_plans = (
-                    Q(
-                        crop__project_id=self.project_id,
-                        crop__crop_species_id=self.crop_species_id,
-                        crop__variety_normalized__isnull=False,
-                    )
-                    & inherited_timing
-                )
+        timing_changed_fields = [
+            field for field in ('growth_duration_days', 'harvest_duration_days')
+            if field in changed_fields
+        ]
+        affected = self._inherited_timing_plans_q(previous, current, timing_changed_fields)
+        inheritance_changed = (
+            self._inheriting_variety_species_id(previous)
+            != self._inheriting_variety_species_id(current)
+        )
+        missing_own_timing = (
+            current.get('growth_duration_days') is None
+            or current.get('harvest_duration_days') is None
+        )
+        if previous is not None and (
+            timing_changed_fields or (inheritance_changed and missing_own_timing)
+        ):
+            affected |= Q(crop_id=self.pk)
+
+        if not affected:
+            return None
 
         return PlantingPlan.objects.filter(
-            direct_plans | inherited_plans, project_id=self.project_id
+            affected, project_id=self.project_id,
         ).select_related("crop", "growing_method")
 
     def _generate_display_color(self) -> str:

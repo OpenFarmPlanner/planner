@@ -558,6 +558,637 @@ class PlantingPlanModelTest(TestCase):
         own_harvest_plan.refresh_from_db()
         self.assertEqual(inherited_plan.harvest_end_date, planting_date + timedelta(days=100))
         self.assertEqual(own_harvest_plan.harvest_end_date, planting_date + timedelta(days=75))
+
+    def test_variety_plan_recalculates_when_general_crop_is_created_later(self):
+        from farm.models import EntityRevision
+
+        species = CropSpecies.objects.create(name='Pastinaca sativa')
+        sorte = Crop.objects.create(
+            name='Parsnip',
+            variety='Halblange',
+            crop_species=species,
+            project=self.project,
+        )
+        own_sorte = Crop.objects.create(
+            name='Parsnip',
+            variety='Own Timing',
+            crop_species=species,
+            growth_duration_days=40,
+            harvest_duration_days=10,
+            project=self.project,
+        )
+        planting_date = date(2024, 3, 1)
+        inherited_plan = PlantingPlan.objects.create(
+            crop=sorte,
+            bed=self.bed,
+            planting_date=planting_date,
+            quantity=100,
+            project=self.project,
+        )
+        fixed_plan = PlantingPlan.objects.create(
+            crop=sorte,
+            bed=self.bed,
+            planting_date=planting_date,
+            harvest_date=date(2024, 6, 1),
+            harvest_end_date=date(2024, 6, 15),
+            harvest_date_is_explicit=True,
+            harvest_end_date_is_explicit=True,
+            quantity=100,
+            project=self.project,
+        )
+        own_plan = PlantingPlan.objects.create(
+            crop=own_sorte,
+            bed=self.bed,
+            planting_date=planting_date,
+            quantity=100,
+            project=self.project,
+        )
+        self.assertIsNone(inherited_plan.harvest_date)
+        self.assertIsNone(inherited_plan.harvest_end_date)
+        self.assertIsNone(inherited_plan.operational_harvest_start_date)
+        self.assertIsNone(inherited_plan.operational_harvest_end_date)
+        self.assertEqual(inherited_plan.occupancy_end_date, planting_date)
+        fixed_updated_at = fixed_plan.updated_at
+        own_updated_at = own_plan.updated_at
+
+        Crop.objects.create(
+            name='Parsnip',
+            variety='',
+            crop_species=species,
+            growth_duration_days=70,
+            harvest_duration_days=21,
+            project=self.project,
+        )
+
+        inherited_plan.refresh_from_db()
+        fixed_plan.refresh_from_db()
+        own_plan.refresh_from_db()
+        expected_start = planting_date + timedelta(days=70)
+        expected_end = expected_start + timedelta(days=21)
+        self.assertEqual(inherited_plan.harvest_date, expected_start)
+        self.assertEqual(inherited_plan.harvest_end_date, expected_end)
+        self.assertEqual(inherited_plan.operational_harvest_start_date, expected_start)
+        self.assertEqual(inherited_plan.operational_harvest_end_date, expected_end)
+        self.assertEqual(inherited_plan.occupancy_end_date, expected_end)
+        revisions = list(
+            EntityRevision.objects.filter(
+                project=self.project,
+                entity_type='planting_plan',
+                object_id=inherited_plan.pk,
+            )
+        )
+        self.assertEqual(len(revisions), 1)
+        self.assertEqual(revisions[0].changed_fields, ['harvest_date', 'harvest_end_date'])
+
+        self.assertEqual(fixed_plan.harvest_date, date(2024, 6, 1))
+        self.assertEqual(fixed_plan.harvest_end_date, date(2024, 6, 15))
+        self.assertEqual(fixed_plan.updated_at, fixed_updated_at)
+        self.assertEqual(own_plan.harvest_date, planting_date + timedelta(days=40))
+        self.assertEqual(own_plan.harvest_end_date, planting_date + timedelta(days=50))
+        self.assertEqual(own_plan.updated_at, own_updated_at)
+        self.assertFalse(
+            EntityRevision.objects.filter(
+                project=self.project,
+                entity_type='planting_plan',
+                object_id__in=[fixed_plan.pk, own_plan.pk],
+            ).exists()
+        )
+
+    def test_variety_plan_recalculates_when_species_link_added_in_either_order(self):
+        planting_date = date(2024, 3, 1)
+
+        # Order 1: general crop is linked first, then the planned variety is linked.
+        species_a = CropSpecies.objects.create(name='Beta vulgaris')
+        Crop.objects.create(
+            name='Beetroot',
+            variety='',
+            crop_species=species_a,
+            growth_duration_days=60,
+            harvest_duration_days=14,
+            project=self.project,
+        )
+        sorte_a = Crop.objects.create(
+            name='Beetroot',
+            variety='Chioggia',
+            project=self.project,
+        )
+        plan_a = PlantingPlan.objects.create(
+            crop=sorte_a,
+            bed=self.bed,
+            planting_date=planting_date,
+            quantity=50,
+            project=self.project,
+        )
+        self.assertEqual(plan_a.occupancy_end_date, planting_date)
+
+        sorte_a.crop_species = species_a
+        sorte_a.save(update_fields=['crop_species'])
+
+        plan_a.refresh_from_db()
+        self.assertEqual(plan_a.harvest_date, planting_date + timedelta(days=60))
+        self.assertEqual(plan_a.harvest_end_date, planting_date + timedelta(days=74))
+        self.assertEqual(plan_a.operational_harvest_start_date, plan_a.harvest_date)
+        self.assertEqual(plan_a.operational_harvest_end_date, plan_a.harvest_end_date)
+        self.assertEqual(plan_a.occupancy_end_date, plan_a.harvest_end_date)
+
+        # Order 2: planned variety is linked first, then the existing general crop is linked.
+        species_b = CropSpecies.objects.create(name='Raphanus sativus')
+        sorte_b = Crop.objects.create(
+            name='Radish',
+            variety='French Breakfast',
+            crop_species=species_b,
+            project=self.project,
+        )
+        general_b = Crop.objects.create(
+            name='Radish',
+            variety='',
+            growth_duration_days=28,
+            harvest_duration_days=7,
+            project=self.project,
+        )
+        plan_b = PlantingPlan.objects.create(
+            crop=sorte_b,
+            bed=self.bed,
+            planting_date=planting_date,
+            quantity=50,
+            project=self.project,
+        )
+        self.assertEqual(plan_b.occupancy_end_date, planting_date)
+
+        general_b.crop_species = species_b
+        general_b.save(update_fields=['crop_species'])
+
+        plan_b.refresh_from_db()
+        self.assertEqual(plan_b.harvest_date, planting_date + timedelta(days=28))
+        self.assertEqual(plan_b.harvest_end_date, planting_date + timedelta(days=35))
+        self.assertEqual(plan_b.operational_harvest_start_date, plan_b.harvest_date)
+        self.assertEqual(plan_b.operational_harvest_end_date, plan_b.harvest_end_date)
+        self.assertEqual(plan_b.occupancy_end_date, plan_b.harvest_end_date)
+
+    def test_variety_plan_recalculates_on_unlink_and_species_move(self):
+        from farm.models import EntityRevision
+
+        species_a = CropSpecies.objects.create(name='Lactuca sativa')
+        species_same = CropSpecies.objects.create(name='Lactuca sativa var. capitata')
+        species_b = CropSpecies.objects.create(name='Cichorium endivia')
+        general_a = Crop.objects.create(
+            name='Lettuce',
+            variety='',
+            crop_species=species_a,
+            growth_duration_days=50,
+            harvest_duration_days=10,
+            project=self.project,
+        )
+        Crop.objects.create(
+            name='Butterhead',
+            variety='',
+            crop_species=species_same,
+            growth_duration_days=50,
+            harvest_duration_days=10,
+            project=self.project,
+        )
+        Crop.objects.create(
+            name='Endive',
+            variety='',
+            crop_species=species_b,
+            growth_duration_days=80,
+            harvest_duration_days=20,
+            project=self.project,
+        )
+        sorte = Crop.objects.create(
+            name='Lettuce',
+            variety='Maikoenig',
+            crop_species=species_a,
+            project=self.project,
+        )
+        planting_date = date(2024, 4, 1)
+        plan = PlantingPlan.objects.create(
+            crop=sorte,
+            bed=self.bed,
+            planting_date=planting_date,
+            quantity=50,
+            project=self.project,
+        )
+        initial_updated_at = plan.updated_at
+
+        # Moving to a species with identical effective durations does not rewrite the plan.
+        sorte.crop_species = species_same
+        sorte.save(update_fields=['crop_species'])
+        plan.refresh_from_db()
+        self.assertEqual(plan.updated_at, initial_updated_at)
+        self.assertFalse(
+            EntityRevision.objects.filter(
+                project=self.project, entity_type='planting_plan', object_id=plan.pk,
+            ).exists()
+        )
+
+        # Moving to a species with different durations updates stored and operational dates.
+        sorte.crop_species = species_b
+        sorte.save(update_fields=['crop_species'])
+        plan.refresh_from_db()
+        self.assertEqual(plan.harvest_date, planting_date + timedelta(days=80))
+        self.assertEqual(plan.harvest_end_date, planting_date + timedelta(days=100))
+        self.assertEqual(plan.operational_harvest_start_date, plan.harvest_date)
+        self.assertEqual(plan.operational_harvest_end_date, plan.harvest_end_date)
+        self.assertEqual(plan.occupancy_end_date, plan.harvest_end_date)
+
+        # Unlinking clears stored dates and returns occupancy to the planting date.
+        sorte.crop_species = None
+        sorte.save(update_fields=['crop_species'])
+        plan.refresh_from_db()
+        self.assertIsNone(plan.harvest_date)
+        self.assertIsNone(plan.harvest_end_date)
+        self.assertIsNone(plan.operational_harvest_start_date)
+        self.assertIsNone(plan.operational_harvest_end_date)
+        self.assertEqual(plan.occupancy_end_date, planting_date)
+
+        # Re-linking to species_a and then unlinking the general crop clears the variety's plan.
+        sorte.crop_species = species_a
+        sorte.save(update_fields=['crop_species'])
+        plan.refresh_from_db()
+        self.assertEqual(plan.harvest_date, planting_date + timedelta(days=50))
+
+        general_a.crop_species = None
+        general_a.save(update_fields=['crop_species'])
+        plan.refresh_from_db()
+        self.assertIsNone(plan.harvest_date)
+        self.assertIsNone(plan.harvest_end_date)
+        self.assertIsNone(plan.operational_harvest_start_date)
+        self.assertIsNone(plan.operational_harvest_end_date)
+        self.assertEqual(plan.occupancy_end_date, planting_date)
+
+    def test_variety_plan_recalculates_when_variety_name_toggles_general_role(self):
+        from farm.models import EntityRevision
+
+        species = CropSpecies.objects.create(name='Spinacia oleracea')
+        general = Crop.objects.create(
+            name='Spinach',
+            variety='',
+            crop_species=species,
+            growth_duration_days=45,
+            harvest_duration_days=14,
+            project=self.project,
+        )
+        sorte = Crop.objects.create(
+            name='Spinach',
+            variety='Matador',
+            crop_species=species,
+            project=self.project,
+        )
+        planting_date = date(2024, 3, 15)
+        plan = PlantingPlan.objects.create(
+            crop=sorte,
+            bed=self.bed,
+            planting_date=planting_date,
+            quantity=50,
+            project=self.project,
+        )
+        self.assertEqual(plan.harvest_date, planting_date + timedelta(days=45))
+
+        # Renaming a variety to another non-empty variety does not rewrite its plans.
+        before_rename_updated_at = plan.updated_at
+        sorte.variety = 'Matador Improved'
+        sorte.save(update_fields=['variety'])
+        plan.refresh_from_db()
+        self.assertEqual(plan.updated_at, before_rename_updated_at)
+        self.assertFalse(
+            EntityRevision.objects.filter(
+                project=self.project, entity_type='planting_plan', object_id=plan.pk,
+            ).exists()
+        )
+
+        # Giving the general crop a variety name removes it as the species' general crop.
+        general.variety = 'Legacy'
+        general.save(update_fields=['variety'])
+        plan.refresh_from_db()
+        self.assertIsNone(plan.harvest_date)
+        self.assertIsNone(plan.harvest_end_date)
+        self.assertIsNone(plan.operational_harvest_start_date)
+        self.assertEqual(plan.occupancy_end_date, planting_date)
+
+        # Clearing its variety name restores it as the general crop and updates the variety plan.
+        general.variety = ''
+        general.save(update_fields=['variety'])
+        plan.refresh_from_db()
+        self.assertEqual(plan.harvest_date, planting_date + timedelta(days=45))
+        self.assertEqual(plan.harvest_end_date, planting_date + timedelta(days=59))
+        self.assertEqual(plan.operational_harvest_start_date, plan.harvest_date)
+        self.assertEqual(plan.operational_harvest_end_date, plan.harvest_end_date)
+
+    def test_variety_plan_recalculates_on_general_crop_soft_delete_and_restore(self):
+        from django.utils import timezone
+
+        species = CropSpecies.objects.create(name='Allium porrum')
+        general = Crop.objects.create(
+            name='Leek',
+            variety='',
+            crop_species=species,
+            growth_duration_days=120,
+            harvest_duration_days=30,
+            project=self.project,
+        )
+        sorte = Crop.objects.create(
+            name='Leek',
+            variety='Blaugrüner Winter',
+            crop_species=species,
+            project=self.project,
+        )
+        planting_date = date(2024, 5, 1)
+        plan = PlantingPlan.objects.create(
+            crop=sorte,
+            bed=self.bed,
+            planting_date=planting_date,
+            quantity=50,
+            project=self.project,
+        )
+        self.assertEqual(plan.harvest_date, planting_date + timedelta(days=120))
+
+        general.deleted_at = timezone.now()
+        general.save(update_fields=['deleted_at', 'updated_at'])
+        plan.refresh_from_db()
+        self.assertIsNone(plan.harvest_date)
+        self.assertIsNone(plan.harvest_end_date)
+        self.assertIsNone(plan.operational_harvest_start_date)
+        self.assertEqual(plan.occupancy_end_date, planting_date)
+
+        general.deleted_at = None
+        general.save(update_fields=['deleted_at', 'updated_at'])
+        plan.refresh_from_db()
+        self.assertEqual(plan.harvest_date, planting_date + timedelta(days=120))
+        self.assertEqual(plan.harvest_end_date, planting_date + timedelta(days=150))
+        self.assertEqual(plan.operational_harvest_start_date, plan.harvest_date)
+        self.assertEqual(plan.operational_harvest_end_date, plan.harvest_end_date)
+
+    def test_variety_plan_recalculates_on_crop_history_restore(self):
+        from farm.history.restore import restore_crop_from_revision
+        from farm.models import EntityRevision
+
+        species = CropSpecies.objects.create(name='Brassica oleracea')
+        Crop.objects.create(
+            name='Kohlrabi',
+            variety='',
+            crop_species=species,
+            growth_duration_days=55,
+            harvest_duration_days=14,
+            project=self.project,
+        )
+        sorte = Crop.objects.create(
+            name='Kohlrabi',
+            variety='Superschmelz',
+            crop_species=species,
+            project=self.project,
+        )
+        linked_revision = EntityRevision.objects.filter(
+            project=self.project, entity_type='crop', object_id=sorte.pk,
+        ).latest('id')
+        planting_date = date(2024, 4, 10)
+        plan = PlantingPlan.objects.create(
+            crop=sorte,
+            bed=self.bed,
+            planting_date=planting_date,
+            quantity=50,
+            project=self.project,
+        )
+
+        sorte.crop_species = None
+        sorte.save(update_fields=['crop_species'])
+        plan.refresh_from_db()
+        self.assertIsNone(plan.harvest_date)
+
+        restore_crop_from_revision(sorte, linked_revision)
+        plan.refresh_from_db()
+        self.assertEqual(plan.harvest_date, planting_date + timedelta(days=55))
+        self.assertEqual(plan.harvest_end_date, planting_date + timedelta(days=69))
+        self.assertEqual(plan.operational_harvest_start_date, plan.harvest_date)
+        self.assertEqual(plan.operational_harvest_end_date, plan.harvest_end_date)
+
+    def test_variety_plan_recalculates_on_library_link_group_species_sync(self):
+        from farm.services.public_crops import link_project_crop_to_public_reference
+
+        species = CropSpecies.objects.create(name='Foeniculum vulgare')
+        public_variety = PublicCrop.objects.create(
+            name='Fennel',
+            variety='Zefa Fino',
+            crop_species=species,
+            status=PublicCrop.STATUS_PUBLISHED,
+            original_language_code='en',
+        )
+        Crop.objects.create(
+            name='Fennel',
+            variety='',
+            growth_duration_days=75,
+            harvest_duration_days=20,
+            project=self.project,
+        )
+        sorte = Crop.objects.create(
+            name='Fennel',
+            variety='Zefa Fino',
+            project=self.project,
+        )
+        sibling_sorte = Crop.objects.create(
+            name='Fennel',
+            variety='Perfektion',
+            project=self.project,
+        )
+        planting_date = date(2024, 4, 1)
+        plan = PlantingPlan.objects.create(
+            crop=sorte,
+            bed=self.bed,
+            planting_date=planting_date,
+            quantity=100,
+            project=self.project,
+        )
+        sibling_plan = PlantingPlan.objects.create(
+            crop=sibling_sorte,
+            bed=self.bed,
+            planting_date=planting_date,
+            quantity=100,
+            project=self.project,
+        )
+        self.assertIsNone(plan.harvest_date)
+        self.assertIsNone(sibling_plan.harvest_date)
+
+        link_project_crop_to_public_reference(
+            crop=sorte,
+            public_crop=public_variety,
+            pull_fields=[],
+        )
+
+        expected_start = planting_date + timedelta(days=75)
+        expected_end = expected_start + timedelta(days=20)
+        for item in (plan, sibling_plan):
+            item.refresh_from_db()
+            self.assertEqual(item.harvest_date, expected_start)
+            self.assertEqual(item.harvest_end_date, expected_end)
+            self.assertEqual(item.operational_harvest_start_date, expected_start)
+            self.assertEqual(item.operational_harvest_end_date, expected_end)
+            self.assertEqual(item.occupancy_end_date, expected_end)
+
+    def test_variety_plan_recalculation_checks_bed_layout_conflicts(self):
+        from decimal import Decimal
+
+        from farm.models import Season
+        from farm.services.bed_capacity import CropLayoutCapacityConflict
+
+        season = Season.objects.create(
+            project=self.project,
+            start_date=date(2024, 1, 1),
+            end_date=date(2024, 12, 31),
+        )
+        species = CropSpecies.objects.create(name='Solanum lycopersicum')
+        Crop.objects.create(
+            name='Tomato',
+            variety='',
+            crop_species=species,
+            growth_duration_days=70,
+            harvest_duration_days=30,
+            project=self.project,
+        )
+        sorte = Crop.objects.create(
+            name='Tomato',
+            variety='Harzfeuer',
+            project=self.project,
+        )
+        other_crop = Crop.objects.create(
+            name='Lettuce',
+            growth_duration_days=40,
+            harvest_duration_days=10,
+            project=self.project,
+        )
+        footprint = {
+            'x_m': 0.0,
+            'y_m': 0.0,
+            'width_m': 1.0,
+            'length_m': 1.0,
+        }
+        PlantingPlan.objects.create(
+            crop=sorte,
+            bed=self.bed,
+            season=season,
+            planting_date=date(2024, 5, 1),
+            area_usage_sqm=Decimal('1.00'),
+            layout=footprint,
+            project=self.project,
+        )
+        PlantingPlan.objects.create(
+            crop=other_crop,
+            bed=self.bed,
+            season=season,
+            planting_date=date(2024, 6, 1),
+            area_usage_sqm=Decimal('1.00'),
+            layout=footprint,
+            project=self.project,
+        )
+
+        sorte.crop_species = species
+        with self.assertRaises(CropLayoutCapacityConflict):
+            sorte.save(update_fields=['crop_species'])
+
+        sorte.refresh_from_db()
+        self.assertIsNone(sorte.crop_species_id)
+
+    def test_variety_plan_recalculation_query_count_does_not_grow_per_plan(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        species_small = CropSpecies.objects.create(name='Allium cepa')
+        species_large = CropSpecies.objects.create(name='Allium sativum')
+        sorte_small = Crop.objects.create(
+            name='Onion', variety='Stuttgarter', crop_species=species_small, project=self.project,
+        )
+        sorte_large_a = Crop.objects.create(
+            name='Garlic', variety='Thermidrome', crop_species=species_large, project=self.project,
+        )
+        sorte_large_b = Crop.objects.create(
+            name='Garlic', variety='Germidour', crop_species=species_large, project=self.project,
+        )
+        for day in (1, 10):
+            PlantingPlan.objects.create(
+                crop=sorte_small,
+                bed=self.bed,
+                planting_date=date(2024, 3, day),
+                quantity=100,
+                project=self.project,
+            )
+        for day in (1, 5, 10):
+            PlantingPlan.objects.create(
+                crop=sorte_large_a,
+                bed=self.bed,
+                planting_date=date(2024, 3, day),
+                quantity=100,
+                project=self.project,
+            )
+            PlantingPlan.objects.create(
+                crop=sorte_large_b,
+                bed=self.bed,
+                planting_date=date(2024, 4, day),
+                quantity=100,
+                project=self.project,
+            )
+
+        with CaptureQueriesContext(connection) as small_queries:
+            Crop.objects.create(
+                name='Onion',
+                variety='',
+                crop_species=species_small,
+                growth_duration_days=90,
+                harvest_duration_days=20,
+                project=self.project,
+            )
+
+        with self.assertNumQueries(len(small_queries)):
+            Crop.objects.create(
+                name='Garlic',
+                variety='',
+                crop_species=species_large,
+                growth_duration_days=90,
+                harvest_duration_days=20,
+                project=self.project,
+            )
+
+        self.assertEqual(
+            PlantingPlan.objects.filter(
+                crop__crop_species=species_large,
+                harvest_date__isnull=False,
+                operational_harvest_start_date__isnull=False,
+            ).count(),
+            6,
+        )
+
+        # Linking an unlinked variety also runs in constant queries regardless of plan count.
+        unlinked_small = Crop.objects.create(
+            name='Onion', variety='Unlinked Small', project=self.project,
+        )
+        unlinked_large = Crop.objects.create(
+            name='Garlic', variety='Unlinked Large', project=self.project,
+        )
+        for day in (1, 10):
+            PlantingPlan.objects.create(
+                crop=unlinked_small, bed=self.bed, planting_date=date(2024, 5, day),
+                quantity=50, project=self.project,
+            )
+        for day in (1, 5, 10, 15, 20, 25):
+            PlantingPlan.objects.create(
+                crop=unlinked_large, bed=self.bed, planting_date=date(2024, 5, day),
+                quantity=50, project=self.project,
+            )
+
+        unlinked_small.crop_species = species_small
+        with CaptureQueriesContext(connection) as link_small_queries:
+            unlinked_small.save(update_fields=['crop_species'])
+
+        unlinked_large.crop_species = species_large
+        with self.assertNumQueries(len(link_small_queries)):
+            unlinked_large.save(update_fields=['crop_species'])
+
+        self.assertEqual(
+            PlantingPlan.objects.filter(
+                crop=unlinked_large,
+                harvest_date__isnull=False,
+                operational_harvest_start_date__isnull=False,
+            ).count(),
+            6,
+        )
     
     def test_harvest_end_date_with_growth_and_harvest_duration(self):
         """Test that harvest_end_date is calculated from growth + harvest duration."""
