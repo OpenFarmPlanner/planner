@@ -1387,6 +1387,16 @@ entry's. So a draft the user edited before saving offers
 the version like the unlink action. Species-level prefill never overwrites a
 variety the user already typed (`preserveVariety`).
 
+**Typing an own name after such a pick** takes the pick's link back (#3502):
+the form restores the link markers the dialog was opened with
+(`libraryLinkMarkers`), which may be none. A link the crop already had
+therefore stays, also when the crop is only renamed; removing that one remains
+"Verknüpfung aufheben". Editing the Name drops any pick; editing "Sorte" drops
+only a picked Sorte entry, not the general entry a Name suggestion linked. The
+note below disappears with the link; the values the pick filled in stay.
+A changed `source_public_crop` alone counts as an unsaved change
+(`cropFormChangeDetection.ts`), so a pick that changes no value is saved too.
+
 **What a copy into the draft replaces** (`applyLibraryValues`,
 `crops/libraryValueFill.ts`; #3454). A value the entry does not have never
 replaces one of the crop.

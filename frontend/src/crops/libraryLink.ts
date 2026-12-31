@@ -68,6 +68,14 @@ export const LIBRARY_LINK_FIELDS = [
 
 export type LibraryLinkField = (typeof LIBRARY_LINK_FIELDS)[number];
 
+/** What ties `crop` to a library entry, or to none: what a pick in the form overwrites. */
+export const libraryLinkMarkers = (crop: Partial<Crop>): Partial<Crop> => ({
+  source_public_crop: crop.source_public_crop,
+  source_public_version: crop.source_public_version,
+  origin_type: crop.origin_type,
+  is_modified_from_source: crop.is_modified_from_source,
+});
+
 /** Fields the Kultur form prefills, so their untouched default counts as empty. */
 const FORM_DEFAULTS: Partial<Record<LibraryLinkField, unknown>> = {
   cultivation_type: 'pre_cultivation',

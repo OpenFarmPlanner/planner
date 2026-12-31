@@ -1,0 +1,28 @@
+id = "3502-own-name-unlinks-suggestion"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Tippst du nach einem Vorschlag wieder deinen eigenen Namen, wird die Kultur nicht mehr mit dem gewählten Bibliothekseintrag verknüpft."
+
+[text.en]
+summary = "If you type your own name again after picking a suggestion, the crop is no longer linked to the picked crop library entry."
+
+[text.fr]
+summary = "Si vous ressaisissez votre propre nom après avoir choisi une suggestion, la culture n’est plus liée à la fiche choisie de la bibliothèque."
+
+[text.es]
+summary = "Si vuelves a escribir tu propio nombre tras elegir una sugerencia, el cultivo ya no se vincula a la ficha elegida de la biblioteca."
+
+[text.it]
+summary = "Se dopo aver scelto un suggerimento riscrivi il tuo nome, la coltura non viene più collegata alla voce scelta della biblioteca."
+
+[text.pt]
+summary = "Se voltar a escrever o seu próprio nome após escolher uma sugestão, a cultura já não fica associada à entrada escolhida da biblioteca."
+
+[text.nl]
+summary = "Typ je na een suggestie weer je eigen naam, dan wordt het gewas niet meer aan het gekozen item uit de bibliotheek gekoppeld."
+
+[text.sv]
+summary = "Skriver du ditt eget namn igen efter att ha valt ett förslag länkas grödan inte längre till den valda posten i grödbiblioteket."
