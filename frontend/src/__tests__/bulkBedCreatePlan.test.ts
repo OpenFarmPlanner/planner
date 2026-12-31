@@ -67,11 +67,10 @@ describe('getInitialBulkBedFormValues', () => {
     });
   });
 
-  it('continues after the last bed, takes its width and prefills the suggested count', () => {
+  it('continues after the last bed and takes its width, leaving the count to the dialog', () => {
     const beds = [bed(1, 'E 2 1', { length_m: 8, width_m: 1 }), bed(2, 'E 2 2', { length_m: 8, width_m: 2 })];
-    // free = 10 - 3 = 7; floor(7 / 2) = 3
     expect(getInitialBulkBedFormValues(FIELD, beds, 'Beet 1')).toEqual({
-      orientation: 'length', lengthM: 20, widthM: 2, pathM: null, count: '3', firstName: 'E 2 3',
+      orientation: 'length', lengthM: 20, widthM: 2, pathM: null, count: '', firstName: 'E 2 3',
     });
   });
 

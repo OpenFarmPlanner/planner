@@ -31,7 +31,12 @@ import { useMeasurements } from '../../hooks/useMeasurements';
 import { abbreviateNameList } from './utils/bedNaming';
 import { bedDimensionInputFormat, type BedDimensions } from './utils/bedDimensions';
 import { BulkBedLayoutPreview } from './BulkBedLayoutPreview';
-import { buildBulkBedPreview, getBulkBedPreviewContext } from './utils/bulkBedPreview';
+import {
+  buildBulkBedPreview,
+  getBulkBedPreviewContext,
+  getPrefilledBedCount,
+  placeBulkBeds,
+} from './utils/bulkBedPreview';
 import { getLocationPathSpacing } from './utils/locationPathSpacing';
 import {
   evaluateBulkBedForm,
@@ -100,6 +105,8 @@ export function BulkBedCreateDialog({
       field, fieldBeds, t('dialogs.bulkCreateBeds.defaultFirstName'), bedDefaults, recommendedGapM,
     ),
   );
+  // An untouched count follows the dimensions; `values.count` holds a typed one.
+  const [countEdited, setCountEdited] = useState(false);
   const [missingFields, setMissingFields] = useState<{
     lengthM?: boolean;
     widthM?: boolean;
@@ -162,12 +169,21 @@ export function BulkBedCreateDialog({
     : null, [field, layoutBeds, currentLayout]);
 
   const existingNames = useMemo(() => fieldBeds.map((bed) => bed.name), [fieldBeds]);
-  const plan = useMemo(() => evaluateBulkBedForm(values, existingNames), [existingNames, values]);
-  const preview = useMemo(() => layoutContext
-    ? buildBulkBedPreview(layoutContext, values, plan.names, recommendedGapM ?? 0) : null,
-  [layoutContext, values, plan.names, recommendedGapM]);
+  const { orientation, lengthM, widthM, pathM } = values;
+  const proposal = useMemo(() => layoutContext
+    ? placeBulkBeds(layoutContext, { orientation, lengthM, widthM, pathM }) : null,
+  [layoutContext, orientation, lengthM, widthM, pathM]);
   const suggestion = useMemo(() => locationId === undefined
-    ? suggestBulkBedCount(field, fieldBeds, values) : null, [field, fieldBeds, values, locationId]);
+    ? suggestBulkBedCount(field, fieldBeds, { orientation, widthM, pathM }) : null,
+  [field, fieldBeds, orientation, widthM, pathM, locationId]);
+  const prefilledCount = layoutContext && proposal
+    ? getPrefilledBedCount(proposal, layoutContext.existing.length > 0)
+    : suggestion?.count ?? 0;
+  const count = countEdited ? values.count : prefilledCount > 0 ? String(prefilledCount) : '';
+  const plan = useMemo(() => evaluateBulkBedForm({ ...values, count }, existingNames), [count, existingNames, values]);
+  const preview = useMemo(() => layoutContext
+    ? buildBulkBedPreview(layoutContext, values, plan.names, recommendedGapM ?? 0, proposal) : null,
+  [layoutContext, values, plan.names, recommendedGapM, proposal]);
   const takenNames = plan.takenNames.length > 0 ? plan.takenNames : serverTakenNames;
   const areaOverflow = field && locationId === undefined
     ? getBulkBedAreaOverflow(field, fieldBeds, plan.totalAreaSqm) : null;
@@ -181,6 +197,13 @@ export function BulkBedCreateDialog({
   const areaUnit = measurements.unit('area');
 
   const updateValues = (patch: Partial<BulkBedFormValues>): void => {
+    if ('count' in patch) {
+      setCountEdited(true);
+    } else if (values.count.trim() === ''
+      && ('orientation' in patch || 'lengthM' in patch || 'widthM' in patch || 'pathM' in patch)) {
+      // An emptied count follows again from the next change of the arrangement.
+      setCountEdited(false);
+    }
     setValues((previous) => ({ ...previous, ...patch }));
     setMissingFields((previous) => {
       const next = { ...previous };
@@ -211,7 +234,7 @@ export function BulkBedCreateDialog({
     ?? (missingFields.widthM ? t('dialogs.bulkCreateBeds.widthRequired') : undefined);
   const pathErrorText = describeError(plan.errors.pathM);
   const countErrorText = describeError(plan.errors.count)
-    ?? (missingFields.count ? t('dialogs.bulkCreateBeds.countRequired') : undefined);
+    ?? (missingFields.count && count === '' ? t('dialogs.bulkCreateBeds.countRequired') : undefined);
   const firstNameErrorText = missingFields.firstName ? t('dialogs.bulkCreateBeds.firstNameRequired') : undefined;
   const firstNameHasTakenError = takenNames.length > 0;
 
@@ -237,7 +260,11 @@ export function BulkBedCreateDialog({
   };
   const suggestionText = describeSuggestion();
   const suggestedCount = preview?.insideCount ?? suggestion?.count ?? 0;
-  const applicableCount = suggestedCount > 0 && String(suggestedCount) !== values.count.trim() ? suggestedCount : null;
+  const applicableCount = suggestedCount > 0 && String(suggestedCount) !== count.trim() ? suggestedCount : null;
+  const applySuggestion = (suggested: number): void => {
+    updateValues({ count: String(suggested) });
+    if (suggested === prefilledCount) setCountEdited(false);
+  };
 
   const handleClose = (): void => {
     if (!isSavingRef.current) {
@@ -252,7 +279,7 @@ export function BulkBedCreateDialog({
     }
     const missingLength = values.lengthM === null;
     const missingWidth = values.widthM === null;
-    const missingCount = values.count.trim() === '';
+    const missingCount = count.trim() === '';
     const missingFirstName = values.firstName.trim() === '';
     const hasLengthError = missingLength || Boolean(plan.errors.lengthM);
     const hasWidthError = missingWidth || Boolean(plan.errors.widthM);
@@ -427,7 +454,7 @@ export function BulkBedCreateDialog({
                   type="number"
                   margin="dense"
                   sx={compactFieldSx}
-                  value={values.count}
+                  value={count}
                   required
                   disabled={isSaving}
                   error={Boolean(countErrorText)}
@@ -451,7 +478,7 @@ export function BulkBedCreateDialog({
                       variant="body2"
                       disabled={isSaving}
                       sx={{ flexShrink: 0 }}
-                      onClick={() => updateValues({ count: String(applicableCount) })}
+                      onClick={() => applySuggestion(applicableCount)}
                     >
                       {t('dialogs.bulkCreateBeds.applySuggestion', { count: applicableCount })}
                     </Link>

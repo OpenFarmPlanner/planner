@@ -1265,8 +1265,12 @@ names are unique per field in the backend).
   - *Anzahl*: `regularBedPlacement.ts` fills rows in the measured usable area
     and skips existing footprints. The fitting-count hint updates when the
     dimensions, gap or orientation change and can be applied with a button.
-    Fields with only one measured side still offer an approximate width-based
-    count where available.
+    An untouched count follows the same calculation: everything that fits
+    around existing beds, or one row in a parcel without beds. A typed count
+    stays; an emptied one follows again from the next change of the
+    arrangement, and applying the hint resumes following when both numbers
+    agree. Fields with only one measured side still offer an approximate
+    width-based count where available.
   - *Namen*: one "first bed" name, defaulting to `nextFreeName` after the
     last bed (otherwise the localized "Beet 1"); `buildBedNameSeries`
     applies `incrementName` to each previous name ("E 2 1", "E 2 2", …;

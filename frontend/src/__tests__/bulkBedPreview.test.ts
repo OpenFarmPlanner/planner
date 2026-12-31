@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Bed, BedLayoutEntry, Field } from '../api/types';
-import { buildBulkBedPreview, getBulkBedPreviewContext } from '../components/hierarchy/utils/bulkBedPreview';
+import {
+  buildBulkBedPreview,
+  getBulkBedPreviewContext,
+  getPrefilledBedCount,
+  placeBulkBeds,
+} from '../components/hierarchy/utils/bulkBedPreview';
 import type { BulkBedFormValues } from '../components/hierarchy/utils/bulkBedCreatePlan';
 import { getGraphicalBedLayout } from '../pages/graphicalAreaGeometry';
 import { rotateRect, type GraphicalRotation } from '../pages/graphicalLayoutUtils';
@@ -130,5 +135,40 @@ describe('bulk bed geometry shared with the Graphic', () => {
     for (const invalid of [{ pathM: -1 }, { widthM: Number.NaN }, { lengthM: Infinity }]) {
       expect(buildBulkBedPreview(context, { ...values, ...invalid }, names, 0.45)).toBeNull();
     }
+  });
+
+  const prefill = (width: number, length: number, beds: Bed[], patch: Partial<BulkBedFormValues>) => {
+    const context = getBulkBedPreviewContext({ ...field, width_m: width, length_m: length }, beds, {})!;
+    const input = { ...values, lengthM: length, pathM: 0.3, ...patch };
+    const count = getPrefilledBedCount(placeBulkBeds(context, input)!, beds.length > 0);
+    const preview = buildBulkBedPreview(context, input, names.slice(0, count), 0.3)!;
+    expect(preview.beds).toHaveLength(count);
+    expect(preview.geometry.issues.filter(issue => issue.kind === 'outside')).toEqual([]);
+    return count;
+  };
+  const oldBed = (id: number, widthM: number, lengthM: number): Bed => (
+    { id, field: 1, name: `Old ${id}`, width_m: widthM, length_m: lengthM }
+  );
+
+  it.each([
+    [12.5, 40, [oldBed(1, 0.75, 12)], 0.75, 9],
+    [10, 30, [oldBed(1, 0.8, 10)], 0.8, 6],
+    [10, 30, [oldBed(1, 0.8, 10), oldBed(2, 0.8, 10), oldBed(3, 0.8, 10)], 0.8, 2],
+  ])('prefills what fits a %s × %s m parcel around its beds (#3317)', (width, length, beds, widthM, expected) => {
+    expect(prefill(width, length, beds, { widthM })).toBe(expected);
+  });
+
+  it.each([
+    [40, 12.5, [oldBed(1, 0.75, 12)]],
+    [30, 10, [oldBed(1, 0.8, 10), oldBed(2, 0.8, 10)]],
+  ])('prefills what fits beds running across a %s × %s m parcel (#3317)', (width, length, beds) => {
+    expect(prefill(width, length, beds, { orientation: 'width', lengthM: 10, widthM: 0.75 }))
+      .toBeGreaterThan(0);
+  });
+
+  it('counts every row around existing beds but only the first row in an empty parcel', () => {
+    expect(prefill(10, 30, [], { widthM: 0.8, lengthM: 10 })).toBe(9);
+    expect(prefill(10, 30, [oldBed(1, 0.8, 10)], { widthM: 0.8, lengthM: 10 })).toBeGreaterThan(9);
+    expect(prefill(10, 30, [], { orientation: 'width', widthM: 0.8, lengthM: 4 })).toBe(27);
   });
 });

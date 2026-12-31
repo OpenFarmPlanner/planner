@@ -1,0 +1,28 @@
+id = "3317-bulk-bed-fitting-count"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "„Mehrere Beete anlegen“ schlägt jetzt nur so viele Beete vor, wie neben vorhandenen Beeten passen, auch nach Änderungen an Maßen, Weg oder Richtung."
+
+[text.en]
+summary = "“Add multiple beds” now suggests only as many beds as fit around existing ones, also after you change the size, path or direction."
+
+[text.fr]
+summary = "« Ajouter plusieurs planches » ne propose plus que les planches qui tiennent à côté des existantes, même après un changement de taille, d’allée ou de sens."
+
+[text.es]
+summary = "«Añadir varios bancales» ahora sugiere solo los que caben junto a los existentes, también al cambiar medidas, pasillo o dirección."
+
+[text.it]
+summary = "«Aggiungi più aiuole» ora propone solo le aiuole che entrano accanto a quelle esistenti, anche dopo aver cambiato misure, passaggio o direzione."
+
+[text.pt]
+summary = "«Adicionar vários canteiros» sugere agora apenas os que cabem junto aos existentes, mesmo depois de mudar medidas, caminho ou direção."
+
+[text.nl]
+summary = "„Meerdere bedden toevoegen” stelt nu alleen zoveel bedden voor als er naast bestaande passen, ook na wijziging van maten, pad of richting."
+
+[text.sv]
+summary = "”Lägg till flera bäddar” föreslår nu bara så många bäddar som får plats bredvid befintliga, även när du ändrar mått, gång eller riktning."
