@@ -178,3 +178,31 @@ describe("GanttChart date positions (#3349)", () => {
     expect(left(screen.getByTestId("today-marker"))).toBeCloseTo((6 / 7) * 80, 2);
   });
 });
+
+describe("GanttChart week labels (#3496)", () => {
+  /** The labels of the week columns, which start on `start` and every seventh day after it. */
+  const weekLabels = (start: Date, end: Date) => {
+    const { container } = renderChart(ViewMode.WEEK, { startDate: start, endDate: end }, []);
+    return Array.from(
+      container.querySelectorAll('[data-rmg-component="timeline-unit"]'),
+      (column) => column.textContent,
+    );
+  };
+
+  it("shows the ISO week of the first day of each column", () => {
+    expect(weekLabels(utc(2027, 4, 1), utc(2027, 6, 9)))
+      .toEqual(["W13", "W14", "W15", "W16", "W17", "W18", "W19", "W20", "W21", "W22"]);
+  });
+
+  it.each([
+    ["a Sunday in 2026", utc(2026, 3, 29), ["W13", "W14"]],
+    ["New Year 2027", utc(2027, 1, 1), ["W53", "W1"]],
+    ["the first Sunday of 2027", utc(2027, 1, 3), ["W53", "W1"]],
+    ["the first Monday of 2027", utc(2027, 1, 4), ["W1", "W2"]],
+    ["New Year 2028", utc(2028, 1, 1), ["W52", "W1"]],
+    ["a Sunday in 2028", utc(2028, 5, 28), ["W21", "W22"]],
+  ])("follows ISO from %s", (_label, start, expected) => {
+    const end = new Date(start.getTime() + 8 * 86_400_000);
+    expect(weekLabels(start, end)).toEqual(expected);
+  });
+});
