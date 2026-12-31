@@ -1417,7 +1417,7 @@ describe('CropsPublishingWizardDialog', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('The library entry changed.');
     });
 
-    it('keeps an already pinned field locally and sends it as a pin', async () => {
+    it('keeps an already pinned field locally and preselects differing own values for sharing', async () => {
       publicSyncPreviewMock.mockResolvedValue({
         data: {
           public_crop_id: 55,
@@ -1441,10 +1441,63 @@ describe('CropsPublishingWizardDialog', () => {
       fireEvent.click(submit);
 
       await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledWith(expect.objectContaining({
-        pullFields: ['thousand_kernel_weight_g'],
-        pushFields: [],
+        pullFields: [],
+        pushFields: ['thousand_kernel_weight_g'],
         pinFields: ['harvest_duration_days'],
       })));
+    });
+
+    it('preselects a changed own value to share/propose and warns in the summary when switching to Bibliothek (#3365)', async () => {
+      publicSyncPreviewMock.mockResolvedValue({
+        data: {
+          public_crop_id: 55,
+          public_version: 6,
+          requires_moderation: true,
+          changes: [
+            { field: 'growth_duration_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
+            { field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: true, pinnable: true },
+            {
+              field: 'propagation_duration_days', local_value: null, public_value: 14,
+              pushable: false, push_blocked_reason: 'empty', pinnable: false, pin_blocked_reason: 'empty',
+            },
+          ],
+        },
+      });
+      const onSyncPublicCrop = vi.fn().mockResolvedValue({ success: true });
+      const { unmount } = renderWizard({ ...CROP, variety: '', source_public_crop: 55 }, { onSyncPublicCrop });
+
+      const growthRow = await screen.findByTestId('public-crop-sync-row-growth_duration_days');
+      expect(within(growthRow).getByRole('radio', { name: 'Meinen Wert übernehmen' })).toBeChecked();
+      const propagationRow = screen.getByTestId('public-crop-sync-row-propagation_duration_days');
+      expect(within(propagationRow).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).toBeChecked();
+      expect(within(propagationRow).getByRole('radio', { name: 'Meinen Wert übernehmen' })).toBeDisabled();
+      expect(within(propagationRow).getByRole('radio', { name: 'Nur lokal behalten' })).toBeDisabled();
+      expect(screen.getByTestId('public-crop-sync-summary')).toHaveTextContent(
+        '1 Wert wird in deine Kultur übernommen, 2 Werte werden zur Prüfung eingereicht.',
+      );
+
+      // Confirming without changing anything submits the grower's own changed values.
+      fireEvent.click(screen.getByRole('button', { name: 'Abgleichen' }));
+      await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledWith(expect.objectContaining({
+        pullFields: ['propagation_duration_days'],
+        pushFields: ['growth_duration_days', 'harvest_duration_days'],
+        pinFields: [],
+      })));
+      unmount();
+
+      // Choosing Bibliothek for own values reports singular and plural replaced-own counts.
+      renderWizard({ ...CROP, variety: '', source_public_crop: 55 }, { onSyncPublicCrop: vi.fn().mockResolvedValue({ success: true }) });
+      const row1 = await screen.findByTestId('public-crop-sync-row-growth_duration_days');
+      fireEvent.click(within(row1).getByRole('radio', { name: 'Aus Bibliothek übernehmen' }));
+      expect(screen.getByTestId('public-crop-sync-summary')).toHaveTextContent(
+        '2 Werte werden in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert. 1 Wert wird zur Prüfung eingereicht.',
+      );
+
+      const row2 = screen.getByTestId('public-crop-sync-row-harvest_duration_days');
+      fireEvent.click(within(row2).getByRole('radio', { name: 'Aus Bibliothek übernehmen' }));
+      expect(screen.getByTestId('public-crop-sync-summary')).toHaveTextContent(
+        '3 Werte werden in deine Kultur übernommen, davon ersetzen 2 deine eigenen Werte.',
+      );
     });
 
     it('offers the field-by-field sync instead of pushing every difference', async () => {
@@ -1486,7 +1539,7 @@ describe('CropsPublishingWizardDialog', () => {
       })));
     });
 
-    it('asks for the license before pushing values, preselecting the one-sided local value', async () => {
+    it('asks for the license before pushing values, preselecting the differing own values', async () => {
       const onSyncPublicCrop = vi.fn().mockResolvedValue({ success: true });
       renderWizard(ownedGeneralCrop, { onSyncPublicCrop, termsAlreadyAccepted: false });
 
@@ -1501,8 +1554,8 @@ describe('CropsPublishingWizardDialog', () => {
 
       await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledWith(expect.objectContaining({
         acceptedPublicLibraryTerms: true,
-        pullFields: ['thousand_kernel_weight_g'],
-        pushFields: ['harvest_duration_days'],
+        pullFields: [],
+        pushFields: ['thousand_kernel_weight_g', 'harvest_duration_days'],
       })));
     });
 

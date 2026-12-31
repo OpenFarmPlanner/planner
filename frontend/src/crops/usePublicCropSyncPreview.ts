@@ -28,7 +28,9 @@ export interface PublicCropSyncPreviewState {
  * Loads the field-by-field differences between `cropId` and `publicCropId`
  * and keeps the user's per-field choices, starting from the default
  * preselection. `allowLocal` offers "Nur lokal" for linking or synchronization;
- * `keepPrivateValuesLocally` pins private-only defaults during initial linking.
+ * `keepPrivateValuesLocally` pins private-only defaults during initial linking;
+ * `preferOwnValues` preselects the crop's own values when contributing on an
+ * already-linked crop.
  */
 export function usePublicCropSyncPreview(
   cropId: number | undefined,
@@ -39,6 +41,7 @@ export function usePublicCropSyncPreview(
   expectedUpdatedAt?: string,
   keepPrivateValuesLocally = false,
   retainUnchangedChoices = false,
+  preferOwnValues = false,
 ): PublicCropSyncPreviewState {
   const { t } = useTranslation('crops');
   const measurements = useMeasurements();
@@ -53,7 +56,7 @@ export function usePublicCropSyncPreview(
   } | undefined>(undefined);
   const target = `${cropId}:${publicCropId}`;
   const mappingKey = JSON.stringify(healthMappings ?? []);
-  const requestKey = `${cropId}:${publicCropId}:${reloadToken}:${mappingKey}:${expectedUpdatedAt}:${keepPrivateValuesLocally}`;
+  const requestKey = `${cropId}:${publicCropId}:${reloadToken}:${mappingKey}:${expectedUpdatedAt}:${keepPrivateValuesLocally}:${preferOwnValues}`;
   const [loadedKey, setLoadedKey] = useState('');
 
   useEffect(() => {
@@ -74,7 +77,11 @@ export function usePublicCropSyncPreview(
         if (cancelled) return;
         setPreview(response.data);
         setLoadedKey(requestKey);
-        const defaults = buildDefaultSyncChoices(response.data.changes, { allowLocal, keepPrivateValuesLocally });
+        const defaults = buildDefaultSyncChoices(response.data.changes, {
+          allowLocal,
+          keepPrivateValuesLocally,
+          preferOwnValues,
+        });
         const previous = retained.current;
         if (retainUnchangedChoices && previous?.target === target) {
           const previousChanges = new Map(previous.changes.map(change => [change.field, change]));
@@ -93,8 +100,8 @@ export function usePublicCropSyncPreview(
     return () => {
       cancelled = true;
     };
-  }, [allowLocal, keepPrivateValuesLocally, cropId, enabled, publicCropId, reloadToken, requestKey, mappingKey,
-    expectedUpdatedAt, retainUnchangedChoices, t, target]);
+  }, [allowLocal, keepPrivateValuesLocally, preferOwnValues, cropId, enabled, publicCropId, reloadToken, requestKey,
+    mappingKey, expectedUpdatedAt, retainUnchangedChoices, t, target]);
 
   const { preview, roundingFields } = useMemo(() => {
     if (!loadedPreview) return { preview: null, roundingFields: [] };
@@ -104,7 +111,11 @@ export function usePublicCropSyncPreview(
       roundingFields: rounding.filter((change) => !change.pinned && !isPullBlocked(change)).map((change) => change.field),
     };
   }, [loadedPreview, measurements]);
-  const selection = splitSyncChoices(preview?.changes ?? [], choices, { allowLocal });
+  const selection = splitSyncChoices(preview?.changes ?? [], choices, {
+    allowLocal,
+    keepPrivateValuesLocally,
+    preferOwnValues,
+  });
 
   const reload = useCallback(() => setReloadToken((token) => token + 1), []);
 

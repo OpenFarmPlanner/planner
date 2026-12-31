@@ -434,6 +434,8 @@ export function CropsPublishingWizardDialog({
     currentHealthMappings,
     crop?.updated_at,
     !isSyncFlow,
+    false,
+    isSyncFlow,
   );
   const loadParentPreview = Boolean(
     open && !isSyncFlow && selectedSpecies && publicationParent && !parentAlreadyLinked && parentEntry?.available,
@@ -1105,7 +1107,10 @@ export function CropsPublishingWizardDialog({
   const handleSyncChoicesChange = (next: PublicCropSyncChoices) => {
     if (isSyncFlow && syncPreview.preview) {
       const prevPushFields = new Set(syncSelection.pushFields);
-      const nextSelection = splitSyncChoices(syncPreview.preview.changes, next, { allowLocal: true });
+      const nextSelection = splitSyncChoices(syncPreview.preview.changes, next, {
+        allowLocal: true,
+        preferOwnValues: true,
+      });
       const choseProposeAgain = nextSelection.pushFields.some((field) => (
         !prevPushFields.has(field)
         && syncPreview.preview?.changes.some((change) => change.field === field && change.not_accepted)
@@ -1131,6 +1136,7 @@ export function CropsPublishingWizardDialog({
       disabled={linkConfirmSubmitting || syncSubmitting || publishing}
       allowLocal
       keepMineLocally={!isSyncFlow}
+      preferOwnValues={isSyncFlow}
       notesLanguageCode={syncPreview.preview?.notes_language_code}
       targetNotesLanguageCode={notesTargetLanguageChoice ?? originalLanguageCode}
       onTargetNotesLanguageCodeChange={setNotesTargetLanguageChoice}
