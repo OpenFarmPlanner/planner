@@ -46,13 +46,21 @@ describe('explicit rows (shared fixture)', () => {
     expect(toPositiveNumber(null)).toBeNull();
   });
 
-  it('copies row_plant_count with explicitRowFields (#3407)', () => {
+  it('copies row_plant_count and row_area_is_explicit with explicitRowFields (#3407, #3355)', () => {
     expect(explicitRowFields({
       plant_count_method: 'rows', row_count: 3, row_length_m: '25.05',
       row_spacing_m: null, in_row_spacing_m: '0.15', row_plant_count: 500,
+      row_area_is_explicit: true,
     })).toEqual({
       row_count: 3, row_length_m: '25.05', row_spacing_m: null,
-      in_row_spacing_m: '0.15', row_plant_count: 500,
+      in_row_spacing_m: '0.15', row_plant_count: 500, row_area_is_explicit: true,
+    });
+    expect(explicitRowFields({
+      plant_count_method: 'rows', row_count: 2, row_length_m: '20',
+      row_spacing_m: '0.30', in_row_spacing_m: null, row_plant_count: null,
+    })).toEqual({
+      row_count: 2, row_length_m: '20', row_spacing_m: '0.30',
+      in_row_spacing_m: null, row_plant_count: null, row_area_is_explicit: false,
     });
   });
 });

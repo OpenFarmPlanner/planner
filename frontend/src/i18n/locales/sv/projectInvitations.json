@@ -248,6 +248,7 @@
       "repeat_count": "Antal upprepningar",
       "repeat_interval_days": "Intervall mellan upprepningar (dagar)",
       "rotation_conflict_accepted_at": "Tidpunkt då växtföljdskonflikten godkändes",
+      "row_area_is_explicit": "Angiven upptagen yta",
       "runs_across_parcel": "Tvärs över skiftet",
       "scale": "Skala",
       "size_bytes": "Filstorlek (byte)",

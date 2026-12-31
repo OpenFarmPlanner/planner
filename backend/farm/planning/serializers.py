@@ -151,6 +151,7 @@ from farm.services.site_suitability import check_site_suitability
 from farm.services.timing_window_check import TimingWindowChecker
 
 ROW_DETAIL_FIELDS = ('row_length_m', 'row_spacing_m', 'in_row_spacing_m', 'row_plant_count')
+ROW_GEOMETRY_FIELDS = ('row_count', 'row_length_m', 'row_spacing_m')
 PROJECT_MISMATCH = 'project_mismatch'
 HARVEST_OUTSIDE_OCCUPANCY = 'Use a date within the crop’s occupancy.'
 OCCUPANCY_AFTER_RECORDED_HARVEST = 'Use a date on or before the recorded harvest.'
@@ -1212,6 +1213,7 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
         self._apply_planned_propagation_dates(attrs)
         self._apply_area_input_conversion(attrs)
         self._apply_layout(attrs)
+        self._apply_row_area_explicit(attrs)
         self._apply_rotation_acceptance(attrs)
         self._run_model_clean(attrs)
         return attrs
@@ -1274,6 +1276,7 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
 
         if 'row_count' in attrs and attrs['row_count'] is None:
             attrs.update({name: None for name in ROW_DETAIL_FIELDS})
+            attrs['row_area_is_explicit'] = False
             return
         layout = attrs['layout'] if 'layout' in attrs else getattr(self.instance, 'layout', None)
         generated = (layout or {}).get('kind') == LAYOUT_ROWS
@@ -1635,8 +1638,55 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
         attrs['row_count'] = sum(rows.row_count for rows in generated)
         attrs['row_length_m'] = max(rows.row_length_m for rows in generated)
         attrs['row_plant_count'] = None
+        attrs['row_area_is_explicit'] = False
         if 'parts' in layout:
             layout['plant_limit'] = sum(rows.plant_count for rows in generated)
+
+    def _apply_row_area_explicit(self, attrs: dict[str, Any]) -> None:
+        """Remember a deliberately entered occupied area for explicit rows (#3355).
+
+        Cleared when rows are removed, when a graphical layout owns the area,
+        when area is cleared, or when row count, length or spacing changes
+        without an explicit flag in the same request. Set automatically when an
+        existing explicit-row plan's area changes without changing row geometry
+        (row editor, table, phone form or direct API write), and preserved when
+        only in-row spacing, row plant count or unrelated fields change.
+        """
+        layout = attrs['layout'] if 'layout' in attrs else getattr(self.instance, 'layout', None)
+        row_count = (
+            attrs['row_count'] if 'row_count' in attrs
+            else getattr(self.instance, 'row_count', None)
+        )
+        current_area = (
+            attrs['area_usage_sqm'] if 'area_usage_sqm' in attrs
+            else getattr(self.instance, 'area_usage_sqm', None)
+        )
+        if layout or row_count is None or current_area is None:
+            if (
+                'row_area_is_explicit' in attrs
+                or getattr(self.instance, 'row_area_is_explicit', False)
+            ):
+                attrs['row_area_is_explicit'] = False
+            return
+        if 'row_area_is_explicit' in attrs:
+            attrs['row_area_is_explicit'] = bool(attrs['row_area_is_explicit'])
+            return
+        if self.instance is None:
+            return
+        row_geometry_changed = any(
+            name in attrs and attrs[name] != getattr(self.instance, name)
+            for name in ROW_GEOMETRY_FIELDS
+        )
+        if row_geometry_changed:
+            if self.instance.row_area_is_explicit:
+                attrs['row_area_is_explicit'] = False
+            return
+        area_changed = (
+            'area_usage_sqm' in attrs
+            and attrs['area_usage_sqm'] != self.instance.area_usage_sqm
+        )
+        if self.instance.row_count is not None and area_changed:
+            attrs['row_area_is_explicit'] = True
 
     def _recorded_field_start(self, attrs: dict[str, Any], crop: Crop | None) -> date | None:
         current = self.instance

@@ -139,9 +139,9 @@ DOMAINS = (
         "harvest_occurrence_actuals harvest_date_is_explicit harvest_end_date_is_explicit "
         "actual_propagation_start_date actual_sowing_date actual_transplanting_date "
         "actual_harvest_start_date recorded_harvest_end_date quantity area_usage_sqm row_count "
-        "row_length_m row_spacing_m in_row_spacing_m row_plant_count layout parcel_rotation_basis "
-        "notes rotation_conflict_accepted_at project_id season_id copied_from_plan_id "
-        "growing_method_id"
+        "row_length_m row_spacing_m in_row_spacing_m row_plant_count row_area_is_explicit layout "
+        "parcel_rotation_basis notes rotation_conflict_accepted_at project_id season_id "
+        "copied_from_plan_id growing_method_id"
     ).split()),
     ("crop_loss", CropLoss, (
         "id project_id planting_plan_id date loss_type cause extent_value extent_unit note"
