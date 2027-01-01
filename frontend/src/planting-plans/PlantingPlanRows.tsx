@@ -17,14 +17,14 @@ import { areaCapacityFromResponse, matchingFreeArea } from '../pages/useAreaVali
 import { formatPlanArea } from '../pages/plantingPlansUtils';
 import { useCalculatedMarker } from '../pages/useCalculatedMarker';
 import { exceedsArea, isSameMeasurement, type MeasurementKind, type UnitSystem } from '../utils/measurementConversion';
-import { formatLocalizedNumber } from '../utils/numberLocalization';
+import { formatLocalizedNumber, parseLocalizedWholeNumber } from '../utils/numberLocalization';
 import {
   hasExplicitRows, inferRowDirection, inRowSpacingForPlantCount, METRIC_IN_ROW_SPACING_STEP_M, plantsInRows,
   roundAreaSqm, rowLengthForPlantCount, rowsAreaSqm, suggestNumericRows, suggestRowsForPlantCount,
   toPositiveNumber, US_IN_ROW_SPACING_STEP_M,
 } from './explicitRows';
 import { ReuseRowSettings } from './ReuseRowSettings';
-import { preferredRowDirection, type RowDirection } from './plantLayouts';
+import { fitRowCount, preferredRowDirection, type RowDirection } from './plantLayouts';
 
 interface PlantingPlanRowsProps {
   plan: PlantingPlanDetail;
@@ -120,15 +120,10 @@ const draftOf = (plan: PlantingPlan, system: UnitSystem): RowDraft => ({
   areaSqm: planArea(plan.area_usage_sqm, system),
 });
 
-const parsePositiveInt = (value: string, max: number): number | null => {
-  const trimmed = value.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const count = Number(trimmed);
-  return count >= 1 && count <= max ? count : null;
+const parsePositiveInt = (value: string, max: number, locale: string): number | null => {
+  const count = parseLocalizedWholeNumber(value, locale);
+  return count !== null && count >= 1 && count <= max ? count : null;
 };
-
-const parseRowCount = (value: string): number | null => parsePositiveInt(value, MAX_ROW_COUNT);
-const parsePlantCount = (value: string): number | null => parsePositiveInt(value, MAX_PLANT_COUNT);
 
 const combineDescribedBy = (helperId: string | undefined, markerId: string | undefined): string | undefined => (
   [helperId, markerId].filter(Boolean).join(' ') || undefined
@@ -159,6 +154,8 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const inRowSpacingId = useId();
   const plantCountId = useId();
   const areaId = useId();
+  const parseRowCount = (value: string) => parsePositiveInt(value, MAX_ROW_COUNT, locale);
+  const parsePlantCount = (value: string) => parsePositiveInt(value, MAX_PLANT_COUNT, locale);
   const initialAutoField = (values: RowDraft): AutoField => {
     const fixedPlants = parsePlantCount(values.plantCount);
     if (fixedPlants === null) return 'plantCount';
@@ -650,6 +647,13 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const restoresAutomaticArea = areaCalculated && editor.areaSource === 'calculated'
     && Boolean(plan.row_area_is_explicit);
 
+  // Warnings only (#3547). Rows may stand at the very edge of the bed, and one row always fits.
+  const acrossBedSideM = editor ? (editor.direction === 'along_length' ? bedWidth : bedLength) : null;
+  const effectiveRowM = toPositiveNumber(ownRowM ?? cropRowM);
+  const maxRows = acrossBedSideM !== null && effectiveRowM !== null
+    ? Math.max(1, fitRowCount(acrossBedSideM, effectiveRowM, 0)) : null;
+  const tooWideMaxRows = rowCount !== null && maxRows !== null && rowCount > maxRows ? maxRows : null;
+
   // An incomplete or invalid draft is something to correct, even while it still equals the plan.
   const nothingToSave = JSON.stringify(draft) === JSON.stringify(initial) && !restoresAutomaticArea
     && rowCount !== null && rowLength !== null && !tooManyPlantsError && !plantCountTextInvalid;
@@ -668,9 +672,12 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     && !isSameMeasurement(expectedSavedArea, initial.areaSqm, 'area', system);
 
   // Entries that do not parse are red while typing; missing ones and bed-length limits on save (#2711, #3407).
-  const rowCountError = draft !== null && rowCount === null ? t('rows.invalid.rowCount') : '';
+  const countError = (value: string, max: number) => ((parseLocalizedWholeNumber(value, locale) ?? 0) > max
+    ? t('rows.invalid.tooLarge', { max: number(max) }) : t('rows.invalid.rowCount'));
+  const rowCountError = draft !== null && rowCount === null ? countError(draft.rowCount, MAX_ROW_COUNT) : '';
   const rowLengthError = draft !== null && rowLength === null ? t('rows.invalid.positive') : '';
-  const plantCountError = plantCountTextInvalid ? t('rows.invalid.rowCount') : tooManyPlantsError;
+  const plantCountTextError = plantCountTextInvalid ? countError(draft.plantCount, MAX_PLANT_COUNT) : '';
+  const plantCountError = plantCountTextError || tooManyPlantsError;
   const positive = (value: number | null) => value !== null && value <= 0 ? t('rows.invalid.positive') : '';
   const fields = useSubmitFieldErrors({
     rowCount: rowCountError,
@@ -775,7 +782,7 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
           unit: measurements.unit('smallLength'),
         })
         : undefined;
-  const plantCountErrorText = fields.messageFor('plantCount') || (plantCountTextInvalid ? t('rows.invalid.rowCount') : '');
+  const plantCountErrorText = fields.messageFor('plantCount') || plantCountTextError;
   const plantCountHelperText = plantCountErrorText || (
     editor?.autoField === 'plantCount' && plan.plants_count != null && calculatedPlants !== null
       && calculatedPlants !== plan.plants_count
@@ -930,6 +937,17 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
               }} />}
             {hint && <Typography variant="body2" color="text.secondary">{hint}</Typography>}
             {noRowsFit && <Alert severity="info">{t('rows.noFullRow')}</Alert>}
+            {tooWideMaxRows !== null && effectiveRowM !== null && <Alert severity="warning" role="status" sx={{ py: 0.25 }}
+              data-testid="rows-too-wide-warning">
+              {t('rows.rowsTooWide', {
+                count: tooWideMaxRows, formatted: number(tooWideMaxRows),
+                spacing: centimetres(toCentimetres(effectiveRowM)!),
+              })}
+            </Alert>}
+            {calculatedPlants === 0 && !tooManyPlantsError && rowCount !== null && <Alert severity="warning" role="status"
+              sx={{ py: 0.25 }} data-testid="rows-no-plant-warning">
+              {t('rows.noPlantFits', { count: rowCount })}
+            </Alert>}
             <Typography role="status" variant="body2">{preview}</Typography>
             {saveError && <Alert severity="error">{saveError}</Alert>}
             <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>

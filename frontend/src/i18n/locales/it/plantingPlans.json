@@ -784,11 +784,18 @@
     "tooManyPlants_one": "In {{count}} fila con {{spacing}} di distanza entrano al massimo {{max}} piante.",
     "tooManyPlants_many": "In {{count}} file con {{spacing}} di distanza entrano al massimo {{max}} piante.",
     "tooManyPlants_other": "In {{count}} file con {{spacing}} di distanza entrano al massimo {{max}} piante.",
+    "rowsTooWide_one": "Con {{spacing}} di distanza entra al massimo {{formatted}} fila.",
+    "rowsTooWide_many": "Con {{spacing}} di distanza entrano al massimo {{formatted}} file affiancate.",
+    "rowsTooWide_other": "Con {{spacing}} di distanza entrano al massimo {{formatted}} file affiancate.",
+    "noPlantFits_one": "In questa fila non entra nessuna pianta.",
+    "noPlantFits_many": "In queste file non entra nessuna pianta.",
+    "noPlantFits_other": "In queste file non entra nessuna pianta.",
     "areaMismatch": "La superficie occupata non corrisponde alle file.",
     "adjustArea": "Adatta la superficie alle file ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Superficie libera insufficiente nell’aiuola ({{requested}} richiesti, {{available}} liberi). Non è stato salvato nulla.",
     "invalid": {
       "rowCount": "Numero intero da 1",
+      "tooLarge": "Al massimo {{max}}",
       "positive": "Valore maggiore di 0"
     },
     "previewMetres": "{{value}} m di file",

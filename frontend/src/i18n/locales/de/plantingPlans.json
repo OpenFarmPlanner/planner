@@ -766,11 +766,16 @@
     "countChange": "{{from}} → {{to}}",
     "tooManyPlants_one": "In {{count}} Reihe mit {{spacing}} Abstand passen höchstens {{max}} Pflanzen.",
     "tooManyPlants_other": "In {{count}} Reihen mit {{spacing}} Abstand passen höchstens {{max}} Pflanzen.",
+    "rowsTooWide_one": "Bei {{spacing}} Abstand passt höchstens {{formatted}} Reihe.",
+    "rowsTooWide_other": "Bei {{spacing}} Abstand passen höchstens {{formatted}} Reihen nebeneinander.",
+    "noPlantFits_one": "In diese Reihe passt keine Pflanze.",
+    "noPlantFits_other": "In diese Reihen passt keine Pflanze.",
     "areaMismatch": "Die belegte Fläche passt nicht zu den Reihen.",
     "adjustArea": "Fläche an die Reihen anpassen ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Zu wenig freie Beetfläche ({{requested}} nötig, {{available}} frei). Es wurde nichts gespeichert.",
     "invalid": {
       "rowCount": "Ganze Zahl ab 1",
+      "tooLarge": "Höchstens {{max}}",
       "positive": "Wert über 0"
     },
     "previewMetres": "{{value}} m Reihen",

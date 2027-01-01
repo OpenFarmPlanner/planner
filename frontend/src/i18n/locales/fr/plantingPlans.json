@@ -784,11 +784,18 @@
     "tooManyPlants_one": "Au maximum {{max}} plants tiennent sur {{count}} rang avec un espacement de {{spacing}}.",
     "tooManyPlants_many": "Au maximum {{max}} plants tiennent sur {{count}} rangs avec un espacement de {{spacing}}.",
     "tooManyPlants_other": "Au maximum {{max}} plants tiennent sur {{count}} rangs avec un espacement de {{spacing}}.",
+    "rowsTooWide_one": "Avec un espacement de {{spacing}}, {{formatted}} rang au maximum tient.",
+    "rowsTooWide_many": "Avec un espacement de {{spacing}}, {{formatted}} rangs au maximum tiennent côte à côte.",
+    "rowsTooWide_other": "Avec un espacement de {{spacing}}, {{formatted}} rangs au maximum tiennent côte à côte.",
+    "noPlantFits_one": "Aucun plant ne tient dans ce rang.",
+    "noPlantFits_many": "Aucun plant ne tient dans ces rangs.",
+    "noPlantFits_other": "Aucun plant ne tient dans ces rangs.",
     "areaMismatch": "La surface occupée ne correspond pas aux rangs.",
     "adjustArea": "Ajuster la surface aux rangs ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Surface libre insuffisante sur la planche ({{requested}} nécessaires, {{available}} libres). Rien n’a été enregistré.",
     "invalid": {
       "rowCount": "Nombre entier à partir de 1",
+      "tooLarge": "{{max}} au maximum",
       "positive": "Valeur supérieure à 0"
     },
     "previewMetres": "{{value}} m de rangs",

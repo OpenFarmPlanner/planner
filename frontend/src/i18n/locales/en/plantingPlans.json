@@ -766,11 +766,16 @@
     "countChange": "{{from}} → {{to}}",
     "tooManyPlants_one": "At most {{max}} plants fit in {{count}} row at {{spacing}}.",
     "tooManyPlants_other": "At most {{max}} plants fit in {{count}} rows at {{spacing}}.",
+    "rowsTooWide_one": "At {{spacing}} spacing, at most {{formatted}} row fits.",
+    "rowsTooWide_other": "At {{spacing}} spacing, at most {{formatted}} rows fit side by side.",
+    "noPlantFits_one": "No plant fits in this row.",
+    "noPlantFits_other": "No plant fits in these rows.",
     "areaMismatch": "The occupied area does not match the rows.",
     "adjustArea": "Adjust area to the rows ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Not enough free bed area ({{requested}} needed, {{available}} free). Nothing was saved.",
     "invalid": {
       "rowCount": "Whole number from 1",
+      "tooLarge": "At most {{max}}",
       "positive": "Value above 0"
     },
     "previewMetres": "{{value}} m of rows",

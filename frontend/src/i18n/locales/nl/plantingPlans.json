@@ -766,11 +766,16 @@
     "countChange": "{{from}} → {{to}}",
     "tooManyPlants_one": "In {{count}} rij met {{spacing}} afstand passen maximaal {{max}} planten.",
     "tooManyPlants_other": "In {{count}} rijen met {{spacing}} afstand passen maximaal {{max}} planten.",
+    "rowsTooWide_one": "Bij {{spacing}} afstand past maximaal {{formatted}} rij.",
+    "rowsTooWide_other": "Bij {{spacing}} afstand passen maximaal {{formatted}} rijen naast elkaar.",
+    "noPlantFits_one": "In deze rij past geen plant.",
+    "noPlantFits_other": "In deze rijen past geen plant.",
     "areaMismatch": "Het bezette oppervlak komt niet overeen met de rijen.",
     "adjustArea": "Oppervlak aan de rijen aanpassen ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Te weinig vrije oppervlakte op het bed ({{requested}} nodig, {{available}} vrij). Er is niets opgeslagen.",
     "invalid": {
       "rowCount": "Geheel getal vanaf 1",
+      "tooLarge": "Maximaal {{max}}",
       "positive": "Waarde boven 0"
     },
     "previewMetres": "{{value}} m rijen",

@@ -600,6 +600,10 @@ erDiagram
   plans and copied seasons keep `row_area_is_explicit` together with the rows
   and area. Removing the rows (`row_count: null`) first previews
   the area estimate (`area_estimate_plants_count`).
+  The editor warns, without blocking Save (#3547), when the rows do not fit
+  side by side (`fitRowCount` with no edge margin on the bed side across them;
+  one row always fits) or a row is shorter than the in-row spacing. Counts may
+  be typed with the locale's thousands separator.
   An explicit row plan may additionally store a fixed total plant count in the
   optional `row_plant_count` column (#3407; null calculates from
   `rows × floor(row length / in-row spacing)` as before, so saved plans never

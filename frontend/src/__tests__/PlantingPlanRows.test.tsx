@@ -1351,3 +1351,84 @@ it.each([
   expect(await form.findByRole('alert')).toHaveTextContent('Zu wenig freie Beetfläche');
   expect(api.patch.mock.lastCall?.[1].area_usage_sqm).toBeCloseTo(sent, 3);
 });
+
+const tooWide = (form: ReturnType<typeof within>) => form.queryByTestId('rows-too-wide-warning');
+const noPlant = (form: ReturnType<typeof within>) => form.queryByTestId('rows-no-plant-warning');
+
+it('warns when rows along the bed do not fit side by side, without blocking Save (#3547)', async () => {
+  const editor = openEditor(sharedBedPlan);
+  editor.run(['rows', '5']);
+  expect(tooWide(editor.form)).not.toBeInTheDocument();
+  editor.run(['rows', '6']);
+  expect(tooWide(editor.form)).toHaveTextContent('Bei 30 cm Abstand passen höchstens 5 Reihen nebeneinander.');
+  editor.run(['rows', '5']);
+  expect(tooWide(editor.form)).not.toBeInTheDocument();
+  editor.run(['rows', '3'], ['rowSpacing', '61']);
+  expect(tooWide(editor.form)).toHaveTextContent('höchstens 2 Reihen');
+  editor.run(['rowSpacing', '200']);
+  expect(tooWide(editor.form)).toHaveTextContent('Bei 200 cm Abstand passt höchstens 1 Reihe.');
+  editor.run(['rows', '1']);
+  expect(tooWide(editor.form)).not.toBeInTheDocument();
+  editor.run(['rowSpacing', '30'], ['rows', '1.000']);
+  expect(tooWide(editor.form)).toHaveTextContent('höchstens 5 Reihen');
+  editor.save();
+  await waitFor(() => expect(editor.onSaved).toHaveBeenCalled());
+  expect(api.patch.mock.lastCall?.[1]).toMatchObject({ row_count: 1000, area_usage_sqm: 24 });
+});
+
+it('compares rows across the bed with the bed length (#3547)', () => {
+  const editor = openEditor(acrossPlan);
+  expect(tooWide(editor.form)).not.toBeInTheDocument();
+  editor.run(['rows', '68']);
+  expect(tooWide(editor.form)).toHaveTextContent('höchstens 67 Reihen');
+});
+
+it('opens a saved plan with too many rows across the bed with the warning (#3547)', () => {
+  const editor = openEditor({ ...acrossPlan, row_count: 68, area_usage_sqm: 24 });
+  expect(tooWide(editor.form)).toHaveTextContent('höchstens 67 Reihen');
+});
+
+it('warns that no plant fits a row shorter than the in-row spacing (#3547)', async () => {
+  const editor = openEditor(sharedBedPlan);
+  editor.run(['length', '0,3']);
+  expect(noPlant(editor.form)).not.toBeInTheDocument();
+  editor.run(['length', '0,2']);
+  expect(noPlant(editor.form)).toHaveTextContent('In diese Reihen passt keine Pflanze.');
+  editor.run(['rows', '1']);
+  expect(noPlant(editor.form)).toHaveTextContent('In diese Reihe passt keine Pflanze.');
+  editor.save();
+  await waitFor(() => expect(editor.onSaved).toHaveBeenCalled());
+});
+
+it('gives no warning about the number of rows without bed measurements (#3547)', () => {
+  const editor = openEditor({ ...sharedBedPlan, bed_dimensions: null });
+  editor.run(['rows', '1000']);
+  expect(tooWide(editor.form)).not.toBeInTheDocument();
+});
+
+it('warns in inches about rows wider than a bed in a US customary project (#3547)', () => {
+  render(<UsCustomaryProject><PlantingPlanRows locale="en-US" editable onSaved={vi.fn()} onDirtyChange={vi.fn()} plan={{
+    ...fullBedPlan, bed_dimensions: { length_m: 30.48, width_m: 0.762 }, crop_row_spacing_m: 0.3048,
+    row_count: 3, row_length_m: '30.48',
+  }} /></UsCustomaryProject>);
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  expect(tooWide(form)).not.toBeInTheDocument();
+  setValue(textbox(form, 'Reihenanzahl'), '4');
+  expect(tooWide(form)).toHaveTextContent('12 in');
+  expect(tooWide(form)).toHaveTextContent('3 Reihen');
+});
+
+it.each([
+  ['rows', '40000', 'Höchstens 32.767'],
+  ['rows', '40.000', 'Höchstens 32.767'],
+  ['plants', '3000000000', 'Höchstens 2.147.483.647'],
+  ['rows', '1,5', 'Ganze Zahl ab 1'],
+  ['rows', '1.00', 'Ganze Zahl ab 1'],
+] as const)('names the reason for %s "%s" (#3547)', (name, value, message) => {
+  const editor = openEditor(sharedBedPlan);
+  editor.run([name, value]);
+  expect(editor.field(name)).toHaveAccessibleDescription(message);
+  editor.save();
+  expect(api.patch).not.toHaveBeenCalled();
+});

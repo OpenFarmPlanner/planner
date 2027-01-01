@@ -766,11 +766,16 @@
     "countChange": "{{from}} → {{to}}",
     "tooManyPlants_one": "I {{count}} rad med {{spacing}} avstånd får högst {{max}} plantor plats.",
     "tooManyPlants_other": "I {{count}} rader med {{spacing}} avstånd får högst {{max}} plantor plats.",
+    "rowsTooWide_one": "Med {{spacing}} avstånd får högst {{formatted}} rad plats.",
+    "rowsTooWide_other": "Med {{spacing}} avstånd får högst {{formatted}} rader plats bredvid varandra.",
+    "noPlantFits_one": "Ingen planta får plats i den här raden.",
+    "noPlantFits_other": "Ingen planta får plats i de här raderna.",
     "areaMismatch": "Den upptagna ytan stämmer inte med raderna.",
     "adjustArea": "Anpassa ytan efter raderna ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Inte tillräckligt med ledig bäddyta ({{requested}} behövs, {{available}} ledigt). Inget sparades.",
     "invalid": {
       "rowCount": "Heltal från 1",
+      "tooLarge": "Högst {{max}}",
       "positive": "Värde över 0"
     },
     "previewMetres": "{{value}} radmeter",

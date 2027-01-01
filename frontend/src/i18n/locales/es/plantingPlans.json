@@ -784,11 +784,18 @@
     "tooManyPlants_one": "En {{count}} fila con {{spacing}} de distancia caben como máximo {{max}} plantas.",
     "tooManyPlants_many": "En {{count}} filas con {{spacing}} de distancia caben como máximo {{max}} plantas.",
     "tooManyPlants_other": "En {{count}} filas con {{spacing}} de distancia caben como máximo {{max}} plantas.",
+    "rowsTooWide_one": "Con {{spacing}} de distancia cabe como máximo {{formatted}} fila.",
+    "rowsTooWide_many": "Con {{spacing}} de distancia caben como máximo {{formatted}} filas una al lado de otra.",
+    "rowsTooWide_other": "Con {{spacing}} de distancia caben como máximo {{formatted}} filas una al lado de otra.",
+    "noPlantFits_one": "En esta fila no cabe ninguna planta.",
+    "noPlantFits_many": "En estas filas no cabe ninguna planta.",
+    "noPlantFits_other": "En estas filas no cabe ninguna planta.",
     "areaMismatch": "La superficie ocupada no coincide con las filas.",
     "adjustArea": "Ajustar la superficie a las filas ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "No hay suficiente superficie libre en el bancal ({{requested}} necesarios, {{available}} libres). No se ha guardado nada.",
     "invalid": {
       "rowCount": "Número entero desde 1",
+      "tooLarge": "Como máximo {{max}}",
       "positive": "Valor mayor que 0"
     },
     "previewMetres": "{{value}} m de filas",
