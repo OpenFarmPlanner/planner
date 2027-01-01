@@ -8,6 +8,9 @@ import {
 
 // Shared helpers of the Graphic row and area drawing specs (#2117, #2670).
 
+// Graphic saves no placement in a season that has ended, so the season must be the running one.
+export const seasonYear = new Date().getFullYear();
+
 export type ScreenRect = { x: number; y: number; width: number; height: number };
 
 export async function screenRect(page: Page, testId: string): Promise<ScreenRect> {
@@ -32,7 +35,7 @@ export async function drag(page: Page, from: { x: number; y: number }, to: { x: 
 }
 
 export async function setUp(page: Page, request: APIRequestContext, scenario: string) {
-  await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
+  await page.clock.setFixedTime(new Date(seasonYear, 4, 15, 12));
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
   const { results: [location] } = await apiRequest<{ results: { id: number }[] }>(page, 'GET', '/locations/');
   await apiRequest(page, 'PATCH', `/locations/${location.id}/`, { width_m: 24, length_m: 30 });
@@ -46,7 +49,7 @@ export async function setUp(page: Page, request: APIRequestContext, scenario: st
     field: garden.id, name: 'Salatbeet', width_m: 1.2, length_m: 6,
   });
   const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
-    start_date: '2026-01-01', end_date: '2026-12-31',
+    start_date: `${seasonYear}-01-01`, end_date: `${seasonYear}-12-31`,
   });
   const lettuce = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
     name: 'Kopfsalat', life_cycle: 'annual', growth_duration_days: 60, cultivation_types: ['pre_cultivation'],
