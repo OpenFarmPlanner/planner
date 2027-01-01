@@ -157,7 +157,8 @@
             "Condividi le tue colture con «Condividi nella biblioteca» nella coltura oppure con l'icona accanto alla coltura nell'elenco. Nella biblioteca trovi le colture di altre persone e puoi importarle nel tuo progetto.",
             "La durata della raccolta conta i giorni tra inizio e fine raccolta di una serie. I periodi stagionali indicano i mesi o le settimane abituali dell’anno.",
             "Puoi limitare un periodo a un ambiente di coltivazione: pieno campo, tunnel o serra. Le serie sugli appezzamenti con quell’ambiente usano allora questi periodi, altrimenti quelli generali.",
-            "In «Metodi di coltivazione» descrivi diversi modi di coltivare una coltura, ognuno con durate, distanze e periodi propri. Le varietà usano i metodi della loro coltura."
+            "In «Metodi di coltivazione» descrivi diversi modi di coltivare una coltura, ognuno con durate, distanze e periodi propri. Le varietà usano i metodi della loro coltura.",
+            "Un’importazione con varietà viene salvata tutta insieme: in caso di errore non viene importato nulla. Le varietà pubblicate in seguito non vengono aggiunte automaticamente."
           ]
         },
         {
@@ -239,7 +240,8 @@
           "points": [
             "Importa le colture utili come copia nel progetto attuale.",
             "Quando una coltura importata cambia nella biblioteca, lo vedi nella tua coltura e decidi quali valori applicare.",
-            "Puoi fissare localmente i tuoi valori. Non verranno sovrascritti dagli aggiornamenti della biblioteca."
+            "Puoi fissare localmente i tuoi valori. Non verranno sovrascritti dagli aggiornamenti della biblioteca.",
+            "Un’importazione con varietà viene salvata tutta insieme: in caso di errore non viene importato nulla. Le varietà pubblicate in seguito non vengono aggiunte automaticamente."
           ]
         },
         {

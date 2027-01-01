@@ -1,6 +1,7 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import type { PublicCrop } from '../../api/types';
 import { buildCropHierarchy } from '../../crops/cropHierarchy';
+import { useTranslation } from '../../i18n';
 import { isBatchImportParent } from '../batchImport';
 
 export interface PublicCropBatchSelection {
@@ -11,6 +12,8 @@ export interface PublicCropBatchSelection {
 type BatchPreview = { projectId: number; parents: PublicCrop[]; open: boolean; pending: boolean };
 
 export function usePublicCropBatchSelection(projectId: number | null | undefined, visibleCrops: PublicCrop[]) {
+  const { i18n } = useTranslation('crops');
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const [selection, setSelection] = useState<{ projectId: number; crops: Map<number, PublicCrop> } | null>(null);
   const [preview, setPreview] = useState<BatchPreview | null>(null);
   const [previousProject, setPreviousProject] = useState(projectId);
@@ -20,8 +23,8 @@ export function usePublicCropBatchSelection(projectId: number | null | undefined
   const selected = selection?.projectId === projectId ? selection?.crops : undefined;
   const projectPreview = preview?.projectId === projectId ? preview : null;
   const selecting = Boolean(selected);
-  const visibleParents = useMemo(() => selecting ? buildCropHierarchy(visibleCrops)
-    .flatMap(item => item.kind === 'species' && isBatchImportParent(item.crop) ? [item.crop] : []) : [], [selecting, visibleCrops]);
+  const visibleParents = useMemo(() => selecting ? buildCropHierarchy(visibleCrops, language)
+    .flatMap(item => item.kind === 'species' && isBatchImportParent(item.crop) ? [item.crop] : []) : [], [language, selecting, visibleCrops]);
   const selectedVisible = visibleParents.filter(crop => selected?.has(crop.id)).length;
   if (previousProject !== projectId) {
     setPreviousProject(projectId);

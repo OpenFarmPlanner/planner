@@ -195,7 +195,7 @@ describe('partial review decision notification (#2415)', () => {
     expect(outcomes.textContent).toBe([
       'Übernommen: Lateinischer Name',
       'Nicht übernommen: Reihenabstand (cm), Keimdauer von (Tage) / Keimdauer bis (Tage)',
-      'Nicht übernommen: Abstand in der Reihe (cm) – Bewährter Abstand',
+      'Nicht übernommen: Pflanzabstand (cm) – Bewährter Abstand',
     ].join('\n'));
     expect(screen.getByTestId('notification-review-note')).toHaveTextContent('Danke für den Namen.');
     expect(getNotificationLink(PARTIAL)).toBe('/app/crop-library?view=contributions&contributionId=128');

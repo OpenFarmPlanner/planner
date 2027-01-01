@@ -49,7 +49,10 @@ export const hasPersistedEntityId = (id: number | undefined): id is number => (
 
 // Natural order: digit runs compare as numbers, so "E 2" sorts before
 // "E 10" and "E 1 9" before "E 1 10".
-const nameCollator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+export const createNameCollator = (locale: string): Intl.Collator => (
+  new Intl.Collator(locale, { numeric: true, sensitivity: 'base' })
+);
+const nameCollator = createNameCollator('de');
 
 /** Natural, case-insensitive name order used for every hierarchy level. */
 export const compareHierarchyNames = (left: string, right: string): number => nameCollator.compare(left, right);

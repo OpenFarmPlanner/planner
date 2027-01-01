@@ -63,7 +63,7 @@ You do not have to know everything at once. Asking back is always fine, and a co
 
 Compare with what you know from growing and with the current value. Watch the unit after the number or in the field name.
 
-- A head lettuce with 300 cm spacing within the row: probably millimetres instead of centimetres.
+- A head lettuce with 300 cm in-row spacing: probably millimetres instead of centimetres.
 - Carrots with a growth duration of 12 days: probably weeks instead of days.
 - A yield far too high for one plant may be right per m²: check what the yield refers to.
 

@@ -1,4 +1,5 @@
 import type { Crop, PublicCrop } from '../api/types';
+import { createNameCollator } from '../components/hierarchy/utils/hierarchyUtils';
 
 export type CropHierarchyItemKind = 'species' | 'variety';
 
@@ -65,9 +66,15 @@ export function getCropGroupKey<TCrop extends CropHierarchySource>(
   return getCropSpeciesKey(crop);
 }
 
+/**
+ * With `sortLocale`, species follow their displayed name and varieties their
+ * own name in that language; without it, both keep the order of `crops`.
+ */
 export function buildCropHierarchy<TCrop extends CropHierarchySource>(
   crops: readonly TCrop[],
+  sortLocale?: string,
 ): CropHierarchyItem<TCrop>[] {
+  const collator = sortLocale ? createNameCollator(sortLocale) : null;
   const groups = new Map<string, TCrop[]>();
   const cropsById = indexCropsById(crops);
 
@@ -81,8 +88,8 @@ export function buildCropHierarchy<TCrop extends CropHierarchySource>(
     }
   });
 
-  return Array.from(groups.entries())
-    .flatMap(([speciesKey, group]) => {
+  const speciesBlocks = Array.from(groups.entries())
+    .map(([speciesKey, group]) => {
       const speciesCrop = group.find((crop) => !(crop.variety || '').trim()) ?? null;
       const speciesId = `species:${speciesKey}`;
       // Label falls back to group[0] purely for display text — but the node's `crop`
@@ -117,12 +124,16 @@ export function buildCropHierarchy<TCrop extends CropHierarchySource>(
           speciesKey,
           varietyCount: 0,
         }));
+      if (collator) varietyNodes.sort((left, right) => collator.compare(left.label, right.label));
 
       return [speciesNode, ...extraGeneralCrops.map((crop) => ({
         ...speciesNode, id: `crop:${crop.id}`, label: getCropSpeciesLabel(crop), crop,
         varietyCount: 0,
       })), ...varietyNodes];
     });
+  // The first node of a block is its species row, which carries the displayed name.
+  if (collator) speciesBlocks.sort((left, right) => collator.compare(left[0].label, right[0].label));
+  return speciesBlocks.flat();
 }
 
 /**

@@ -68,7 +68,7 @@ export function PublicCropHierarchyList({
   } = useExpandedState(storageKey);
 
   const normalizedSearchQuery = normalizePublicCropSearchQuery(searchQuery ?? '');
-  const cropHierarchyItems = useMemo(() => buildCropHierarchy(crops), [crops]);
+  const cropHierarchyItems = useMemo(() => buildCropHierarchy(crops, language), [crops, language]);
 
   const selectedCrop = useMemo(
     () => (selectedCropId === null ? null : crops.find((crop) => crop.id === selectedCropId) ?? null),

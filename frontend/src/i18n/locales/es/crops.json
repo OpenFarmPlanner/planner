@@ -2889,7 +2889,7 @@
       "title": "Elegir variedades",
       "parentIncluded": "El cultivo general se incluye en esta importación.",
       "parentLinked": "El cultivo general ya está vinculado y permanece sin cambios.",
-      "atomicHelp": "La selección y las comparaciones no se guardan hasta que confirmes la última comparación. Si se produce un error, no se importa nada. Las variedades publicadas después nunca se importan automáticamente.",
+      "comparisonNote": "Antes compararás fichas con cultivos de tu proyecto. No se guarda nada hasta la última comparación.",
       "importParent": "Importar cultivo",
       "importWithVarieties_one": "Importar cultivo y {{count}} variedad",
       "importWithVarieties_other": "Importar cultivo y {{count}} variedades",

@@ -634,7 +634,7 @@
       "orientation": "Dirección de las filas",
       "length": "A lo largo",
       "width": "A lo ancho",
-      "plantSpacing": "Distancia entre plantas en la fila ({{unit}})",
+      "plantSpacing": "Distancia entre plantas ({{unit}})",
       "rowSpacing": "Distancia entre filas ({{unit}})",
       "marginWidth": "Margen lateral ({{unit}})",
       "marginLength": "Margen en los extremos ({{unit}})",

@@ -558,12 +558,12 @@ describe('PublicCropLibraryDialog', () => {
     // Each fixture crop is its own single-variety group with no general
     // entry, so the keyboard flow mirrors the full public crop library page:
     // Enter opens a group, arrows then move through the visible rows.
-    screen.getByRole('option', { name: 'Tomate' }).focus();
+    screen.getByRole('option', { name: 'Möhre' }).focus();
     await user.keyboard('{Enter}');
-    expect(await screen.findByRole('option', { name: 'Tomate (Roma)' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'Möhre (Nantaise)' })).toBeInTheDocument();
 
     await user.keyboard('{ArrowDown}');
-    expect(screen.getByRole('heading', { level: 6, name: 'Tomate (Roma)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 6, name: 'Möhre (Nantaise)' })).toBeInTheDocument();
 
     await user.keyboard('{ArrowDown}');
     await waitFor(() => {
@@ -578,29 +578,29 @@ describe('PublicCropLibraryDialog', () => {
 
     await user.keyboard('{End}');
     await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'Möhre' })).toHaveFocus();
+      expect(screen.getByRole('option', { name: 'Tomate' })).toHaveFocus();
     });
 
     await user.keyboard('{Enter}');
-    expect(await screen.findByRole('option', { name: 'Möhre (Nantaise)' })).toBeInTheDocument();
-
-    await user.keyboard('{ArrowDown}');
-    expect(screen.getByRole('heading', { level: 6, name: 'Möhre (Nantaise)' })).toBeInTheDocument();
-
-    await user.keyboard('{Home}');
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'Tomate' })).toHaveFocus();
-    });
+    expect(await screen.findByRole('option', { name: 'Tomate (Roma)' })).toBeInTheDocument();
 
     await user.keyboard('{ArrowDown}');
     expect(screen.getByRole('heading', { level: 6, name: 'Tomate (Roma)' })).toBeInTheDocument();
 
+    await user.keyboard('{Home}');
     await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'Tomate (Roma)' })).toHaveFocus();
+      expect(screen.getByRole('option', { name: 'Möhre' })).toHaveFocus();
+    });
+
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('heading', { level: 6, name: 'Möhre (Nantaise)' })).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'Möhre (Nantaise)' })).toHaveFocus();
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Importieren und verknüpfen' }));
-    expect(onImport).toHaveBeenCalledWith(crop);
+    expect(onImport).toHaveBeenCalledWith(carrotCrop);
   });
 
   it('keeps list navigation scoped away from the import dialog search field', async () => {

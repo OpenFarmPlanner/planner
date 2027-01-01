@@ -64,11 +64,11 @@ test('sets 3 rows of 5 m in the plan details and keeps an area plan independent'
   await page.getByRole('checkbox', { name: 'Reihen festlegen' }).click();
   const form = page.getByRole('form', { name: 'Reihen festlegen' });
   await expect(form.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('3,636');
-  await expect(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' })).toHaveValue('5');
+  await expect(form.getByRole('textbox', { name: 'Pflanzabstand (cm)' })).toHaveValue('5');
   await form.getByRole('textbox', { name: 'Reihenanzahl' }).fill('3');
   await form.getByRole('textbox', { name: 'Reihenlänge (m)' }).fill('5');
   await expect(form.getByRole('status')).toHaveText('15 m Reihen · 300 Pflanzen · bisher ≈ 320');
-  await form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' }).fill('25');
+  await form.getByRole('textbox', { name: 'Pflanzabstand (cm)' }).fill('25');
   await expect(form.getByRole('status')).toHaveText('15 m Reihen · 60 Pflanzen · bisher ≈ 320');
   const saved = page.waitForResponse(response => new URL(response.url()).pathname === `/api/planting-plans/${rows.id}/`
     && response.request().method() === 'PATCH');
@@ -81,7 +81,7 @@ test('sets 3 rows of 5 m in the plan details and keeps an area plan independent'
   await expect(page.getByText('3 × 5 m')).toBeVisible();
   await expect(page.getByText('15 m', { exact: true })).toBeVisible();
   const fact = (label: string) => page.getByText(label, { exact: true }).locator('..');
-  await expect(fact('Abstand in der Reihe')).toHaveText('Abstand in der Reihe25 cm');
+  await expect(fact('Pflanzabstand')).toHaveText('Pflanzabstand25 cm');
   await expect(fact('Reihenabstand')).toHaveText('Reihenabstand25 cm');
   await expect(page.getByTestId('plan-plants-count')).toHaveText('Pflanzen60');
   expect(await apiRequest<Plan>(page, 'GET', `/planting-plans/${rows.id}/`)).toMatchObject({
@@ -248,7 +248,7 @@ test('previews optional beetroot rows and reuses a fitting previous plan without
     await page.screenshot({ path: info.outputPath(`specified-rows-${width}.png`), animations: 'disabled' });
     await direct.getByRole('button', { name: /Reiheneinstellungen übernehmen/ }).click();
     await expect.poll(plants).toBe(250);
-    const spacing = direct.getByRole('textbox', { name: 'Abstand in der Reihe (m)' });
+    const spacing = direct.getByRole('textbox', { name: 'Pflanzabstand (m)' });
     await spacing.fill('0,05');
     await expect(plantsValue).toHaveText('250 → 500');
     await page.screenshot({ path: info.outputPath(`optional-rows-${width}.png`), animations: 'disabled' });

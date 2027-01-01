@@ -2610,6 +2610,11 @@ but it is the one rename in this set that a stale client cannot detect.
 - `/app/crop-library` is the full authenticated library workspace for
   browsing, importing, discussing entries, editing public crop data directly,
   reviewing versions, and restoring older versions.
+- Library lists order species by the name shown in the UI language and varieties
+  by their name (`buildCropHierarchy(crops, language)`, #3318), not by the API's
+  order of the contributed names. Both surfaces load the whole catalogue before
+  sorting; a paged list would need the same order from the server. My crops
+  passes no language and keeps its load order.
 
 ## 7. Publishing Wizard quality gate
 
@@ -4101,6 +4106,12 @@ preselects missing varieties, and stages existing-culture decisions through
 original direct flow remains for cultures without varieties and for individual
 variety imports. The varieties-section action can complete an already linked
 culture without updating its parent.
+
+The dialog reads the import previews of all entries as soon as the list shows
+(unless more than 500 varieties can be imported), so its note about comparisons
+appears only when a selected entry needs one (#3332). The first submit uses that
+result; a retry reads them again. Once something was imported, the import
+dialog's leave button says **Close** instead of **Cancel**.
 
 The scoped `import-selection` action validates an explicit parent and at most
 500 varieties, then `public_crop_import_selection` reuses the ordinary import

@@ -755,10 +755,10 @@ describe('ChangeProposalQueue field-group review', () => {
     const { onReview } = renderQueue({ loadReview: (item) => Promise.resolve(tomatoReview(item)) });
     await openReview(user);
 
-    within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Nicht übernehmen' }).focus();
+    within(groupSection('Pflanzabstand (cm)')).getByRole('button', { name: 'Nicht übernehmen' }).focus();
     await user.keyboard(' ');
     await user.type(
-      within(groupSection('Abstand in der Reihe (cm)')).getByRole('textbox', { name: 'Begründung (optional)' }),
+      within(groupSection('Pflanzabstand (cm)')).getByRole('textbox', { name: 'Begründung (optional)' }),
       'Bewährter Abstand',
     );
     await user.click(within(dialog()).getByRole('button', { name: 'Teilweise annehmen' }));
@@ -779,7 +779,7 @@ describe('ChangeProposalQueue field-group review', () => {
     await openReview(user);
 
     await user.click(within(groupSection('Lateinischer Name')).getByRole('button', { name: 'Nicht übernehmen' }));
-    await user.click(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Nicht übernehmen' }));
+    await user.click(within(groupSection('Pflanzabstand (cm)')).getByRole('button', { name: 'Nicht übernehmen' }));
 
     const approve = within(dialog()).getByRole('button', { name: 'Teilweise annehmen' });
     expect(approve).toBeDisabled();
@@ -1897,7 +1897,7 @@ describe('AI suggestions (#2751)', () => {
     expect(links[0]).toHaveAttribute('href', 'https://example.org/katalog');
     expect(links[0]).toHaveAttribute('rel', expect.stringContaining('noopener'));
     expect(panel).toHaveTextContent('javascript:alert(1)');
-    expect(panel).toHaveTextContent('Abstand in der Reihe (cm): nicht übernehmen');
+    expect(panel).toHaveTextContent('Pflanzabstand (cm): nicht übernehmen');
     expect(panel).toHaveTextContent('Katalog nennt 50 cm.');
   });
 
@@ -1910,7 +1910,7 @@ describe('AI suggestions (#2751)', () => {
     await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
 
     expect(await within(dialog()).findByText(/Vorschlag übernommen/)).toBeVisible();
-    expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Nicht übernehmen' }))
+    expect(within(groupSection('Pflanzabstand (cm)')).getByRole('button', { name: 'Nicht übernehmen' }))
       .toHaveAttribute('aria-pressed', 'true');
     expect(within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ }))
       .toHaveValue('Danke, der Reihenabstand bleibt.');
@@ -1982,7 +1982,7 @@ describe('AI suggestions (#2751)', () => {
 
     expect(await within(dialog()).findByTestId('ai-suggestion-outdated')).toBeVisible();
     expect(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' })).toBeDisabled();
-    expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Übernehmen' }))
+    expect(within(groupSection('Pflanzabstand (cm)')).getByRole('button', { name: 'Übernehmen' }))
       .toHaveAttribute('aria-pressed', 'true');
     expect(within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ })).toHaveValue('');
     expect(onReview).not.toHaveBeenCalled();
@@ -2153,7 +2153,7 @@ describe('AI suggestions (#2751)', () => {
     expect(await within(dialog()).findByText('Vorschlag übernommen: Ablehnen. Gespeichert wird erst mit „Ablehnen“.')).toBeVisible();
     expect(within(groupSection('Lateinischer Name')).getByRole('button', { name: 'Nicht übernehmen' }))
       .toHaveAttribute('aria-pressed', 'true');
-    expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Nicht übernehmen' }))
+    expect(within(groupSection('Pflanzabstand (cm)')).getByRole('button', { name: 'Nicht übernehmen' }))
       .toHaveAttribute('aria-pressed', 'true');
     expect(within(groupSection('Reihenabstand (cm)')).getByRole('button', { name: 'Nicht übernehmen' }))
       .toHaveAttribute('aria-pressed', 'true');
@@ -2396,7 +2396,7 @@ describe('AI suggestions (#2751)', () => {
       .toHaveTextContent('Der Vorschlag wurde inzwischen erneuert. Prüfe ihn und übernimm ihn dann.');
     expect(within(dialog()).getByRole('heading', { name: 'KI-Vorschlag: Ablehnen' })).toBeVisible();
     expect(within(dialog()).getByTestId('ai-suggestion-panel')).toHaveTextContent('Neue Begründung.');
-    expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Übernehmen' }))
+    expect(within(groupSection('Pflanzabstand (cm)')).getByRole('button', { name: 'Übernehmen' }))
       .toHaveAttribute('aria-pressed', 'true');
     expect(within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ })).toHaveValue('');
     expect(within(dialog()).getByRole('button', { name: 'Ablehnen' })).toHaveClass('MuiButton-outlined');
@@ -2407,7 +2407,7 @@ describe('AI suggestions (#2751)', () => {
 
     expect(await within(dialog()).findByText('Vorschlag übernommen: Ablehnen. Gespeichert wird erst mit „Ablehnen“.')).toBeVisible();
     expect(within(dialog()).queryByTestId('ai-suggestion-renewed')).not.toBeInTheDocument();
-    expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Nicht übernehmen' }))
+    expect(within(groupSection('Pflanzabstand (cm)')).getByRole('button', { name: 'Nicht übernehmen' }))
       .toHaveAttribute('aria-pressed', 'true');
     expect(within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ }))
       .toHaveValue('Neuer Entwurf.');
@@ -3453,7 +3453,7 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
     const dialog = await screen.findByRole('dialog');
 
     expect(await within(dialog).findByTestId('proposal-earlier-general-note-fields-0'))
-      .toHaveTextContent('Abstand in der Reihe (cm), Reihenabstand (cm)');
+      .toHaveTextContent('Pflanzabstand (cm), Reihenabstand (cm)');
     expect(within(dialog).getByTestId('proposal-earlier-general-note-0'))
       .toHaveTextContent('Bitte Quelle für Abstände nennen.');
     expect(within(dialog).getByTestId('proposal-earlier-general-note-fields-1'))

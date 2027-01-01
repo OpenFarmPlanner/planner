@@ -63,7 +63,7 @@ Du behöver inte veta allt på en gång. Du får alltid fråga, och ett bidrag f
 
 Jämför med det du kan om odlingen och med det nuvarande värdet. Se vilken enhet som står efter talet eller i fältets namn.
 
-- Huvudsallat med 300 cm avstånd i raden: troligen millimeter i stället för centimeter.
+- Huvudsallat med 300 cm plantavstånd: troligen millimeter i stället för centimeter.
 - Morötter med en utvecklingstid på 12 dagar: troligen veckor i stället för dagar.
 - En skörd som är alldeles för stor för en planta kan stämma per m²: kontrollera vad den avser.
 
