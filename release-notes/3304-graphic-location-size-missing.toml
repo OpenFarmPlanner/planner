@@ -1,0 +1,27 @@
+id = "3304-graphic-location-size-missing"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Die Grafik sagt jetzt, dass Länge und Breite des Standorts fehlen, statt eine Einzelpflanze unbemerkt nicht zu speichern."
+
+[text.en]
+summary = "Graphic now says that the location lacks a length and width, instead of silently not saving a single plant."
+
+[text.fr]
+summary = "Le Graphique indique que la longueur et la largeur du site manquent, au lieu de ne pas enregistrer une plante sans le dire."
+
+[text.es]
+summary = "El Gráfico avisa de que faltan la longitud y la anchura de la ubicación, en lugar de no guardar una planta sin decir nada."
+
+[text.it]
+summary = "La grafica segnala che al sito mancano lunghezza e larghezza, invece di non salvare una pianta senza avvisare."
+
+[text.pt]
+summary = "O Gráfico avisa que faltam o comprimento e a largura da exploração, em vez de não guardar uma planta sem dizer nada."
+
+[text.nl]
+summary = "De grafiek meldt nu dat de locatie geen lengte en breedte heeft, in plaats van een losse plant ongemerkt niet op te slaan."
+
+[text.sv]
+summary = "Grafiken säger nu att odlingsplatsen saknar längd och bredd, i stället för att utan besked inte spara en planta."

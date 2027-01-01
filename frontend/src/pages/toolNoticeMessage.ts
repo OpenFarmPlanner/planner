@@ -8,6 +8,7 @@ import type { ToolNotice } from './useIndividualPlants';
 export function toolNoticeMessage(t: TFunction, notice: ToolNotice, measurements: Measurements): string {
   const locale = getActiveFormattingLocale();
   const number = (value: number) => formatLocalizedNumber(value, locale, { maximumFractionDigits: 0 });
+  if (notice.problem === 'locationSizeMissing') return t('fields:individualPlants.locationSizeMissing');
   if (notice.clearance) return plantClearanceMessage(t, notice.clearance, measurements);
   const values = {
     max: number(notice.max), cap: number(notice.cap), free: number(notice.free),

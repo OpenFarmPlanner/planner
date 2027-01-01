@@ -1,0 +1,28 @@
+id = "3547-row-editor-row-fit-warnings"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Der Reihen-Editor warnt, wenn Reihen nicht nebeneinander passen oder keine Pflanze aufnehmen, und liest Zahlen wie „1.000“ richtig."
+
+[text.en]
+summary = "The row editor warns when rows do not fit side by side or hold no plants, and reads grouped numbers such as “1,000”."
+
+[text.fr]
+summary = "L’éditeur de rangs avertit si les rangs ne tiennent pas côte à côte ou restent vides, et comprend les nombres comme « 1 000 »."
+
+[text.es]
+summary = "El editor de filas avisa si las filas no caben juntas o no admiten ninguna planta, y entiende números como «1.000»."
+
+[text.it]
+summary = "L’editor delle file avvisa se le file non entrano affiancate o non contengono piante, e legge numeri come «1.000»."
+
+[text.pt]
+summary = "O editor de linhas avisa quando as linhas não cabem lado a lado ou não levam plantas, e aceita números como «1 000»."
+
+[text.nl]
+summary = "De rijenbewerker waarschuwt als rijen niet naast elkaar passen of geen plant bevatten, en leest getallen als “1.000”."
+
+[text.sv]
+summary = "Radredigeraren varnar när rader inte får plats bredvid varandra eller saknar plantor, och tolkar tal som ”1 000”."

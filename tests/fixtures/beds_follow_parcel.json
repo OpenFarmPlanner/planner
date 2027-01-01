@@ -1,0 +1,305 @@
+{
+  "_comment": "Shared cases for the beds that follow the length of their parcel. Read by backend/farm/tests/test_beds_follow_parcel.py and frontend/src/__tests__/graphicalParcelLength.test.ts so the server and the preview while dragging in Graphic stay equivalent. All values are metres: x across the parcel and y along its length, both from its unrotated origin. 'expected' names every bed's length and place along the length afterwards. 'storedPositions' pins the saved offsets, which are relative to the padded frame of the parcel's size.",
+  "cases": [
+    {
+      "name": "a longer bed follows and a shorter one that still fits stays",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 18, "width": 10},
+      "beds": [
+        {"id": 1, "length": 20, "width": 1.2, "x": 0.5, "y": 0},
+        {"id": 2, "length": 12, "width": 1.2, "x": 2.5, "y": 5}
+      ],
+      "expected": {
+        "1": {"length": 18, "y": 0},
+        "2": {"length": 12, "y": 5}
+      }
+    },
+    {
+      "name": "a bed that would fit is moved inside instead of cut",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 15, "width": 10},
+      "beds": [
+        {"id": 1, "length": 20, "width": 1.2, "x": 0.5, "y": 0},
+        {"id": 2, "length": 12, "width": 1.2, "x": 2.5, "y": 5}
+      ],
+      "expected": {
+        "1": {"length": 15, "y": 0},
+        "2": {"length": 12, "y": 3}
+      }
+    },
+    {
+      "name": "a bed longer than the parcel gets its length",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 10, "width": 10},
+      "beds": [
+        {"id": 1, "length": 20, "width": 1.2, "x": 0.5, "y": 0},
+        {"id": 2, "length": 12, "width": 1.2, "x": 2.5, "y": 5}
+      ],
+      "expected": {
+        "1": {"length": 10, "y": 0},
+        "2": {"length": 10, "y": 0}
+      }
+    },
+    {
+      "name": "only beds as long as the parcel get longer",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 24, "width": 10},
+      "beds": [
+        {"id": 1, "length": 20, "width": 1.2, "x": 0.5, "y": 0},
+        {"id": 2, "length": 12, "width": 1.2, "x": 2.5, "y": 5}
+      ],
+      "expected": {
+        "1": {"length": 24, "y": 0},
+        "2": {"length": 12, "y": 5}
+      }
+    },
+    {
+      "name": "an unchanged length changes nothing",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 20, "width": 10},
+      "beds": [
+        {"id": 1, "length": 20, "width": 1.2, "x": 0.5, "y": 0},
+        {"id": 2, "length": 12, "width": 1.2, "x": 2.5, "y": 5}
+      ],
+      "expected": {
+        "1": {"length": 20, "y": 0},
+        "2": {"length": 12, "y": 5}
+      }
+    },
+    {
+      "name": "another width changes nothing",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 20, "width": 2},
+      "beds": [
+        {"id": 1, "length": 20, "width": 1.2, "x": 0.5, "y": 0},
+        {"id": 2, "length": 12, "width": 1.2, "x": 2.5, "y": 5}
+      ],
+      "expected": {
+        "1": {"length": 20, "y": 0},
+        "2": {"length": 12, "y": 5}
+      }
+    },
+    {
+      "name": "length and width change together",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 15, "width": 8},
+      "beds": [
+        {"id": 1, "length": 20, "width": 1.2, "x": 0.5, "y": 0},
+        {"id": 2, "length": 12, "width": 1.2, "x": 2.5, "y": 5}
+      ],
+      "expected": {
+        "1": {"length": 15, "y": 0},
+        "2": {"length": 12, "y": 3}
+      }
+    },
+    {
+      "name": "a longer parcel does not move a shorter bed that sticks out",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 22, "width": 10},
+      "beds": [
+        {"id": 1, "length": 12, "width": 1.2, "x": 0, "y": 11}
+      ],
+      "expected": {
+        "1": {"length": 12, "y": 11}
+      }
+    },
+    {
+      "name": "a bed across the parcel keeps its length and its place",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 15, "width": 10},
+      "beds": [
+        {"id": 1, "length": 8, "width": 1.2, "x": 1, "y": 17, "across": true},
+        {"id": 2, "length": 4, "width": 1.2, "x": 3, "y": 14}
+      ],
+      "expected": {
+        "1": {"length": 8, "y": 17},
+        "2": {"length": 4, "y": 11}
+      }
+    },
+    {
+      "name": "a bed moves past another bed to the nearest free place",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 15, "width": 10},
+      "beds": [
+        {"id": 1, "length": 5, "width": 1.2, "x": 0, "y": 8},
+        {"id": 2, "length": 5, "width": 1.2, "x": 0, "y": 14}
+      ],
+      "expected": {
+        "1": {"length": 5, "y": 8},
+        "2": {"length": 5, "y": 3}
+      }
+    },
+    {
+      "name": "beds beside each other do not block each other",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 15, "width": 10},
+      "beds": [
+        {"id": 1, "length": 5, "width": 1.2, "x": 0, "y": 8},
+        {"id": 2, "length": 5, "width": 1.2, "x": 1.2, "y": 14}
+      ],
+      "expected": {
+        "1": {"length": 5, "y": 8},
+        "2": {"length": 5, "y": 10}
+      }
+    },
+    {
+      "name": "without a free place a bed keeps its position and length",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 12, "width": 10},
+      "beds": [
+        {"id": 1, "length": 6, "width": 1.2, "x": 0, "y": 3},
+        {"id": 2, "length": 5, "width": 1.2, "x": 0, "y": 14}
+      ],
+      "expected": {
+        "1": {"length": 6, "y": 3},
+        "2": {"length": 5, "y": 14}
+      }
+    },
+    {
+      "name": "the bed nearest to the origin moves first",
+      "from": {"length": 21, "width": 10},
+      "to": {"length": 14, "width": 10},
+      "beds": [
+        {"id": 2, "length": 5, "width": 1.2, "x": 0, "y": 15.5},
+        {"id": 1, "length": 5, "width": 1.2, "x": 0, "y": 10}
+      ],
+      "expected": {
+        "1": {"length": 5, "y": 9},
+        "2": {"length": 5, "y": 4}
+      }
+    },
+    {
+      "name": "with two places at the same distance the one nearer to the origin counts",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 16, "width": 10},
+      "beds": [
+        {"id": 1, "length": 2, "width": 1.2, "x": 0, "y": 15}
+      ],
+      "crops": [{"x": 0, "y": 13, "width": 1, "length": 3}],
+      "expected": {
+        "1": {"length": 2, "y": 11}
+      }
+    },
+    {
+      "name": "a crop placed on the parcel keeps its space",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 15, "width": 10},
+      "beds": [
+        {"id": 1, "length": 5, "width": 1.2, "x": 0, "y": 14}
+      ],
+      "crops": [{"x": 0.5, "y": 9, "width": 1, "length": 4}, {"x": 4, "y": 4, "width": 1, "length": 9}],
+      "expected": {
+        "1": {"length": 5, "y": 4}
+      }
+    },
+    {
+      "name": "an individual plant on the parcel keeps its space",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 15, "width": 10},
+      "beds": [
+        {"id": 1, "length": 5, "width": 1.2, "x": 0, "y": 14}
+      ],
+      "plants": [{"x": 0.6, "y": 12}],
+      "expected": {
+        "1": {"length": 5, "y": 7}
+      }
+    },
+    {
+      "name": "a plant on the edge of a bed is not covered",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 15, "width": 10},
+      "beds": [
+        {"id": 1, "length": 5, "width": 1.2, "x": 0, "y": 14}
+      ],
+      "plants": [{"x": 1.2, "y": 12}, {"x": 0.6, "y": 10}],
+      "expected": {
+        "1": {"length": 5, "y": 10}
+      }
+    },
+    {
+      "name": "a bed without length and width is left out",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 15, "width": 10},
+      "beds": [
+        {"id": 1, "length": null, "width": null, "x": 0, "y": 0},
+        {"id": 2, "length": 12, "width": 1.2, "x": 2.5, "y": 5}
+      ],
+      "expected": {
+        "1": {"length": null, "y": 0},
+        "2": {"length": 12, "y": 3}
+      }
+    },
+    {
+      "name": "lengths in feet",
+      "from": {"length": 20.000976, "width": 10},
+      "to": {"length": 14.9352, "width": 10},
+      "beds": [
+        {"id": 1, "length": 20, "width": 1.2, "x": 0, "y": 0},
+        {"id": 2, "length": 12.192, "width": 1.2, "x": 2, "y": 6.096}
+      ],
+      "expected": {
+        "1": {"length": 14.9352, "y": 0},
+        "2": {"length": 12.192, "y": 2.7432000000000003}
+      }
+    },
+    {
+      "name": "a bed placed before the origin is moved inside",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 18, "width": 10},
+      "beds": [
+        {"id": 1, "length": 6, "width": 1.2, "x": 0, "y": -1}
+      ],
+      "expected": {
+        "1": {"length": 6, "y": 0}
+      }
+    },
+    {
+      "name": "beds that would need more than the parcel together stay when it gets longer",
+      "from": {"length": 20, "width": 2},
+      "to": {"length": 24, "width": 2},
+      "beds": [
+        {"id": 1, "length": 20, "width": 0.8, "x": 0, "y": 0},
+        {"id": 2, "length": 20, "width": 0.8, "x": 0.8, "y": 0},
+        {"id": 3, "length": 20, "width": 0.8, "x": 1.2, "y": 0}
+      ],
+      "expected": {
+        "1": {"length": 20, "y": 0},
+        "2": {"length": 20, "y": 0},
+        "3": {"length": 20, "y": 0}
+      }
+    },
+    {
+      "name": "a bed does not grow into a crop placed on the parcel",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 24, "width": 10},
+      "beds": [
+        {"id": 1, "length": 20, "width": 1.2, "x": 0, "y": 0},
+        {"id": 2, "length": 20, "width": 1.2, "x": 3, "y": 0}
+      ],
+      "crops": [{"x": 0.5, "y": 20.5, "width": 0.5, "length": 1}],
+      "expected": {
+        "1": {"length": 20, "y": 0},
+        "2": {"length": 24, "y": 0}
+      }
+    },
+    {
+      "name": "a bed without a saved position follows, and Graphic keeps arranging it",
+      "from": {"length": 20, "width": 10},
+      "to": {"length": 15, "width": 10},
+      "beds": [
+        {"id": 1, "length": 20, "width": 1.2},
+        {"id": 2, "length": 12, "width": 1.2, "x": 2.5, "y": 5}
+      ],
+      "expected": {
+        "1": {"length": 15, "y": null},
+        "2": {"length": 12, "y": 3}
+      }
+    }
+  ],
+  "storedPositions": [
+    {"from": {"length": 20, "width": 10}, "to": {"length": 18, "width": 10}, "position": {"x": 40, "y": 79}, "expected": {"x": 40.0, "y": 77.77777777777777}},
+    {"from": {"length": 20, "width": 10}, "to": {"length": 30, "width": 10}, "position": {"x": 40, "y": 79}, "expected": {"x": 40.0, "y": 82.66666666666667}},
+    {"from": {"length": 20, "width": 3}, "to": {"length": 18, "width": 3}, "position": {"x": 20, "y": 100}, "expected": {"x": 20.0, "y": 98.87869520897044}},
+    {"from": {"length": 12, "width": 1.2}, "to": {"length": 6, "width": 1.2}, "position": {"x": 10, "y": 180}, "expected": {"x": 10.0, "y": 168.28402366863904}}
+  ]
+}

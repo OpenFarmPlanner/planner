@@ -1,0 +1,28 @@
+id = "3500-growth-duration-note"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Anbaupläne zeigen am Erntebeginn einen Hinweis, wenn mit der Wachstumsdauer der anderen Anbauart gerechnet wird, etwa bei einer Direktsaat."
+
+[text.en]
+summary = "Planting plans show a note at the harvest start when it is calculated with the other cultivation type's growth duration, e.g. for a direct sowing."
+
+[text.fr]
+summary = "Les séries signalent au début de récolte un calcul fait avec la durée de culture de l’autre mode de culture, par exemple pour un semis direct."
+
+[text.es]
+summary = "Las series avisan en el inicio de cosecha si se calcula con la duración del otro tipo de cultivo, por ejemplo en una siembra directa."
+
+[text.it]
+summary = "Le serie mostrano una nota all’inizio della raccolta se è calcolato con la durata dell’altro tipo di coltivazione, ad esempio per una semina diretta."
+
+[text.pt]
+summary = "As séries mostram uma nota no início da colheita quando é calculado com a duração do outro tipo de cultivo, por exemplo numa sementeira direta."
+
+[text.nl]
+summary = "Teelten tonen een opmerking bij het begin van de oogst als met de groeiduur van de andere teeltwijze is gerekend, bijvoorbeeld bij directe zaai."
+
+[text.sv]
+summary = "Odlingsplaner visar en upplysning vid skördestarten när den är beräknad med den andra odlingsmetodens tillväxttid, till exempel vid direktsådd."

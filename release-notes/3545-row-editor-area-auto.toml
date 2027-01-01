@@ -1,0 +1,28 @@
+id = "3545-row-editor-area-auto"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Im Reihen-Editor ist eine berechnete belegte Fläche mit „auto“ markiert; leerst du das Feld, erscheint die berechnete Fläche wieder."
+
+[text.en]
+summary = "The row editor marks a calculated occupied area with “auto”, and emptying the field brings the calculated area back."
+
+[text.fr]
+summary = "L’éditeur de rangs marque une surface occupée calculée avec « auto » ; vider le champ rétablit la surface calculée."
+
+[text.es]
+summary = "El editor de filas marca con «auto» la superficie ocupada calculada; al vaciar el campo vuelve la superficie calculada."
+
+[text.it]
+summary = "L’editor delle file contrassegna con «auto» la superficie calcolata; svuotando il campo torna la superficie calcolata."
+
+[text.pt]
+summary = "O editor de linhas marca a área ocupada calculada com «auto»; ao limpar o campo, volta a área calculada."
+
+[text.nl]
+summary = "De rijenbewerker markeert een berekend bezet oppervlak met “auto”; maak je het veld leeg, dan komt het berekende oppervlak terug."
+
+[text.sv]
+summary = "Radredigeraren markerar en beräknad upptagen yta med ”auto”; tömmer du fältet kommer den beräknade ytan tillbaka."

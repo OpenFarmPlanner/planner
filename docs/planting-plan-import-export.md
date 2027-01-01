@@ -345,6 +345,14 @@ session's PATCH is unchanged.
   `planting_plan_changed_in_app_only` with `reason` (`recorded_work`,
   `individual`, `layout`). The area of a plan with explicit rows follows its
   rows (`area_follows_rows`); its other fields can change.
+- **A layout in a bed moves with its plan (#3505).** A request that changes only
+  `bed` (with or without `notes`) is accepted for such a plan without recorded
+  work if the unchanged layout fits at the same position in the new bed and is
+  free there. Otherwise nothing is saved, and the 409
+  `planting_plan_changed_in_app_only` (`reason` `layout`) carries
+  `placement_code`: `layout_move_bed_too_small`, `layout_move_bed_unmeasured` or
+  `layout_move_position_occupied`. A token cannot confirm removing a placement
+  (`allow_placement_removal` is refused with `field_not_allowed`).
 - **Bed capacity blocks; rotation and timing inform.** The bed's free area is
   always enforced, as `check_bed_area` does for the Crop Calendar, and checked
   again on the saved row before the commit; a shortage returns 409

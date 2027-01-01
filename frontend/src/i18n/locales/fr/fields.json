@@ -407,6 +407,9 @@
       "doesNotFit": "Aucun rang complet ne tient sur cette surface avec l’espacement et la marge choisis.",
       "areaNeedsAreaPlan": "Une série avec des rangs définis se place en rangs. Supprimez les rangs pour la placer en surface.",
       "bedChanged": "Retirez d’abord le placement dans la vue graphique avant de déplacer la série vers une autre planche.",
+      "moveBedTooSmall": "La nouvelle planche est trop petite à cette position.",
+      "moveBedUnmeasured": "La nouvelle planche n’a ni longueur ni largeur.",
+      "movePositionOccupied": "Cette position y est occupée pendant la même période.",
       "rowsFollowLayout": "Les rangs d’un motif placé dépendent de sa surface. Modifiez le motif ou retirez le placement graphique.",
       "unavailable": "Ce plan ne peut pas être placé dans le plan graphique.",
       "corrections": {
@@ -618,6 +621,7 @@
     "appendChanged": "Les plans de culture compatibles ont changé. Rechargez et vérifiez les options.",
     "placementSaved": "Placement des plantes enregistré.",
     "geometryUnknown": "Les dimensions mesurées de cette zone de culture sont manquantes.",
+    "locationSizeMissing": "Impossible d’enregistrer la plante : la longueur et la largeur du site manquent. Saisissez-les pour le site dans la liste, sous « Surfaces de culture ».",
     "outsideLocation": "Placez la plante à l’intérieur de la limite du site.",
     "parentAmbiguous": "Ce point se trouve dans des zones de culture qui se chevauchent. Choisissez une position sans ambiguïté.",
     "geometryChanged": "Les zones de culture ont changé. Actualisez le plan et vérifiez de nouveau les positions.",

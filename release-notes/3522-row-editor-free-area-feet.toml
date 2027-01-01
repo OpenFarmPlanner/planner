@@ -1,0 +1,28 @@
+id = "3522-row-editor-free-area-feet"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Im Reihen-Editor wird die angezeigte freie Beetfläche in ft² jetzt angenommen, auch wenn sie beim Umrechnen gerundet wurde."
+
+[text.en]
+summary = "The row editor now accepts the free bed area in ft² exactly as it is shown, despite rounding in the conversion."
+
+[text.fr]
+summary = "L’éditeur de rangs accepte désormais la surface libre en ft² telle qu’elle est affichée, malgré l’arrondi de la conversion."
+
+[text.es]
+summary = "El editor de filas acepta ahora la superficie libre del bancal en ft² tal como se muestra, pese al redondeo al convertir."
+
+[text.it]
+summary = "L’editor delle file accetta ora la superficie libera in ft² così come è mostrata, nonostante l’arrotondamento della conversione."
+
+[text.pt]
+summary = "O editor de linhas aceita agora a área livre do canteiro em ft² tal como é apresentada, apesar do arredondamento."
+
+[text.nl]
+summary = "De rijenbewerker accepteert de vrije bedoppervlakte in ft² nu precies zoals getoond, ondanks afronding bij het omrekenen."
+
+[text.sv]
+summary = "Radredigeraren godtar nu den lediga bäddytan i ft² precis som den visas, trots avrundning vid omräkningen."

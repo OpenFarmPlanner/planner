@@ -84,6 +84,12 @@ export interface EditableDataGridCommandApi {
    */
   resolveSaveError?: (rowId: GridRowId, values: Partial<EditableRow>, focusField: string) => Promise<void>;
   /**
+   * The user declined a pending change of `focusField` before it was saved: puts `values`
+   * back into an editing row, keeps its other input and returns keyboard focus to the cell.
+   * Resolves to whether the row is in edit mode.
+   */
+  restoreDraftValues?: (rowId: GridRowId, values: Partial<EditableRow>, focusField: string) => Promise<boolean>;
+  /**
    * Starts the edit session of every editing row that matches again with its
    * current values, so cells that became editable get an editor and locked ones
    * lose theirs. `keepFocus` returns to the row's focused cell; `getValues` adds

@@ -1,12 +1,12 @@
 import type { TFunction } from 'i18next';
-import type { Crop, HarvestActualOccurrence, PlantingPlan, PlantingPlanActualDates, Season } from '../api/types';
+import type { Crop, CultivationType, HarvestActualOccurrence, PlantingPlan, PlantingPlanActualDates, Season } from '../api/types';
 import type { GridRowId } from '@mui/x-data-grid';
 import { parseEditableDateText, toIsoDateString } from '../components/data-grid/dateEditCellUtils';
 import { buildDialogEditCellKey } from '../components/data-grid/DialogEditCellContext';
 import { effectiveCropPlanningType, isPerennialPlan } from '../crops/planningType';
 import { isPlanningType } from '../crops/siteHealth';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
-import { planCropDuration } from './planGrowingMethod';
+import { cropGrowthDurationGap, planCropDuration } from './planGrowingMethod';
 import {
   getExplicitPropagationStart, getHarvestDatesFromPlantingDate, getHarvestEndFromHarvestStart, getPlanPropagationInfo,
   getPlantingDateFromHarvestStart, isDirectSowingPlan, getPlanSowingSchedule, getPlantingDateFromSowingDate,
@@ -243,6 +243,23 @@ function recordedFieldStartBasis(plan: ActivityDatePlan, crop?: Crop): HarvestEs
   if (plan.actual_sowing_date) return { activity: 'sowing', date: plan.actual_sowing_date };
   if (plan.actual_transplanting_date) return { activity: 'transplanting', date: plan.actual_transplanting_date };
   return null;
+}
+
+/**
+ * The cultivation type whose growth duration the plan lacks while its expected
+ * harvest start is calculated with the other type's (#3500); null when there is
+ * nothing to tell. As `missing_growth_duration_type` in
+ * `farm/services/growing_methods.py`; `growth_duration_types.json` pins both.
+ */
+export function missingGrowthDurationType(
+  plan: ActivityDatePlan & HarvestStartPlan, crop: Crop | undefined, generalCrop: Crop | undefined,
+): CultivationType | null {
+  // A copy that is not saved yet does not keep the fixed date of its source.
+  if ((plan.harvest_date_is_explicit && !plan.isNew) || plan.actual_harvest_start_date) return null;
+  if (isPerennialRow(plan, crop) && getEffectiveCropValue(crop, 'annual_harvest_window')) return null;
+  const planted = toIsoDateString(plan.planting_date) ?? recordedFieldStartBasis(plan, crop)?.date;
+  if (!planted || !parseIsoDate(planted)) return null;
+  return cropGrowthDurationGap(crop, plan.growing_method, plan.cultivation_type, generalCrop);
 }
 
 /**

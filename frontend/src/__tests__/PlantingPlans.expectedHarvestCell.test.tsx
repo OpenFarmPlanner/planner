@@ -236,4 +236,26 @@ describe("Expected harvest column and details (#3068)", () => {
       expect(missingDetail).not.toHaveTextContent("0 kg");
     });
   });
+
+  it("names a growth duration meant for the other cultivation type in the plan details (#3500)", async () => {
+    const note = "Der Erntebeginn ist mit der Wachstumsdauer für Pflanzung berechnet. In der Kultur fehlt die Wachstumsdauer für Direktsaat.";
+    const data = {
+      id: 10, season: 1, crop: 5, crop_name: "Gurke", crop_available: true,
+      bed: 101, bed_name: "Beet 1", field_name: "Feld", location_name: "Hof",
+      cultivation_type: "direct_sowing", planting_date: "2026-04-01",
+      harvest_date: "2026-05-31", harvest_end_date: "2026-06-14",
+      area_usage_sqm: "8.00", notes: "", placement_mode: "area",
+    };
+    const details = (planId: number) => (
+      <MemoryRouter><PlantingPlanDetails planId={planId} onBack={vi.fn()} onChanged={vi.fn()} /></MemoryRouter>
+    );
+    apiMocks.planGet.mockResolvedValue({ data: { ...data, missing_growth_duration_type: "direct_sowing" } });
+    const { rerender } = render(details(10));
+    expect(await screen.findByText(note)).toBeInTheDocument();
+
+    apiMocks.planGet.mockResolvedValue({ data: { ...data, id: 20, missing_growth_duration_type: null } });
+    rerender(details(20));
+    await waitFor(() => expect(screen.queryByText(note)).toBeNull());
+    expect(await screen.findByText("31.5.2026")).toBeInTheDocument();
+  });
 });

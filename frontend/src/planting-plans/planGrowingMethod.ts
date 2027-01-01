@@ -1,4 +1,4 @@
-import type { Crop, EffectiveCropGrowingMethod, PlanCultivationType } from '../api/types';
+import type { Crop, CultivationType, EffectiveCropGrowingMethod, PlanCultivationType } from '../api/types';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
 
 /**
@@ -111,6 +111,36 @@ export function planCropDuration(
   crop: Crop | null | undefined, value: PlanGrowingMethodValue, field: PlanDurationField,
 ): number | null | undefined {
   return planGrowingMethod(crop, value)?.[field] ?? getEffectiveCropValue(crop, field);
+}
+
+/**
+ * The cultivation type the crop's growth duration belongs to (#3500), as
+ * `growth_duration_cultivation_type`: the only one, else the default. An
+ * inherited duration belongs to the type of `generalCrop`.
+ */
+function growthDurationCultivationType(crop: Crop, generalCrop: Crop | undefined): CultivationType | null {
+  const owner = (crop.inherited_fields?.includes('growth_duration_days') && generalCrop) || crop;
+  const types = getEffectiveCropValue(owner, 'cultivation_types') ?? [];
+  if (types.length === 1) return types[0];
+  const fallback = types.includes('pre_cultivation') ? 'pre_cultivation' : types[0];
+  return getEffectiveCropValue(owner, 'cultivation_type') || fallback || null;
+}
+
+/**
+ * The cultivation type for which the crop lacks the growth duration a plan
+ * uses: its one duration belongs to the other type (#3500). Null when the
+ * growing method supplies the duration, or nothing is missing or known.
+ */
+export function cropGrowthDurationGap(
+  crop: Crop | null | undefined, value: PlanGrowingMethodValue,
+  cultivationType: PlanCultivationType | '' | null | undefined, generalCrop: Crop | undefined,
+): CultivationType | null {
+  if (!crop || !cultivationType) return null;
+  if (typeof planGrowingMethod(crop, value)?.growth_duration_days === 'number') return null;
+  if (typeof getEffectiveCropValue(crop, 'growth_duration_days') !== 'number') return null;
+  const needed = cultivationType === PURCHASED_TRANSPLANT ? PRE_CULTIVATION : cultivationType;
+  const enteredFor = growthDurationCultivationType(crop, generalCrop);
+  return enteredFor && enteredFor !== needed ? needed : null;
 }
 
 /** A spacing in cm as the plan uses it: its method's, else the crop's effective one. */

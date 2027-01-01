@@ -18,6 +18,7 @@ const rowPlan: PlantingPlanDetail = {
   in_row_spacing_m: '0.300', row_spacing_m: null, planned_row_metres: 15,
 };
 
+const AUTO_TEXT = 'Wird automatisch berechnet';
 const freeAreaAnswer = (remaining: number | null, overrides: object = {}) => ({
   has_bed_area: true, area_capacity_known: true, remaining_area_sqm: remaining, ...overrides,
 });
@@ -544,7 +545,7 @@ it('adapts row length, occupied area, and in-row spacing for a fixed plant count
 
   // Initially no fixed plant count -> Plants carries the auto marker.
   expect(plants).toHaveValue('600');
-  expect(form.getAllByText('auto')).toHaveLength(1);
+  expect(form.getAllByText('auto')).toHaveLength(2);
   expect(plants).toHaveAccessibleDescription('Wird automatisch berechnet');
   expect(length).not.toHaveAccessibleDescription('Wird automatisch berechnet');
 
@@ -553,9 +554,9 @@ it('adapts row length, occupied area, and in-row spacing for a fixed plant count
   fireEvent.blur(plants);
   expect(length).toHaveValue('25,05');
   expect(area).toHaveValue('18,79');
-  expect(form.getAllByText('auto')).toHaveLength(1);
+  expect(form.getAllByText('auto')).toHaveLength(2);
   expect(length).toHaveAccessibleDescription('30 → 25,05 m Wird automatisch berechnet');
-  expect(area).toHaveAccessibleDescription('22,5 → 18,79 m²');
+  expect(area).toHaveAccessibleDescription('22,5 → 18,79 m² Wird automatisch berechnet');
   expect(form.getByRole('status')).toHaveTextContent('75,15 m Reihen · 500 Pflanzen · bisher 600');
 
   // Save 500 plants with adapted row length and area.
@@ -1078,15 +1079,15 @@ it('names the free area while the rows need more, without blocking Save (#3354)'
   const form = openRows(sharedBedPlan);
   await answered();
   const area = textbox(form, 'Belegte Fläche (m²)');
-  expect(area).not.toHaveAccessibleDescription();
+  expect(area).toHaveAccessibleDescription(AUTO_TEXT);
   const rowCount = textbox(form, 'Reihenanzahl');
 
   setValue(rowCount, '4');
-  expect(area).toHaveAccessibleDescription('12 → 24 m² · 12\u00a0m² frei');
+  expect(area).toHaveAccessibleDescription(`12 → 24 m² · 12\u00a0m² frei ${AUTO_TEXT}`);
   expect(form.getByRole('button', { name: 'Speichern' })).toBeEnabled();
 
   setValue(rowCount, '2');
-  expect(area).not.toHaveAccessibleDescription();
+  expect(area).toHaveAccessibleDescription(AUTO_TEXT);
   // Asked once, with the plan itself left out, however much is typed.
   expect(api.remainingArea).toHaveBeenCalledTimes(1);
   expect(api.remainingArea).toHaveBeenCalledWith(
@@ -1103,7 +1104,7 @@ it.each([
   const form = openRows(sharedBedPlan);
   await answered();
   setValue(textbox(form, 'Reihenanzahl'), '4');
-  expect(textbox(form, 'Belegte Fläche (m²)')).toHaveAccessibleDescription('12 → 24 m²');
+  expect(textbox(form, 'Belegte Fläche (m²)')).toHaveAccessibleDescription(`12 → 24 m² ${AUTO_TEXT}`);
 });
 
 it('shows neither hint nor error when the free area cannot be loaded (#3354)', async () => {
@@ -1111,7 +1112,7 @@ it('shows neither hint nor error when the free area cannot be loaded (#3354)', a
   const form = openRows(sharedBedPlan);
   await answered();
   setValue(textbox(form, 'Reihenanzahl'), '4');
-  expect(textbox(form, 'Belegte Fläche (m²)')).toHaveAccessibleDescription('12 → 24 m²');
+  expect(textbox(form, 'Belegte Fläche (m²)')).toHaveAccessibleDescription(`12 → 24 m² ${AUTO_TEXT}`);
   expect(form.queryByRole('alert')).not.toBeInTheDocument();
 });
 
@@ -1212,8 +1213,222 @@ it('names bed length and free area in feet, and nothing for an exact fit (#3354)
   const length = textbox(form, 'Reihenlänge (ft)');
   const area = textbox(form, 'Belegte Fläche (ft²)');
   expect(length).not.toHaveAccessibleDescription();
-  expect(area).not.toHaveAccessibleDescription();
+  expect(area).toHaveAccessibleDescription(AUTO_TEXT);
   setValue(length, '101');
   expect(length).toHaveAccessibleDescription('Beet 100\u00a0ft');
-  expect(area).toHaveAccessibleDescription('100 → 101 ft² · 100\u00a0ft² frei');
+  expect(area).toHaveAccessibleDescription(`100 → 101 ft² · 100\u00a0ft² frei ${AUTO_TEXT}`);
+});
+
+/** 33 rows of 1.2 m across a 20 m × 1.2 m bed (#3546). */
+const acrossPlan: PlantingPlanDetail = {
+  ...sharedBedPlan, area_usage_sqm: 11.88, row_count: 33, row_length_m: '1.200', plants_count: 132,
+};
+
+it('opens saved rows across the bed in their own direction (#3546)', async () => {
+  const editor = openEditor(acrossPlan);
+  expect(screen.queryByTestId('rows-area-mismatch-notice')).not.toBeInTheDocument();
+  editor.run(['rows', '32']);
+  editor.expectFields({ area: '11,52' });
+  editor.run(['rows', '34']);
+  editor.expectFields({ area: '12,24' });
+  editor.save();
+  await waitFor(() => expect(editor.onSaved).toHaveBeenCalled());
+  expect(api.patch.mock.lastCall?.[1]).toMatchObject({ row_count: 34, area_usage_sqm: 12.24 });
+});
+
+it('names the bed side saved rows run across and switches to rows along the bed (#3546)', () => {
+  const editor = openEditor(acrossPlan);
+  editor.run(['length', '2']);
+  expect(editor.field('length')).toHaveAccessibleDescription('Beet 1,2\u00a0m');
+  editor.run('switch');
+  editor.expectFields({ length: '9,9', rows: '4' });
+});
+
+const AUTO = /Wird automatisch berechnet/;
+/** 2 rows of 20 m at 30 cm occupy 12 m² of the 24 m² bed. */
+const explicitAreaPlan: PlantingPlanDetail = { ...sharedBedPlan, area_usage_sqm: 15, row_area_is_explicit: true };
+
+it('marks a calculated area as auto until the grower types one (#3545)', async () => {
+  const editor = openEditor(sharedBedPlan);
+  const area = editor.field('area');
+  expect(area).toHaveAccessibleDescription(AUTO);
+  editor.run(['area', '15']);
+  expect(area).not.toHaveAccessibleDescription(AUTO);
+  editor.run(['rows', '3']);
+  expect(area).toHaveValue('18');
+  expect(area).toHaveAccessibleDescription(AUTO);
+});
+
+it('shows a saved typed area without the auto marker (#3545)', () => {
+  const editor = openEditor(explicitAreaPlan);
+  editor.expectFields({ area: '15' });
+  expect(editor.field('area')).not.toHaveAccessibleDescription(AUTO);
+});
+
+it('restores the calculated area when the field is emptied and saves it while it has the focus (#3545)', async () => {
+  const editor = openEditor(explicitAreaPlan);
+  const area = editor.field('area');
+  fireEvent.focus(area);
+  fireEvent.change(area, { target: { value: '' } });
+  expect(area).toHaveValue('');
+  editor.save();
+  await waitFor(() => expect(editor.onSaved).toHaveBeenCalled());
+  expect(api.patch).toHaveBeenLastCalledWith(7, {
+    row_count: 2, row_length_m: 20, in_row_spacing_m: 0.3, row_spacing_m: 0.3,
+    area_usage_sqm: 12, row_area_is_explicit: false,
+  }, undefined);
+});
+
+it('shows the calculated area with its marker once the emptied field is left (#3545)', () => {
+  const editor = openEditor(sharedBedPlan);
+  editor.run(['area', '15'], ['area', '']);
+  editor.expectFields({ area: '12' });
+  expect(editor.field('area')).toHaveAccessibleDescription(AUTO);
+  expect(editor.form.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+});
+
+it('can save a typed area that equals the calculation back to automatic (#3545)', async () => {
+  const editor = openEditor({ ...explicitAreaPlan, area_usage_sqm: 12 });
+  editor.run(['area', '']);
+  editor.save();
+  await waitFor(() => expect(editor.onSaved).toHaveBeenCalled());
+  expect(api.patch.mock.lastCall?.[1]).toMatchObject({ row_area_is_explicit: false });
+});
+
+it('marks a restored area as calculated for an older plan with another area (#3545)', async () => {
+  const editor = openEditor({ ...sharedBedPlan, area_usage_sqm: 24 });
+  expect(editor.field('area')).not.toHaveAccessibleDescription(AUTO);
+  editor.run(['area', '']);
+  editor.expectFields({ area: '12' });
+  editor.save();
+  await waitFor(() => expect(editor.onSaved).toHaveBeenCalled());
+  expect(api.patch.mock.lastCall?.[1]).toMatchObject({ area_usage_sqm: 12, row_area_is_explicit: false });
+});
+
+it('brings back the plan\'s area when emptied without a row spacing (#3545)', () => {
+  const editor = openEditor({ ...sharedBedPlan, area_usage_sqm: 15, row_spacing_m: null });
+  editor.run(['area', '18'], ['area', '']);
+  editor.expectFields({ area: '15' });
+  expect(editor.field('area')).not.toHaveAccessibleDescription(AUTO);
+});
+
+const halfFreeAnswer = freeAreaAnswer(12, { bed_area_sqm: 24, overlapping_used_area_sqm: 12 });
+const openAreaEntry = async (entry: string, us: boolean) => {
+  api.remainingArea.mockResolvedValue({ data: halfFreeAnswer });
+  const onSaved = vi.fn();
+  const rows = <PlantingPlanRows plan={{ ...sharedBedPlan, area_usage_sqm: 10 }} editable locale="de-DE"
+    onSaved={onSaved} onDirtyChange={vi.fn()} />;
+  render(us ? <UsCustomaryProject>{rows}</UsCustomaryProject> : rows);
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  await answered();
+  const area = textbox(form, us ? 'Belegte Fläche (ft²)' : 'Belegte Fläche (m²)');
+  setValue(area, entry);
+  return { form, area, onSaved };
+};
+
+it('saves exactly the free area for the shown number in ft², without a hint (#3522)', async () => {
+  const { form, area, onSaved } = await openAreaEntry('129,17', true);
+  expect(area).not.toHaveAccessibleDescription(/frei/);
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(api.patch.mock.lastCall?.[1].area_usage_sqm).toBe(12);
+});
+
+it.each([
+  ['US customary', true, '129,2', 12.0031],
+  ['metric', false, '12,01', 12.01],
+])('keeps hint and entry for a larger area in a %s project (#3522)', async (_, us, entry, sent) => {
+  api.patch.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: { status: 409, data: {
+      code: 'bed_capacity_exceeded', capacity: { remaining_area_sqm: 12, requested_area_sqm: sent },
+    } },
+  });
+  const { form, area } = await openAreaEntry(entry, us);
+  expect(area).toHaveAccessibleDescription(/frei/);
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  expect(await form.findByRole('alert')).toHaveTextContent('Zu wenig freie Beetfläche');
+  expect(api.patch.mock.lastCall?.[1].area_usage_sqm).toBeCloseTo(sent, 3);
+});
+
+const tooWide = (form: ReturnType<typeof within>) => form.queryByTestId('rows-too-wide-warning');
+const noPlant = (form: ReturnType<typeof within>) => form.queryByTestId('rows-no-plant-warning');
+
+it('warns when rows along the bed do not fit side by side, without blocking Save (#3547)', async () => {
+  const editor = openEditor(sharedBedPlan);
+  editor.run(['rows', '5']);
+  expect(tooWide(editor.form)).not.toBeInTheDocument();
+  editor.run(['rows', '6']);
+  expect(tooWide(editor.form)).toHaveTextContent('Bei 30 cm Abstand passen höchstens 5 Reihen nebeneinander.');
+  editor.run(['rows', '5']);
+  expect(tooWide(editor.form)).not.toBeInTheDocument();
+  editor.run(['rows', '3'], ['rowSpacing', '61']);
+  expect(tooWide(editor.form)).toHaveTextContent('höchstens 2 Reihen');
+  editor.run(['rowSpacing', '200']);
+  expect(tooWide(editor.form)).toHaveTextContent('Bei 200 cm Abstand passt höchstens 1 Reihe.');
+  editor.run(['rows', '1']);
+  expect(tooWide(editor.form)).not.toBeInTheDocument();
+  editor.run(['rowSpacing', '30'], ['rows', '1.000']);
+  expect(tooWide(editor.form)).toHaveTextContent('höchstens 5 Reihen');
+  editor.save();
+  await waitFor(() => expect(editor.onSaved).toHaveBeenCalled());
+  expect(api.patch.mock.lastCall?.[1]).toMatchObject({ row_count: 1000, area_usage_sqm: 24 });
+});
+
+it('compares rows across the bed with the bed length (#3547)', () => {
+  const editor = openEditor(acrossPlan);
+  expect(tooWide(editor.form)).not.toBeInTheDocument();
+  editor.run(['rows', '68']);
+  expect(tooWide(editor.form)).toHaveTextContent('höchstens 67 Reihen');
+});
+
+it('opens a saved plan with too many rows across the bed with the warning (#3547)', () => {
+  const editor = openEditor({ ...acrossPlan, row_count: 68, area_usage_sqm: 24 });
+  expect(tooWide(editor.form)).toHaveTextContent('höchstens 67 Reihen');
+});
+
+it('warns that no plant fits a row shorter than the in-row spacing (#3547)', async () => {
+  const editor = openEditor(sharedBedPlan);
+  editor.run(['length', '0,3']);
+  expect(noPlant(editor.form)).not.toBeInTheDocument();
+  editor.run(['length', '0,2']);
+  expect(noPlant(editor.form)).toHaveTextContent('In diese Reihen passt keine Pflanze.');
+  editor.run(['rows', '1']);
+  expect(noPlant(editor.form)).toHaveTextContent('In diese Reihe passt keine Pflanze.');
+  editor.save();
+  await waitFor(() => expect(editor.onSaved).toHaveBeenCalled());
+});
+
+it('gives no warning about the number of rows without bed measurements (#3547)', () => {
+  const editor = openEditor({ ...sharedBedPlan, bed_dimensions: null });
+  editor.run(['rows', '1000']);
+  expect(tooWide(editor.form)).not.toBeInTheDocument();
+});
+
+it('warns in inches about rows wider than a bed in a US customary project (#3547)', () => {
+  render(<UsCustomaryProject><PlantingPlanRows locale="en-US" editable onSaved={vi.fn()} onDirtyChange={vi.fn()} plan={{
+    ...fullBedPlan, bed_dimensions: { length_m: 30.48, width_m: 0.762 }, crop_row_spacing_m: 0.3048,
+    row_count: 3, row_length_m: '30.48',
+  }} /></UsCustomaryProject>);
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  expect(tooWide(form)).not.toBeInTheDocument();
+  setValue(textbox(form, 'Reihenanzahl'), '4');
+  expect(tooWide(form)).toHaveTextContent('12 in');
+  expect(tooWide(form)).toHaveTextContent('3 Reihen');
+});
+
+it.each([
+  ['rows', '40000', 'Höchstens 32.767'],
+  ['rows', '40.000', 'Höchstens 32.767'],
+  ['plants', '3000000000', 'Höchstens 2.147.483.647'],
+  ['rows', '1,5', 'Ganze Zahl ab 1'],
+  ['rows', '1.00', 'Ganze Zahl ab 1'],
+] as const)('names the reason for %s "%s" (#3547)', (name, value, message) => {
+  const editor = openEditor(sharedBedPlan);
+  editor.run([name, value]);
+  expect(editor.field(name)).toHaveAccessibleDescription(message);
+  editor.save();
+  expect(api.patch).not.toHaveBeenCalled();
 });

@@ -89,6 +89,10 @@
     "noOwnPropagation": "Sem viveiro próprio: as plantas são compradas.",
     "directSowingUnderSowing": "Sementeira direta: a data aparece em «Sementeira»."
   },
+  "growthDurationNote": {
+    "direct_sowing": "O início da colheita é calculado com a duração da cultura para transplantação. Falta à cultura a duração para sementeira direta.",
+    "pre_cultivation": "O início da colheita é calculado com a duração da cultura para sementeira direta. Falta à cultura a duração para transplantação."
+  },
   "hints": {
     "plantingDateSeasonRange": "Dentro da época: {{start}} – {{end}}"
   },
@@ -780,11 +784,18 @@
     "tooManyPlants_one": "Em {{count}} linha com {{spacing}} de distância cabem no máximo {{max}} plantas.",
     "tooManyPlants_many": "Em {{count}} linhas com {{spacing}} de distância cabem no máximo {{max}} plantas.",
     "tooManyPlants_other": "Em {{count}} linhas com {{spacing}} de distância cabem no máximo {{max}} plantas.",
+    "rowsTooWide_one": "Com {{spacing}} de distância cabe no máximo {{formatted}} linha.",
+    "rowsTooWide_many": "Com {{spacing}} de distância cabem no máximo {{formatted}} linhas lado a lado.",
+    "rowsTooWide_other": "Com {{spacing}} de distância cabem no máximo {{formatted}} linhas lado a lado.",
+    "noPlantFits_one": "Nesta linha não cabe nenhuma planta.",
+    "noPlantFits_many": "Nestas linhas não cabe nenhuma planta.",
+    "noPlantFits_other": "Nestas linhas não cabe nenhuma planta.",
     "areaMismatch": "A área ocupada não corresponde às linhas.",
     "adjustArea": "Ajustar a área às linhas ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Área livre insuficiente no canteiro ({{requested}} necessários, {{available}} livres). Não foi guardado nada.",
     "invalid": {
       "rowCount": "Número inteiro a partir de 1",
+      "tooLarge": "No máximo {{max}}",
       "positive": "Valor superior a 0"
     },
     "previewMetres": "{{value}} m de linhas",
@@ -1018,6 +1029,11 @@
       "standing_time_expired": "A vida útil habitual da cultura terminou a {{date}}; se a cultura ainda estiver no terreno, introduza a data de fim da cultura depois de importar.",
       "fallback": "Valor inválido."
     }
+  },
+  "placementMove": {
+    "title": "Mover sem posicionamento?",
+    "message": "O posicionamento não pode passar de «{{from}}» para «{{to}}». {{reason}} A área, as linhas e o número de plantas mantêm-se.",
+    "confirm": "Mover sem posicionamento"
   },
   "lockedCellReasons": {
     "individualArea": "As plantas individuais não têm área de cultivo. Indique o número em «Plantas».",

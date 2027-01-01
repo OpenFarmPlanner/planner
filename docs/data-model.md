@@ -561,6 +561,8 @@ erDiagram
   spacings of 4 cm and 25 cm, this gives seven 8.51 m rows and 1,484 plants.
   Without a measured width or area the length falls back to the measured
   side and no count is suggested. Saved rows are never changed by this rule.
+  Their direction is not stored: the editor opens saved rows in the direction the
+  area notice and the server infer from rows and bed (#3546).
   In the row editor (#3177), changing the row count, row length or row spacing
   updates the occupied area to `rows × row length × row spacing`, rounded to
   0.01 m², or exact for [sides in inches](units.md#calculated-areas-and-comparisons) (spacings entered only in the plan count the same as crop or method
@@ -581,7 +583,12 @@ erDiagram
   editor, cancelling, saving only a new in-row spacing, or accepting an
   unchanged suggestion leaves the area alone. Rows and area are saved together
   in one request; an enlargement runs the bed capacity check
-  (`check_bed_area=true`). For saved plans without the mark whose stored area
+  (`check_bed_area=true`). In the editor a calculated area carries the `auto`
+  marker (not a typed one, and not a saved one marked explicit); emptying the
+  field restores the calculation, or the plan's area when nothing can be
+  calculated (#3545). Saving a restored calculation sends
+  `row_area_is_explicit: false` when the stored mark or unchanged rows would
+  otherwise make the server keep it as typed. For saved plans without the mark whose stored area
   differs from the rows rule (legacy plans from before #3177/#3355), the plan
   details keep the neutral suggestion with a one-click button to save the
   calculated area and clear the mark (leaving rows, spacings and plant count
@@ -593,6 +600,10 @@ erDiagram
   plans and copied seasons keep `row_area_is_explicit` together with the rows
   and area. Removing the rows (`row_count: null`) first previews
   the area estimate (`area_estimate_plants_count`).
+  The editor warns, without blocking Save (#3547), when the rows do not fit
+  side by side (`fitRowCount` with no edge margin on the bed side across them;
+  one row always fits) or a row is shorter than the in-row spacing. Counts may
+  be typed with the locale's thousands separator.
   An explicit row plan may additionally store a fixed total plant count in the
   optional `row_plant_count` column (#3407; null calculates from
   `rows × floor(row length / in-row spacing)` as before, so saved plans never
@@ -645,6 +656,17 @@ erDiagram
   bed, area and numeric rows follow the layout and changed spacings regenerate its
   rows; `layout: null` removes the placement and keeps the numeric rows and
   area. Remove the placement before editing numeric rows in the plan details.
+  Changing the bed of a plan with a bed layout (table, plan form, API) keeps
+  the layout unchanged at the same position if it fits the new bed (sized as
+  Graphic shows it in the plan's season) and no placed crop occupies it during
+  the plan's period (#3505); all parts of a multi-part plan move together.
+  Otherwise the save is refused (`409 layout_move_bed_too_small`,
+  `layout_move_bed_unmeasured` or `layout_move_position_occupied`) unless
+  `allow_placement_removal` confirms moving without the placement, which keeps
+  area, rows and plant count. The bed's free area is checked as usual, and the
+  app records the change like a Graphic transfer, so one undo restores bed and
+  placement. Direct parcel or location footprints and individual plants keep
+  their parent.
   New layouts drawn with the Graphic tools use `procedural: true` and can
   store separate `margin_width_m` and `margin_length_m`. An explicit
   `angle_deg` gives one row with a fixed-width strip. The angle runs from the

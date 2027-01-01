@@ -88,6 +88,10 @@
     "noOwnPropagation": "Geen eigen opkweek, de planten worden ingekocht.",
     "directSowingUnderSowing": "Direct zaaien: de datum staat onder “Zaaien”."
   },
+  "growthDurationNote": {
+    "direct_sowing": "Het begin van de oogst is berekend met de groeiduur voor uitplanten. Bij het gewas ontbreekt de groeiduur voor directe zaai.",
+    "pre_cultivation": "Het begin van de oogst is berekend met de groeiduur voor directe zaai. Bij het gewas ontbreekt de groeiduur voor uitplanten."
+  },
   "hints": {
     "plantingDateSeasonRange": "Binnen het seizoen: {{start}} – {{end}}"
   },
@@ -762,11 +766,16 @@
     "countChange": "{{from}} → {{to}}",
     "tooManyPlants_one": "In {{count}} rij met {{spacing}} afstand passen maximaal {{max}} planten.",
     "tooManyPlants_other": "In {{count}} rijen met {{spacing}} afstand passen maximaal {{max}} planten.",
+    "rowsTooWide_one": "Bij {{spacing}} afstand past maximaal {{formatted}} rij.",
+    "rowsTooWide_other": "Bij {{spacing}} afstand passen maximaal {{formatted}} rijen naast elkaar.",
+    "noPlantFits_one": "In deze rij past geen plant.",
+    "noPlantFits_other": "In deze rijen past geen plant.",
     "areaMismatch": "Het bezette oppervlak komt niet overeen met de rijen.",
     "adjustArea": "Oppervlak aan de rijen aanpassen ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Te weinig vrije oppervlakte op het bed ({{requested}} nodig, {{available}} vrij). Er is niets opgeslagen.",
     "invalid": {
       "rowCount": "Geheel getal vanaf 1",
+      "tooLarge": "Maximaal {{max}}",
       "positive": "Waarde boven 0"
     },
     "previewMetres": "{{value}} m rijen",
@@ -982,6 +991,11 @@
       "standing_time_expired": "Gebruikelijke productieve levensduur geëindigd op {{date}}; staat de teelt er nog, vul dan na het importeren de einddatum van de teelt in.",
       "fallback": "Ongeldige waarde."
     }
+  },
+  "placementMove": {
+    "title": "Verplaatsen zonder plaatsing?",
+    "message": "De plaatsing kan niet mee van “{{from}}” naar “{{to}}”. {{reason}} Oppervlakte, rijen en aantal planten blijven behouden.",
+    "confirm": "Verplaatsen zonder plaatsing"
   },
   "lockedCellReasons": {
     "individualArea": "Individuele planten hebben geen teeltoppervlak. Vul het aantal in onder “Planten”.",

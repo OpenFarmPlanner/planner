@@ -192,6 +192,10 @@ def area_reduction_blocker(plan: PlantingPlan) -> str | None:
         return 'layout'
     if plan.row_count:
         return 'rows'
-    if _recorded_events(plan) or _harvest_records(plan) or _loss_records(plan):
+    if has_recorded_work(plan):
         return 'recorded_work'
     return None
+
+
+def has_recorded_work(plan: PlantingPlan) -> bool:
+    return bool(_recorded_events(plan) or _harvest_records(plan) or _loss_records(plan))

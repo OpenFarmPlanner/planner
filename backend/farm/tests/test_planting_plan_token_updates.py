@@ -383,6 +383,49 @@ class PlantingPlanTokenUpdateTests(PlantingPlanTokenTestBase):
                 self.assertIn('in the app', response.data['detail'])
                 self.assertEqual(self._snapshot(plan), before)
 
+    def test_a_placed_plan_moves_to_a_bed_only_with_its_layout(self):
+        layout = {'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 1, 'length_m': 1}
+        for bed in (self.bed_a1, self.bed_a2):
+            bed.width_m, bed.length_m = Decimal('2'), Decimal('10')
+            bed.save()
+        plan = self._plan(layout=layout)
+
+        moved = self._patch(plan, bed=self.bed_a2.pk)
+        self.assertEqual(moved.status_code, status.HTTP_200_OK, moved.data)
+        plan.refresh_from_db()
+        self.assertEqual((plan.bed_id, plan.layout), (self.bed_a2.pk, layout))
+        batch = BatchOperation.objects.get(project=self.project)
+        self.assertEqual(batch.context['source'], 'planting_plan_update')
+
+        self.bed_a1.width_m = None
+        self.bed_a1.save()
+        before = self._snapshot(plan)
+        for extra, code in (
+            ({}, 'layout_move_bed_unmeasured'),
+            # A token cannot confirm the removal.
+            ({'allow_placement_removal': True}, None),
+        ):
+            refused = self._patch(plan, bed=self.bed_a1.pk, **extra)
+            if code is None:
+                self.assertEqual(refused.data['code'], 'field_not_allowed', refused.data)
+            else:
+                self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT, refused.data)
+                self.assertEqual(refused.data['code'], 'planting_plan_changed_in_app_only')
+                self.assertEqual(refused.data['reason'], 'layout')
+                self.assertEqual(refused.data['placement_code'], code)
+            self.assertEqual(self._snapshot(plan), before)
+
+    def test_a_placed_plan_with_recorded_work_stays_in_the_app(self):
+        plan = self._plan(
+            actual_sowing_date=date(2031, 4, 2),
+            layout={'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 1, 'length_m': 1},
+        )
+
+        response = self._patch(plan, bed=self.bed_a2.pk)
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+        self.assertEqual(response.data['reason'], 'recorded_work')
+
     def test_area_of_a_row_plan_follows_its_rows(self):
         rows = self._plan(row_count=3, row_length_m=Decimal('4'))
 

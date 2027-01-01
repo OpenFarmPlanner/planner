@@ -88,6 +88,10 @@
     "noOwnPropagation": "Ingen egen förkultivering, plantorna köps in.",
     "directSowingUnderSowing": "Direktsådd: datumet visas under ”Sådd”."
   },
+  "growthDurationNote": {
+    "direct_sowing": "Skördestarten är beräknad med tillväxttiden för utplantering. Grödan saknar tillväxttid för direktsådd.",
+    "pre_cultivation": "Skördestarten är beräknad med tillväxttiden för direktsådd. Grödan saknar tillväxttid för utplantering."
+  },
   "hints": {
     "plantingDateSeasonRange": "Inom säsongen: {{start}} – {{end}}"
   },
@@ -762,11 +766,16 @@
     "countChange": "{{from}} → {{to}}",
     "tooManyPlants_one": "I {{count}} rad med {{spacing}} avstånd får högst {{max}} plantor plats.",
     "tooManyPlants_other": "I {{count}} rader med {{spacing}} avstånd får högst {{max}} plantor plats.",
+    "rowsTooWide_one": "Med {{spacing}} avstånd får högst {{formatted}} rad plats.",
+    "rowsTooWide_other": "Med {{spacing}} avstånd får högst {{formatted}} rader plats bredvid varandra.",
+    "noPlantFits_one": "Ingen planta får plats i den här raden.",
+    "noPlantFits_other": "Ingen planta får plats i de här raderna.",
     "areaMismatch": "Den upptagna ytan stämmer inte med raderna.",
     "adjustArea": "Anpassa ytan efter raderna ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Inte tillräckligt med ledig bäddyta ({{requested}} behövs, {{available}} ledigt). Inget sparades.",
     "invalid": {
       "rowCount": "Heltal från 1",
+      "tooLarge": "Högst {{max}}",
       "positive": "Värde över 0"
     },
     "previewMetres": "{{value}} radmeter",
@@ -982,6 +991,11 @@
       "standing_time_expired": "Den normala produktiva livslängden löpte ut den {{date}}. Ange röjningsdatum efter importen om grödan står kvar.",
       "fallback": "Ogiltigt värde."
     }
+  },
+  "placementMove": {
+    "title": "Flytta utan placering?",
+    "message": "Placeringen kan inte följa med från ”{{from}}” till ”{{to}}”. {{reason}} Yta, rader och antal plantor behålls.",
+    "confirm": "Flytta utan placering"
   },
   "lockedCellReasons": {
     "individualArea": "Enskilda plantor har ingen odlingsyta. Ange antalet under ”Plantor”.",
