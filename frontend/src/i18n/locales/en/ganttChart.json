@@ -37,6 +37,7 @@
   "tooltip": {
     "crop": "Crop",
     "plantingDate": "Planting date",
+    "sowingDate": "Sowing date",
     "plannedStart": "Planned start",
     "actualLater_one": "actual {{count}} day later",
     "actualLater_other": "actual {{count}} days later",

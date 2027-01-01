@@ -37,6 +37,7 @@
   "tooltip": {
     "crop": "Gewas",
     "plantingDate": "Plantdatum",
+    "sowingDate": "Zaaidatum",
     "plannedStart": "Geplande start",
     "actualLater_one": "werkelijk {{count}} dag later",
     "actualLater_other": "werkelijk {{count}} dagen later",

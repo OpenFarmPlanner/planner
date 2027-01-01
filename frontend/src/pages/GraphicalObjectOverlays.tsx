@@ -36,6 +36,7 @@ import { hasPersistedPlanId } from '../planting-plans/planRecordContext';
 import { formatDateToAPI } from '../utils/isoDate';
 import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
 import { formatCalendarDate } from '../utils/dateFormat';
+import { isDirectSowingPlan } from './planSowingDate';
 import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import type { useBedTasks } from '../components/tasks/useBedTasks';
@@ -114,11 +115,15 @@ function CropLayoutFacts({ crop, bed, phase, editable }: {
     && t('graphical.objects.dimensions', { width: meters(width), length: meters(length), unit: measurements.unit('length') });
   const losses = plan.crop_loss_count
     ? t('plantingPlans:cropLosses.incidentCount', { count: plan.crop_loss_count }) : null;
+  const dateFact = plan.planting_date && t(
+    isDirectSowingPlan(plan) ? 'graphical.objects.sowingDate' : 'graphical.objects.plantingDate',
+    { date: formatCalendarDate(plan.planting_date) },
+  );
   if (editable) {
     return <SelectionLines lines={[
       joinFacts(crop.proposed ? t('graphical.cropLayout.automatic') : t('graphical.objects.layoutType'), bed, dimensions),
       crop.proposed && t('graphical.cropLayout.automaticHint'),
-      joinFacts(phase, plan.planting_date && t('graphical.objects.plantingDate', { date: formatCalendarDate(plan.planting_date) }), losses),
+      joinFacts(phase, dateFact, losses),
     ]} />;
   }
   return <SelectionLines lines={[
@@ -129,7 +134,7 @@ function CropLayoutFacts({ crop, bed, phase, editable }: {
       && t('graphical.cropLayout.allocationRows', { count: format(plan.row_count, 0), 
         metres: measurements.number(Number(plan.planned_row_metres), 'length', { maximumFractionDigits: 3 }), unit: measurements.unit('length') }),
     plants),
-    joinFacts(phase, plan.planting_date && t('graphical.objects.plantingDate', { date: formatCalendarDate(plan.planting_date) }), losses),
+    joinFacts(phase, dateFact, losses),
   ]} />;
 }
 

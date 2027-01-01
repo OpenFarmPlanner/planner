@@ -37,6 +37,7 @@
   "tooltip": {
     "crop": "Kultur",
     "plantingDate": "Pflanztermin",
+    "sowingDate": "Aussaattermin",
     "plannedStart": "Geplanter Beginn",
     "actualLater_one": "Ist {{count}} Tag später",
     "actualLater_other": "Ist {{count}} Tage später",

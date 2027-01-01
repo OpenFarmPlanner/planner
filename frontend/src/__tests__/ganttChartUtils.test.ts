@@ -152,6 +152,38 @@ describe('buildOccupancyTooltipDetails', () => {
     expect(valueOf(details, 'plannedStart')).toBeUndefined();
   });
 
+  it.each([
+    ['direct_sowing', 'sowingDate'],
+    ['pre_cultivation', 'plantingDate'],
+    ['purchased_transplant', 'plantingDate'],
+    ['', 'plantingDate'],
+  ])('names the start date of a "%s" plan %s, also while its bar is moved (#3356)', (cultivationType, labelKey) => {
+    const [task] = buildFieldOccupancyTaskGroups({
+      labels, locations, fields, beds, crops: [],
+      plantingPlans: [{
+        id: 5, crop: 7, crop_name: 'Pastinake', bed: 100, planting_date: '2026-05-10',
+        harvest_date: '2026-09-01', harvest_end_date: '2026-10-01',
+        cultivation_type: cultivationType as PlantingPlan['cultivation_type'],
+      }],
+    })[0].tasks;
+    const moved = { ...task, startDate: parseIsoDate('2026-05-14')!, endDate: parseIsoDate('2026-09-05')! };
+
+    const start = buildOccupancyTooltipDetails(moved, testMeasurements())[0];
+    expect(start).toEqual({ labelKey, value: formatGanttDate(moved.startDate) });
+  });
+
+  it('calls the start of a direct-sown perennial a sowing date (#3356)', () => {
+    const [task] = buildFieldOccupancyTaskGroups({
+      labels, locations, fields, beds, crops: [],
+      plantingPlans: [{
+        id: 6, crop: 7, crop_name: 'Spargel', bed: 100, planting_date: '2026-05-10',
+        clearing_date: '2028-12-31', cultivation_type: 'direct_sowing',
+      }],
+    })[0].tasks;
+
+    expect(buildOccupancyTooltipDetails(task, testMeasurements())[0].labelKey).toBe('sowingDate');
+  });
+
   it('names the planned start beside a recorded one (#2371)', () => {
     const details = buildOccupancyTooltipDetails({
       ...storedTask,

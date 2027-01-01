@@ -1868,7 +1868,7 @@ test('asks which succession layout to inspect and deletes only the selected plan
   await chooser.getByRole('menuitem', { name: new RegExp(`Anbauplan ${first.id}$`) }).click();
 
   const inspector = page.getByRole('region', { name: 'Zweifache Möhre', exact: true });
-  await expect(inspector.getByText(new RegExp(`Pflanztermin 1\\.2\\.${year}$`))).toBeVisible();
+  await expect(inspector.getByText(new RegExp(`Aussaattermin 1\\.2\\.${year}$`))).toBeVisible();
   await expect(page.getByTestId('graphical-crop-layout')).toHaveCount(0);
   const moreActions = inspector.getByRole('button', { name: 'Weitere Aktionen' });
   await moreActions.click();
@@ -1923,7 +1923,7 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   await expect(page.getByTestId('graphical-display-mode')).toHaveAttribute('aria-label', 'Ebenen · Kulturen');
   await expect(editor.getByTestId('planting-target')).toHaveText('Ziel: Reihenbeet');
   await continueIndividualPlacement(page, 'Reihensalat');
-  await editor.getByLabel('Pflanztermin').fill(`${year}-05-15`);
+  await editor.getByLabel('Aussaattermin').fill(`${year}-05-15`);
   await placementTool(editor, 'Bereich').click();
   await editor.getByRole('button', { name: 'Weitere Optionen' }).click();
   await expect(editor.getByRole('textbox', { name: 'Reihenabstand (m)' })).toHaveValue('0,25');
@@ -2004,7 +2004,7 @@ test('saves a new crop footprint on release and edits its margins and spacing li
     await bedTarget.press('Shift+F10');
     await page.getByRole('menu', { name: 'Blockbeet' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
     await chooseCrop();
-    await editor.getByLabel('Pflanztermin').fill(`${year}-05-15`);
+    await editor.getByLabel('Aussaattermin').fill(`${year}-05-15`);
     await editor.getByRole('button', { name: 'Ganze Fläche füllen' }).click();
     await expect(toolbar).toBeVisible();
     await expect(offsetFields(toolbar)).toHaveCount(0);
@@ -3553,7 +3553,7 @@ test('fills whole area of offset beds and parcels in a measured location without
     await page.locator(`[data-graphical-object-target="${targetKey}"]`).press('Shift+F10');
     await page.getByRole('menu', { name: menuName }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
     await continueIndividualPlacement(page, 'OffsetSalat');
-    await editor.getByLabel('Pflanztermin').fill(`${year}-05-15`);
+    await editor.getByLabel('Aussaattermin').fill(`${year}-05-15`);
     await placementTool(editor, 'Bereich').click();
     await editor.getByRole('button', { name: 'Ganze Fläche füllen' }).click();
     await expect(toolbar).toBeVisible();

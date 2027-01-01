@@ -436,4 +436,45 @@ describe('GraphicalObjectOverlays Record loss integration (#1518 Graphic follow-
 
     inspectorHost.remove();
   });
+
+  it.each([
+    ['direct_sowing', 'Aussaattermin 1.4.2026'],
+    ['pre_cultivation', 'Pflanztermin 1.4.2026'],
+    ['', 'Pflanztermin 1.4.2026'],
+  ] as const)('names the date of a selected "%s" crop layout (#3356)', (cultivationType, text) => {
+    const inspectorHost = document.createElement('div');
+    document.body.appendChild(inspectorHost);
+    const bed = {
+      key: 'bed:5', type: 'bed' as const, id: 5, name: 'Beet 1',
+      metrics: { width_m: 1.2, length_m: 10 }, rect: { x: 0, y: 0, width: 120, height: 400 },
+    };
+    const interaction = {
+      selection: bed.key, menu: null, hint: null, select: vi.fn(), openMenu: vi.fn(), closeMenu: vi.fn(),
+      close: vi.fn(), begin: vi.fn(), moved: vi.fn(), release: vi.fn(), cancelPress: vi.fn(),
+      didLongPress: () => false, noteDevice: vi.fn(), dismissHint: vi.fn(),
+    };
+
+    render(
+      <GraphicalObjectOverlays
+        interaction={interaction} objects={new Map([[bed.key, bed]])}
+        viewport={{ scale: 1, offsetX: 0, offsetY: 0 }} stageWidth={800} stageHeight={600}
+        openDetails={vi.fn()} canEditPlant={() => false} onEditPlant={vi.fn()}
+        onFocusObject={vi.fn()} onZoomObject={vi.fn()}
+        cropLayout={{
+          plan: {
+            id: 55, crop: 3, crop_name: 'Karotte', bed: 5, planting_date: '2026-04-01',
+            cultivation_type: cultivationType,
+            layout: { kind: 'rows', x_m: 0, y_m: 0, width_m: 1.2, length_m: 5 },
+          },
+          proposed: false, taskOnly: false,
+        }}
+        onOpenCropLayoutPlan={vi.fn()}
+        bedTasks={emptyTasks as never} plantTasks={emptyTasks as never}
+        canComplete showLocationLabel={false} inspectorTarget={inspectorHost}
+      />,
+    );
+
+    expect(within(inspectorHost).getByText(text, { exact: false })).toBeVisible();
+    inspectorHost.remove();
+  });
 });
