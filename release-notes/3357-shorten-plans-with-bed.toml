@@ -1,0 +1,28 @@
+id = "3357-shorten-plans-with-bed"
+category = "new"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Kürzt du ein Beet und passen seine Anbaupläne nicht mehr hinein, kannst du sie jetzt im selben Schritt mitkürzen und alles zusammen rückgängig machen."
+
+[text.en]
+summary = "When you shorten a bed and its planting plans no longer fit, you can now shorten them in the same step and undo everything together."
+
+[text.fr]
+summary = "Si vous raccourcissez une planche et que ses séries n’y tiennent plus, vous pouvez désormais les raccourcir en même temps et tout annuler ensemble."
+
+[text.es]
+summary = "Si acortas un bancal y sus series ya no caben, ahora puedes acortarlas en el mismo paso y deshacer todo junto."
+
+[text.it]
+summary = "Se accorci un’aiuola e le sue serie non ci stanno più, ora puoi accorciarle nello stesso passaggio e annullare tutto insieme."
+
+[text.pt]
+summary = "Se encurtar um canteiro e as suas séries já não couberem, pode agora encurtá-las no mesmo passo e anular tudo em conjunto."
+
+[text.nl]
+summary = "Kort je een bed in en passen de teelten er niet meer in, dan kun je ze nu in dezelfde stap mee inkorten en alles samen ongedaan maken."
+
+[text.sv]
+summary = "Om du kortar en bädd och odlingsplanerna inte längre får plats kan du nu korta dem i samma steg och ångra allt på en gång."

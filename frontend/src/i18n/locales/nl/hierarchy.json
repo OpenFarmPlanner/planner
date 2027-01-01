@@ -501,7 +501,7 @@
       "geometry_request_changed": "Deze wijziging is al op een andere manier opgeslagen. Laad de pagina opnieuw.",
       "geometry_season_required": "Kies een seizoen voor de fysieke wijziging.",
       "geometry_undo_done": "Deze wijziging is al ongedaan gemaakt.",
-      "geometry_undo_changed": "De maten zijn daarna opnieuw gewijzigd en kunnen niet meer worden teruggezet.",
+      "geometry_undo_changed": "De maten of een teelt zijn daarna opnieuw gewijzigd en kunnen niet meer worden teruggezet.",
       "geometry_undo_blocked": "Bestaande teelten passen niet meer bij de eerdere maten.",
       "not_found": "Dit oppervlak bestaat niet meer."
     },
@@ -527,7 +527,18 @@
     "continuingCultivationPerennial": "{{plan}} loopt nog. Leg eerst de einddatum teelt vast.",
     "laterSeasonConflict": "Niet mogelijk in seizoen {{season}}: {{reason}}",
     "laterSeasonUsedByPlans": "Ook in seizoen {{season}} is al teelt vastgelegd of is de plantdatum bereikt. Maak eerst een later seizoen aan.",
-    "laterSeasonUsedByTasks": "Seizoen {{season}} heeft ook al gestarte of afgeronde taken. Maak eerst een later seizoen aan."
+    "laterSeasonUsedByTasks": "Seizoen {{season}} heeft ook al gestarte of afgeronde taken. Maak eerst een later seizoen aan.",
+    "shortenPlans": {
+      "hint_one": "De teelt kan met het bed worden ingekort:",
+      "hint_other": "De teelten kunnen met het bed worden ingekort:",
+      "action_one": "Bed en teelt inkorten",
+      "action_other": "Bed en teelten inkorten",
+      "change": "{{from}} → {{to}}",
+      "area": "{{change}} {{unit}}",
+      "rowLength": "Rijlengte {{change}} {{unit}}",
+      "rowCount": "Rijen {{change}}",
+      "plantCount": "Planten {{change}}"
+    }
   },
   "plantCounts": {
     "crop": "Gewas",

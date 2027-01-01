@@ -529,7 +529,7 @@
       "geometry_request_changed": "Este cambio ya se guardó de otra forma. Recarga la página.",
       "geometry_season_required": "Elige una temporada para el cambio físico.",
       "geometry_undo_done": "Este cambio ya se ha deshecho.",
-      "geometry_undo_changed": "Las medidas se cambiaron de nuevo después y ya no se pueden restablecer.",
+      "geometry_undo_changed": "Las medidas o una serie se cambiaron de nuevo después y ya no se pueden restablecer.",
       "geometry_undo_blocked": "Las series existentes ya no encajan con las medidas anteriores.",
       "not_found": "Esta superficie ya no existe."
     },
@@ -555,7 +555,20 @@
     "continuingCultivationPerennial": "{{plan}} sigue en curso. Registra primero la fecha de fin del cultivo.",
     "laterSeasonConflict": "No es posible en la temporada {{season}}: {{reason}}",
     "laterSeasonUsedByPlans": "En la temporada {{season}} también se ha registrado cultivo o se ha alcanzado la fecha de plantación. Crea primero una temporada posterior.",
-    "laterSeasonUsedByTasks": "La temporada {{season}} también tiene ya tareas iniciadas o completadas. Crea primero una temporada posterior."
+    "laterSeasonUsedByTasks": "La temporada {{season}} también tiene ya tareas iniciadas o completadas. Crea primero una temporada posterior.",
+    "shortenPlans": {
+      "hint_one": "La serie se puede acortar con el bancal:",
+      "hint_many": "Las series se pueden acortar con el bancal:",
+      "hint_other": "Las series se pueden acortar con el bancal:",
+      "action_one": "Acortar bancal y serie",
+      "action_many": "Acortar bancal y series",
+      "action_other": "Acortar bancal y series",
+      "change": "{{from}} → {{to}}",
+      "area": "{{change}} {{unit}}",
+      "rowLength": "Longitud de las filas {{change}} {{unit}}",
+      "rowCount": "Filas {{change}}",
+      "plantCount": "Plantas {{change}}"
+    }
   },
   "plantCounts": {
     "crop": "Cultivo",

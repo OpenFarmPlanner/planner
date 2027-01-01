@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared cases for counting plants in explicit rows (#961, #3407). Read by backend/farm/tests/test_plant_count.py and frontend/src/__tests__/explicitRows.test.ts so both implementations stay equivalent. Lengths and spacings are metres as the API writes them.",
+  "_comment": "Shared cases for explicit rows: plants, lengths and occupied area (#961, #3177, #3407). Read by backend/farm/tests/test_plant_count.py and frontend/src/__tests__/explicitRows.test.ts so both implementations stay equivalent. Lengths and spacings are metres as the API writes them.",
   "plantsInRows": [
     { "row_count": 3, "row_length_m": "5", "in_row_spacing_m": "0.25", "plants": 60, "row_metres": "15" },
     { "row_count": 3, "row_length_m": "5", "in_row_spacing_m": "0.3", "plants": 48, "row_metres": "15" },
@@ -27,5 +27,19 @@
     { "plant_count": 10000, "row_count": 1, "row_length_m": "5", "step_m": "0.001", "plants_in_fullest_row": 10000, "in_row_spacing_m": null },
     { "plant_count": 500, "row_count": 3, "row_length_m": "30.48", "step_m": "0.000254", "plants_in_fullest_row": 167, "in_row_spacing_m": "0.182372" },
     { "plant_count": 600, "row_count": 3, "row_length_m": "30.48", "step_m": "0.000254", "plants_in_fullest_row": 200, "in_row_spacing_m": "0.1524" }
+  ],
+  "rowsArea": [
+    { "row_count": 4, "row_length_m": "20", "row_spacing_m": "0.3", "bed_length_m": "20", "bed_width_m": "1.2", "bed_area_sqm": "24", "area_sqm": "24" },
+    { "row_count": 4, "row_length_m": "18", "row_spacing_m": "0.3", "bed_length_m": "18", "bed_width_m": "1.2", "bed_area_sqm": "21.6", "area_sqm": "21.6" },
+    { "row_count": 2, "row_length_m": "20", "row_spacing_m": "0.3", "bed_length_m": "20", "bed_width_m": "1.2", "bed_area_sqm": "24", "area_sqm": "12" },
+    { "row_count": 3, "row_length_m": "18.3", "row_spacing_m": "0.25", "bed_length_m": "18.3", "bed_width_m": "0.75", "bed_area_sqm": "13.7", "area_sqm": "13.7" },
+    { "row_count": 1, "row_length_m": "18.3", "row_spacing_m": "0.25", "bed_length_m": "18.3", "bed_width_m": "0.75", "bed_area_sqm": "13.7", "area_sqm": "4.58" },
+    { "row_count": 60, "row_length_m": "1.2", "row_spacing_m": "0.3", "bed_length_m": "18", "bed_width_m": "1.2", "bed_area_sqm": "21.6", "area_sqm": "21.6" },
+    { "row_count": 66, "row_length_m": "1.2", "row_spacing_m": "0.3", "bed_length_m": "20", "bed_width_m": "1.2", "bed_area_sqm": "24", "area_sqm": "24" },
+    { "row_count": 33, "row_length_m": "1.2", "row_spacing_m": "0.3", "bed_length_m": "20", "bed_width_m": "1.2", "bed_area_sqm": "24", "area_sqm": "11.88" },
+    { "row_count": 7, "row_length_m": "8.51", "row_spacing_m": "0.25", "bed_length_m": "10", "bed_width_m": "1.88", "bed_area_sqm": "18.8", "area_sqm": "16" },
+    { "row_count": 6, "row_length_m": "10", "row_spacing_m": "0.25", "bed_length_m": "10", "bed_width_m": "1.88", "bed_area_sqm": "18.8", "area_sqm": "15" },
+    { "row_count": 4, "row_length_m": "1.2", "row_spacing_m": "0.3", "bed_length_m": "1.2", "bed_width_m": "10", "bed_area_sqm": "12", "area_sqm": "1.44" },
+    { "row_count": 3, "row_length_m": "30.48", "row_spacing_m": "0.254", "bed_length_m": "30.48", "bed_width_m": "0.762", "bed_area_sqm": "23.22576", "area_sqm": "23.22576" }
   ]
 }

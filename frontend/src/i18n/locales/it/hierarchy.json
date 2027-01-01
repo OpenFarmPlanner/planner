@@ -529,7 +529,7 @@
       "geometry_request_changed": "Questa modifica è già stata salvata in altro modo. Ricarica la pagina.",
       "geometry_season_required": "Scegli una stagione per la modifica fisica.",
       "geometry_undo_done": "Questa modifica è già stata annullata.",
-      "geometry_undo_changed": "Le misure sono state modificate di nuovo in seguito e non si possono più ripristinare.",
+      "geometry_undo_changed": "Le misure o una serie sono state modificate di nuovo in seguito e non si possono più ripristinare.",
       "geometry_undo_blocked": "Le serie esistenti non sono più compatibili con le misure precedenti.",
       "not_found": "Questa superficie non esiste più."
     },
@@ -555,7 +555,20 @@
     "continuingCultivationPerennial": "{{plan}} è ancora in corso. Registra prima la data di fine coltivazione.",
     "laterSeasonConflict": "Non possibile nella stagione {{season}}: {{reason}}",
     "laterSeasonUsedByPlans": "Anche nella stagione {{season}} è già stata registrata una coltivazione o è stata raggiunta la data di impianto. Crea prima una stagione successiva.",
-    "laterSeasonUsedByTasks": "Anche la stagione {{season}} ha già attività iniziate o completate. Crea prima una stagione successiva."
+    "laterSeasonUsedByTasks": "Anche la stagione {{season}} ha già attività iniziate o completate. Crea prima una stagione successiva.",
+    "shortenPlans": {
+      "hint_one": "La serie si può accorciare insieme all’aiuola:",
+      "hint_many": "Le serie si possono accorciare insieme all’aiuola:",
+      "hint_other": "Le serie si possono accorciare insieme all’aiuola:",
+      "action_one": "Accorcia aiuola e serie",
+      "action_many": "Accorcia aiuola e serie",
+      "action_other": "Accorcia aiuola e serie",
+      "change": "{{from}} → {{to}}",
+      "area": "{{change}} {{unit}}",
+      "rowLength": "Lunghezza delle file {{change}} {{unit}}",
+      "rowCount": "File {{change}}",
+      "plantCount": "Piante {{change}}"
+    }
   },
   "plantCounts": {
     "crop": "Coltura",

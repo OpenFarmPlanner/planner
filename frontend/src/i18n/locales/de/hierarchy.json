@@ -501,7 +501,7 @@
       "geometry_request_changed": "Diese Änderung wurde bereits anders gespeichert. Lade die Seite neu.",
       "geometry_season_required": "Wähle eine Saison für die physische Änderung.",
       "geometry_undo_done": "Diese Änderung wurde bereits rückgängig gemacht.",
-      "geometry_undo_changed": "Die Maße wurden danach erneut geändert und lassen sich nicht mehr zurücksetzen.",
+      "geometry_undo_changed": "Die Maße oder ein Anbauplan wurden danach erneut geändert und lassen sich nicht mehr zurücksetzen.",
       "geometry_undo_blocked": "Bestehende Anbaupläne passen nicht mehr zu den früheren Maßen.",
       "not_found": "Diese Fläche gibt es nicht mehr."
     },
@@ -527,7 +527,18 @@
     "continuingCultivationPerennial": "{{plan}} läuft noch. Erfasse zuerst den Räumungstermin.",
     "laterSeasonConflict": "In Saison {{season}} nicht möglich: {{reason}}",
     "laterSeasonUsedByPlans": "Auch in Saison {{season}} wurde bereits angebaut oder der Pflanztermin ist erreicht. Lege zuerst eine spätere Saison an.",
-    "laterSeasonUsedByTasks": "Auch in Saison {{season}} gibt es bereits begonnene oder erledigte Aufgaben. Lege zuerst eine spätere Saison an."
+    "laterSeasonUsedByTasks": "Auch in Saison {{season}} gibt es bereits begonnene oder erledigte Aufgaben. Lege zuerst eine spätere Saison an.",
+    "shortenPlans": {
+      "hint_one": "Der Anbauplan kann mit dem Beet gekürzt werden:",
+      "hint_other": "Die Anbaupläne können mit dem Beet gekürzt werden:",
+      "action_one": "Beet und Anbauplan kürzen",
+      "action_other": "Beet und Anbaupläne kürzen",
+      "change": "{{from}} → {{to}}",
+      "area": "{{change}} {{unit}}",
+      "rowLength": "Reihenlänge {{change}} {{unit}}",
+      "rowCount": "Reihen {{change}}",
+      "plantCount": "Pflanzen {{change}}"
+    }
   },
   "plantCounts": {
     "crop": "Kultur",
