@@ -117,6 +117,8 @@ export interface EditableDataGridCommandApi {
   clearEditError?: (message: string) => void;
   /** Moves keyboard focus to the alert's first action. */
   focusEditErrorAction?: () => void;
+  /** Whether any row still holds input that is not saved. */
+  hasUnsavedChanges?: () => boolean;
   /** Merge a successfully saved external edit without resetting other rows or drafts. */
   applySavedRowValues?: (rowId: GridRowId, values: Partial<EditableRow>) => void;
 }

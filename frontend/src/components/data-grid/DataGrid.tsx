@@ -2624,6 +2624,7 @@ export function EditableDataGrid<T extends EditableRow>({
     showEditError,
     clearEditError,
     focusEditErrorAction: focusEditErrorAlertAction,
+    hasUnsavedChanges,
     reload: fetchData,
     focusTable,
     openRowById,

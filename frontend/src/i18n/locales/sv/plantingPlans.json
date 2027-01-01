@@ -829,7 +829,10 @@
     "keepIn": "Behåll i {{season}}",
     "keep": "Behåll i aktuell säsong",
     "saveIn": "Spara i {{season}}",
-    "saved": "Sparades i säsongen {{season}}."
+    "saved": "Sparades i säsongen {{season}}.",
+    "plannedMessage": "Det planerade datumet ligger i säsongen {{season}}. Byta dit och spara odlingsplanen där?",
+    "plannedCreateMessage": "Det planerade datumet ligger i säsongen {{season}} ({{period}}), som inte finns än. Skapa den och spara odlingsplanen där?",
+    "createAndSave": "Skapa säsong och spara"
   },
   "recordedStart": {
     "capacityWarning": "Sparat. De faktiska datumen visar en konflikt: {{reason}} Justera ytan eller datumen vid behov.",

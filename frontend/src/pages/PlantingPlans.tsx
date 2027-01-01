@@ -68,6 +68,7 @@ import { AlertSnackbar } from "../components/feedback/AlertSnackbar";
 import { CONTEXT_MENU_INDICATOR_CLASS } from "../components/contextMenu/contextMenuIndicatorStyles";
 import {
   plantingPlanAPI,
+  seasonAPI,
   type PlantingPlan,
 } from "../api/api";
 import type { Crop, PlacementMoveRefusal, PlanActualHarvest, PlanCultivationType, PlanExpectedHarvest, TimingWindowFinding } from "../api/types";
@@ -132,6 +133,7 @@ import { formatCalendarDate } from "../utils/dateFormat";
 import { useDateLanguage } from "../i18n/englishVariant";
 import { usePlantingPlanGridAPI, type PlantingPlanWriteHandlers } from "../planting-plans/usePlantingPlanGridAPI";
 import { useRecordedStartSeasonChoice } from "../planting-plans/RecordedStartSeasonDialog";
+import { findPlannedStartSeason } from "../planting-plans/plannedStartSeason";
 import { useHarvestDateRelease } from "../planting-plans/useHarvestDateRelease";
 import { FixedDateIcon } from "../components/planting-plans/FixedDateIcon";
 import { isRecordedStartSeasonCanceled } from "../planting-plans/recordedStartSeason";
@@ -573,9 +575,45 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     severity: "info" | "warning" | "error";
   } | null>(null);
   const urlParamProcessedRef = useRef<boolean>(false);
-  const { chooseSeason, dialog: recordedStartSeasonDialog } = useRecordedStartSeasonChoice(activeSeason?.label);
+  const { chooseSeason, confirmPlannedSeason, dialog: recordedStartSeasonDialog } =
+    useRecordedStartSeasonChoice(activeSeason?.label);
+  /** The other season a planned start can be saved in (#3322), if there is one to offer. */
+  const findSeasonForPlannedStart = useCallback(async (date: string) => {
+    // A start that may already have happened is offered as the actual one instead (#2772).
+    if (!activeSeason || (date >= activeSeason.start_date && date <= activeSeason.end_date)
+      || isRecordablePlannedStart(date, activeSeason.start_date, formatDateToAPI(new Date()))) {
+      return null;
+    }
+    return findPlannedStartSeason(date, outletContext?.projectSeasons ?? []);
+  }, [activeSeason, outletContext?.projectSeasons]);
+  const choosePlannedSeason = useCallback(async (date: string) => {
+    const season = await findSeasonForPlannedStart(date);
+    if (!season) return undefined;
+    if (!await confirmPlannedSeason(season)) return null;
+    if (season.id !== null) return { id: season.id, label: season.label };
+    const { data } = await seasonAPI.create({ start_date: season.startDate, end_date: season.endDate });
+    outletContext?.reloadActiveSeason();
+    return { id: data.id, label: data.label };
+  }, [confirmPlannedSeason, findSeasonForPlannedStart, outletContext]);
   const plantingPlanWriteHandlers = useMemo<PlantingPlanWriteHandlers>(() => ({
     chooseSeason,
+    choosePlannedSeason,
+    onSavedInPlannedSeason: (season, planId) => {
+      // Switching reloads the page, so it waits for the saved row to close and stays away from other input.
+      const switchWhenSaved = (attempts: number): void => {
+        window.setTimeout(() => {
+          if (!gridCommandApiRef.current?.hasUnsavedChanges?.()) {
+            outletContext?.switchActiveSeason?.(season.id, `${PLANTING_PLANS_PATH}?planId=${planId}`);
+          } else if (attempts > 1) {
+            switchWhenSaved(attempts - 1);
+          } else {
+            setAreaNotice({ severity: 'info', message: t('plantingPlans:seasonChoice.saved', { season: season.label }) });
+            void gridCommandApiRef.current?.reload();
+          }
+        }, 100);
+      };
+      switchWhenSaved(10);
+    },
     onCapacityWarning: (warning) => setAreaNotice({
       severity: 'warning',
       message: t('plantingPlans:recordedStart.capacityWarning', {
@@ -587,7 +625,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       // The saved row belongs to the other season: drop it from this season's table once the grid settles.
       window.setTimeout(() => void gridCommandApiRef.current?.reload(), 0);
     },
-  }), [chooseSeason, t]);
+  }), [chooseSeason, choosePlannedSeason, outletContext, t]);
   const { confirmRemoval, dialog: placementMoveDialog } = usePlacementMoveDialog();
   /** The bed change whose placement removal the user confirmed for the save in progress (#3505). */
   const placementRemovalRef = useRef<{ rowId: GridRowId; bedId: number } | null>(null);
@@ -3467,14 +3505,16 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     setMobileDateFocusSeq((seq) => seq + 1);
   };
 
-  const validateMobileFormState = (form: MobileCreateFormState, freeAreaUnknown = false) => {
+  const validateMobileFormState = (
+    form: MobileCreateFormState, freeAreaUnknown = false, otherSeasonOffered = false,
+  ) => {
     const individual = Boolean(readIndividualPlacementChoice(form.bed));
     return validatePlanForm(
       form,
       findPlanCrop(crops, form.crop),
       {
         bounds: seasonBounds,
-        contains: isPlantingDateWithinSeason,
+        contains: otherSeasonOffered ? () => true : isPlantingDateWithinSeason,
         recordable: activeSeason ? {
           label: activeSeason.label,
           isRecordable: (isoDate) => isRecordablePlannedStart(isoDate, activeSeason.start_date, formatDateToAPI(new Date())),
@@ -3520,10 +3560,12 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     ? mobileCreateErrorAction.action
     : undefined;
 
-  const validateMobileForm = (): boolean => {
+  const validateMobileForm = (otherSeasonOffered = false): boolean => {
     // A new attempt asks for the free area again.
     setMobileUnknownAreaForm(null);
-    const { fieldErrors, recordableStartMessage, futureActualMessage } = validateMobileFormState(mobileCreateForm);
+    const { fieldErrors, recordableStartMessage, futureActualMessage } = validateMobileFormState(
+      mobileCreateForm, false, otherSeasonOffered,
+    );
     const hasFieldErrors = Object.keys(fieldErrors).length > 0;
     setMobileFieldErrors(fieldErrors);
     if (hasFieldErrors) {
@@ -3707,7 +3749,18 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   };
 
   const handleMobileCreate = async (acceptedAreaSqm?: number): Promise<void> => {
-    if (mobileSaveRef.current || areaValidationDialogRef.current || !validateMobileForm()) {
+    if (mobileSaveRef.current || areaValidationDialogRef.current) {
+      return;
+    }
+    const typedDate = mobileCreateForm.records_actual_start
+      ? null : toIsoDateString(parseEditableDateText(mobileCreateForm.planting_date, uiLanguage));
+    let otherSeasonOffered = false;
+    if (typedDate && !isPlantingDateWithinSeason(typedDate)) {
+      mobileSaveRef.current = true;
+      otherSeasonOffered = Boolean(await findSeasonForPlannedStart(typedDate));
+      mobileSaveRef.current = false;
+    }
+    if (!validateMobileForm(otherSeasonOffered)) {
       return;
     }
     const parent = readIndividualPlacementChoice(mobileCreateForm.bed);
@@ -4844,7 +4897,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               } else if (plannedDate) {
                 if (!ISO_DATE_RE.test(plannedDate)) {
                   fieldErrors.planting_date = t("plantingPlans:actualDates.invalidDate");
-                } else if (seasonBounds && !isPlantingDateWithinSeason(plannedDate)) {
+                } else if (seasonBounds && !isPlantingDateWithinSeason(plannedDate)
+                  && !await findSeasonForPlannedStart(plannedDate)) {
                   fieldErrors.planting_date = t(namesSowing
                     ? "plantingPlans:validation.sowingDateOutsideSeason"
                     : "plantingPlans:validation.plantingDateOutsideSeason", {

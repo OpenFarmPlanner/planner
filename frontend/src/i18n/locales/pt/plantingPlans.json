@@ -851,7 +851,10 @@
     "keepIn": "Manter em {{season}}",
     "keep": "Manter na época atual",
     "saveIn": "Guardar em {{season}}",
-    "saved": "Guardada na época {{season}}."
+    "saved": "Guardada na época {{season}}.",
+    "plannedMessage": "A data prevista situa-se na época {{season}}. Pretende mudar para essa época e guardar aí a série?",
+    "plannedCreateMessage": "A data prevista situa-se na época {{season}} ({{period}}), que ainda não existe. Pretende criá-la e guardar aí a série?",
+    "createAndSave": "Criar época e guardar"
   },
   "recordedStart": {
     "capacityWarning": "Guardado. As datas reais mostram um conflito: {{reason}} Ajuste a área ou as datas, se necessário.",

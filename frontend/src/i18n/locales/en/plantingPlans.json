@@ -829,7 +829,10 @@
     "keepIn": "Keep in {{season}}",
     "keep": "Keep in current season",
     "saveIn": "Save in {{season}}",
-    "saved": "Saved in the {{season}} season."
+    "saved": "Saved in the {{season}} season.",
+    "plannedMessage": "The planned date falls in the {{season}} season. Switch there and save the planting plan in it?",
+    "plannedCreateMessage": "The planned date falls in the {{season}} season ({{period}}), which does not exist yet. Create it and save the planting plan there?",
+    "createAndSave": "Create season and save"
   },
   "recordedStart": {
     "capacityWarning": "Saved. The actual dates show a conflict: {{reason}} Adjust the area or dates if needed.",

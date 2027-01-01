@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { plantingPlanAPI } from '../api/api';
 import type { HarvestOverlap, PlantingPlan } from '../api/types';
 import { RecordedStartSeasonCanceled, recordedStartSeason, type RecordedStartSeason } from './recordedStartSeason';
+import { isPlantingDateOutsideSeasonError } from '../api/errors';
 import type { DataGridAPI } from '../components/data-grid';
 import type { PlantingPlanRow } from '../pages/plantingPlansUtils';
 
@@ -40,6 +41,12 @@ export interface PlantingPlanWriteHandlers {
   /** The write was saved, reporting a conflict its recorded dates reveal (#2371). */
   onCapacityWarning?: (warning: NonNullable<PlantingPlan['capacity_warning']>) => void;
   onSavedInSeason?: (season: RecordedStartSeason) => void;
+  /**
+   * The season refused a new plan's planned start (#3322): resolves with the season to save it in,
+   * null when the user declines, undefined when there is none to offer.
+   */
+  choosePlannedSeason?: (plantingDate: string) => Promise<{ id: number; label: string } | null | undefined>;
+  onSavedInPlannedSeason?: (season: { id: number; label: string }, planId: number) => void;
 }
 
 export function usePlantingPlanGridAPI(scopeKey: string, handlers: PlantingPlanWriteHandlers = {}) {
@@ -146,6 +153,16 @@ export function usePlantingPlanGridAPI(scopeKey: string, handlers: PlantingPlanW
         try {
           response = await send(data);
         } catch (error) {
+          const { choosePlannedSeason } = handlersRef.current;
+          if (choosePlannedSeason && data.planting_date && isPlantingDateOutsideSeasonError(error)) {
+            const planned = await choosePlannedSeason(data.planting_date);
+            if (planned === undefined) throw error;
+            if (!planned) throw new RecordedStartSeasonCanceled();
+            response = await send({ ...data, season: planned.id });
+            reportCapacityWarning(response.data);
+            if (response.data.id != null) handlersRef.current.onSavedInPlannedSeason?.(planned, response.data.id);
+            return response;
+          }
           const season = recordedStartSeason(error);
           const chooseSeason = handlersRef.current.chooseSeason;
           if (!season || !chooseSeason) throw error;

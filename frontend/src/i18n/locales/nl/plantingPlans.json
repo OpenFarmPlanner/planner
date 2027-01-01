@@ -829,7 +829,10 @@
     "keepIn": "Behouden in {{season}}",
     "keep": "Behouden in huidig seizoen",
     "saveIn": "Opslaan in {{season}}",
-    "saved": "Opgeslagen in seizoen {{season}}."
+    "saved": "Opgeslagen in seizoen {{season}}.",
+    "plannedMessage": "De geplande datum valt in seizoen {{season}}. Daarheen wisselen en de teelt daar opslaan?",
+    "plannedCreateMessage": "De geplande datum valt in seizoen {{season}} ({{period}}), dat nog niet bestaat. Seizoen aanmaken en de teelt daar opslaan?",
+    "createAndSave": "Seizoen aanmaken en opslaan"
   },
   "recordedStart": {
     "capacityWarning": "Opgeslagen. De werkelijke datums tonen een conflict: {{reason}} Pas de ruimte of datums zo nodig aan.",

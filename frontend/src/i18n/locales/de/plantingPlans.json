@@ -829,7 +829,10 @@
     "keepIn": "In {{season}} behalten",
     "keep": "In aktueller Saison behalten",
     "saveIn": "In {{season}} speichern",
-    "saved": "In der Saison {{season}} gespeichert."
+    "saved": "In der Saison {{season}} gespeichert.",
+    "plannedMessage": "Das geplante Datum liegt in der Saison {{season}}. Dorthin wechseln und den Anbauplan dort speichern?",
+    "plannedCreateMessage": "Das geplante Datum liegt in der Saison {{season}} ({{period}}), die es noch nicht gibt. Saison anlegen und den Anbauplan dort speichern?",
+    "createAndSave": "Saison anlegen und speichern"
   },
   "recordedStart": {
     "capacityWarning": "Gespeichert. Die Ist-Termine zeigen einen Konflikt: {{reason}} Passe Fläche oder Termine bei Bedarf an.",

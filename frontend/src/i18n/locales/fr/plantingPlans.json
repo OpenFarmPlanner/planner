@@ -851,7 +851,10 @@
     "keepIn": "Garder dans {{season}}",
     "keep": "Garder dans la saison actuelle",
     "saveIn": "Enregistrer dans {{season}}",
-    "saved": "Enregistrée dans la saison {{season}}."
+    "saved": "Enregistrée dans la saison {{season}}.",
+    "plannedMessage": "La date prévue se situe dans la saison {{season}}. Y passer et enregistrer la série ?",
+    "plannedCreateMessage": "La date prévue se situe dans la saison {{season}} ({{period}}), qui n’existe pas encore. La créer et y enregistrer la série ?",
+    "createAndSave": "Créer la saison et enregistrer"
   },
   "recordedStart": {
     "capacityWarning": "Enregistré. Les dates réelles révèlent un conflit : {{reason}} Ajustez la surface ou les dates si nécessaire.",

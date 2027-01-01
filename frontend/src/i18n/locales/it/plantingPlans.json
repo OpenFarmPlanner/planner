@@ -851,7 +851,10 @@
     "keepIn": "Mantieni in {{season}}",
     "keep": "Mantieni nella stagione attuale",
     "saveIn": "Salva in {{season}}",
-    "saved": "Salvata nella stagione {{season}}."
+    "saved": "Salvata nella stagione {{season}}.",
+    "plannedMessage": "La data prevista cade nella stagione {{season}}. Vuoi passare a quella stagione e salvarvi la serie?",
+    "plannedCreateMessage": "La data prevista cade nella stagione {{season}} ({{period}}), che non esiste ancora. Vuoi crearla e salvarvi la serie?",
+    "createAndSave": "Crea stagione e salva"
   },
   "recordedStart": {
     "capacityWarning": "Salvato. Le date effettive mostrano un conflitto: {{reason}} Se necessario, modifica la superficie o le date.",
