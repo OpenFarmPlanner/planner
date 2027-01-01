@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import { useHierarchyLevelToggle } from '../components/hierarchy/hooks/useHierarchyLevelToggle';
+import { useHierarchyLevelToggle, useShownRowsExpansion } from '../components/hierarchy/hooks/useHierarchyLevelToggle';
 import type { TreeRowNode } from '../components/hierarchy/utils/treeRows';
 
 const threeLevelNodes: TreeRowNode[] = [
@@ -257,6 +257,42 @@ describe('useHierarchyLevelToggle', () => {
 
       rerender({ expandedIds: new Set(expandAll.mock.calls[3][0] as (string | number)[]) });
       expect(result.current.canCollapse).toBe(false);
+    });
+  });
+
+  describe('rows hidden by a search or filter (#3465)', () => {
+    const shownNodes: TreeRowNode[] = [
+      { id: 'loc-1', parentId: null },
+      { id: 'field-1', parentId: 'loc-1' },
+      { id: 'bed-1', parentId: 'field-1' },
+    ];
+
+    const setup = (expandedIds: (string | number)[]) => {
+      const ensureExpanded = vi.fn();
+      const collapse = vi.fn();
+      const { result } = renderHook(() => {
+        const expanded = new Set(expandedIds);
+        const setShown = useShownRowsExpansion(shownNodes, expanded, ensureExpanded, collapse);
+        return useHierarchyLevelToggle(shownNodes, expanded, setShown);
+      });
+      return { toggle: result.current, ensureExpanded, collapse };
+    };
+
+    it('ignores open hidden rows when enabling the buttons', () => {
+      const { toggle } = setup(['loc-2', 'field-2']);
+      expect(toggle.canCollapse).toBe(false);
+      expect(toggle.canExpand).toBe(true);
+    });
+
+    it('opens and closes shown rows only', () => {
+      const { toggle, ensureExpanded, collapse } = setup(['loc-1', 'loc-2', 'field-2']);
+
+      toggle.expandOneLevel();
+      expect(ensureExpanded.mock.calls).toEqual([['field-1']]);
+      expect(collapse).not.toHaveBeenCalled();
+
+      toggle.collapseOneLevel();
+      expect(collapse.mock.calls).toEqual([['loc-1']]);
     });
   });
 });

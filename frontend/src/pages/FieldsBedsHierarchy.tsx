@@ -120,7 +120,7 @@ import { useNavigationBlocker } from "../hooks/autosave";
 import { useHierarchyData, type HierarchyDataState } from "../components/hierarchy/hooks/useHierarchyData";
 import { useExpandedState } from "../components/hierarchy/hooks/useExpandedState";
 import { type TreeRowNode } from "../components/hierarchy/utils/treeRows";
-import { useHierarchyLevelToggle } from "../components/hierarchy/hooks/useHierarchyLevelToggle";
+import { useHierarchyLevelToggle, useShownRowsExpansion } from "../components/hierarchy/hooks/useHierarchyLevelToggle";
 import { useHierarchyRowWindow } from "../components/hierarchy/hooks/useHierarchyRowWindow";
 import { useHierarchyStableScrollbar } from "../components/hierarchy/hooks/useHierarchyStableScrollbar";
 import { hasPersistedEntityId } from "../components/hierarchy/utils/hierarchyUtils";
@@ -327,6 +327,7 @@ function FieldsBedsHierarchy({
     hasPersistedState,
     toggleExpand,
     ensureExpanded,
+    collapse,
     expandAll,
     clearTransientExpanded,
   } = useExpandedState(projectViewStateKey("fieldsBedsHierarchy", projectId));
@@ -910,7 +911,18 @@ function FieldsBedsHierarchy({
     return [...nodes, ...plantingPlanHierarchy.rows];
   }, [beds, fields, showsLocationRows, locations, plantingPlanHierarchy.rows]);
 
-  const hierarchyLevelToggle = useHierarchyLevelToggle(hierarchyTreeNodes, expandedRows, expandAll);
+  // The level toggle follows the rows that the search and filters show.
+  const shownTreeNodes = useMemo(() => (
+    isSearchActive
+      ? hierarchyTreeNodes.filter((node) => searchVisibleRowKeys.has(node.id))
+      : hierarchyTreeNodes
+  ), [hierarchyTreeNodes, isSearchActive, searchVisibleRowKeys]);
+  const setShownExpansion = useShownRowsExpansion(shownTreeNodes, expandedRows, ensureExpanded, collapse);
+  const hierarchyLevelToggle = useHierarchyLevelToggle(
+    shownTreeNodes,
+    expandedRows,
+    shownTreeNodes.length < hierarchyTreeNodes.length ? setShownExpansion : expandAll,
+  );
 
   /**
    * Handle pending edit mode after rows are updated

@@ -68,8 +68,12 @@ same data does not reopen a row the user closed (#3466).
 
 Removing the filter drops the transient expansion, so untouched rows are as
 before. A row the user toggled keeps that choice: closing a shown row stores it
-as closed, and opening a closed one stores it as open. The −/+ level buttons
-step over the shown rows only and change the stored state of those alone.
+as closed, and opening a closed one stores it as open.
+
+The −/+ level buttons look only at the rows that search, filters and **Hide
+empty beds** leave, for being enabled and for what they open or close; hidden
+rows keep their stored state (#3465). Growing Areas does the same for its
+search and filters (`useShownRowsExpansion`).
 
 ## Expanding and collapsing a row
 

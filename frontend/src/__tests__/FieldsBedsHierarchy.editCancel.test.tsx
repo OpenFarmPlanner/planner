@@ -208,6 +208,7 @@ vi.mock('@mui/x-data-grid', async () => {
     return (
       <div data-testid="hierarchy-grid">
         <div data-testid="row-count">{rows.length}</div>
+        {columns.find((column) => column.field === 'name')?.renderHeader?.({} as never)}
         <div data-testid="column-visibility">{JSON.stringify(columnVisibilityModel ?? {})}</div>
         <button
           type="button"
@@ -1116,6 +1117,39 @@ describe('FieldsBedsHierarchy edit cancellation', () => {
 
     expect(screen.getAllByRole('button', { name: 'Aktionen' }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: 'Entfernen' }).length).toBeGreaterThan(0);
+  });
+
+  it('lets the level buttons follow the searched rows and keeps hidden rows open (#3465)', async () => {
+    locationListMock.mockResolvedValue({
+      data: { results: [{ id: 1, name: 'Hofstelle' }, { id: 2, name: 'Außenfläche' }] },
+    });
+    fieldListMock.mockResolvedValue({
+      data: { results: [
+        { id: 10, name: 'Nordfeld', location: 1, area_sqm: 20 },
+        { id: 20, name: 'Südfeld', location: 2, area_sqm: 20 },
+      ] },
+    });
+    bedListMock.mockResolvedValue({
+      data: { results: [{ id: 21, name: 'Beet A', field: 10 }, { id: 31, name: 'Beet C', field: 20 }] },
+    });
+    renderHierarchy();
+    await screen.findByTestId('row-31');
+    const collapseButton = (): HTMLElement => (
+      screen.getByRole('button', { name: 'Eine Hierarchieebene ausblenden' })
+    );
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'hierarchy:search.ariaLabel' }), { target: { value: 'hofstelle' } });
+    await waitFor(() => expect(screen.queryByTestId('row-31')).not.toBeInTheDocument());
+
+    fireEvent.click(collapseButton());
+    await waitFor(() => expect(screen.queryByTestId('row-21')).not.toBeInTheDocument());
+    fireEvent.click(collapseButton());
+    await waitFor(() => expect(screen.queryByTestId('row-field-10')).not.toBeInTheDocument());
+    expect(collapseButton()).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'hierarchy:search.clear' }));
+    await waitFor(() => expect(screen.getByTestId('row-31')).toBeInTheDocument());
+    expect(screen.queryByTestId('row-field-10')).not.toBeInTheDocument();
   });
 
   it('filters rows by search and inherited conditions while keeping parent rows', async () => {
