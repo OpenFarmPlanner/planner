@@ -572,7 +572,7 @@
       "resetDone_one": "{{formatted}} bancal vuelve a medir {{length}} {{unit}} de largo.",
       "resetDone_many": "{{formatted}} bancales vuelven a medir {{length}} {{unit}} de largo.",
       "resetDone_other": "{{formatted}} bancales vuelven a medir {{length}} {{unit}} de largo.",
-      "reset": "Volver a {{length}} {{unit}} en los bancales",
+      "reset": "Volver a {{length}} {{unit}} en los bancales",
       "finding": "«{{name}}»: {{reason}}"
     },
     "shortenPlans": {

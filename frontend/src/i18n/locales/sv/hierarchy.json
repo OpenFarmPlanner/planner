@@ -539,7 +539,7 @@
       "savedTo_other": "{{formatted}} bäddar är nu också {{to}} {{unit}} långa.",
       "resetDone_one": "{{formatted}} bädd är {{length}} {{unit}} lång igen.",
       "resetDone_other": "{{formatted}} bäddar är {{length}} {{unit}} långa igen.",
-      "reset": "Återställ bäddarna till {{length}} {{unit}}",
+      "reset": "Återställ bäddarna till {{length}} {{unit}}",
       "finding": "”{{name}}”: {{reason}}"
     },
     "shortenPlans": {

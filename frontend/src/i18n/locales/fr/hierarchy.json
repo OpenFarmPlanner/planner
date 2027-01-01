@@ -572,7 +572,7 @@
       "resetDone_one": "{{formatted}} planche mesure à nouveau {{length}} {{unit}} de long.",
       "resetDone_many": "{{formatted}} planches mesurent à nouveau {{length}} {{unit}} de long.",
       "resetDone_other": "{{formatted}} planches mesurent à nouveau {{length}} {{unit}} de long.",
-      "reset": "Remettre les planches à {{length}} {{unit}}",
+      "reset": "Remettre les planches à {{length}} {{unit}}",
       "finding": "« {{name}} » : {{reason}}"
     },
     "shortenPlans": {

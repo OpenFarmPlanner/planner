@@ -539,7 +539,7 @@
       "savedTo_other": "{{formatted}} bedden zijn nu ook {{to}} {{unit}} lang.",
       "resetDone_one": "{{formatted}} bed is weer {{length}} {{unit}} lang.",
       "resetDone_other": "{{formatted}} bedden zijn weer {{length}} {{unit}} lang.",
-      "reset": "Bedden weer op {{length}} {{unit}} zetten",
+      "reset": "Bedden weer op {{length}} {{unit}} zetten",
       "finding": "‘{{name}}’: {{reason}}"
     },
     "shortenPlans": {

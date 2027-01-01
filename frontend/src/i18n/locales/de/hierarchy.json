@@ -539,7 +539,7 @@
       "savedTo_other": "{{formatted}} Beete sind jetzt auch {{to}} {{unit}} lang.",
       "resetDone_one": "{{formatted}} Beet ist wieder {{length}} {{unit}} lang.",
       "resetDone_other": "{{formatted}} Beete sind wieder {{length}} {{unit}} lang.",
-      "reset": "Beete wieder auf {{length}} {{unit}}",
+      "reset": "Beete wieder auf {{length}} {{unit}}",
       "finding": "„{{name}}“: {{reason}}"
     },
     "shortenPlans": {

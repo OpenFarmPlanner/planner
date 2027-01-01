@@ -539,7 +539,7 @@
       "savedTo_other": "{{formatted}} beds are now also {{to}} {{unit}} long.",
       "resetDone_one": "{{formatted}} bed is {{length}} {{unit}} long again.",
       "resetDone_other": "{{formatted}} beds are {{length}} {{unit}} long again.",
-      "reset": "Set beds back to {{length}} {{unit}}",
+      "reset": "Set beds back to {{length}} {{unit}}",
       "finding": "“{{name}}”: {{reason}}"
     },
     "shortenPlans": {

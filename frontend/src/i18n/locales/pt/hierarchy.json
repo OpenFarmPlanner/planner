@@ -572,7 +572,7 @@
       "resetDone_one": "{{formatted}} canteiro tem novamente {{length}} {{unit}} de comprimento.",
       "resetDone_many": "{{formatted}} canteiros têm novamente {{length}} {{unit}} de comprimento.",
       "resetDone_other": "{{formatted}} canteiros têm novamente {{length}} {{unit}} de comprimento.",
-      "reset": "Repor os canteiros em {{length}} {{unit}}",
+      "reset": "Repor os canteiros em {{length}} {{unit}}",
       "finding": "«{{name}}»: {{reason}}"
     },
     "shortenPlans": {

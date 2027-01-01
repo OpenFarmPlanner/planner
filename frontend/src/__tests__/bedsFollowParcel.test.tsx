@@ -116,7 +116,7 @@ describe('beds follow the length of their parcel (#3358)', () => {
       render(<GeometryChangeDialogHost canUndoRemoval />);
       await saveDirectly(22);
       expect(lastMessage()).toMatchObject({
-        message: '8 Beete auch von 20 auf 22 m geändert.', actionLabel: 'Beete wieder auf 20 m',
+        message: '8 Beete auch von 20 auf 22 m geändert.', actionLabel: 'Beete wieder auf 20\u00a0m',
       });
 
       api.resetBeds.mockResolvedValueOnce({});
@@ -132,7 +132,7 @@ describe('beds follow the length of their parcel (#3358)', () => {
       await saveDirectly(22);
       api.resetBeds.mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK'));
       await lastMessage().onAction?.();
-      expect(lastMessage()).toMatchObject({ severity: 'error', actionLabel: 'Beete wieder auf 20 m' });
+      expect(lastMessage()).toMatchObject({ severity: 'error', actionLabel: 'Beete wieder auf 20\u00a0m' });
 
       api.resetBeds.mockRejectedValueOnce(refused(409, 'geometry_undo_changed'));
       await lastMessage().onAction?.();
@@ -147,7 +147,7 @@ describe('beds follow the length of their parcel (#3358)', () => {
       render(<UsCustomaryProject><GeometryChangeDialogHost /></UsCustomaryProject>);
       await saveDirectly(21.9456, 20.0009);
       expect(lastMessage()).toMatchObject({
-        message: '8 Beete auch von 65,62 auf 72 ft geändert.', actionLabel: 'Beete wieder auf 65,62 ft',
+        message: '8 Beete auch von 65,62 auf 72 ft geändert.', actionLabel: 'Beete wieder auf 65,62\u00a0ft',
       });
     });
 
