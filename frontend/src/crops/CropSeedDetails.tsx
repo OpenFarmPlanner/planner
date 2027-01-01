@@ -67,6 +67,17 @@ const seedDetailGridSx = {
   justifyContent: 'start',
 } as const;
 
+// Four columns have to fit a phone in every language (#3299).
+const seedRateTableSx = {
+  '& .MuiTableCell-root': { px: { xs: 0.5, sm: 2 } },
+} as const;
+
+// The one long heading may break inside a word, which shrinks its column.
+const safetyHeadingSx = {
+  overflowWrap: { xs: 'anywhere', sm: 'normal' },
+  hyphens: { xs: 'auto', sm: 'manual' },
+} as const;
+
 function getOwnValueSx(source?: ValueSource | null) {
   return source === 'ownValue' ? varietySpecificValueHighlightSx : undefined;
 }
@@ -157,14 +168,14 @@ export function CropSeedDetails({
           ) : (
             <Typography variant="body2" color="text.secondary">{t('detail.fields.seedRateByCultivation')}</Typography>
           )}
-          <Table size="small">
+          <Table size="small" sx={seedRateTableSx}>
             <TableHead>
               <TableRow>
                 <TableCell>{t('detail.fields.method')}</TableCell>
                 <TableCell>{t('form.seedAmountLabel')}</TableCell>
                 <TableCell>{t('form.seedUnitLabel')}</TableCell>
                 {showSeedSafetyMargin && (
-                  <TableCell>{t('detail.fields.seedSafetyMarginPercent')}</TableCell>
+                  <TableCell sx={safetyHeadingSx}>{t('detail.fields.seedSafetyMarginPercent')}</TableCell>
                 )}
               </TableRow>
             </TableHead>

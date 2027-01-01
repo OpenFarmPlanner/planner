@@ -8,6 +8,8 @@ Una serie define qué cultivo crece en qué bancal y cuándo. Planificas en tres
 4. Introduce la fecha de trasplante (en siembra directa, la fecha de siembra) y elige el bancal.
 5. Introduce la superficie ocupada o el número de plantas. El otro valor se calcula a partir de las distancias.
 
+En un cultivo, **Añadir serie** abre la nueva serie con ese cultivo. Si aún no hay temporada, en dispositivos táctiles el botón te lleva primero a crear la primera temporada.
+
 Con el clic derecho duplicas una serie, por ejemplo para una siembra escalonada. El campo de búsqueda y **Filtrar** encuentran de nuevo cada entrada. Las vocales con diéresis alemanas también se encuentran como ae, oe, ue («Moehre» encuentra «Möhre»).
 
 En el móvil, el formulario de una serie nueva preselecciona el **tipo de cultivo** junto con el cultivo. El tipo que elijas tú se mantiene al cambiar de cultivo, si el nuevo cultivo lo ofrece. Como en la tabla, el formulario solo ofrece los tipos de cultivo del cultivo; el tipo guardado de una serie se mantiene, aunque el cultivo ya no lo ofrezca, hasta que lo cambies.
