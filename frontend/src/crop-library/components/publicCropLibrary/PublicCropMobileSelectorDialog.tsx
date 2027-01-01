@@ -86,7 +86,7 @@ export function PublicCropMobileSelectorDialog({
     collapse,
   } = useExpandedState('publicCropLibraryMobile');
   const normalizedSearchQuery = normalizePublicCropSearchQuery(query);
-  const hierarchyItems = useMemo(() => buildCropHierarchy(crops), [crops]);
+  const hierarchyItems = useMemo(() => buildCropHierarchy(crops, language), [crops, language]);
 
   const selectedVarietyGroupRowIds = useMemo(() => {
     const selectedVariety = hierarchyItems.find((item) => (

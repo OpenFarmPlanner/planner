@@ -2610,6 +2610,11 @@ but it is the one rename in this set that a stale client cannot detect.
 - `/app/crop-library` is the full authenticated library workspace for
   browsing, importing, discussing entries, editing public crop data directly,
   reviewing versions, and restoring older versions.
+- Library lists order species by the name shown in the UI language and varieties
+  by their name (`buildCropHierarchy(crops, language)`, #3318), not by the API's
+  order of the contributed names. Both surfaces load the whole catalogue before
+  sorting; a paged list would need the same order from the server. My crops
+  passes no language and keeps its load order.
 
 ## 7. Publishing Wizard quality gate
 
