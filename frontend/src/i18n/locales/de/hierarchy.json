@@ -528,6 +528,20 @@
     "laterSeasonConflict": "In Saison {{season}} nicht möglich: {{reason}}",
     "laterSeasonUsedByPlans": "Auch in Saison {{season}} wurde bereits angebaut oder der Pflanztermin ist erreicht. Lege zuerst eine spätere Saison an.",
     "laterSeasonUsedByTasks": "Auch in Saison {{season}} gibt es bereits begonnene oder erledigte Aufgaben. Lege zuerst eine spätere Saison an.",
+    "beds": {
+      "pending_one": "{{formatted}} Beet ändert sich mit: von {{from}} auf {{to}} {{unit}}.",
+      "pending_other": "{{formatted}} Beete ändern sich mit: von {{from}} auf {{to}} {{unit}}.",
+      "pendingTo_one": "{{formatted}} Beet ist danach auch {{to}} {{unit}} lang.",
+      "pendingTo_other": "{{formatted}} Beete sind danach auch {{to}} {{unit}} lang.",
+      "saved_one": "{{formatted}} Beet auch von {{from}} auf {{to}} {{unit}} geändert.",
+      "saved_other": "{{formatted}} Beete auch von {{from}} auf {{to}} {{unit}} geändert.",
+      "savedTo_one": "{{formatted}} Beet ist jetzt auch {{to}} {{unit}} lang.",
+      "savedTo_other": "{{formatted}} Beete sind jetzt auch {{to}} {{unit}} lang.",
+      "resetDone_one": "{{formatted}} Beet ist wieder {{length}} {{unit}} lang.",
+      "resetDone_other": "{{formatted}} Beete sind wieder {{length}} {{unit}} lang.",
+      "reset": "Beete wieder auf {{length}} {{unit}}",
+      "finding": "„{{name}}“: {{reason}}"
+    },
     "shortenPlans": {
       "hint_one": "Der Anbauplan kann mit dem Beet gekürzt werden:",
       "hint_other": "Die Anbaupläne können mit dem Beet gekürzt werden:",
@@ -537,7 +551,10 @@
       "area": "{{change}} {{unit}}",
       "rowLength": "Reihenlänge {{change}} {{unit}}",
       "rowCount": "Reihen {{change}}",
-      "plantCount": "Pflanzen {{change}}"
+      "plantCount": "Pflanzen {{change}}",
+      "parcelHint_one": "Der Anbauplan passt nicht mehr und kann mit dem Beet gekürzt werden:",
+      "parcelHint_other": "Die Anbaupläne passen nicht mehr und können mit den Beeten gekürzt werden:",
+      "parcelAction": "Alles zusammen kürzen"
     }
   },
   "plantCounts": {

@@ -2745,6 +2745,13 @@ export interface GeometryFactsPayload {
   parent_id: number | null;
 }
 
+/** Beds that change with the length of their parcel (#3358); no old length when it differed. */
+export interface BedLengthChange {
+  count: number;
+  previous_length_m: number | null;
+  length_m: number;
+}
+
 /** The 409 body of a structure write that needs the preview/confirm workflow. */
 export interface GeometryPreviewRequired {
   code: 'geometry_preview_required';
@@ -2988,6 +2995,7 @@ export interface GeometryChangePreview {
   can_confirm: boolean;
   token: string | null;
   plan_shortening?: GeometryPlanShortening | null;
+  bed_lengths?: BedLengthChange | null;
 }
 
 export interface Location extends SiteConditionFields, Partial<LocationPathSpacing> {

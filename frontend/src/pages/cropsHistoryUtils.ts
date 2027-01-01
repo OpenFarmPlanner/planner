@@ -579,6 +579,9 @@ function batchBaseText(
       name: String(context.name ?? ''), season: String(context.season_label ?? ''),
     });
   }
+  if (operationType === 'geometry_change' && context.action === 'beds_reset') {
+    return t('history.batch.bedsReset', { name: String(context.name ?? '') });
+  }
   const baseKey = BATCH_OPERATION_BASE_KEYS[operationType ?? ''] ?? 'history.batch.fallback';
   return t(baseKey, {
     name: String(context.name ?? ''),

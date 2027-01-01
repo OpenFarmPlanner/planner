@@ -556,6 +556,25 @@
     "laterSeasonConflict": "No es posible en la temporada {{season}}: {{reason}}",
     "laterSeasonUsedByPlans": "En la temporada {{season}} también se ha registrado cultivo o se ha alcanzado la fecha de plantación. Crea primero una temporada posterior.",
     "laterSeasonUsedByTasks": "La temporada {{season}} también tiene ya tareas iniciadas o completadas. Crea primero una temporada posterior.",
+    "beds": {
+      "pending_one": "{{formatted}} bancal también cambia de {{from}} a {{to}} {{unit}}.",
+      "pending_many": "{{formatted}} bancales también cambian de {{from}} a {{to}} {{unit}}.",
+      "pending_other": "{{formatted}} bancales también cambian de {{from}} a {{to}} {{unit}}.",
+      "pendingTo_one": "{{formatted}} bancal también medirá {{to}} {{unit}} de largo.",
+      "pendingTo_many": "{{formatted}} bancales también medirán {{to}} {{unit}} de largo.",
+      "pendingTo_other": "{{formatted}} bancales también medirán {{to}} {{unit}} de largo.",
+      "saved_one": "{{formatted}} bancal también cambió de {{from}} a {{to}} {{unit}}.",
+      "saved_many": "{{formatted}} bancales también cambiaron de {{from}} a {{to}} {{unit}}.",
+      "saved_other": "{{formatted}} bancales también cambiaron de {{from}} a {{to}} {{unit}}.",
+      "savedTo_one": "{{formatted}} bancal ahora también mide {{to}} {{unit}} de largo.",
+      "savedTo_many": "{{formatted}} bancales ahora también miden {{to}} {{unit}} de largo.",
+      "savedTo_other": "{{formatted}} bancales ahora también miden {{to}} {{unit}} de largo.",
+      "resetDone_one": "{{formatted}} bancal vuelve a medir {{length}} {{unit}} de largo.",
+      "resetDone_many": "{{formatted}} bancales vuelven a medir {{length}} {{unit}} de largo.",
+      "resetDone_other": "{{formatted}} bancales vuelven a medir {{length}} {{unit}} de largo.",
+      "reset": "Volver a {{length}} {{unit}} en los bancales",
+      "finding": "«{{name}}»: {{reason}}"
+    },
     "shortenPlans": {
       "hint_one": "La serie se puede acortar con el bancal:",
       "hint_many": "Las series se pueden acortar con el bancal:",
@@ -567,7 +586,11 @@
       "area": "{{change}} {{unit}}",
       "rowLength": "Longitud de las filas {{change}} {{unit}}",
       "rowCount": "Filas {{change}}",
-      "plantCount": "Plantas {{change}}"
+      "plantCount": "Plantas {{change}}",
+      "parcelHint_one": "La serie ya no cabe y se puede acortar con el bancal:",
+      "parcelHint_many": "Las series ya no caben y se pueden acortar con los bancales:",
+      "parcelHint_other": "Las series ya no caben y se pueden acortar con los bancales:",
+      "parcelAction": "Acortar todo a la vez"
     }
   },
   "plantCounts": {
