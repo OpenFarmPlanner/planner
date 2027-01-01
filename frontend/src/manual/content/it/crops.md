@@ -72,7 +72,7 @@ La biblioteca delle colture contiene colture curate dalla comunità che tutti i 
 
 Solo i moderatori possono modificare direttamente le voci della biblioteca. Gli altri contribuiscono dalle proprie colture; per loro il pulsante **Modifica** resta disattivato.
 
-Ogni modifica nella biblioteca viene salvata come versione. Un ripristino richiesto da chi non è moderatore attende l’esame dei moderatori. In **Discussioni** parli con altri di una voce.
+Ogni modifica nella biblioteca viene salvata come versione. Se cambiano le note, la versione mostra separatamente ogni lingua modificata, con il testo precedente e quello nuovo. Un ripristino richiesto da chi non è moderatore attende l’esame dei moderatori. In **Discussioni** parli con altri di una voce.
 
 > L’icona accanto a una coltura ne mostra lo stato: non ancora condivisa, aggiornata, versione più recente nella biblioteca, diversa dalla biblioteca, valori non accettati o in attesa di approvazione.
 

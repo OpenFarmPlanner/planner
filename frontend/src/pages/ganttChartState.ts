@@ -102,6 +102,8 @@ export interface StoredGanttState {
   leftColumnWidthDesktop?: number;
   leftColumnWidthMobile?: number;
   showUtilization?: boolean;
+  /** Only the user's "show empty beds" choice is stored; absent means the default. */
+  onlyOccupiedBeds?: false;
 }
 
 export function getCalendarModeFromViewParam(viewParam: string | null): CalendarMode {
@@ -173,6 +175,7 @@ const validateStoredGanttState = (raw: unknown): StoredGanttState | undefined =>
       ? clampGanttLeftColumnWidth(parsed.leftColumnWidthMobile, true)
       : undefined,
     showUtilization: typeof parsed.showUtilization === 'boolean' ? parsed.showUtilization : undefined,
+    onlyOccupiedBeds: parsed.onlyOccupiedBeds === false ? false : undefined,
   };
 };
 

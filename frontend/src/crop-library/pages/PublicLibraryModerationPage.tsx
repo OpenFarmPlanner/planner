@@ -1458,7 +1458,7 @@ export default function PublicLibraryModerationPage() {
     action: 'approve' | 'reject',
     reviewNote: string,
     details: ChangeProposalReviewDetails,
-  ): Promise<boolean> => {
+  ): Promise<boolean | 'failed'> => {
     const restoreFocus = captureDecisionFocus('contributions', `proposal:${proposal.id}`);
     setBusyAction(`proposal-${proposal.id}-${action}`);
     try {
@@ -1537,7 +1537,11 @@ export default function PublicLibraryModerationPage() {
       refreshAfterDecision();
       return true;
     } catch (error) {
-      const code = (error as { response?: { data?: { code?: string } } }).response?.data?.code;
+      const { response } = error as { response?: { status?: number; data?: { code?: string } } };
+      // Network or server error: nothing is known to be decided, so the dialog
+      // keeps the input and shows the message itself (#3510).
+      if (!response || (response.status ?? 0) >= 500) return 'failed';
+      const code = response.data?.code;
       const staleRestore = proposal.restore_version != null && code === 'stale_public_crop_version';
       const message = staleRestore
         ? 'library.moderation.contributions.restoreStale'
@@ -1548,6 +1552,8 @@ export default function PublicLibraryModerationPage() {
         await loadQueues();
         return false;
       }
+      // Decided meanwhile, also by this moderator if a response was lost: drop the row.
+      if (code === 'proposal_not_pending') await loadQueues();
       return true;
     } finally {
       setBusyAction(null);

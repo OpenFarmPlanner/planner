@@ -2329,6 +2329,86 @@ describe('GanttChartPage', () => {
         restoreViewport();
       }
     });
+
+    it('restores the search and its rows after leaving the page, also on narrow screens', async () => {
+      setUpMultiLocationFixture();
+      const first = renderWithAuth();
+      fireEvent.change(await screen.findByPlaceholderText('Suche nach Kultur, Beet, Parzelle oder Standort…'), {
+        target: { value: 'Karotte' },
+      });
+      await waitFor(() => expect(screen.queryByText('Tomatenbeet')).not.toBeInTheDocument());
+      first.unmount();
+
+      const restoreViewport = withMobileCalendarViewport();
+      try {
+        renderWithAuth();
+
+        expect(await screen.findByText('Karottenbeet')).toBeInTheDocument();
+        expect(screen.getByPlaceholderText('Suche nach Kultur, Beet, Parzelle oder Standort…')).toHaveValue('Karotte');
+        expect(screen.queryByText('Tomatenbeet')).not.toBeInTheDocument();
+      } finally {
+        restoreViewport();
+      }
+    });
+  });
+
+  describe('collapsing rows while filtering', () => {
+    const STORAGE_KEY = 'hierarchyExpanded.occupancyTree.42';
+    const setUpFixture = () => {
+      mocks.locationList.mockResolvedValue({ data: { results: [{ id: 1, name: 'Hof' }] } });
+      mocks.fieldList.mockResolvedValue({ data: { results: [{ id: 10, name: 'Nordfeld', location: 1 }] } });
+      mocks.bedList.mockResolvedValue({ data: { results: [{ id: 100, name: 'Karottenbeet', field: 10 }] } });
+      mocks.planList.mockResolvedValue({
+        data: { results: [{ id: 1, crop: 1, crop_name: 'Karotte', bed: 100, planting_date: '2026-03-01', harvest_date: '2026-05-01' }] },
+      });
+      mocks.cropList.mockResolvedValue({ data: { results: [{ id: 1, name: 'Karotte' }] } });
+    };
+    const toggle = (groupId: string) => act(() => {
+      mocks.ganttProps.mock.calls.at(-1)?.[0].onToggleGroupExpand(groupId);
+    });
+    const shownRows = () => (
+      mocks.ganttProps.mock.calls.at(-1)?.[0].tasks as Array<{ name: string; isExpanded?: boolean; isExpandable?: boolean }>
+    ).map((group) => (group.isExpandable ? `${group.name}:${group.isExpanded ? 'open' : 'closed'}` : group.name));
+    const ALL_OPEN = ['Hof:open', 'Nordfeld:open', 'Karottenbeet'];
+
+    const filters: Array<[string, () => Promise<void>]> = [
+      ['location filter', async () => {
+        fireEvent.mouseDown(screen.getByText('Alle Standorte'));
+        fireEvent.click(await screen.findByRole('option', { name: 'Hof' }));
+      }],
+      ['parcel filter', async () => {
+        fireEvent.mouseDown(screen.getByText('Alle Standorte'));
+        fireEvent.click(await screen.findByRole('option', { name: 'Hof' }));
+        fireEvent.mouseDown(screen.getByText('Alle Parzellen'));
+        fireEvent.click(await screen.findByRole('option', { name: 'Nordfeld' }));
+      }],
+      ['text search', async () => {
+        fireEvent.change(screen.getByPlaceholderText('Suche nach Kultur, Beet, Parzelle oder Standort…'), {
+          target: { value: 'Karotte' },
+        });
+      }],
+    ];
+
+    it.each(filters)('reveals, collapses and reopens rows with a %s', async (_label, applyFilter) => {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+      setUpFixture();
+      renderWithAuth();
+      await screen.findByText('Hof');
+      expect(shownRows()).toEqual(['Hof:closed']);
+
+      await applyFilter();
+      await waitFor(() => expect(shownRows()).toEqual(ALL_OPEN));
+      expect(window.localStorage.getItem(STORAGE_KEY)).toBe('[]');
+
+      toggle('field-10');
+      expect(shownRows()).toEqual(['Hof:open', 'Nordfeld:closed']);
+      toggle('location-1');
+      expect(shownRows()).toEqual(['Hof:closed']);
+      toggle('location-1');
+      expect(shownRows()).toEqual(['Hof:open', 'Nordfeld:closed']);
+      toggle('field-10');
+      expect(shownRows()).toEqual(ALL_OPEN);
+    });
   });
 
   describe('context navigation, double-click, and compact row heights', () => {

@@ -816,6 +816,89 @@ test('restores calendar expansion state in a new tab of the same browser context
   await expect(restoredTaskList.getByRole('button', { name: 'Layout Testfeld' })).toBeHidden();
 });
 
+test('keeps the empty-bed choice, the tab search and collapsible filtered rows (#3335, #3336, #3466)', async ({ context, page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithFreshProject(page, request, 'gantt-view-state');
+  const year = new Date().getFullYear();
+  const create = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
+  const season = await create('/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
+  const location = await create('/locations/', { name: 'Hof' });
+  const field = await create('/fields/', { location: location.id, name: 'Acker' });
+  const crop = await create('/crops/', {
+    name: 'Mangold', cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing'],
+    growth_duration_days: 60, harvest_duration_days: 30,
+  });
+  const bed = await create('/beds/', { field: field.id, name: 'Beet belegt', length_m: 10, width_m: 1 });
+  await create('/beds/', { field: field.id, name: 'Beet frei', length_m: 10, width_m: 1 });
+  await create('/planting-plans/', {
+    season: season.id, crop: crop.id, bed: bed.id, cultivation_type: 'direct_sowing',
+    planting_date: `${year}-04-01`, area_usage_sqm: 5,
+  });
+
+  const open = async (target: Page) => {
+    await target.goto('/app/gantt-chart?view=field');
+    const taskList = target.locator('.gantt-container-wrapper .rmg-task-list');
+    await expect(taskList.getByText('Beet belegt', { exact: true })).toBeVisible({ timeout: 10_000 });
+    return {
+      emptyBed: taskList.getByText('Beet frei', { exact: true }),
+      plannedBed: taskList.getByText('Beet belegt', { exact: true }),
+      locationRow: taskList.getByRole('button', { name: 'Hof' }),
+      fieldRow: taskList.getByRole('button', { name: 'Acker' }),
+      hideEmpty: target.getByRole('checkbox', { name: calendar.treeFilters.onlyOccupiedBeds }),
+      search: target.getByPlaceholder(calendar.treeFilters.searchPlaceholder),
+    };
+  };
+  const storedRows = (target: Page) => target.evaluate(() => Object.entries(window.localStorage)
+    .find(([key]) => key.startsWith('hierarchyExpanded.occupancyTree.'))?.[1]);
+
+  const first = await open(page);
+  await first.locationRow.getByText('Hof').click();
+  await expect(first.locationRow).toHaveAttribute('aria-expanded', 'false');
+  const collapsedRows = await storedRows(page);
+  await first.hideEmpty.uncheck();
+  await first.search.fill('Beet belegt');
+  await expect(first.plannedBed).toBeVisible();
+
+  // The same tab restores the search; the reveal leaves the stored rows alone.
+  await page.reload();
+  const reloaded = await open(page);
+  await expect(reloaded.search).toHaveValue('Beet belegt');
+  await expect(reloaded.hideEmpty).not.toBeChecked();
+  await expect(reloaded.emptyBed).toBeHidden();
+  expect(await storedRows(page)).toBe(collapsedRows);
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expect(reloaded.search).toBeVisible();
+  await expect(reloaded.search).toHaveValue('Beet belegt');
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await expect(reloaded.fieldRow).toHaveAttribute('aria-expanded', 'true');
+  await reloaded.fieldRow.focus();
+  await page.keyboard.press('Enter');
+  await expect(reloaded.fieldRow).toHaveAttribute('aria-expanded', 'false');
+  await expect(reloaded.plannedBed).toBeHidden();
+  await reloaded.locationRow.getByText('Hof').click();
+  await expect(reloaded.locationRow).toHaveAttribute('aria-expanded', 'false');
+  await expect(reloaded.fieldRow).toBeHidden();
+  await reloaded.locationRow.getByText('Hof').click();
+  await expect(reloaded.fieldRow).toHaveAttribute('aria-expanded', 'false');
+
+  // A new tab (no copied sessionStorage) starts without the search.
+  const newTab = await context.newPage();
+  await newTab.setViewportSize({ width: 1440, height: 900 });
+  await newTab.goto('/app/gantt-chart?view=field');
+  const newTaskList = newTab.locator('.gantt-container-wrapper .rmg-task-list');
+  await expect(newTaskList.getByRole('button', { name: 'Hof' })).toBeVisible({ timeout: 10_000 });
+  await expect(newTab.getByPlaceholder(calendar.treeFilters.searchPlaceholder)).toHaveValue('');
+  const hideEmpty = newTab.getByRole('checkbox', { name: calendar.treeFilters.onlyOccupiedBeds });
+  await expect(hideEmpty).not.toBeChecked();
+
+  await hideEmpty.check();
+  const lastTab = await context.newPage();
+  await lastTab.setViewportSize({ width: 1440, height: 900 });
+  await lastTab.goto('/app/gantt-chart?view=field');
+  await expect(lastTab.getByRole('checkbox', { name: calendar.treeFilters.onlyOccupiedBeds })).toBeChecked({ timeout: 10_000 });
+});
+
 async function seedLateStartScenario(page: Page, request: APIRequestContext) {
   await page.clock.setFixedTime(new Date(2026, 4, 10, 12));
   await loginWithDeterministicProject(page, request, 'calendar-planned-start-ghost', { loginAsAdmin: true });

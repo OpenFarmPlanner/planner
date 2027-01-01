@@ -235,6 +235,60 @@ test('typing the own name again after picking a suggestion leaves the edited cro
   expect(failures).toEqual([]);
 });
 
+test('a prefilled crop name suggests library varieties in both variety dialogs (#3520)', async ({ page, request }, testInfo) => {
+  await loginWithDeterministicProject(page, request, `library-prefilled-${Date.now()}`, { loginAsAdmin: true });
+  const [species] = await listSpecies(page, 1);
+  const variety = `E2E Probesorte ${Date.now()}`;
+  await publishVariety(page, species, variety);
+  await apiRequest(page, 'POST', '/auth/logout/', {});
+  // Leave the first account's page and selected project behind.
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('about:blank');
+  await page.goto('/');
+  await loginWithDeterministicProject(page, request, `library-prefilled-grower-${Date.now()}`, { loginAsAdmin: true });
+  // A name of the grower's own: only the crop species leads to the library entries.
+  const own = await apiRequest<CropRow>(page, 'POST', '/crops/', {
+    name: `E2E Regionalname ${Date.now()}`, variety: '', crop_species: species.id, growth_duration_days: 40,
+  });
+  const ownVariety = await apiRequest<CropRow>(page, 'POST', '/crops/', {
+    name: own.name, variety: 'E2E Eigene', crop_species: species.id,
+  });
+  const failures = trackFailedApiCalls(page);
+  let speciesRequests = 0;
+  page.on('request', (sent) => {
+    if (sent.url().includes('/public-crops/?crop_species=')) speciesRequests += 1;
+  });
+
+  for (const [cropId, openButton] of [
+    [own.id, germanCrops.hierarchy.addVariety],
+    [ownVariety.id, germanCrops.buttons.edit],
+  ] as const) {
+    await page.goto(`/app/crops?cropId=${cropId}`);
+    await page.getByRole('button', { name: openButton, exact: true }).first().click();
+    const dialog = page.getByRole('dialog');
+    const field = dialog.getByRole('combobox', { name: germanCrops.form.variety });
+    await expect(field).toBeVisible();
+    await waitForPageStable(page);
+    const requestsBefore = speciesRequests;
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+
+    await field.fill('Probesorte');
+
+    await expect(page.getByRole('option', { name: variety, exact: true })).toBeVisible();
+    expect(speciesRequests).toBe(requestsBefore + 1);
+    await page.screenshot({ path: testInfo.outputPath(`prefilled-${cropId}.png`), animations: 'disabled' });
+    await page.goto(`/app/crops?cropId=${cropId}`);
+  }
+
+  // Opening and closing again asks nothing about unsaved changes.
+  await page.getByRole('button', { name: germanCrops.buttons.edit, exact: true }).first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('combobox', { name: germanCrops.form.variety })).toBeVisible();
+  await dialog.getByRole('button', { name: germanCrops.form.cancel, exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(failures).toEqual([]);
+});
+
 test('correcting the crop species to one that already has the variety shows the conflict inline', async ({ page, request }) => {
   await loginWithDeterministicProject(page, request, `library-relink-${Date.now()}`, {
     loginAsAdmin: true, libraryModerator: true,

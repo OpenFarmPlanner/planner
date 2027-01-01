@@ -71,7 +71,7 @@
   "pages": {
     "dashboard": {
       "title": "Guida: panoramica",
-      "intro": "La lista di configurazione ti guida attraverso appezzamenti, aiuole, colture e serie. La panoramica delle attività mostra le attività salvate della stagione attiva negli stati Da fare, In corso e Completate. Filtra per periodo, coltura, appezzamento o assegnatario. Gli indicatori contano le attività non completate. Sugli schermi grandi puoi trascinare le schede (sui dispositivi touch dopo una breve pressione prolungata); coltura e appezzamento nella scheda rimandano ai rispettivi dettagli; il menu della scheda consente anche di cambiare stato da tastiera. Gli schermi piccoli mostrano un elenco compatto."
+      "intro": "La lista di configurazione ti guida attraverso appezzamenti, aiuole, colture, stagione e serie. La panoramica delle attività mostra le attività salvate della stagione attiva negli stati Da fare, In corso e Completate. Filtra per periodo, coltura, appezzamento o assegnatario. Gli indicatori contano le attività non completate. Sugli schermi grandi puoi trascinare le schede (sui dispositivi touch dopo una breve pressione prolungata); coltura e appezzamento nella scheda rimandano ai rispettivi dettagli; il menu della scheda consente anche di cambiare stato da tastiera. Gli schermi piccoli mostrano un elenco compatto."
     },
     "locations": {
       "title": "Guida: siti",

@@ -11,10 +11,11 @@ import { MeasurementField } from '../components/inputs/MeasurementField';
 import { DetailGrid, DetailRow, DetailSection } from '../components/layout/DetailPrimitives';
 import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { useMeasurements } from '../hooks/useMeasurements';
+import { useRemainingAreaQuery } from '../components/planting-plans/rotation/useRotationQueries';
 import { useTranslation } from '../i18n';
 import { formatPlanArea } from '../pages/plantingPlansUtils';
 import { useCalculatedMarker } from '../pages/useCalculatedMarker';
-import { isSameMeasurement, type MeasurementKind, type UnitSystem } from '../utils/measurementConversion';
+import { exceedsArea, isSameMeasurement, type MeasurementKind, type UnitSystem } from '../utils/measurementConversion';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 import {
   hasExplicitRows, inRowSpacingForPlantCount, METRIC_IN_ROW_SPACING_STEP_M, plantsInRows,
@@ -23,7 +24,6 @@ import {
 } from './explicitRows';
 import { ReuseRowSettings } from './ReuseRowSettings';
 import { preferredRowDirection, type RowDirection } from './plantLayouts';
-import { formatCalendarDate } from '../utils/dateFormat';
 
 interface PlantingPlanRowsProps {
   plan: PlantingPlanDetail;
@@ -186,6 +186,19 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     focusAction.current = false;
     actionRef.current.focus();
   });
+  // Asked once per opened editor, not per keystroke; only the area typed is compared with it.
+  const { data: capacity } = useRemainingAreaQuery(editor && plan.bed && plan.planting_date ? {
+    params: {
+      bed_id: plan.bed,
+      start_date: plan.planting_date,
+      exclude_plan_id: plan.id,
+      ...(plan.crop ? { crop_id: plan.crop } : {}),
+      ...(plan.cultivation_type === undefined ? {} : { cultivation_type: plan.cultivation_type }),
+    },
+    sourceSeason: sourceSeasonId,
+  } : null);
+  const freeArea = capacity?.has_bed_area && capacity.area_capacity_known !== false
+    ? capacity.remaining_area_sqm : null;
   const rows = hasExplicitRows(plan);
   const number = (value: number) => formatLocalizedNumber(value, locale);
   const metres = (value: number) => t('rows.metres', {
@@ -506,19 +519,10 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
         if (code === 'bed_capacity_exceeded' && capacity && typeof capacity === 'object') {
           const available = Math.max(0, Number(capacity.remaining_area_sqm ?? 0));
           const requested = Number(capacity.requested_area_sqm ?? 0);
-          const message = t('rows.areaExceedsCapacity', {
+          return t('rows.areaExceedsCapacity', {
             available: formatPlanArea(available, measurements),
             requested: formatPlanArea(requested, measurements),
           });
-          if (capacity.succession_limit) {
-            const limit = t('areaValidation.successionLimit', {
-              count: capacity.succession_limit.min_days_after_harvest_start,
-              crop: capacity.succession_limit.crop_label,
-              date: formatCalendarDate(capacity.succession_limit.harvest_start_date),
-            });
-            return `${message} ${limit}`;
-          }
-          return message;
         }
       }
     }
@@ -693,7 +697,10 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const positiveError = (value: number | null) => value !== null && value <= 0;
 
   const rowLengthErrorText = fields.messageFor('rowLength') || (draft?.rowLength !== null ? rowLengthError : '');
-  const rowLengthHelperText = rowLengthErrorText || (
+  const joinHints = (...hints: string[]): string | undefined => hints.filter(Boolean).join(' · ') || undefined;
+  const longerThanBed = rowLength !== null && alongBedSideM !== null && rowLength > alongBedSideM + 1e-9
+    && !isSameMeasurement(rowLength, alongBedSideM, 'length', system);
+  const rowLengthHelperText = rowLengthErrorText || joinHints(
     editor?.autoField === 'rowLength' && initial.rowLength !== null && rowLength !== null
       && !isSameMeasurement(rowLength, initial.rowLength, 'length', system)
       ? t('rows.areaChange', {
@@ -701,7 +708,10 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
         to: measurements.number(rowLength, 'length'),
         unit: measurements.unit('length'),
       })
-      : undefined
+      : '',
+    longerThanBed
+      ? t('rows.bedLength', { value: measurements.number(alongBedSideM, 'length'), unit: measurements.unit('length') })
+      : '',
   );
   const inRowHelperText = positiveError(ownInRowM) ? t('rows.invalid.positive')
     : inRowSpacingCm === null ? t('rows.required')
@@ -723,12 +733,16 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const displayedPlantCount = editor?.autoField === 'plantCount'
     ? (plantCountCleared ? '' : calculatedPlants !== null ? String(calculatedPlants) : '')
     : (draft?.plantCount ?? '');
-  const areaHelperText = positiveError(draft?.areaSqm ?? null) ? t('rows.invalid.positive')
-    : areaChanged && initial.areaSqm !== null && normalizedDraftArea !== null
+  const areaHelperText = positiveError(draft?.areaSqm ?? null) ? t('rows.invalid.positive') : joinHints(
+    areaChanged && initial.areaSqm !== null && normalizedDraftArea !== null
       ? t('rows.areaChange', {
         from: areaValue(initial.areaSqm), to: areaValue(normalizedDraftArea), unit: measurements.unit('area'),
       })
-      : undefined;
+      : '',
+    freeArea !== null && normalizedDraftArea !== null && exceedsArea(normalizedDraftArea, freeArea)
+      ? t('rows.freeArea', { value: areaValue(freeArea), unit: measurements.unit('area') })
+      : '',
+  );
 
   return (
     <DetailSection title={t('rows.title')} outlined>

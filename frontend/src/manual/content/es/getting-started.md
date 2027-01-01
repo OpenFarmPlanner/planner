@@ -10,12 +10,13 @@ En la página de inicio puedes iniciar la **Demo** sin registrarte. Trabajas en 
 
 ## La lista «Inicio del proyecto»
 
-En un proyecto nuevo, el **Resumen** muestra la lista «Inicio del proyecto». Te guía por los cuatro primeros pasos:
+En un proyecto nuevo, el **Resumen** muestra la lista «Inicio del proyecto». Te guía por los cinco primeros pasos:
 
 1. **Añadir parcela**, consulta [Superficies de cultivo](manual:growing-areas).
 2. **Añadir bancal**.
 3. **Añadir cultivo**, consulta [Cultivos](manual:crops).
-4. **Añadir serie**, consulta [Plan de cultivos](manual:planting-plans).
+4. **Crear temporada**, consulta [Temporadas](manual:projects-and-seasons#temporadas).
+5. **Añadir serie**, consulta [Plan de cultivos](manual:planting-plans).
 
 Después, el Resumen muestra las tareas de la temporada activa.
 

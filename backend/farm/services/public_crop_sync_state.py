@@ -128,8 +128,8 @@ class LibrarySyncIndex:
         if key is None:
             return None
         if key not in self._baselines:
-            behind = {_baseline_key(row) for row in self._crops() if _is_behind_entry(row)}
-            self._baselines.update(_load_baselines((behind | {key}) - {None}))
+            needed = {_baseline_key(row) for row in self._crops() if _needs_baseline(row)}
+            self._baselines.update(_load_baselines((needed | {key}) - {None}))
         revision = self._baselines[key]
         if revision is None:
             return None
@@ -172,6 +172,13 @@ def _is_behind_entry(crop: Crop) -> bool:
     """Whether a baseline can matter: at the entry's own version nothing has moved."""
     entry = crop.source_public_crop if crop.source_public_crop_id else None
     return entry is not None and entry.version != crop.source_public_version
+
+
+def _needs_baseline(crop: Crop) -> bool:
+    # Changed notes are checked against it too, for their language label.
+    return _is_behind_entry(crop) or (
+        crop.is_modified_from_source and bool(crop.notes_language_code)
+    )
 
 
 def _load_baselines(keys: set[BaselineKey]) -> dict[BaselineKey, Revision | None]:
@@ -436,6 +443,14 @@ def crop_baseline(crop: Crop) -> dict[str, Any] | None:
     ):
         normalized['seed_rate_unit'] = None
     return normalized
+
+
+def is_synced_library_note(crop: Crop) -> bool:
+    """Whether the crop's notes are the library text in their stored language."""
+    if not crop.notes_language_code:
+        return False
+    known, value = baseline_value_for_field(crop_baseline(crop), 'notes', crop)
+    return known and same_as_baseline('notes', crop.notes, value, crop)
 
 
 def baseline_value_for_field(

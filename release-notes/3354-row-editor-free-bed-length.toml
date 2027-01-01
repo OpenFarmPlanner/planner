@@ -1,0 +1,27 @@
+id = "3354-row-editor-free-bed-length"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Beim Bearbeiten von Reihen siehst du schon vor dem Speichern die freie Beetfläche und die Beetlänge, wenn die Reihen mehr brauchen."
+
+[text.en]
+summary = "While editing rows you now see the free bed area and the bed length before saving when the rows need more."
+
+[text.fr]
+summary = "En modifiant des rangs, vous voyez avant d’enregistrer la surface libre et la longueur de la planche s’il en faut plus."
+
+[text.es]
+summary = "Al editar filas ves antes de guardar la superficie libre y la longitud del bancal cuando las filas necesitan más."
+
+[text.it]
+summary = "Modificando le file vedi prima di salvare la superficie libera e la lunghezza dell’aiuola quando le file ne richiedono di più."
+
+[text.pt]
+summary = "Ao editar linhas, vê antes de guardar a área livre e o comprimento do canteiro quando as linhas precisam de mais."
+
+[text.nl]
+summary = "Bij het bewerken van rijen zie je vóór het opslaan de vrije oppervlakte en de bedlengte als de rijen meer nodig hebben."
+
+[text.sv]
+summary = "När du redigerar rader ser du före sparandet ledig bäddyta och bäddens längd om raderna behöver mer."

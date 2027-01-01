@@ -249,3 +249,61 @@ test('mobile plan form saves a note on an overbooked bed (#3452)', async ({ page
   expect(Number(saved.area_usage_sqm)).toBe(10);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('mobile plan form selects the chosen crop\'s cultivation type (#3311)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await loginWithDeterministicProject(page, request, 'planting-plans-mobile-cultivation-default', {
+    loginAsAdmin: true,
+  });
+  await apiRequest(page, 'POST', '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Hofgarten' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name: 'Nordfeld', location: location.id });
+  await apiRequest(page, 'POST', '/beds/', { name: 'Beet 1', field: field.id, area_sqm: 10 });
+  await apiRequest(page, 'POST', '/crops/', {
+    name: 'Karotte',
+    cultivation_type: 'direct_sowing',
+    cultivation_types: ['direct_sowing'],
+    row_spacing_m: 0.3,
+    distance_within_row_m: 0.03,
+    growth_duration_days: 90,
+    seed_rate_direct_value: 0.5,
+    seed_rate_direct_unit: 'g_per_m2',
+  });
+  // A variety that leaves the cultivation type to its Kultur.
+  const variety = await apiRequest<{ id: number }>(page, 'POST', '/crops/', { name: 'Karotte', variety: 'Nantaise' });
+
+  await page.goto('/app/planting-plans');
+  await page.getByRole('button', { name: /Anbauplan (hinzufügen|erstellen)/ }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Anbauplan hinzufügen' });
+  const type = dialog.getByRole('combobox', { name: 'Anbauart' });
+  const sowingDate = dialog.getByRole('textbox', { name: 'Aussaattermin' });
+  await expect(dialog.getByRole('textbox', { name: 'Pflanztermin' })).toBeVisible();
+  await expect(type).not.toContainText(/Direktsaat|Pflanzung/);
+  await expect(dialog.getByText(/keine Anzuchtdauer/)).toHaveCount(0);
+
+  await dialog.getByRole('combobox', { name: /Kultur/ }).click();
+  await page.getByRole('option', { name: /Nantaise/ }).click();
+  await expect(type).toContainText('Direktsaat');
+  await expect(sowingDate).toBeEnabled();
+  await dialog.getByRole('combobox', { name: 'Beet' }).click();
+  await page.getByRole('option', { name: /^Nordfeld \| Beet 1/ }).click();
+  await sowingDate.fill('10.04.2026');
+  const created = page.waitForResponse(
+    (res) => res.url().endsWith('/api/planting-plans/') && res.request().method() === 'POST',
+  );
+  await dialog.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+  expect((await (await created).json()).cultivation_type).toBe('direct_sowing');
+  await expect(dialog).toBeHidden();
+
+  const seedDemand = await apiRequest<{
+    results: Array<{ required_amount_value: number | null; calculation_blockers?: string[] }>;
+  }>(page, 'GET', '/seed-demand/');
+  expect(seedDemand.results).toHaveLength(1);
+  expect(seedDemand.results[0].required_amount_value).toBeGreaterThan(0);
+  expect(seedDemand.results[0].calculation_blockers ?? []).toEqual([]);
+
+  // Opened from the crop ("Anbauplan hinzufügen").
+  await page.goto(`/app/planting-plans?cropId=${variety.id}`);
+  await expect(type).toContainText('Direktsaat');
+  await expect(sowingDate).toBeEnabled();
+});

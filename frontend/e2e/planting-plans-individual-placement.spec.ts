@@ -235,7 +235,7 @@ test('mobile creation previews a parcel maximum and opens the saved planting pla
   await page.getByRole('option', { name: /Einzelpflanzen auf der Parzelle.*Frühbeete Nord/ }).click();
   await expect(form.getByRole('textbox', { name: 'Fläche (m²)' })).toBeDisabled();
   await form.getByRole('textbox', { name: 'Anzahl oder max' }).fill('max');
-  await form.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill('15.05.2026');
+  await form.getByRole('textbox', { name: 'Aussaattermin', exact: true }).fill('15.05.2026');
   await form.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
   const preview = page.getByRole('dialog', { name: PREVIEW });
   await expect(preview.getByText('Maximal mögliche Anzahl', { exact: true })).toBeVisible();

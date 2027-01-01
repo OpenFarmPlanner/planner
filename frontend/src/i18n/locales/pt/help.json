@@ -71,7 +71,7 @@
   "pages": {
     "dashboard": {
       "title": "Ajuda: visão geral",
-      "intro": "A lista de configuração orienta a criação de parcelas, canteiros, culturas e séries. A visão geral das tarefas mostra as tarefas guardadas da época ativa em Por fazer, Em curso e Concluídas. Filtre por período, cultura, parcela ou responsável. Os indicadores contam as tarefas por concluir. Em ecrãs grandes, arraste cartões; nos dispositivos táteis, mantenha-os primeiro premidos brevemente. A cultura e a parcela de um cartão ligam aos respetivos detalhes. O menu do cartão também permite alterar o estado com o teclado. Os ecrãs pequenos mostram uma lista compacta."
+      "intro": "A lista de configuração orienta a criação de parcelas, canteiros, culturas, época e séries. A visão geral das tarefas mostra as tarefas guardadas da época ativa em Por fazer, Em curso e Concluídas. Filtre por período, cultura, parcela ou responsável. Os indicadores contam as tarefas por concluir. Em ecrãs grandes, arraste cartões; nos dispositivos táteis, mantenha-os primeiro premidos brevemente. A cultura e a parcela de um cartão ligam aos respetivos detalhes. O menu do cartão também permite alterar o estado com o teclado. Os ecrãs pequenos mostram uma lista compacta."
     },
     "locations": {
       "title": "Ajuda: explorações",
