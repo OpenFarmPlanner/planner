@@ -254,6 +254,12 @@ The public Crop Library follows an open-data model:
   skipped, and such a conflict does not count as something the update would
   apply (#3236). Importing such an entry
   as a new crop is refused with a field error.
+- **A library name that is taken is not pullable (#3515).** An imported copy
+  is renamed ("... (2)") when its name and variety exist already, so the sync
+  preview marks the name (or variety) row with `pull_blocked_reason:
+  "crop_variety_conflict"` or `"crop_name_conflict"`; the row preselects
+  nothing and the other fields can be synced. Such a name also does not leave
+  the copy "modified" after a sync.
 - The library page's "Im Projekt aktualisieren" button is disabled when there
   is nothing to pull. `PublicCropSerializer.project_import_status` carries
   `is_up_to_date`, computed by `is_project_crop_up_to_date()` — the same

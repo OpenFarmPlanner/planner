@@ -866,6 +866,25 @@ describe('PublicCropSyncPanel', () => {
     });
   });
 
+  it('preselects nothing for a library name that is taken and says why (#3515)', () => {
+    render(<Harness allowLocal preferOwnValues changes={[
+      {
+        field: 'name', local_value: 'Spinat (2)', public_value: 'Spinat', pushable: false,
+        push_blocked_reason: 'identity', pinnable: false, pin_blocked_reason: 'identity',
+        pull_blocked_reason: 'crop_variety_conflict',
+      },
+      { field: 'notes', local_value: 'Mein Text', public_value: 'Text', pushable: true, pinnable: true },
+    ]} />);
+
+    const nameRow = screen.getByTestId('public-crop-sync-row-name');
+    for (const radio of within(nameRow).getAllByRole('radio')) {
+      expect(radio).toBeDisabled();
+      expect(radio).not.toBeChecked();
+    }
+    expect(screen.getByTestId('public-crop-sync-pull-blocked-hint-name'))
+      .toHaveTextContent('Eine Kultur mit diesem Namen und dieser Sorte existiert in diesem Projekt bereits.');
+  });
+
   describe('values a moderator did not accept (#3232)', () => {
     const NOT_ACCEPTED: PublicCropSyncFieldChange[] = [
       {
