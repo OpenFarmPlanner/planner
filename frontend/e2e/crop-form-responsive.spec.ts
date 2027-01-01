@@ -1105,16 +1105,37 @@ test('supplier editor blocks choosing another offer supplier before sending a wr
   await expect(supplierField).toHaveText('Saatgut B');
   await supplierField.click();
   await page.getByRole('option', { name: 'Samenhof A', exact: true }).click();
+  // An error must not move the fields beside it (#3342).
+  const top = async (control: Locator) => (await control.boundingBox())!.y;
+  const productName = entry.getByRole('textbox', { name: 'Artikelbezeichnung beim Lieferanten' });
+  const nameOffset = async () => await top(productName) - await top(supplierField);
+  const levelOffset = await nameOffset();
   await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
 
   await expect(entry.getByText(duplicateMessage, { exact: true })).toBeVisible();
   await expect(supplierField).toBeFocused();
+  await expect(supplierField).toHaveAccessibleDescription(duplicateMessage);
+  expect(await nameOffset()).toBeCloseTo(levelOffset, 0);
+
+  const germination = entry.getByRole('textbox', { name: 'Keimrate (%)', exact: true });
+  const neighbors = [
+    entry.getByRole('combobox', { name: 'Saatgutstatus', exact: true }),
+    entry.getByRole('combobox', { name: 'Ausnahmegenehmigung', exact: true }),
+  ];
+  const offsets = async () => Promise.all(neighbors.map(async (control) => await top(control) - await top(germination)));
+  const levelOffsets = await offsets();
+  await germination.fill('120');
+  await expect(germination).toHaveAccessibleDescription('Keimrate muss zwischen 0 und 100 liegen');
+  const raisedOffsets = await offsets();
+  raisedOffsets.forEach((offset, index) => expect(offset).toBeCloseTo(levelOffsets[index], 0));
+  await germination.fill('');
   await expect(dialog.getByRole('button', { name: 'Speichern', exact: true })).toBeEnabled();
   expect(patchRequests).toEqual([]);
 
   await supplierField.click();
   await page.getByRole('option', { name: 'Saatgut C', exact: true }).click();
   await expect(entry.getByText(duplicateMessage, { exact: true })).toHaveCount(0);
+  await expect(supplierField).toHaveAccessibleDescription('');
   await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await page.getByRole('dialog', { name: 'Änderungen verwerfen?' }).getByRole('button', { name: 'Verwerfen', exact: true }).click();
   await expect(dialog).toBeHidden();

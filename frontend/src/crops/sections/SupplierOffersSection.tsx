@@ -55,6 +55,14 @@ const span = (columns: number) => ({
   [WIDE_ENTRY]: { gridColumn: `span ${columns}` },
 });
 
+// The germination error takes a grid row of its own, so it does not move the
+// bottom-aligned controls beside the field. Taking back the grid gap above it
+// leaves the helper text its usual distance to the field.
+const germinationErrorSx = {
+  mt: -1.5,
+  [WIDE_ENTRY]: { gridColumn: '5 / span 2' },
+} as const;
+
 const subtleBoxSx = {
   border: '1px solid',
   borderColor: 'surface.surfaceSoftBorder',
@@ -101,6 +109,10 @@ interface SupplierOffersSectionProps {
   onCreateSupplier: (index: number) => void;
   registerCreateSupplierButton: (index: number, element: HTMLButtonElement | null) => void;
 }
+
+const hasSupplierError = (issues: SupplierEntryIssues): boolean => (
+  issues.missingSupplier || issues.duplicateSupplier
+);
 
 const packageKind = (unit: SupplierSeedPackage['size_unit']) => (unit === 'g' ? 'smallWeight' as const : null);
 
@@ -230,7 +242,8 @@ export function SupplierOffersSection({
     const selectedId = row.supplier_id ?? row.supplier?.id ?? null;
     const selectValue = typeof selectedId === 'number' && availableSupplierIds.has(selectedId) ? String(selectedId) : '';
     const labelId = `supplier-label-${entries.entries[index]?.key ?? index}`;
-    const showError = showIssues && (issues.missingSupplier || issues.duplicateSupplier);
+    const errorId = `${labelId}-error`;
+    const showError = showIssues && hasSupplierError(issues);
     const errorMessage = issues.missingSupplier
       ? t('form.supplierRequired')
       : t('errors.supplierDataDuplicate');
@@ -242,6 +255,7 @@ export function SupplierOffersSection({
         labelId={labelId}
         value={selectValue}
         label={t('form.supplier')}
+        aria-describedby={showError ? errorId : undefined}
         displayEmpty
         renderValue={(selected) => (selected
           ? supplierOptions.find((supplier) => String(supplier.id) === String(selected))?.name ?? ''
@@ -261,7 +275,7 @@ export function SupplierOffersSection({
           <MenuItem key={supplier.id} value={String(supplier.id)}>{supplier.name}</MenuItem>
         ))}
       </Select>
-      {showError && <FormHelperText>{errorMessage}</FormHelperText>}
+      {showError && <FormHelperText id={errorId}>{errorMessage}</FormHelperText>}
     </FormControl>;
   };
 
@@ -386,6 +400,7 @@ export function SupplierOffersSection({
       const displayName = name ?? t('form.supplierEntryUnselected');
       const packageCount = row.packaging_sizes?.length ?? 0;
       const headerId = `${entryKey}-header`;
+      const germinationErrorId = `${entryKey}-germination-error`;
       const regionId = `${entryKey}-content`;
       return <Accordion
         key={entryKey}
@@ -411,7 +426,8 @@ export function SupplierOffersSection({
           </Box>
         </SupplierEntryHeader>
         <AccordionDetails sx={{ containerType: 'inline-size', display: 'flex', flexDirection: 'column', gap: 2.5, pt: 0.5, minWidth: 0 }}>
-          <Box sx={entryGridSx}>
+          {/* An error makes the supplier cell taller: top-aligned, its neighbor stays level. */}
+          <Box sx={[entryGridSx, showIssues && hasSupplierError(issues) && { alignItems: 'start' }]}>
             {renderSupplierField(row, index, issues)}
             {hasSupplierOptions && !showFields && <Box data-testid="crop-supplier-data-hint" sx={[subtleBoxSx, span(3)]}>
               <Typography variant="body2" color="text.secondary">{t('form.supplierDataSelectSupplierHint')}</Typography>
@@ -443,9 +459,18 @@ export function SupplierOffersSection({
                   onValueChange={(value) => updateRow(index, { germination_rate: value })}
                   formatOptions={CROP_DECIMAL_INPUT_FORMAT_OPTIONS}
                   error={issues.germinationRateInvalid}
-                  helperText={issues.germinationRateInvalid ? t('form.germinationRateError') : undefined}
+                  slotProps={{ htmlInput: {
+                    'aria-describedby': issues.germinationRateInvalid ? germinationErrorId : undefined,
+                  } }}
                   sx={span(2)}
                 />
+                {issues.germinationRateInvalid && (
+                  <Box sx={germinationErrorSx}>
+                    <FormHelperText id={germinationErrorId} error variant="outlined">
+                      {t('form.germinationRateError')}
+                    </FormHelperText>
+                  </Box>
+                )}
               </Box>
             </Box>
             <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>

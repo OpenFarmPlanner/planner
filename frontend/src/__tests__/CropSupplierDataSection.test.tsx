@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Crop, CropSupplierDataInput } from '../api/types';
+import type { Crop, CropSupplierData, CropSupplierDataInput } from '../api/types';
 import { CropSupplierDataSection } from '../crops/CropSupplierDataSection';
+import { SupplierOffersSection } from '../crops/sections/SupplierOffersSection';
+import { useSupplierOfferEntries } from '../crops/supplierOfferEntries';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn() }));
 const suppliers = vi.hoisted(() => [{ id: 1, name: 'First supplier' }, { id: 2, name: 'Second supplier' }, { id: 3, name: 'Third supplier' }]);
@@ -454,6 +456,35 @@ describe('CropSupplierDataSection', () => {
     });
   });
 
+  describe('offer entry errors (#3342)', () => {
+    function Entries({ row }: { row: CropSupplierData }) {
+      const [rows, setRows] = useState([row]);
+      const entries = useSupplierOfferEntries(rows.length);
+      return <SupplierOffersSection rows={rows} onRowsChange={setRows} entries={entries} supplierOptions={suppliers}
+        showIssues onCreateSupplier={vi.fn()} registerCreateSupplierButton={vi.fn()} />;
+    }
+
+    it('describes the supplier field with the missing-supplier error until a supplier is chosen', async () => {
+      render(<Entries row={{ supplier_product_name: 'Unassigned article' }} />);
+      const supplierField = screen.getByRole('combobox', { name: 'Saatgutlieferant' });
+      expect(supplierField).toHaveAccessibleDescription('Saatgutlieferant ist erforderlich');
+
+      fireEvent.mouseDown(supplierField);
+      fireEvent.click(await screen.findByRole('option', { name: 'Third supplier' }));
+      await waitFor(() => expect(screen.getByRole('combobox', { name: 'Saatgutlieferant' }))
+        .toHaveTextContent('Third supplier'));
+      expect(screen.getByRole('combobox', { name: 'Saatgutlieferant' })).not.toHaveAccessibleDescription();
+    });
+
+    it('describes the germination rate with its error', () => {
+      render(<Entries row={{ supplier: suppliers[0], germination_rate: 120 }} />);
+      const germination = screen.getByRole('textbox', { name: 'Keimrate (%)' });
+      expect(germination).toHaveAccessibleDescription('Keimrate muss zwischen 0 und 100 liegen');
+      fireEvent.change(germination, { target: { value: '90' } });
+      expect(germination).not.toHaveAccessibleDescription();
+    });
+  });
+
   describe('duplicate supplier check across offers (#3203)', () => {
     const duplicateMessage = 'Für diesen Lieferanten sind bereits Daten für diese Kultur vorhanden.';
 
@@ -478,12 +509,14 @@ describe('CropSupplierDataSection', () => {
 
       expect(await within(entry).findByText(duplicateMessage)).toBeInTheDocument();
       await waitFor(() => expect(within(entry).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveFocus());
+      expect(within(entry).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveAccessibleDescription(duplicateMessage);
       expect(saveButton).not.toBeDisabled();
       expect(api.get).not.toHaveBeenCalled();
       expect(api.patch).not.toHaveBeenCalled();
 
       await selectSupplier(dialog, entry, 'Third supplier');
       expect(within(entry).queryByText(duplicateMessage)).not.toBeInTheDocument();
+      expect(within(entry).getByRole('combobox', { name: 'Saatgutlieferant' })).not.toHaveAccessibleDescription();
       fireEvent.click(saveButton);
       await waitFor(() => expect(dialog).not.toBeInTheDocument());
       expect(api.patch).toHaveBeenCalledWith(8, [
