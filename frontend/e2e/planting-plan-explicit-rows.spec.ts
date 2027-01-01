@@ -384,7 +384,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 800 
     const area = form.getByRole('textbox', { name: 'Belegte Fläche (m²)' });
     const save = form.getByRole('button', { name: 'Speichern' });
     await rowCount.fill('4');
-    await expect(area).toHaveAccessibleDescription(/^12 → 24 m² · 12\s+m² frei$/);
+    await expect(area).toHaveAccessibleDescription(/^12 → 24 m² · 12\s+m² frei Wird automatisch berechnet$/);
     await expect(save).toBeEnabled();
     await rowCount.fill('2');
     await expect(area).not.toHaveAccessibleDescription(/frei/);
@@ -395,7 +395,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 800 
     await rowCount.fill('4');
     await length.fill('22');
     await expect(length).toHaveAccessibleDescription(/Beet\s+20\s+m/);
-    await expect(area).toHaveAccessibleDescription(/m² frei$/);
+    await expect(area).toHaveAccessibleDescription(/m² frei Wird automatisch berechnet$/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
     await length.fill('20');
     await save.click();

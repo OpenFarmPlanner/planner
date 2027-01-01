@@ -157,6 +157,7 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const rowLengthId = useId();
   const inRowSpacingId = useId();
   const plantCountId = useId();
+  const areaId = useId();
   const initialAutoField = (values: RowDraft): AutoField => {
     const fixedPlants = parsePlantCount(values.plantCount);
     if (fixedPlants === null) return 'plantCount';
@@ -259,13 +260,16 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     }
     onDirtyChange(next !== null && JSON.stringify(next.values) !== JSON.stringify(initial));
   };
-  const withCalculatedArea = (values: RowDraft, direction: RowDirection): RowDraft => {
+  const calculatedArea = (values: RowDraft, direction: RowDirection): number | null => {
     const count = parseRowCount(values.rowCount);
     const length = enteredRowLength(values.rowLength);
     const effectiveRowM = toPositiveNumber(ownRowSpacingM(values.rowSpacingCm) ?? cropRowM);
-    const calculated = rowsAreaSqm(count, length, effectiveRowM, {
+    return rowsAreaSqm(count, length, effectiveRowM, {
       bedLengthM: bedLength, bedWidthM: bedWidth, bedAreaSqm: bedArea, direction,
     });
+  };
+  const withCalculatedArea = (values: RowDraft, direction: RowDirection): RowDraft => {
+    const calculated = calculatedArea(values, direction);
     return calculated === null ? values : { ...values, areaSqm: calculated };
   };
   const adaptRowLength = (
@@ -511,6 +515,29 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
       values: adapted.values,
     });
   };
+  // An emptied area is no entry: it follows the rows again, or stays the plan's without a calculation (#3545).
+  const handleAreaChange = (value: number | null) => {
+    if (!editor) return;
+    if (value !== null) {
+      changeEditor({
+        ...editor,
+        areaSource: 'manual',
+        entered: { ...editor.entered, area: enteredArea(value, 'manual') },
+        values: { ...editor.values, areaSqm: value },
+      });
+      return;
+    }
+    const calculated = calculatedArea(editor.values, editor.direction);
+    changeEditor({
+      ...editor,
+      areaSource: calculated === null ? 'unchanged' : 'calculated',
+      entered: {
+        ...editor.entered,
+        area: calculated === null ? enteredArea(initial.areaSqm, 'unchanged') : null,
+      },
+      values: { ...editor.values, areaSqm: calculated ?? initial.areaSqm },
+    });
+  };
   const close = () => {
     changeEditor(null);
     fields.reset();
@@ -609,8 +636,17 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     return '';
   })();
 
+  const draftCalculatedArea = editor ? calculatedArea(editor.values, editor.direction) : null;
+  // Marked "auto" (#3545) unless the grower typed it, now or in a saved plan.
+  const areaCalculated = editor !== null && draftCalculatedArea !== null && editor.areaSource !== 'manual'
+    && !(editor.areaSource === 'unchanged' && plan.row_area_is_explicit)
+    && isSameMeasurement(draftCalculatedArea, normalizedDraftArea, 'area', system);
+  // Saving a restored calculation also removes the stored mark of a typed area.
+  const restoresAutomaticArea = areaCalculated && editor.areaSource === 'calculated'
+    && Boolean(plan.row_area_is_explicit);
+
   // An incomplete or invalid draft is something to correct, even while it still equals the plan.
-  const nothingToSave = JSON.stringify(draft) === JSON.stringify(initial)
+  const nothingToSave = JSON.stringify(draft) === JSON.stringify(initial) && !restoresAutomaticArea
     && rowCount !== null && rowLength !== null && !tooManyPlantsError && !plantCountTextInvalid;
 
   // Saved plans whose stored area differs from the rows rule show a neutral suggestion (#3177).
@@ -643,6 +679,7 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const rowLengthMarker = useCalculatedMarker(editor?.autoField === 'rowLength');
   const inRowSpacingMarker = useCalculatedMarker(editor?.autoField === 'inRowSpacing');
   const plantCountMarker = useCalculatedMarker(editor?.autoField === 'plantCount');
+  const areaMarker = useCalculatedMarker(areaCalculated);
 
   if (plan.plant_count_method === 'individual') return null;
 
@@ -652,7 +689,11 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     const nextRowPlantCount = editor?.autoField === 'plantCount' ? null : fixedPlantCount;
     const includePlantCount = nextRowPlantCount !== null || plan.row_plant_count != null;
     const markAreaExplicit = editor?.areaSource === 'manual' && normalizedDraftArea !== null;
-    const clearAreaExplicit = editor?.areaSource === 'calculated' && Boolean(plan.row_area_is_explicit);
+    // The server takes a new area on unchanged rows for a typed one, so a calculated one says otherwise.
+    const rowsUnchanged = rowCount === parseRowCount(initial.rowCount)
+      && rowLength === enteredRowLength(initial.rowLength) && ownRowM === ownRowSpacingM(initial.rowSpacingCm);
+    const clearAreaExplicit = editor?.areaSource === 'calculated'
+      && (Boolean(plan.row_area_is_explicit) || (areaChanged && rowsUnchanged));
     const payload: Partial<PlantingPlan> = {
       row_count: rowCount, row_length_m: rowLength, in_row_spacing_m: ownInRowM, row_spacing_m: ownRowM,
       ...(includePlantCount ? { row_plant_count: nextRowPlantCount } : {}),
@@ -860,19 +901,16 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
                   },
                   input: { endAdornment: plantCountMarker.endAdornment },
                 }} />
-              <MeasurementField kind="area" size="small" label={fieldLabel('areaSqm', 'area')} value={draft.areaSqm}
+              <MeasurementField id={areaId} kind="area" size="small" label={fieldLabel('areaSqm', 'area')} value={draft.areaSqm}
                 disabled={saving} error={positiveError(draft.areaSqm)} inputRef={fields.inputRefFor('areaSqm')}
                 helperText={areaHelperText}
-                onValueChange={value => {
-                  if (editor) {
-                    changeEditor({
-                      ...editor,
-                      areaSource: 'manual',
-                      entered: { ...editor.entered, area: enteredArea(value, 'manual') },
-                      values: { ...draft, areaSqm: value },
-                    });
-                  }
-                }} />
+                slotProps={{
+                  htmlInput: {
+                    'aria-describedby': combineDescribedBy(areaHelperText ? `${areaId}-helper-text` : undefined, areaMarker.describedBy),
+                  },
+                  input: { endAdornment: areaMarker.endAdornment },
+                }}
+                onValueChange={handleAreaChange} />
             </Box>
             {!rows && editor && projectId && <ReuseRowSettings plan={plan} projectId={projectId} disabled={saving}
               target={{ length: bedLength, width: bedWidth, area: allocation, direction: editor.direction,

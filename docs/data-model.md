@@ -583,7 +583,12 @@ erDiagram
   editor, cancelling, saving only a new in-row spacing, or accepting an
   unchanged suggestion leaves the area alone. Rows and area are saved together
   in one request; an enlargement runs the bed capacity check
-  (`check_bed_area=true`). For saved plans without the mark whose stored area
+  (`check_bed_area=true`). In the editor a calculated area carries the `auto`
+  marker (not a typed one, and not a saved one marked explicit); emptying the
+  field restores the calculation, or the plan's area when nothing can be
+  calculated (#3545). Saving a restored calculation sends
+  `row_area_is_explicit: false` when the stored mark or unchanged rows would
+  otherwise make the server keep it as typed. For saved plans without the mark whose stored area
   differs from the rows rule (legacy plans from before #3177/#3355), the plan
   details keep the neutral suggestion with a one-click button to save the
   calculated area and clear the mark (leaving rows, spacings and plant count
