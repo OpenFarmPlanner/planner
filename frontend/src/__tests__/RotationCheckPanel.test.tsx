@@ -229,6 +229,17 @@ describe('RotationCheckPanel', () => {
     expect(screen.queryByTestId('rotation-check-info')).not.toBeInTheDocument();
   });
 
+  it('gives no reason when the only plans on the bed grow at the same time', async () => {
+    respond({
+      status: 'ok',
+      findings: [{ ...conflictFinding, kind: 'no_history', year: null, has_concurrent_plans: true }],
+    });
+
+    renderPanel();
+
+    expect(await screen.findByText('Fruchtfolge passt.')).toBeInTheDocument();
+  });
+
   it('warns about bad neighbours on the bed next to the rotation result and notes good ones', async () => {
     respond({
       status: 'ok',

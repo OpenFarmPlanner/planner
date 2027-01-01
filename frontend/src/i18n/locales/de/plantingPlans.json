@@ -390,6 +390,7 @@
     },
     "ok": {
       "text": "Fruchtfolge passt: {{reason}}",
+      "textWithoutReason": "Fruchtfolge passt.",
       "reasons": {
         "lastFamily": "letzte {{family}} {{year}}, Vorkultur {{previousCulture}}.",
         "lastFamilyWithoutPrevious": "letzte {{family}} {{year}}.",

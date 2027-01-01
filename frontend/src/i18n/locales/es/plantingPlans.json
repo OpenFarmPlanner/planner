@@ -399,6 +399,7 @@
     },
     "ok": {
       "text": "La rotación de cultivos encaja: {{reason}}",
+      "textWithoutReason": "La rotación de cultivos encaja.",
       "reasons": {
         "lastFamily": "{{family}} por última vez en {{year}}, cultivo anterior {{previousCulture}}.",
         "lastFamilyWithoutPrevious": "{{family}} por última vez en {{year}}.",

@@ -390,6 +390,7 @@
     },
     "ok": {
       "text": "Växtföljden passar: {{reason}}",
+      "textWithoutReason": "Växtföljden passar.",
       "reasons": {
         "lastFamily": "{{family}} odlades senast {{year}}, förfrukt {{previousCulture}}.",
         "lastFamilyWithoutPrevious": "{{family}} odlades senast {{year}}.",

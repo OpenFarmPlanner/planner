@@ -399,6 +399,7 @@
     },
     "ok": {
       "text": "Rotação de culturas adequada: {{reason}}",
+      "textWithoutReason": "Rotação de culturas adequada.",
       "reasons": {
         "lastFamily": "última {{family}} em {{year}}, cultura anterior {{previousCulture}}.",
         "lastFamilyWithoutPrevious": "última {{family}} em {{year}}.",

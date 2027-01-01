@@ -3927,6 +3927,8 @@ export interface RotationFinding {
   break_source: 'crop' | 'family_default' | null;
   settings_crop_id: number | null;
   settings_crop_label: string | null;
+  /** Only on `no_history`: plans grow on the bed at the same time, so it is not empty. */
+  has_concurrent_plans?: boolean;
 }
 
 export interface RotationAcceptedByUser {

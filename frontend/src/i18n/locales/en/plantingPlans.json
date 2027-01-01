@@ -390,6 +390,7 @@
     },
     "ok": {
       "text": "Crop rotation fits: {{reason}}",
+      "textWithoutReason": "Crop rotation fits.",
       "reasons": {
         "lastFamily": "last {{family}} in {{year}}, previous crop {{previousCulture}}.",
         "lastFamilyWithoutPrevious": "last {{family}} in {{year}}.",
