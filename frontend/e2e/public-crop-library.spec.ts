@@ -63,6 +63,50 @@ async function publishUniquePublicCrop(
   return published.public_crop;
 }
 
+/** Publishes the project crop's notes as the entry's version in one language. */
+async function shareNotes(page: Page, publicCropId: number, variety: string, language: string, notes: string): Promise<void> {
+  const crops = await apiRequest<{ results: Crop[] }>(page, 'GET', '/crops/?page_size=200');
+  const crop = crops.results.find((row) => row.variety === variety);
+  expect(crop).toBeTruthy();
+  await apiRequest(page, 'PATCH', `/crops/${crop!.id}/`, { notes });
+  const entry = await apiRequest<PublicCrop>(page, 'GET', `/public-crops/${publicCropId}/`);
+  await apiRequest(page, 'POST', `/crops/${crop!.id}/public-sync/`, {
+    public_crop_id: publicCropId,
+    base_version: entry.version,
+    pull_fields: [],
+    push_fields: ['notes'],
+    notes_language_code: language,
+    accepted_public_library_terms: true,
+  });
+}
+
+test('library versions show changed notes per language and fit a phone', async ({ page, request }) => {
+  const scenarioId = `version-notes-languages-${Date.now()}`;
+  try {
+    await loginWithDeterministicProject(page, request, scenarioId, {
+      loginAsAdmin: true, languageCode: 'de', libraryModerator: true,
+    });
+    const variety = `Sprachnotizen ${Date.now()}`;
+    const crop = await publishUniquePublicCrop(page, variety);
+    const english = `Robust synthetic note ${'without-a-break-'.repeat(8)}for the version card.`;
+    await shareNotes(page, crop.id, variety, 'en', english);
+    await shareNotes(page, crop.id, variety, 'de', 'Verbesserte öffentliche Notiz.');
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/app/crop-library?cropId=${crop.id}&tab=versions`);
+    await expect(page.getByRole('heading', { name: 'Version 3' })).toBeVisible();
+    await expect(page.getByText('Beschreibung (Deutsch)', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('Beschreibung (Englisch)', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('Nicht angegeben → Robust synthetic note')).toBeVisible();
+    await expect(page.getByText('Bestehende öffentliche Notiz. → Verbesserte öffentliche Notiz.')).toHaveCount(1);
+    await expect(page.getByText(/\{"/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Diskutieren' }).first()).toBeInViewport({ ratio: 1 });
+    await expectNoHorizontalPageOverflow(page);
+  } finally {
+    await resetE2EScenario(request, scenarioId);
+  }
+});
+
 test('selected nutrient demand stays readable in both French filters', async ({ page, request }) => {
   const scenarioId = `nutrient-demand-filters-${Date.now()}`;
   try {

@@ -2339,6 +2339,7 @@
           "seeds_per_lfm": "Körner/lfm",
           "seeds_per_plant": "Körner/Pflanze"
         },
+        "fieldInLanguage": "{{label}} ({{language}})",
         "changeEntry": "{{label}}: {{oldValue}} → {{newValue}}"
       },
       "summaryTitle": "Zusammenfassung",

@@ -2339,6 +2339,7 @@
           "seeds_per_lfm": "Seeds/linear m",
           "seeds_per_plant": "Seeds/plant"
         },
+        "fieldInLanguage": "{{label}} ({{language}})",
         "changeEntry": "{{label}}: {{oldValue}} → {{newValue}}"
       },
       "summaryTitle": "Summary",
