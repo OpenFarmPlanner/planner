@@ -983,6 +983,11 @@
       "fallback": "Ungültiger Wert."
     }
   },
+  "placementMove": {
+    "title": "Ohne Platzierung verschieben?",
+    "message": "Die Platzierung kann nicht von „{{from}}“ nach „{{to}}“ mitwandern. {{reason}} Fläche, Reihen und Pflanzenzahl bleiben erhalten.",
+    "confirm": "Ohne Platzierung verschieben"
+  },
   "lockedCellReasons": {
     "individualArea": "Einzelpflanzen haben keine Anbaufläche. Trage die Anzahl unter „Pflanzen“ ein.",
     "individualBedMetres": "Einzelpflanzen haben keine Beetmeter. Trage die Anzahl unter „Pflanzen“ ein.",

@@ -1019,6 +1019,11 @@
       "fallback": "Valor no válido."
     }
   },
+  "placementMove": {
+    "title": "¿Mover sin colocación?",
+    "message": "La colocación no puede pasar de «{{from}}» a «{{to}}». {{reason}} Se conservan la superficie, las filas y el número de plantas.",
+    "confirm": "Mover sin colocación"
+  },
   "lockedCellReasons": {
     "individualArea": "Las plantas individuales no tienen superficie de cultivo. Introduce la cantidad en «Plantas».",
     "individualBedMetres": "Las plantas individuales no tienen metros de bancal. Introduce la cantidad en «Plantas».",

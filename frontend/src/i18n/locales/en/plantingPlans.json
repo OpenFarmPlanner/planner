@@ -983,6 +983,11 @@
       "fallback": "Invalid value."
     }
   },
+  "placementMove": {
+    "title": "Move without placement?",
+    "message": "The placement cannot move along from “{{from}}” to “{{to}}”. {{reason}} Area, rows and plant count are kept.",
+    "confirm": "Move without placement"
+  },
   "lockedCellReasons": {
     "individualArea": "Individual plants have no growing area. Enter the count under “Plants”.",
     "individualBedMetres": "Individual plants have no bed metres. Enter the count under “Plants”.",

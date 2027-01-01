@@ -18,6 +18,10 @@ Om grödan erbjuder [odlingssätt](manual:crops) väljer du ett under **Odlingsm
 
 Om du byter gröda, odlingsmetod eller odlingssätt på en rad uppdateras sådatum, skördestart, skördens slut och antalet plantor eller ytan direkt. Av yta och antal plantor behålls det värde du angav senast och det andra beräknas. Omräknade celler markeras. Det som inte kan beräknas utan plantavstånd eller odlingstid lämnas tomt. **Esc** återställer alla värden. Odlingsplanens formulär räknar på samma sätt.
 
+## Byta bädd
+
+Även en odlingsplan som är placerad i en bädd i den grafiska vyn kan flyttas till en annan bädd i tabellen eller i formuläret. Får den oförändrade placeringen plats på samma position i den nya bädden och är den ledig där under perioden, följer den med. Är bädden för liten, saknar den längd och bredd eller är positionen upptagen, anger en dialogruta orsaken. **Flytta utan placering** byter bädd och tar bara bort placeringen; yta, rader och antal plantor behålls och bäddens yta kontrolleras som vanligt. Inget förskjuts, vrids eller skalas automatiskt. Enskilda plantor och ytor som ritats direkt på skiften eller odlingsplatser ändrar du i den [grafiska vyn](manual:graphic).
+
 ## Datum
 
 - Sådatum, planteringsdatum och skördestart hör ihop. Ändrar du ett av dem följer de andra med.

@@ -18,6 +18,10 @@ If the crop offers [growing methods](manual:crops), choose one under **Cultivati
 
 When you change the crop, cultivation type or growing method in a row, the sowing date, harvest start, harvest end and the plant count or area update at once. Of area and plant count, the value you entered last stays and the other is calculated; recalculated cells are highlighted. What cannot be calculated without a spacing or duration stays empty. **Esc** restores all values. The plan form calculates the same way.
 
+## Changing the bed
+
+A planting plan placed in a bed in the Graphic view can also be moved to another bed in the table or in the form. If the unchanged placement fits at the same position in the new bed and is free there for its period, it moves along. If the bed is too small, has no length and width, or the position is occupied, a dialog names the reason. **Move without placement** changes the bed and removes only the placement; area, rows and plant count stay, and the bed area is checked as usual. Nothing is shifted, turned or scaled automatically. Individual plants and areas drawn directly on plots or locations are changed in the [Graphic](manual:graphic) view.
+
 ## Dates
 
 - Sowing date, planting date and harvest start are linked: when you change one, the others follow.

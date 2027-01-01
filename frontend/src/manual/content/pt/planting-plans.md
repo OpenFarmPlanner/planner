@@ -18,6 +18,10 @@ Se a cultura oferecer [métodos de cultivo](manual:crops), é escolhido um em **
 
 Ao mudar numa linha a cultura, o tipo de cultivo ou o método de cultivo, a data de sementeira, o início e o fim da colheita e o número de plantas ou a área são atualizados de imediato. Entre a área e o número de plantas, mantém-se o último valor introduzido e o outro é calculado; as células recalculadas ficam destacadas. O que não puder ser calculado sem espaçamento ou duração fica vazio. **Esc** repõe todos os valores. O formulário da série calcula da mesma forma.
 
+## Mudar de canteiro
+
+Uma série posicionada num canteiro na vista gráfica também pode ser movida para outro canteiro na tabela ou no formulário. Se o posicionamento, sem alterações, couber na mesma posição do novo canteiro e estiver livre nesse período, acompanha a série. Se o canteiro for demasiado pequeno, não tiver comprimento e largura ou a posição estiver ocupada, uma caixa de diálogo indica o motivo. **Mover sem posicionamento** muda o canteiro e remove apenas o posicionamento; a área, as linhas e o número de plantas mantêm-se, e a área do canteiro é verificada como habitualmente. Nada é deslocado, rodado ou redimensionado automaticamente. As plantas individuais e as áreas desenhadas diretamente em parcelas ou locais alteram-se na [vista gráfica](manual:graphic).
+
 ## Datas
 
 - A data de sementeira, a data de transplantação e o início da colheita estão ligados: ao alterar um, os outros acompanham.

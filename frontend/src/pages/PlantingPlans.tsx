@@ -70,7 +70,7 @@ import {
   plantingPlanAPI,
   type PlantingPlan,
 } from "../api/api";
-import type { Crop, PlanActualHarvest, PlanCultivationType, PlanExpectedHarvest, TimingWindowFinding } from "../api/types";
+import type { Crop, PlacementMoveRefusal, PlanActualHarvest, PlanCultivationType, PlanExpectedHarvest, TimingWindowFinding } from "../api/types";
 import { extractApiErrorMessage, isAreaInputSpacingMissingError, isPlantingDateOutsideSeasonError, translateApiWarningCode } from "../api/errors";
 import { HarvestDialog, type HarvestPlanContext } from "../harvests/HarvestDialog";
 import {
@@ -133,6 +133,7 @@ import { useDateLanguage } from "../i18n/englishVariant";
 import { usePlantingPlanGridAPI, type PlantingPlanWriteHandlers } from "../planting-plans/usePlantingPlanGridAPI";
 import { useRecordedStartSeasonChoice } from "../planting-plans/RecordedStartSeasonDialog";
 import { isRecordedStartSeasonCanceled } from "../planting-plans/recordedStartSeason";
+import { usePlacementMoveDialog } from "../planting-plans/usePlacementMoveDialog";
 import type { RootLayoutOutletContext } from "../navigation/topbarTypes";
 import { MobileCardList } from "../components/mobile/MobileCardList";
 import { NotesDrawer } from "../components/data-grid/NotesDrawer";
@@ -564,6 +565,13 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       window.setTimeout(() => void gridCommandApiRef.current?.reload(), 0);
     },
   }), [chooseSeason, t]);
+  const { confirmRemoval, dialog: placementMoveDialog } = usePlacementMoveDialog();
+  /** The bed change whose placement removal the user confirmed for the save in progress (#3505). */
+  const placementRemovalRef = useRef<{ rowId: GridRowId; bedId: number } | null>(null);
+  const confirmedPlacementRemoval = (rowId: GridRowId, bedId: number | null | undefined) => (
+    placementRemovalRef.current?.rowId === rowId && placementRemovalRef.current.bedId === bedId
+      ? { allow_placement_removal: true } : null
+  );
   const { api: plantingPlanGridAPI, getRowHarvestOverlaps } = usePlantingPlanGridAPI(
     `${userId}:${activeProjectId}:${activeSeasonId}`,
     plantingPlanWriteHandlers,
@@ -635,6 +643,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const [mobileCreateError, setMobileCreateError] = useState("");
   const [mobileFieldErrors, setMobileFieldErrors] = useState<PlanFormFieldErrors>({});
   const [mobileInvalidFocusSeq, setMobileInvalidFocusSeq] = useState(0);
+  const [mobileBedFocusSeq, setMobileBedFocusSeq] = useState(0);
   const [savingMobile, setSavingMobile] = useState(false);
   const mobileSaveRef = useRef(false);
   const [mobileCreateErrorAction, setMobileCreateErrorAction] = useState<{
@@ -1871,7 +1880,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 onSelect: parent => applyIndividualSelection(params.id, parent),
               } : undefined}
               hasFocus={params.hasFocus}
-              readOnly={Boolean(row.carried_over || (!row.isNew && (parent || row.layout)))}
+              readOnly={Boolean(row.carried_over || (!row.isNew && parent))}
               rotationReadOnly={Boolean(row.carried_over || (!row.isNew && parent))}
               editing={isEditing}
               rowId={params.id}
@@ -3772,6 +3781,31 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     setIsMobileCreateOpen(true);
   };
 
+  /**
+   * Whether the crop layout of `plan` moves along with the bed change in `values`, and if not,
+   * whether the user moves without it (#3505). `unchecked` leaves the answer to the save.
+   */
+  const decidePlacementMove = async (
+    plan: PlantingPlanRow, values: Partial<PlantingPlan> & { bed: number },
+  ): Promise<"kept" | "remove" | "canceled" | "unchecked"> => {
+    let code: PlacementMoveRefusal | null;
+    try {
+      ({ data: { code } } = await plantingPlanAPI.checkBedChange(plan.id, values));
+    } catch {
+      return "unchecked";
+    }
+    if (!code) return "kept";
+    const confirmed = await confirmRemoval({
+      code,
+      fromBed: bedById.get(plan.bed ?? -1)?.name ?? "",
+      toBed: bedById.get(values.bed)?.name ?? "",
+    });
+    return confirmed ? "remove" : "canceled";
+  };
+  const movesPlacement = (plan: PlantingPlanRow, bedId: number | null | undefined): bedId is number => (
+    Boolean(plan.layout) && !isDirectAreaPlacement(plan) && Boolean(bedId) && bedId !== plan.bed
+  );
+
   const handleMobileUpdate = async (acceptedAreaSqm?: number): Promise<void> => {
     if (!mobileEditId || mobileSaveRef.current || areaValidationDialogRef.current || !validateMobileForm()) {
       return;
@@ -3780,7 +3814,31 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     mobileSaveRef.current = true;
     setSavingMobile(true);
     try {
-      const areaResolution = await resolveMobileAreaForSave(true, acceptedAreaSqm);
+      const nextBedId = Number(mobileCreateForm.bed);
+      let placementMove: "kept" | "remove" | "unchecked" | null = null;
+      if (mobileEditRow && movesPlacement(mobileEditRow, nextBedId)) {
+        // A retry from the area dialog keeps the answer already given.
+        const confirmed = acceptedAreaSqm !== undefined && confirmedPlacementRemoval(mobileEditId, nextBedId);
+        placementRemovalRef.current = null;
+        const decision = confirmed ? "remove" : await decidePlacementMove(mobileEditRow, {
+          ...planFormStartDates(mobileCreateForm, findPlanCrop(crops, mobileCreateForm.crop), uiLanguage),
+          crop: Number(mobileCreateForm.crop),
+          bed: nextBedId,
+          cultivation_type: mobileCreateForm.cultivation_type,
+          growing_method: toGrowingMethodId(mobileCreateForm.growing_method),
+        });
+        if (decision === "canceled") {
+          setMobileCreateForm((previous) => ({ ...previous, bed: String(mobileEditRow.bed) }));
+          setMobileBedFocusSeq((seq) => seq + 1);
+          return;
+        }
+        placementMove = decision;
+        if (decision === "remove") placementRemovalRef.current = { rowId: mobileEditId, bedId: nextBedId };
+      }
+      // A layout that moves along keeps its area; an untouched area field is not re-checked.
+      const areaResolution: MobileAreaResolution = placementMove === "kept" && mobileLastEditedField === null
+        ? { proceed: true, areaPayload: {} }
+        : await resolveMobileAreaForSave(true, acceptedAreaSqm);
       if (!areaResolution.proceed) {
         return;
       }
@@ -3795,6 +3853,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         notes: mobileCreateForm.notes || "",
         ...areaResolution.areaPayload,
         ...getRotationAcceptancePayload(mobileRotationKey),
+        ...confirmedPlacementRemoval(mobileEditId, nextBedId),
       } as PlantingPlanRow);
       // Reopening the plan before the refresh arrives must show the saved values.
       gridCommandApiRef.current?.applySavedRowValues?.(mobileEditId, mapPlanToRow({ ...savedPlan, id: mobileEditId }));
@@ -4026,6 +4085,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         variant="filled"
       />
       {recordedStartSeasonDialog}
+      {placementMoveDialog}
 
       <Box sx={{ width: "100%" }}>
         {isInitialLoading ? (
@@ -4491,6 +4551,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               ...(propagationStart
                 && (propagationStart !== explicitPropagationStart || row.propagation_start_moved_draft)
                 ? { planned_propagation_start_date: propagationStart } : {}),
+              ...confirmedPlacementRemoval(row.id, bedId),
               quantity: isIndividualPlacement(row) ? undefined : row.quantity,
               notes: row.notes || "",
               cultivation_type: row.cultivation_type ?? "",
@@ -4644,6 +4705,31 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             ) {
               forgetEditedValues();
               return 'unchanged';
+            }
+            placementRemovalRef.current = null;
+            if (original && !row.isNew && movesPlacement(original, row.bed)) {
+              const crop = cropById.get(row.crop ?? undefined);
+              const move = await decidePlacementMove(original, {
+                crop: row.crop ?? undefined,
+                bed: row.bed as number,
+                planting_date: getPlantingDateToSave(row, crop),
+                ...actualFieldStartPayload(row, crop),
+                cultivation_type: row.cultivation_type,
+                growing_method: toGrowingMethodId(row.growing_method),
+              });
+              if (move === "canceled") {
+                const { bed, field_id, location_id, rotation_status, rotation_findings } = original;
+                const editing = await gridCommandApiRef.current?.restoreDraftValues?.(
+                  row.id, { bed, field_id, location_id, rotation_status, rotation_findings }, "bed",
+                );
+                // An open row keeps its other unsaved input; a picked bed cell has nothing left to save.
+                if (editing) return false;
+                forgetEditedValues();
+                return 'unchanged';
+              }
+              // The layout keeps its area, which the server checks against the new bed.
+              if (move === "kept") return true;
+              if (move === "remove") placementRemovalRef.current = { rowId: row.id, bedId: row.bed as number };
             }
             // The count entered for a crop without spacing left no area: the save reports that
             // instead of taking the largest free one (#3227).
@@ -4804,11 +4890,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         fieldErrors={visibleMobileFieldErrors}
         invalidFocusSeq={mobileInvalidFocusSeq}
         plantingDateFocusSeq={mobileDateFocusSeq}
+        bedFocusSeq={mobileBedFocusSeq}
         cropOptions={cropOptions}
         findCrop={(cropId) => findPlanCrop(crops, cropId)}
         bedOptions={mobileEditId ? mobileEditBedOptions : mobileCreateForm.crop ? mobilePlacementOptions : bedOptions}
         hideBed={Boolean(mobileDirectArea)}
-        bedDisabledReason={mobileEditRow?.layout ? t("fields:graphical.cropLayout.bedChanged") : undefined}
         placement={mobileDirectArea && <Typography variant="body2">
           {markHistoricalArea(getGridBedLabel(mobileDirectArea), mobileDirectArea)}
         </Typography>}

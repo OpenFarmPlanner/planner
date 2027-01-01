@@ -407,6 +407,9 @@
       "doesNotFit": "Con le distanze e il margine scelti non entra alcuna fila completa in questa superficie.",
       "areaNeedsAreaPlan": "Una serie con file definite viene posizionata a file. Rimuovi le file per posizionarla come superficie.",
       "bedChanged": "Rimuovi prima il posizionamento nella vista grafica per spostare la serie in un’altra aiuola.",
+      "moveBedTooSmall": "La nuova aiuola è troppo piccola in questa posizione.",
+      "moveBedUnmeasured": "La nuova aiuola non ha lunghezza e larghezza.",
+      "movePositionOccupied": "Lì la posizione è occupata nello stesso periodo.",
       "rowsFollowLayout": "Le file di uno schema posizionato dipendono dalla sua superficie. Modifica lo schema o rimuovi il posizionamento grafico.",
       "unavailable": "Questo piano non può essere posizionato nella vista grafica.",
       "corrections": {

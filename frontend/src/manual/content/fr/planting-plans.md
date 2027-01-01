@@ -18,6 +18,10 @@ Si la culture propose des [méthodes de culture](manual:crops), choisissez-en un
 
 Si vous changez la culture, le mode de culture ou la méthode de culture dans une ligne, la date de semis, le début et la fin de récolte ainsi que le nombre de plants ou la surface sont mis à jour aussitôt. Entre la surface et le nombre de plants, la dernière valeur saisie reste et l’autre est calculée ; les cellules recalculées sont mises en évidence. Ce qui ne peut pas être calculé sans espacement ou durée reste vide. **Échap** rétablit toutes les valeurs. Le formulaire de la série calcule de la même façon.
 
+## Changer de planche
+
+Une série placée dans une planche en vue graphique peut aussi être déplacée vers une autre planche dans le tableau ou dans le formulaire. Si le placement, inchangé, tient à la même position dans la nouvelle planche et que celle-ci est libre sur la période, il la suit. Si la planche est trop petite, n’a ni longueur ni largeur ou si la position est occupée, une boîte de dialogue indique la raison. **Déplacer sans placement** change de planche et retire uniquement le placement ; la surface, les rangs et le nombre de plants sont conservés, et la surface de la planche est vérifiée comme d’habitude. Rien n’est décalé, tourné ni redimensionné automatiquement. Les plantes individuelles et les surfaces dessinées directement sur des parcelles ou des sites se modifient dans la [vue graphique](manual:graphic).
+
 ## Dates
 
 - La date de semis, la date de plantation et le début de récolte sont liés : si vous modifiez l’un, les autres suivent.

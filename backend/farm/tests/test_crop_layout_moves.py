@@ -646,3 +646,167 @@ class GraphicGroupTest(CropLayoutFixture):
         self.assertEqual(self.stems(), [(2, 9)])
         self.assertEqual(self.revert(redone.data['batch_id']).status_code, 200)
         self.assertEqual(self.stems(), [(2, 4), (2, 9)])
+
+
+class BedChangeWithPlacementTest(CropLayoutFixture):
+    """A bed changed in the table or plan form takes a fitting, free layout along (#3505)."""
+
+    def setUp(self):
+        super().setUp()
+        self.target = Bed.objects.create(
+            project=self.project, field=self.field, name='Destination', width_m=4, length_m=8,
+        )
+        self.rows.layout = {**self.rows.layout, 'x_m': 1, 'y_m': 2}
+        self.rows.save()
+        self.members = [self.rows]
+        self.plan_url = f'/openfarmplanner/api/planting-plans/{self.rows.pk}/'
+
+    def change_bed(self, bed=None, **extra):
+        return self.client.patch(
+            self.plan_url, {'bed': (bed or self.target).pk, **extra}, format='json',
+        )
+
+    def check(self, **values):
+        return self.client.post(
+            f'{self.plan_url}bed-change-check/', {'bed': self.target.pk, **values}, format='json',
+        )
+
+    def test_a_fitting_free_layout_moves_along_and_one_undo_restores_both(self):
+        before = self.snapshots()
+        self.assertEqual(self.check().data, {'code': None})
+        self.assertEqual(self.snapshots(), before)
+
+        saved = self.change_bed()
+        self.assertEqual(saved.status_code, 200, saved.data)
+        after = self.snapshots()
+        kept = ('id', 'layout', 'area_usage_sqm', 'row_count', 'row_length_m', 'row_plant_count')
+        self.assertEqual([after[0][name] for name in kept], [before[0][name] for name in kept])
+        self.assertEqual(after[0]['bed_id'], self.target.pk)
+
+        batch = BatchOperation.objects.get(
+            operation_type=BatchOperation.TYPE_CROP_LAYOUT_CHANGE,
+        )
+        self.assertEqual(batch.revisions.count(), 1)
+        undone = self.revert(batch.pk)
+        self.assertEqual(undone.status_code, 200, undone.data)
+        self.assertEqual(self.snapshots()[0]['bed_id'], self.bed.pk)
+        self.assertEqual(self.snapshots()[0]['layout'], before[0]['layout'])
+        redone = self.revert(undone.data['batch_id'])
+        self.assertEqual(redone.status_code, 200, redone.data)
+        self.assertEqual(self.snapshots()[0]['bed_id'], self.target.pk)
+
+    def assert_refused(self, code):
+        before = self.snapshots()
+        self.assertEqual(self.check().data, {'code': code})
+        refused = self.change_bed()
+        self.assertEqual(refused.status_code, 409, refused.data)
+        self.assertEqual(refused.data['code'], code)
+        self.assertEqual(self.snapshots(), before)
+        self.assertFalse(BatchOperation.objects.exists())
+
+    def assert_removed_and_restorable(self):
+        before = self.snapshots()[0]
+        saved = self.change_bed(allow_placement_removal=True)
+        self.assertEqual(saved.status_code, 200, saved.data)
+        after = self.snapshots()[0]
+        self.assertEqual((after['bed_id'], after['layout']), (self.target.pk, {}))
+        for name in ('id', 'area_usage_sqm', 'row_count', 'row_length_m', 'row_spacing_m'):
+            self.assertEqual(after[name], before[name], name)
+        batch = BatchOperation.objects.get()
+        undone = self.revert(batch.pk)
+        self.assertEqual(undone.status_code, 200, undone.data)
+        restored = self.snapshots()[0]
+        for name in ('bed_id', 'layout', 'row_plant_count'):
+            self.assertEqual(restored[name], before[name], name)
+        redone = self.revert(undone.data['batch_id'])
+        self.assertEqual(redone.status_code, 200, redone.data)
+        self.assertEqual(self.snapshots()[0]['layout'], {})
+
+    def test_a_too_small_bed_needs_the_confirmation(self):
+        self.target.length_m = 2
+        self.target.save()
+        self.assert_refused('layout_move_bed_too_small')
+        self.assert_removed_and_restorable()
+
+    def test_an_unmeasured_bed_needs_the_confirmation(self):
+        self.target.width_m = None
+        self.target.save()
+        self.assert_refused('layout_move_bed_unmeasured')
+        self.assert_removed_and_restorable()
+
+    def test_an_occupied_position_needs_the_confirmation(self):
+        self.plan(x=1, y=2, bed=self.target)
+        self.assert_refused('layout_move_position_occupied')
+        self.assert_removed_and_restorable()
+
+    def test_a_position_occupied_only_in_another_period_is_free(self):
+        later = self.plan(x=1, y=2, bed=self.target, after=100)
+        self.assertEqual(self.check().data, {'code': None})
+        # The dates sent along decide, as the save uses them.
+        self.assertEqual(
+            self.check(planting_date=later.planting_date.isoformat()).data,
+            {'code': 'layout_move_position_occupied'},
+        )
+
+    def test_the_confirmation_keeps_a_placement_that_fits(self):
+        layout = self.rows.layout
+        saved = self.change_bed(allow_placement_removal=True)
+        self.assertEqual(saved.status_code, 200, saved.data)
+        self.assertEqual(self.snapshots()[0]['layout'], layout)
+
+    def test_a_capped_row_count_survives_removal_and_undo(self):
+        self.rows.layout = {**self.rows.layout, 'plant_limit': 4}
+        self.rows.in_row_spacing_m = Decimal('0.1')
+        self.rows.save()
+        self.target.length_m = 2
+        self.target.save()
+        saved = self.change_bed(allow_placement_removal=True)
+        self.assertEqual(saved.status_code, 200, saved.data)
+        self.assertEqual(saved.data['row_plant_count'], 4)
+        self.assertEqual(self.revert(BatchOperation.objects.get().pk).status_code, 200)
+        self.rows.refresh_from_db()
+        self.assertIsNone(self.rows.row_plant_count)
+
+    def test_one_undo_restores_an_area_shrunk_with_the_removal(self):
+        before = self.snapshots()[0]
+        self.target.length_m = Decimal('0.25')
+        self.target.save()
+        saved = self.change_bed(allow_placement_removal=True, area_usage_sqm='0.25')
+        self.assertEqual(saved.status_code, 200, saved.data)
+
+        undone = self.revert(BatchOperation.objects.get().pk)
+
+        self.assertEqual(undone.status_code, 200, undone.data)
+        restored = self.snapshots()[0]
+        for name in ('bed_id', 'layout', 'area_usage_sqm'):
+            self.assertEqual(restored[name], before[name], name)
+        redone = self.revert(undone.data['batch_id'])
+        self.assertEqual(redone.status_code, 200, redone.data)
+        self.assertEqual(self.snapshots()[0]['area_usage_sqm'], Decimal('0.25'))
+
+    def test_the_selected_seasons_bed_dimensions_decide(self):
+        self.season.start_date += timedelta(days=210)
+        self.season.end_date += timedelta(days=210)
+        self.season.save(update_fields=['start_date', 'end_date'])
+        self.rows.planting_date = self.season.start_date
+        self.rows.save()
+        GrowingAreaGeometryVersion.objects.create(
+            project=self.project, bed=self.target, parent_field=self.field,
+            effective_from=self.season.start_date, length_m=2, width_m=4,
+            confirmed_area_sqm=Decimal(8),
+            measurement_basis=GrowingAreaGeometryVersion.BASIS_DIMENSIONS,
+            origin=GrowingAreaGeometryVersion.ORIGIN_PHYSICAL_CHANGE,
+        )
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.length_m, 8)
+        self.assertEqual(self.change_bed().data['code'], 'layout_move_bed_too_small')
+
+    def test_a_plan_with_recorded_work_keeps_or_loses_only_its_placement(self):
+        self.rows.actual_sowing_date = self.today
+        self.rows.save()
+        self.target.length_m = 2
+        self.target.save()
+        saved = self.change_bed(allow_placement_removal=True)
+        self.assertEqual(saved.status_code, 200, saved.data)
+        self.assertEqual(self.snapshots()[0]['layout'], {})
+        self.assertEqual(saved.data['actual_sowing_date'], self.today.isoformat())

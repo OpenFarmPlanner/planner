@@ -2581,6 +2581,18 @@ export function EditableDataGrid<T extends EditableRow>({
     }), 0);
   }, [applyDraftValues, clearRejectedSaveForRow, closeRowEditKeepingValues, gridApiRef, lacksEditor, setRowModesModel, setRowSaveErrorFields]);
 
+  const restoreDraftValues = useCallback(async (
+    rowId: GridRowId, values: Partial<T>, focusField: string,
+  ): Promise<boolean> => {
+    const editing = gridApiRef.current?.getRowMode(rowId) === GridRowModes.Edit;
+    if (editing) await applyDraftValues(rowId, values);
+    // Focus once the dialog that declined the change has closed.
+    window.setTimeout(() => focusDataGridKeyboardNavigableCell<T>({
+      api: gridApiRef.current, cell: { id: rowId, field: focusField },
+    }), 0);
+    return editing;
+  }, [applyDraftValues, gridApiRef]);
+
   const showEditError = useCallback((message: string, action: ReactNode): void => {
     setError(message);
     setSaveErrorAction({ message, action });
@@ -2603,6 +2615,7 @@ export function EditableDataGrid<T extends EditableRow>({
     applyDialogEditValues,
     applySavedRowValues,
     resolveSaveError,
+    restoreDraftValues,
     restartRowEdits,
     setEditCellValues,
     showEditError,

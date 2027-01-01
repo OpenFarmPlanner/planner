@@ -983,6 +983,11 @@
       "fallback": "Ongeldige waarde."
     }
   },
+  "placementMove": {
+    "title": "Verplaatsen zonder plaatsing?",
+    "message": "De plaatsing kan niet mee van “{{from}}” naar “{{to}}”. {{reason}} Oppervlakte, rijen en aantal planten blijven behouden.",
+    "confirm": "Verplaatsen zonder plaatsing"
+  },
   "lockedCellReasons": {
     "individualArea": "Individuele planten hebben geen teeltoppervlak. Vul het aantal in onder “Planten”.",
     "individualBedMetres": "Individuele planten hebben geen bedmeters. Vul het aantal in onder “Planten”.",

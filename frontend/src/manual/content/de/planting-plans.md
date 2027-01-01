@@ -18,6 +18,10 @@ Bietet die Kultur [Anbauverfahren](manual:crops) an, wählst du eines unter **An
 
 Wechselst du in einer Zeile die Kultur, die Anbauart oder das Anbauverfahren, passen sich Aussaattermin, Erntebeginn, Ernteende sowie Pflanzenanzahl oder Fläche sofort an. Von Fläche und Pflanzenanzahl bleibt der zuletzt eingegebene Wert, der andere wird berechnet; neu berechnete Zellen sind hervorgehoben. Was sich ohne Pflanzabstand oder Dauer nicht berechnen lässt, bleibt leer. **Esc** stellt alle Werte wieder her. Das Formular des Anbauplans rechnet genauso.
 
+## Beet wechseln
+
+Auch ein in der Grafik in einem Beet platzierter Anbauplan lässt sich in der Tabelle oder im Formular in ein anderes Beet verschieben. Passt die Platzierung unverändert an dieselbe Position im neuen Beet und ist sie dort im Zeitraum frei, wandert sie mit. Ist das Beet zu klein, hat es keine Länge und Breite oder ist die Position belegt, nennt ein Dialog den Grund. **Ohne Platzierung verschieben** wechselt das Beet und entfernt nur die Platzierung; Fläche, Reihen und Pflanzenzahl bleiben, und die Beetfläche wird wie gewohnt geprüft. Nichts wird automatisch verschoben, gedreht oder skaliert. Einzelpflanzen und direkt auf Parzellen oder Standorten gezeichnete Flächen änderst du in der [Grafik](manual:graphic).
+
 ## Termine
 
 - Aussaattermin, Pflanztermin und Erntebeginn sind gekoppelt: Änderst du einen, werden die anderen mitgeführt.

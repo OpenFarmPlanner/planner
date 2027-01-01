@@ -983,6 +983,11 @@
       "fallback": "Ogiltigt värde."
     }
   },
+  "placementMove": {
+    "title": "Flytta utan placering?",
+    "message": "Placeringen kan inte följa med från ”{{from}}” till ”{{to}}”. {{reason}} Yta, rader och antal plantor behålls.",
+    "confirm": "Flytta utan placering"
+  },
   "lockedCellReasons": {
     "individualArea": "Enskilda plantor har ingen odlingsyta. Ange antalet under ”Plantor”.",
     "individualBedMetres": "Enskilda plantor har inga bäddmeter. Ange antalet under ”Plantor”.",

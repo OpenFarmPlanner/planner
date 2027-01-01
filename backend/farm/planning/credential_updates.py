@@ -4,8 +4,9 @@ A token changes only the bed, dates, cultivation type, growing method, area and
 notes of a planned plan, and only from the version it last read (``expected_updated_at``).
 Plans whose quantity or history is defined elsewhere (recorded work,
 individual plants, a drawn layout) are left to the app, and every refusal names
-the next step. The bed's free area is always enforced; crop rotation and timing
-findings come back in the response and never block.
+the next step. A layout in a bed can move to another bed with its plan (#3505).
+The bed's free area is always enforced; crop rotation and timing findings come
+back in the response and never block.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from config.responses import api_error_response
 from farm.common.serializer_fields import MeasurementField
 from farm.measurements import AREA_PLACES
 from farm.models import PlantingPlan
-from farm.planning.crop_layout_consequences import area_reduction_blocker
+from farm.planning.crop_layout_consequences import area_reduction_blocker, has_recorded_work
 from farm.services.actual_harvest import HARVEST_DATE_FIELDS
 from farm.services.bed_capacity import (
     PlannedBedCapacityConflict,
@@ -54,8 +55,8 @@ _IN_APP_REASONS = {
         'user to change it there.'
     ),
     'layout': (
-        'This plan has a drawn layout, so its bed and area follow the drawing in the app '
-        '(Graphic). Ask the user to change it there.'
+        'This plan has a drawn layout, so only its bed can be changed here, and only if the '
+        'layout moves along. Ask the user to change it in the app (Graphic).'
     ),
 }
 
@@ -72,7 +73,10 @@ class PlantingPlanCredentialUpdateSerializer(serializers.Serializer):
     )
     bed = serializers.IntegerField(
         min_value=1, required=False,
-        help_text='Move the plan to this bed of the project (bed id; suggest_beds lists them).',
+        help_text=(
+            'Move the plan to this bed of the project (bed id; suggest_beds lists them). A '
+            'crop layout moves along if it fits at the same position and is free there.'
+        ),
     )
     planting_date = serializers.DateField(
         required=False, help_text='New planned planting date in the bed, inside its season.',
@@ -176,9 +180,20 @@ def refused_fields_response(data: Any) -> Response | None:
     return None
 
 
+def _moves_layout_to_another_bed(plan: PlantingPlan, changes: dict[str, Any]) -> bool:
+    """The one change a bed layout can take by token: its bed, with the layout (#3505)."""
+    return (
+        not plan.direct_area
+        and changes.keys() <= {VERSION_FIELD, 'bed', 'notes'}
+        and changes.get('bed', plan.bed_id) != plan.bed_id
+    )
+
+
 def plan_refusal_response(plan: PlantingPlan, changes: dict[str, Any]) -> Response | None:
     """Refuse plans whose state is decided in the app, and areas that follow explicit rows."""
     blocker = 'layout' if plan.direct_area else area_reduction_blocker(plan)
+    if blocker == 'layout' and _moves_layout_to_another_bed(plan, changes):
+        blocker = 'recorded_work' if has_recorded_work(plan) else None
     if blocker in _IN_APP_REASONS:
         return api_error_response(
             code='planting_plan_changed_in_app_only',
@@ -198,6 +213,20 @@ def plan_refusal_response(plan: PlantingPlan, changes: dict[str, Any]) -> Respon
             status_code=status.HTTP_409_CONFLICT,
         )
     return None
+
+
+def placement_move_refusal_response(refusal: dict[str, Any]) -> Response:
+    """A token moves a plan only together with its layout; removing it is decided in the app."""
+    return api_error_response(
+        code='planting_plan_changed_in_app_only',
+        detail=(
+            f'{refusal["detail"]} Nothing was saved. Choose another bed (suggest_beds lists '
+            'them), or ask the user to move the plan in the app.'
+        ),
+        status_code=status.HTTP_409_CONFLICT,
+        reason='layout',
+        placement_code=str(refusal['code']),
+    )
 
 
 def stale_plan_response(current: dict[str, Any]) -> Response:

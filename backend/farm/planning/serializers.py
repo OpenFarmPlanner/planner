@@ -41,6 +41,7 @@ from farm.models import (
     Task,
 )
 from farm.planning.crop_layout_consequences import area_reduction_blocker
+from farm.planning.crop_layout_moves import bed_change_placement
 from farm.planning.direct_crop_layout import direct_layout_geometry_issue
 from farm.planning.individual_graphic import GraphicSceneSerializer
 from farm.planning.individual_planting import (
@@ -187,6 +188,15 @@ LAYOUT_ERRORS = {
         'A plan with explicit rows is placed as rows; remove the rows to place it as an area.'
     ),
     'layout_bed_changed': 'Remove the graphical placement before moving the plan to another bed.',
+    'layout_move_bed_too_small': (
+        'The crop layout does not fit into the new bed at its current position.'
+    ),
+    'layout_move_bed_unmeasured': (
+        'The new bed has no length and width, so the crop layout cannot move along.'
+    ),
+    'layout_move_position_occupied': (
+        "Another crop occupies the layout's position in the new bed during the same period."
+    ),
     'layout_area_follows_layout': (
         'Edit the footprint to change the area or remove its graphical placement.'
     ),
@@ -200,6 +210,19 @@ class LayoutRejected(APIException):
     """A crop layout that cannot be saved, as the ``{code, detail}`` envelope (#1582)."""
 
     status_code = 400
+
+
+class PlacementMoveRefused(LayoutRejected):
+    """A bed change that would lose the placement, without the client's confirmation (#3505)."""
+
+    status_code = 409
+
+
+class BedChangeCheckSerializer(serializers.Serializer):
+    code = serializers.CharField(
+        allow_null=True,
+        help_text='Why the crop layout cannot move to the bed, or null if it moves along.',
+    )
 
 
 class PlannedHarvestDateInvalid(APIException):
@@ -603,6 +626,15 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
         help_text='Optional crop layout relative to its growing area; null removes the placement.',
     )
     graphic_scene = GraphicSceneSerializer(required=False, write_only=True)
+    allow_placement_removal = serializers.BooleanField(
+        required=False, write_only=True,
+        help_text=(
+            'Confirms that a bed change may remove the crop layout when the unchanged layout '
+            'does not fit or is not free in the new bed. Without it such a change is refused '
+            '(layout_move_bed_too_small, layout_move_bed_unmeasured or '
+            'layout_move_position_occupied).'
+        ),
+    )
     request_id = serializers.UUIDField(required=False, write_only=True)
     layout_spacing = serializers.SerializerMethodField(
         help_text=(
@@ -1185,6 +1217,8 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
 
     def validate(self, attrs):
         self.layout_scene = attrs.pop('graphic_scene', None)
+        self.allow_placement_removal = attrs.pop('allow_placement_removal', False)
+        self.destination_bed: Bed | None = None
         attrs.pop('request_id', None)
         notes_only = self.instance is not None and self.is_notes_only_update(attrs)
         actual_dates_only = self.instance is not None and self.is_actual_date_update(attrs)
@@ -1379,6 +1413,7 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
 
     def _apply_layout(self, attrs: dict[str, Any]) -> None:
         """Validate a crop layout and derive its footprint area and generated rows (#1582)."""
+        self._apply_bed_change(attrs)
         layout = self._requested_layout(attrs)
         if layout is None:
             return
@@ -1392,7 +1427,7 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
             bed = value('bed')
             if bed is None or value('individual_bed'):
                 raise _layout_error('layout_needs_bed')
-            self._check_inside_bed(layout, bed)
+            self._check_inside_bed(layout, self.destination_bed or bed)
         # A multi-part layout (#2299) claims its parts, not the space between them.
         attrs['area_usage_sqm'] = rectangles_area(
             (part['width_m'], part['length_m']) for part in layout_parts(layout)
@@ -1402,6 +1437,37 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
         elif value('row_count') is not None:
             raise _layout_error('layout_area_needs_area_plan')
         attrs['layout'] = _stored_layout(layout)
+
+    def _apply_bed_change(self, attrs: dict[str, Any]) -> None:
+        """Keep a bed layout at its position in the new bed, or remove it if confirmed (#3505)."""
+        current = self.instance
+        if current is None or not current.layout or current.direct_area or 'layout' in attrs:
+            return
+        bed = attrs.get('bed', current.bed)
+        if bed is None or bed == current.bed:
+            return
+        project = self.context['request'].active_project
+        proposed = self._proposed_plan(project, attrs)
+        self._refresh_layout_harvest_dates(current, proposed, attrs)
+        reason, self.destination_bed = bed_change_placement(project, proposed, bed)
+        if reason is None:
+            return
+        if not self.allow_placement_removal:
+            code = f'layout_move_{reason}'
+            raise PlacementMoveRefused({'code': code, 'detail': LAYOUT_ERRORS[code]})
+        attrs['layout'] = None
+        self.destination_bed = None
+
+    def _proposed_plan(self, project: Project, data: dict[str, Any]) -> PlantingPlan:
+        """The plan as it would be stored, limited to what decides its bed allocation."""
+        current = self.instance
+        proposed = copy(current) if current else PlantingPlan(project=project)
+        explicit_fields = tuple(f'{field}_is_explicit' for field in PLANNED_HARVEST_DATE_FIELDS)
+        proposed_fields = (*BED_ALLOCATION_FIELDS, *RECORDED_BED_START_FIELDS, *explicit_fields)
+        for field in (*proposed_fields, 'layout', 'parcel', 'site', 'direct_area'):
+            if field in data:
+                setattr(proposed, field, data[field])
+        return proposed
 
     def _requested_layout(self, attrs: dict[str, Any]) -> dict[str, Any] | None:
         """The layout to validate, or None when there is nothing to (re)check.
@@ -1418,7 +1484,8 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
         current = getattr(self.instance, 'layout', None) or {}
         if not current:
             return None
-        if attrs.get('bed', self.instance.bed) != self.instance.bed:
+        bed = attrs.get('bed', self.instance.bed)
+        if bed != self.instance.bed and (bed is None or self.instance.direct_area):
             raise _layout_error('layout_bed_changed')
         if 'area_usage_sqm' in attrs and attrs['area_usage_sqm'] != self.instance.area_usage_sqm:
             raise _layout_error('layout_area_follows_layout')
@@ -1461,12 +1528,7 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
         """
         current = self.instance
         data = self.validated_data
-        proposed = copy(current) if current else PlantingPlan(project=project)
-        explicit_fields = tuple(f'{field}_is_explicit' for field in PLANNED_HARVEST_DATE_FIELDS)
-        proposed_fields = (*BED_ALLOCATION_FIELDS, *RECORDED_BED_START_FIELDS, *explicit_fields)
-        for field in (*proposed_fields, 'layout', 'parcel', 'site', 'direct_area'):
-            if field in data:
-                setattr(proposed, field, data[field])
+        proposed = self._proposed_plan(project, data)
         if proposed.direct_area:
             self._check_direct_layout_allocation(project, current, proposed, data)
         else:
@@ -1501,6 +1563,10 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
         self._refresh_layout_harvest_dates(current, proposed, data)
         if locked_bed is None:
             locked_bed = Bed.objects.select_for_update().get(pk=proposed.bed_id)
+        if self.destination_bed is not None:
+            # A layout moving with its plan is sized as Graphic shows the bed in this season.
+            locked_bed.width_m = self.destination_bed.width_m
+            locked_bed.length_m = self.destination_bed.length_m
         if proposed.layout:
             self._check_inside_bed(proposed.layout, locked_bed)
         rule = SuccessionRule.for_project(project)

@@ -391,6 +391,9 @@
       "doesNotFit": "Met de gekozen afstand en randafstand past er geen hele rij op deze oppervlakte.",
       "areaNeedsAreaPlan": "Een teelt met vaste rijen wordt als rijen geplaatst. Verwijder de rijen om deze als oppervlakte te plaatsen.",
       "bedChanged": "Verwijder eerst de plaatsing in de grafische weergave voordat je de teelt naar een ander bed verplaatst.",
+      "moveBedTooSmall": "Het nieuwe bed is op deze positie te klein.",
+      "moveBedUnmeasured": "Het nieuwe bed heeft geen lengte en breedte.",
+      "movePositionOccupied": "Die positie is daar in deze periode bezet.",
       "rowsFollowLayout": "De rijen van een geplaatst plantpatroon volgen de oppervlakte. Bewerk het plantpatroon of verwijder de grafische plaatsing.",
       "unavailable": "Dit plan kan niet in de grafische weergave worden geplaatst.",
       "corrections": {

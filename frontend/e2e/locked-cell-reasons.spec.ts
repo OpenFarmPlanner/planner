@@ -243,132 +243,150 @@ test('keeps locked cells grey at rest, on hover, in the selected row and while e
   await expect.poll(() => lockedContrast(bedArea, bedRow.locator('[data-field="length_m"]'))).toBeGreaterThan(15);
 });
 
-test('locks bed cell for Graphic-placed plans, unlocks after removal, localizes layout_does_not_fit, and locks phone bed picker (#3309)', async ({ page, request }) => {
+test('moves a Graphic placement with the bed change or asks before removing it (#3505)', async ({ page, request }) => {
+  const year = new Date().getFullYear();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await loginWithDeterministicProject(page, request, 'locked-bed-graphic-3309', {
+  await loginWithDeterministicProject(page, request, 'bed-change-placement-3505', {
     demoProject: true,
-    demoYear: 2026,
+    demoYear: year,
     loginAsAdmin: true,
   });
 
   const { results: seasons } = await apiRequest<{ results: Season[] }>(page, 'GET', '/seasons/');
-  const season2026 = seasons.find((item) => item.start_date <= '2026-05-15' && item.end_date >= '2026-05-15')!;
+  const season = seasons.find((item) => item.start_date <= `${year}-05-15` && item.end_date >= `${year}-05-15`)!;
   const { results: fields } = await apiRequest<{ results: Field[] }>(page, 'GET', '/fields/');
-  const field = fields[0];
-  const bedA = await apiRequest<Bed>(page, 'POST', '/beds/', {
-    name: 'Grafik-Beet A',
-    field: field.id,
-    length_m: 4,
-    width_m: 2,
+  const createBed = (name: string, size: { length_m?: number; width_m?: number; area_sqm?: number }) => (
+    apiRequest<Bed>(page, 'POST', '/beds/', { name, field: fields[0].id, ...size })
+  );
+  const bedA = await createBed('Grafik-Beet A', { length_m: 4, width_m: 2 });
+  const bedB = await createBed('Grafik-Beet B', { length_m: 4, width_m: 2 });
+  const bedShort = await createBed('Grafik-Beet kurz', { length_m: 0.8, width_m: 2 });
+  await createBed('Grafik-Beet ohne Maße', { area_sqm: 8 });
+  const createCrop = (name: string, spacing: number) => apiRequest<Crop>(page, 'POST', '/crops/', {
+    name, life_cycle: 'annual', cultivation_types: ['direct_sowing'],
+    row_spacing_cm: spacing, distance_within_row_cm: spacing,
   });
-  const bedB = await apiRequest<Bed>(page, 'POST', '/beds/', {
-    name: 'Grafik-Beet B',
-    field: field.id,
-    length_m: 4,
-    width_m: 2,
-  });
-  const narrowCrop = await apiRequest<Crop>(page, 'POST', '/crops/', {
-    name: 'Radieschen 3309',
-    life_cycle: 'annual',
-    cultivation_types: ['direct_sowing'],
-    row_spacing_cm: 15,
-    distance_within_row_cm: 5,
-  });
-  await apiRequest<Crop>(page, 'POST', '/crops/', {
-    name: 'Kürbis 3309',
-    life_cycle: 'annual',
-    cultivation_types: ['direct_sowing'],
-    row_spacing_cm: 200,
-    distance_within_row_cm: 200,
-  });
+  const narrowCrop = await createCrop('Radieschen 3505', 15);
+  await createCrop('Kürbis 3505', 200);
   const placedPlan = await apiRequest<PlantingPlan>(page, 'POST', '/planting-plans/', {
-    season: season2026.id,
+    season: season.id,
     crop: narrowCrop.id,
     bed: bedA.id,
-    planting_date: '2026-05-15',
+    planting_date: `${year}-05-15`,
     cultivation_type: 'direct_sowing',
     layout: { kind: 'rows', x_m: 0, y_m: 0, width_m: 1, length_m: 1 },
   });
+  const storedPlan = () => apiRequest<PlantingPlan>(page, 'GET', `/planting-plans/${placedPlan.id}/`);
 
   const incidentRequests: string[] = [];
-  const planWriteRequests: string[] = [];
+  const planWrites: string[] = [];
   page.on('request', (req) => {
     const url = req.url();
     if (url.includes('/client-errors/application/')) incidentRequests.push(url);
-    if (req.method() !== 'GET' && url.includes(`/planting-plans/${placedPlan.id}/`)) {
-      planWriteRequests.push(`${req.method()} ${url}`);
-    }
+    if (req.method() === 'PUT' && url.includes(`/planting-plans/${placedPlan.id}/`)) planWrites.push(url);
   });
 
-  // 1. Desktop: trying to edit the bed of a plan placed in a bed shows the reason and sends nothing.
-  await page.goto('/app/planting-plans');
-  const search = page.getByRole('searchbox', { name: 'Anbaupläne durchsuchen' });
-  await search.fill('Radieschen 3309');
+  const openPlans = async () => {
+    await page.goto('/app/planting-plans');
+    await page.getByRole('searchbox', { name: 'Anbaupläne durchsuchen' }).fill('Radieschen 3505');
+  };
+  await openPlans();
   await expect(page.locator('[role="row"][data-id]')).toHaveCount(1);
-
   const planRow = page.locator(`[role="row"][data-id="${placedPlan.id}"]`);
-  const bedCell = planRow.locator('[data-field="bed"]');
-  await expect(bedCell).toBeVisible();
-  await expect(bedCell).toHaveAttribute('aria-readonly', 'true');
-  await bedCell.dblclick();
 
-  const bubble = page.getByTestId('locked-cell-reason-bubble');
-  await expect(bubble).toBeVisible();
-  await expect(bubble).toContainText('Entferne zuerst die Platzierung in der Grafik, bevor du den Anbauplan in ein anderes Beet verschiebst.');
-  await expect(page.getByRole('combobox', { name: 'Standort, Parzelle, Beet suchen' })).toHaveCount(0);
-  expect(planWriteRequests).toHaveLength(0);
-  await page.keyboard.press('Escape');
-  await expect(bubble).toHaveCount(0);
-
-  // 2. Desktop: changing crop on a row-placed plan so no whole row fits shows translated error and sends no incident.
+  // 1. Changing the crop of a placed plan so that no whole row fits shows the translated error.
   const cropCell = planRow.locator('[data-field="crop"]');
   await cropCell.dblclick();
-  const cropCombobox = planRow.locator('[data-field="crop"] [role="combobox"]');
-  await expect(cropCombobox).toBeVisible();
-  await cropCombobox.fill('Kürbis 3309');
-  await page.getByRole('option', { name: 'Kürbis 3309' }).click();
-  await expect(cropCombobox).toHaveValue('Kürbis 3309');
+  const cropCombobox = cropCell.locator('[role="combobox"]');
+  await cropCombobox.fill('Kürbis 3505');
+  await page.getByRole('option', { name: 'Kürbis 3505' }).click();
+  await expect(cropCombobox).toHaveValue('Kürbis 3505');
   await page.getByRole('heading', { name: 'Anbaupläne' }).click();
-
   await expect(page.getByRole('alert')).toContainText('Mit dem gewählten Abstand und Randabstand passt keine ganze Reihe auf diese Fläche.');
-  expect(incidentRequests).toHaveLength(0);
+  await openPlans();
+
+  const bedCell = planRow.locator('[data-field="bed"]');
+  const pickBed = async (name: string) => {
+    await bedCell.dblclick();
+    await page.getByRole('combobox', { name: 'Standort, Parzelle, Beet suchen' }).fill(name);
+    await page.getByRole('option', { name: new RegExp(name) }).click();
+  };
+  const question = page.getByRole('dialog', { name: 'Ohne Platzierung verschieben?' });
+
+  // 2. A fitting, free bed takes the placement along without a question.
+  await pickBed('Grafik-Beet B');
+  await expect.poll(async () => (await storedPlan()).bed).toBe(bedB.id);
+  await expect(question).toHaveCount(0);
+  const moved = await storedPlan();
+  expect([moved.layout, moved.area_usage_sqm, moved.row_count])
+    .toEqual([placedPlan.layout, placedPlan.area_usage_sqm, placedPlan.row_count]);
+
+  // 3. Cancel keeps the old bed and focuses its cell.
+  planWrites.length = 0;
+  await pickBed('Grafik-Beet kurz');
+  await expect(question).toContainText('Das neue Beet ist an dieser Position zu klein.');
+  await question.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(question).toHaveCount(0);
+  await expect(bedCell).toContainText('Grafik-Beet B');
+  await expect(bedCell).toBeFocused();
+  await expect(page.getByRole('combobox', { name: 'Standort, Parzelle, Beet suchen' })).toHaveCount(0);
+  expect(planWrites).toHaveLength(0);
+
+  // 4. An open row keeps its other input when the bed change is cancelled on save.
+  const dateCell = planRow.locator('[data-field="sowing_date"]');
+  await dateCell.dblclick();
+  await expect(dateCell.locator('input').first()).toBeVisible();
+  await pickBed('Grafik-Beet ohne Maße');
+  await expect(bedCell).toContainText('Grafik-Beet ohne Maße');
+  await dateCell.locator('input').first().press('Enter');
+  await expect(question).toContainText('Das neue Beet hat keine Länge und Breite.');
+  await question.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(bedCell).toContainText('Grafik-Beet B');
+  await expect(bedCell).toBeFocused();
+  await expect(dateCell.locator('input').first()).toBeVisible();
+  expect(planWrites).toHaveLength(0);
   await page.keyboard.press('Escape');
 
-  // 3. Phone: editing the placed plan disables the bed picker with the translated reason and hides suggestions.
+  // 5. Confirming moves the plan and removes only the placement.
+  await openPlans();
+  await pickBed('Grafik-Beet kurz');
+  await question.getByRole('button', { name: 'Ohne Platzierung verschieben' }).click();
+  await expect.poll(async () => (await storedPlan()).bed).toBe(bedShort.id);
+  const unplaced = await storedPlan();
+  expect(unplaced.layout).toBeNull();
+  expect([unplaced.area_usage_sqm, unplaced.row_count]).toEqual([placedPlan.area_usage_sqm, placedPlan.row_count]);
+
+  // 6. Phone: Cancel keeps the form and its other input, a fitting bed saves with the placement.
+  await apiRequest(page, 'PATCH', `/planting-plans/${placedPlan.id}/`, { bed: bedA.id });
+  await apiRequest(page, 'PATCH', `/planting-plans/${placedPlan.id}/`, {
+    layout: { kind: 'rows', x_m: 0, y_m: 0, width_m: 1, length_m: 1 },
+  });
   await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto('/app/planting-plans');
-  await page.getByRole('searchbox', { name: 'Anbaupläne durchsuchen' }).fill('Radieschen 3309');
-  await page.getByRole('button', { name: 'Aktionen für Anbauplan Radieschen 3309' }).click();
-  await page.getByRole('menuitem', { name: /Bearbeiten/ }).click();
-
+  await openPlans();
+  const openForm = async () => {
+    await page.getByRole('button', { name: 'Aktionen für Anbauplan Radieschen 3505' }).click();
+    await page.getByRole('menuitem', { name: /Bearbeiten/ }).click();
+  };
+  await openForm();
   const dialog = page.getByRole('dialog', { name: 'Anbauplan bearbeiten' });
-  await expect(dialog).toBeVisible();
-  const mobileBedSelect = dialog.getByRole('combobox', { name: 'Beet' });
-  await expect(mobileBedSelect).toHaveAttribute('aria-disabled', 'true');
-  await expect(dialog).toContainText('Entferne zuerst die Platzierung in der Grafik, bevor du den Anbauplan in ein anderes Beet verschiebst.');
-  await expect(dialog.getByRole('button', { name: /Passende Beete anzeigen/i })).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  const bedSelect = dialog.getByRole('combobox', { name: 'Beet' });
+  const chooseBed = async (name: string) => {
+    await bedSelect.click();
+    await page.getByRole('option', { name: new RegExp(name) }).click();
+  };
+  await dialog.getByRole('textbox', { name: /Notizen/ }).fill('Geprüft');
+  await chooseBed('Grafik-Beet kurz');
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await question.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(bedSelect).toContainText('Grafik-Beet A');
+  await expect(bedSelect).toBeFocused();
+  await expect(dialog.getByRole('textbox', { name: /Notizen/ })).toHaveValue('Geprüft');
+  expect((await storedPlan()).bed).toBe(bedA.id);
+
+  await chooseBed('Grafik-Beet B');
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-
-  // 4. After placement is removed in Graphic, the bed can be changed in the table again.
-  await apiRequest(page, 'PATCH', `/planting-plans/${placedPlan.id}/`, { layout: null });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/app/planting-plans');
-  await page.getByRole('searchbox', { name: 'Anbaupläne durchsuchen' }).fill('Radieschen 3309');
-  await expect(page.locator('[role="row"][data-id]')).toHaveCount(1);
-
-  const unlockedRow = page.locator(`[role="row"][data-id="${placedPlan.id}"]`);
-  const unlockedBedCell = unlockedRow.locator('[data-field="bed"]');
-  await expect(unlockedBedCell).toBeVisible();
-  await expect(unlockedBedCell).not.toHaveAttribute('aria-readonly', 'true');
-  await unlockedBedCell.dblclick();
-
-  const bedSearch = page.getByRole('combobox', { name: 'Standort, Parzelle, Beet suchen' });
-  await expect(bedSearch).toBeVisible();
-  await bedSearch.fill('Grafik-Beet B');
-  await page.getByRole('option', { name: /Grafik-Beet B/ }).click();
-  await expect(unlockedBedCell).toContainText('Grafik-Beet B');
-  const updated = await apiRequest<PlantingPlan>(page, 'GET', `/planting-plans/${placedPlan.id}/`);
-  expect(updated.bed).toBe(bedB.id);
+  const movedOnPhone = await storedPlan();
+  expect([movedOnPhone.bed, movedOnPhone.notes, movedOnPhone.layout?.kind]).toEqual([bedB.id, 'Geprüft', 'rows']);
   expect(incidentRequests).toHaveLength(0);
 });

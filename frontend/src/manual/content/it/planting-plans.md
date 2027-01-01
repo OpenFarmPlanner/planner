@@ -18,6 +18,10 @@ Se la coltura offre [metodi di coltivazione](manual:crops), scegline uno in **Ti
 
 Se in una riga cambi la coltura, il tipo di coltivazione o il metodo di coltivazione, la data di semina, l’inizio e la fine della raccolta e il numero di piante o la superficie si aggiornano subito. Tra superficie e numero di piante resta l’ultimo valore inserito e l’altro viene calcolato; le celle ricalcolate sono evidenziate. Ciò che non si può calcolare senza distanza o durata resta vuoto. **Esc** ripristina tutti i valori. Il modulo della serie calcola allo stesso modo.
 
+## Cambiare aiuola
+
+Anche una serie posizionata in un’aiuola nella vista grafica può essere spostata in un’altra aiuola nella tabella o nel modulo. Se il posizionamento, invariato, sta nella stessa posizione della nuova aiuola ed è libero lì per il periodo, la segue. Se l’aiuola è troppo piccola, non ha lunghezza e larghezza o la posizione è occupata, una finestra di dialogo indica il motivo. **Sposta senza posizionamento** cambia l’aiuola e rimuove solo il posizionamento; superficie, file e numero di piante restano, e la superficie dell’aiuola viene controllata come sempre. Nulla viene spostato, ruotato o ridimensionato automaticamente. Le piante singole e le superfici disegnate direttamente su appezzamenti o sedi si modificano nella [vista grafica](manual:graphic).
+
 ## Date
 
 - La data di semina, quella di trapianto e l’inizio della raccolta sono collegati: se ne cambi uno, gli altri seguono.

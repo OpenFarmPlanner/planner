@@ -18,6 +18,10 @@ Biedt het gewas [teeltmethoden](manual:crops), kies er dan een onder **Teeltwijz
 
 Wijzig je in een rij het gewas, de teeltwijze of de teeltmethode, dan passen de zaaidatum, het begin en einde van de oogst en het aantal planten of de oppervlakte zich meteen aan. Van oppervlakte en aantal planten blijft de laatst ingevoerde waarde staan en wordt de andere berekend; opnieuw berekende cellen zijn gemarkeerd. Wat zonder plantafstand of teeltduur niet te berekenen is, blijft leeg. **Esc** herstelt alle waarden. Het formulier van de teelt rekent op dezelfde manier.
 
+## Van bed wisselen
+
+Ook een teelt die in de grafische weergave in een bed is geplaatst, kun je in de tabel of in het formulier naar een ander bed verplaatsen. Past de plaatsing ongewijzigd op dezelfde positie in het nieuwe bed en is die daar in de periode vrij, dan gaat ze mee. Is het bed te klein, heeft het geen lengte en breedte of is de positie bezet, dan noemt een dialoogvenster de reden. **Verplaatsen zonder plaatsing** wisselt het bed en verwijdert alleen de plaatsing; oppervlakte, rijen en aantal planten blijven, en de bedoppervlakte wordt zoals gewoonlijk gecontroleerd. Niets wordt automatisch verschoven, gedraaid of geschaald. Individuele planten en oppervlakken die rechtstreeks op percelen of locaties zijn getekend, wijzig je in de [grafische weergave](manual:graphic).
+
 ## Datums
 
 - Zaaidatum, plantdatum en begin van de oogst zijn gekoppeld: wijzig je de ene, dan schuiven de andere mee.

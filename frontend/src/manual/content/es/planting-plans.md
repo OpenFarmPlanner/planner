@@ -18,6 +18,10 @@ Si el cultivo ofrece [métodos de cultivo](manual:crops), elige uno en **Tipo de
 
 Si cambias en una fila el cultivo, el tipo de cultivo o el método de cultivo, la fecha de siembra, el inicio y el fin de cosecha y el número de plantas o la superficie se actualizan al momento. De la superficie y el número de plantas se mantiene el último valor introducido y el otro se calcula; las celdas recalculadas aparecen resaltadas. Lo que no puede calcularse sin distancia o duración queda vacío. **Esc** restaura todos los valores. El formulario de la serie calcula igual.
 
+## Cambiar de bancal
+
+Una serie colocada en un bancal en la vista gráfica también se puede mover a otro bancal en la tabla o en el formulario. Si la colocación, sin cambios, cabe en la misma posición del nuevo bancal y allí está libre durante el periodo, lo acompaña. Si el bancal es demasiado pequeño, no tiene largo ni ancho o la posición está ocupada, un cuadro de diálogo indica el motivo. **Mover sin colocación** cambia el bancal y quita solo la colocación; se conservan la superficie, las filas y el número de plantas, y la superficie del bancal se comprueba como siempre. Nada se desplaza, gira ni escala automáticamente. Las plantas individuales y las superficies dibujadas directamente en parcelas o ubicaciones se cambian en la [vista gráfica](manual:graphic).
+
 ## Fechas
 
 - La fecha de siembra, la de trasplante y el inicio de cosecha están vinculados: si cambias uno, los demás lo siguen.

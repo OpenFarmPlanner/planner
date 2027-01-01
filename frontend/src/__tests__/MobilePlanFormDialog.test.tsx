@@ -100,7 +100,6 @@ function renderDialog(
     getRecalculatedValues?: ComponentProps<typeof MobilePlanFormDialog>["getRecalculatedValues"];
     placementAreaSqm?: number | null;
     bedOptions?: { value: string | number; label: string; historicalSuffix?: string }[];
-    bedDisabledReason?: string;
     rotation?: ComponentProps<typeof MobilePlanFormDialog>["rotation"];
     cropHelperText?: string;
     plantingDateHelperText?: string;
@@ -181,7 +180,6 @@ function renderDialog(
         findCrop={(cropId) => crops.find((item) => item.id === Number(cropId))}
         cropHelperText={options.cropHelperText}
         bedOptions={options.bedOptions ?? [{ value: "101", label: "Parzelle | Beet" }]}
-        bedDisabledReason={options.bedDisabledReason}
         rotation={options.rotation}
         cultivationTypeOptions={[
           { value: "pre_cultivation", label: "Vorkultur", shortLabel: "Vorkultur" },
@@ -711,34 +709,6 @@ describe("MobilePlanFormDialog", () => {
     } finally {
       await i18n.changeLanguage("de");
     }
-  });
-
-  it("locks the bed picker with the reason and hides bed suggestions when placed in Graphic (#3309)", async () => {
-    const user = userEvent.setup();
-    const onSubmit = vi.fn();
-    const reason = "Entferne zuerst die Platzierung in der Grafik, bevor du den Anbauplan in ein anderes Beet verschiebst.";
-    renderDialog(initialForm, {
-      bedOptions: [
-        { value: "101", label: "Parzelle | Beet 1" },
-        { value: "102", label: "Parzelle | Beet 2" },
-      ],
-      bedDisabledReason: reason,
-      rotation: {
-        planId: 1,
-        cultureLabel: "Tomate",
-        bedLabel: "Beet 1",
-        acceptance: { accepted: false, persisted: null, onChange: vi.fn() },
-      },
-      onSubmit,
-    });
-
-    const bedSelect = screen.getByRole("combobox", { name: "Beet" });
-    expect(bedSelect).toHaveAttribute("aria-disabled", "true");
-    expect(bedSelect).toHaveAccessibleDescription(reason);
-    expect(screen.queryByRole("button", { name: /Passende Beete anzeigen/i })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Hinzufügen" }));
-    expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
   describe("preselected cultivation type (#3311)", () => {

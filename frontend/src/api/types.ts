@@ -3597,6 +3597,12 @@ export type GrowingAreaPlanSummary = Pick<PlantingPlan,
   | 'pending_plants_count' | 'positioned_plants_count' | 'plant_count_method'>
   & { plants_count: number | null };
 
+/** Why a crop layout cannot move unchanged to another bed (#3505). */
+export type PlacementMoveRefusal =
+  | 'layout_move_bed_too_small'
+  | 'layout_move_bed_unmeasured'
+  | 'layout_move_position_occupied';
+
 export interface PlantingPlan extends PlantingPlanActualDates {
   undo_batch_id?: number | null;
   id?: number;
@@ -3682,6 +3688,8 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   capacity_warning?: { code: string; detail: string } | null;
   /** Write-only: keep a new recorded-only plan in its target season (#2371). */
   confirm_season?: boolean;
+  /** Confirms that a bed change removes the crop layout that cannot move along (#3505). */
+  allow_placement_removal?: boolean;
   /** Write-only. Null restores the duration-based calculation. */
   planned_harvest_start_date?: string | null;
   planned_harvest_end_date?: string | null;

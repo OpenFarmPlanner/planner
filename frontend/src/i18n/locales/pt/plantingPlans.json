@@ -1019,6 +1019,11 @@
       "fallback": "Valor inválido."
     }
   },
+  "placementMove": {
+    "title": "Mover sem posicionamento?",
+    "message": "O posicionamento não pode passar de «{{from}}» para «{{to}}». {{reason}} A área, as linhas e o número de plantas mantêm-se.",
+    "confirm": "Mover sem posicionamento"
+  },
   "lockedCellReasons": {
     "individualArea": "As plantas individuais não têm área de cultivo. Indique o número em «Plantas».",
     "individualBedMetres": "As plantas individuais não têm metros de canteiro. Indique o número em «Plantas».",

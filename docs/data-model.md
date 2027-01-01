@@ -645,6 +645,17 @@ erDiagram
   bed, area and numeric rows follow the layout and changed spacings regenerate its
   rows; `layout: null` removes the placement and keeps the numeric rows and
   area. Remove the placement before editing numeric rows in the plan details.
+  Changing the bed of a plan with a bed layout (table, plan form, API) keeps
+  the layout unchanged at the same position if it fits the new bed (sized as
+  Graphic shows it in the plan's season) and no placed crop occupies it during
+  the plan's period (#3505); all parts of a multi-part plan move together.
+  Otherwise the save is refused (`409 layout_move_bed_too_small`,
+  `layout_move_bed_unmeasured` or `layout_move_position_occupied`) unless
+  `allow_placement_removal` confirms moving without the placement, which keeps
+  area, rows and plant count. The bed's free area is checked as usual, and the
+  app records the change like a Graphic transfer, so one undo restores bed and
+  placement. Direct parcel or location footprints and individual plants keep
+  their parent.
   New layouts drawn with the Graphic tools use `procedural: true` and can
   store separate `margin_width_m` and `margin_length_m`. An explicit
   `angle_deg` gives one row with a fixed-width strip. The angle runs from the

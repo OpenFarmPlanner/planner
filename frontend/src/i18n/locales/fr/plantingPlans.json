@@ -1019,6 +1019,11 @@
       "fallback": "Valeur invalide."
     }
   },
+  "placementMove": {
+    "title": "Déplacer sans placement ?",
+    "message": "Le placement ne peut pas suivre de « {{from}} » vers « {{to}} ». {{reason}} La surface, les rangs et le nombre de plants sont conservés.",
+    "confirm": "Déplacer sans placement"
+  },
   "lockedCellReasons": {
     "individualArea": "Les plantes individuelles n’ont pas de surface de culture. Saisissez le nombre sous « Plants ».",
     "individualBedMetres": "Les plantes individuelles n’ont pas de mètres de planche. Saisissez le nombre sous « Plants ».",

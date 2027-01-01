@@ -1019,6 +1019,11 @@
       "fallback": "Valore non valido."
     }
   },
+  "placementMove": {
+    "title": "Spostare senza posizionamento?",
+    "message": "Il posizionamento non può passare da «{{from}}» a «{{to}}». {{reason}} Superficie, file e numero di piante restano invariati.",
+    "confirm": "Sposta senza posizionamento"
+  },
   "lockedCellReasons": {
     "individualArea": "Le piante singole non hanno una superficie coltivata. Inserisci il numero in «Piante».",
     "individualBedMetres": "Le piante singole non hanno metri di aiuola. Inserisci il numero in «Piante».",
