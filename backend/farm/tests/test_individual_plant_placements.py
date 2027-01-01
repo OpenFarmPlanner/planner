@@ -304,7 +304,8 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
             self.assertEqual(restored['individual_positions'], previous['individual_positions'])
             self.assertEqual(restored['placement_mode'], previous['placement_mode'])
 
-    def test_graphic_group_keeps_same_parent_point_move_in_undo_and_redo(self):
+    @patch('farm.planning.serializers.timezone.localdate', return_value=date(2026, 5, 15))
+    def test_graphic_group_keeps_same_parent_point_move_in_undo_and_redo(self, _localdate):
         scene = self.graphic_scene()
         original = self.create_plan(individual_positions=[{'x_m': 4, 'y_m': 8}]).json()
         stem, = original['individual_positions']
