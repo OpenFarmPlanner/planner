@@ -46,6 +46,15 @@ That flat `GanttTaskGroup[]` is exactly what feeds into the existing `getGanttRe
 
 Locations are always expanded by default. Fields are also expanded by default **unless** the combined location+field+bed node count exceeds `OCCUPANCY_TREE_AUTO_EXPAND_ALL_THRESHOLD` (30, in `ganttChartState.ts`), in which case fields start collapsed. This only applies once per project, on first load with no persisted expand state (`hasPersistedState` + a per-key `hasInitiallyExpandedHierarchyRef` latch, mirroring the identical pattern already used by `FieldsBedsHierarchy.tsx`). An explicitly saved empty array (`[]`, "everything collapsed") counts as persisted and prevents re-expansion. After that, the user's manual expand/collapse choices persist via `useExpandedState`'s `localStorage` backing and survive reloads, new tabs, browser restarts and switching the timeline view mode or calendar mode. Rule: **view state is permanent per project, search and filters are not.**
 
+One exception (#3335): an unchecked **Hide empty beds** is remembered per
+project in this browser (`onlyOccupiedBeds` in `StoredGanttState`). The rule
+exists so that a restored filter never hides data without the user noticing.
+This box is the opposite case: its default hides rows, and the lost choice was
+the one showing more. Only the unchecked choice is stored; checking the box
+again removes it. A season without plans shows all beds whatever is stored.
+The mobile **Reset** button shows empty beds for the current visit without
+changing the remembered choice.
+
 Small farms (the common case) see a fully expanded tree by default; large ones get a scannable, collapsed-by-default starting point.
 
 ## Expanding and collapsing a row

@@ -135,6 +135,75 @@ describe('useOccupancyHierarchyFilter — filters', () => {
   });
 });
 
+const GANTT_STATE_KEY = (projectId: number) => `openfarmplanner:gantt:${projectId}:state`;
+const storedState = (projectId = 1): unknown => (
+  JSON.parse(window.localStorage.getItem(GANTT_STATE_KEY(projectId)) ?? 'null')
+);
+
+describe('useOccupancyHierarchyFilter — remembered "hide empty beds" choice', () => {
+  it('stores nothing until the user chooses', () => {
+    setup();
+
+    expect(storedState()).toBeNull();
+  });
+
+  it('remembers an unchecked box on the next visit', () => {
+    const first = setup();
+    act(() => first.result.current.setOnlyOccupiedBeds(false));
+    first.unmount();
+
+    expect(storedState()).toEqual({ onlyOccupiedBeds: false });
+    expect(setup().result.current.onlyOccupiedBeds).toBe(false);
+  });
+
+  it('returns to the default once the box is checked again', () => {
+    window.localStorage.setItem(GANTT_STATE_KEY(1), JSON.stringify({
+      onlyOccupiedBeds: false, showUtilization: true,
+    }));
+    const { result } = setup();
+
+    act(() => result.current.setOnlyOccupiedBeds(true));
+
+    expect(result.current.onlyOccupiedBeds).toBe(true);
+    expect(storedState()).toEqual({ showUtilization: true });
+  });
+
+  it('keeps separate choices per project', () => {
+    window.localStorage.setItem(GANTT_STATE_KEY(7), JSON.stringify({ onlyOccupiedBeds: false }));
+
+    expect(setup({ activeProjectId: 7 }).result.current.onlyOccupiedBeds).toBe(false);
+    expect(setup({ activeProjectId: 8 }).result.current.onlyOccupiedBeds).toBe(true);
+  });
+
+  it('shows every bed in a season without plans and leaves the stored state alone', () => {
+    const stored = JSON.stringify({ showUtilization: true });
+    window.localStorage.setItem(GANTT_STATE_KEY(1), stored);
+
+    const { result } = setup({ plantingPlans: [] });
+
+    expect(result.current.onlyOccupiedBeds).toBe(false);
+    expect(window.localStorage.getItem(GANTT_STATE_KEY(1))).toBe(stored);
+  });
+
+  it.each(['{broken', JSON.stringify({ onlyOccupiedBeds: 'no' })])(
+    'falls back to the default for an unusable stored value %s',
+    (raw) => {
+      window.localStorage.setItem(GANTT_STATE_KEY(1), raw);
+
+      expect(setup().result.current.onlyOccupiedBeds).toBe(true);
+    },
+  );
+
+  it('does not turn a filter reset into a remembered choice', () => {
+    const { result } = setup();
+
+    act(() => result.current.resetOccupancyHierarchyFilters());
+
+    expect(result.current.onlyOccupiedBeds).toBe(false);
+    expect(storedState()).toBeNull();
+  });
+});
+
 describe('useOccupancyHierarchyFilter — field options', () => {
   it('offers no fields until a location is chosen', () => {
     // With every location shown, a flat field list would be ambiguous.

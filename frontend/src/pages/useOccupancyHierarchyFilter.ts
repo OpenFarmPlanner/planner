@@ -2,7 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Bed, Crop, Field, Location, PlantingPlan } from '../api/api';
 import { useExpandedState } from '../components/hierarchy/hooks/useExpandedState';
 import { useHierarchyLevelToggle } from '../components/hierarchy/hooks/useHierarchyLevelToggle';
-import { OCCUPANCY_TREE_AUTO_EXPAND_ALL_THRESHOLD } from './ganttChartState';
+import {
+  getGanttStateStorageKey,
+  getStoredGanttState,
+  OCCUPANCY_TREE_AUTO_EXPAND_ALL_THRESHOLD,
+  storeGanttState,
+} from './ganttChartState';
 import { useTranslation } from '../i18n';
 import { buildFieldOccupancyHierarchy, createGanttTaskLabels, type OccupancyHierarchyNode } from './ganttChartUtils';
 
@@ -13,6 +18,11 @@ interface UseOccupancyHierarchyFilterParams {
   plantingPlans: PlantingPlan[];
   crops: Crop[];
   activeProjectId: number | null;
+}
+
+/** The in-memory choice about empty beds, tied to the project it was read for. */
+function readOccupiedBedsChoice(key: string | null): { key: string | null; value: boolean | undefined } {
+  return { key, value: getStoredGanttState(key)?.onlyOccupiedBeds };
 }
 
 /**
@@ -34,9 +44,18 @@ export function useOccupancyHierarchyFilter({
   const { t } = useTranslation('ganttChart');
   const [occupancyLocationFilter, setOccupancyLocationFilter] = useState<number | 'all'>('all');
   const [occupancyFieldFilter, setOccupancyFieldFilter] = useState<number | 'all'>('all');
-  const [occupiedBedsPreference, setOnlyOccupiedBeds] = useState<boolean>();
+  const stateStorageKey = getGanttStateStorageKey(activeProjectId);
+  const [occupiedBedsChoice, setOccupiedBedsChoice] = useState(() => readOccupiedBedsChoice(stateStorageKey));
+  if (occupiedBedsChoice.key !== stateStorageKey) {
+    setOccupiedBedsChoice(readOccupiedBedsChoice(stateStorageKey));
+  }
   // An unplanned season opens with all beds available for inspection.
-  const onlyOccupiedBeds = occupiedBedsPreference ?? (plantingPlans.length > 0);
+  const onlyOccupiedBeds = occupiedBedsChoice.value ?? (plantingPlans.length > 0);
+  // Only unchecking is remembered; checking again returns to the default.
+  const setOnlyOccupiedBeds = useCallback((checked: boolean) => {
+    setOccupiedBedsChoice({ key: stateStorageKey, value: checked });
+    storeGanttState(stateStorageKey, { onlyOccupiedBeds: checked ? undefined : false });
+  }, [stateStorageKey]);
 
   const occupancyTreeStorageKey = activeProjectId
     ? `occupancyTree.${activeProjectId}`
@@ -102,8 +121,9 @@ export function useOccupancyHierarchyFilter({
   const resetOccupancyHierarchyFilters = useCallback(() => {
     setOccupancyLocationFilter('all');
     setOccupancyFieldFilter('all');
-    setOnlyOccupiedBeds(false);
-  }, []);
+    // Reset clears the view's filters; it does not change the remembered choice.
+    setOccupiedBedsChoice({ key: stateStorageKey, value: false });
+  }, [stateStorageKey]);
 
   return {
     occupancyHierarchyNodes,
