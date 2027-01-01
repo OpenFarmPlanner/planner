@@ -11,6 +11,7 @@ from farm.services.plant_count import (
     RowsBed,
     compute_plan_plant_count,
     in_row_spacing_for_plant_count,
+    infer_row_direction,
     planting_plan_display_count,
     plants_in_fullest_row,
     plants_in_rows,
@@ -47,6 +48,18 @@ class PlantsInRowsFixtureTests(SimpleTestCase):
                     Decimal(case['row_spacing_m']), bed,
                 )
                 self.assertEqual(area, Decimal(case['area_sqm']))
+
+    def test_infers_the_row_direction_like_the_frontend(self) -> None:
+        for case in FIXTURE['inferRowDirection']:
+            with self.subTest(case=case):
+                bed = RowsBed(
+                    Decimal(case['bed_length_m']), Decimal(case['bed_width_m']), None,
+                )
+                direction = infer_row_direction(
+                    case['row_count'], Decimal(case['row_length_m']),
+                    Decimal(case['row_spacing_m']), bed,
+                )
+                self.assertEqual(direction, case['direction'])
 
     def test_computes_row_length_for_fixed_plant_count_like_the_frontend(self) -> None:
         for case in FIXTURE['rowLengthForPlantCount']:

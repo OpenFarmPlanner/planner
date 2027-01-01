@@ -79,6 +79,7 @@ from farm.planning.credential_updates import (
     PlantingPlanCredentialUpdateSerializer,
     capacity_conflict_response,
     ensure_saved_plan_fits,
+    placement_move_refusal_response,
     plan_refusal_response,
     refused_fields_response,
     stale_plan_response,
@@ -92,7 +93,9 @@ from farm.planning.crop_layout_conversion import (
 from farm.planning.crop_layout_moves import (
     CropLayoutMoveReceiptSerializer,
     CropLayoutMoveSerializer,
+    bed_change_history_basis,
     move_crop_layouts,
+    record_bed_change,
 )
 from farm.planning.crop_layout_writes import (
     LAYOUT_FIELDS,
@@ -192,6 +195,7 @@ from farm.services.yield_comparison import (
 
 from .season_context import resolve_record_season
 from .serializers import (
+    BedChangeCheckSerializer,
     CompactPlantingPlanSerializer,
     CompactTaskSerializer,
     CropLayoutAllocationSerializer,
@@ -201,6 +205,7 @@ from .serializers import (
     HarvestActualDateUpdateSerializer,
     HarvestDateRangeSerializer,
     IndividualPlantHierarchySerializer,
+    PlacementMoveRefused,
     PlantingPlanDetailSerializer,
     PlantingPlanSerializer,
     PreviousRowSettingsSerializer,
@@ -789,9 +794,11 @@ _ROTATION_CHECK_PARAMETERS = [
             'plan\'s updated_at '
             'as last read); any other field is refused, not ignored. The bed\'s free area is '
             'always checked; crop rotation, companion and timing-window findings are returned '
-            'with the plan and never block. Plans with recorded work, individual plants or a '
-            'drawn layout are changed in the app. The change is one entry in the project '
-            'history that can be undone in the app.'
+            'with the plan and never block. A plan with a crop layout in a bed can only change '
+            'its bed (and notes); the layout moves along if it fits and is free there. Other '
+            'changes of such plans, and plans with recorded work or individual plants, are '
+            'made in the app. The change is one entry in the project history that can be '
+            'undone in the app.'
         ),
         parameters=[SEASON_HEADER_PARAMETER],
         request=PlantingPlanCredentialUpdateSerializer,
@@ -1306,7 +1313,24 @@ class PlantingPlanViewSet(
             )
         except PlannedBedCapacityConflict as exc:
             return capacity_conflict_response(exc)
+        except PlacementMoveRefused as exc:
+            return placement_move_refusal_response(exc.detail)
         return responses[0]
+
+    @extend_schema(request=PlantingPlanSerializer, responses=BedChangeCheckSerializer)
+    @action(detail=True, methods=['post'], url_path='bed-change-check')
+    @transaction.atomic
+    def bed_change_check(self, request: Request, pk: str | None = None) -> Response:
+        """Dry run of a bed change: can the plan's crop layout move along (#3505)?
+
+        Takes the values about to be saved and writes nothing.
+        """
+        serializer = self.get_serializer(self.get_object(), data=request.data, partial=True)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except PlacementMoveRefused as exc:
+            return Response({'code': str(exc.detail['code'])})
+        return Response({'code': None})
 
     @extend_schema(request=CropLayoutMoveSerializer, responses=CropLayoutMoveReceiptSerializer)
     @action(detail=False, methods=['post'], url_path='layout-move')
@@ -1647,6 +1671,7 @@ class PlantingPlanViewSet(
         if plan.is_individual and 'individual_positions' in data:
             check_placement_on_current_parent(plan.placement_parent, data['individual_positions'])
         previous_snapshot = _serialize_instance(serializer.instance)
+        bed_change = self._bed_change_basis(plan, data)
         actual_dates_only = serializer.is_actual_date_update(serializer.validated_data)
         save_legacy_occurrence = actual_dates_only and self._apply_legacy_harvest_patch(serializer)
         instance = serializer.save(updated_by=current_user)
@@ -1656,7 +1681,33 @@ class PlantingPlanViewSet(
             synchronize_plan_tasks(instance)
         elif {'actual_sowing_date', 'actual_transplanting_date'} & serializer.validated_data.keys():
             synchronize_recurring_harvest_tasks(PlantingPlan.objects.filter(pk=instance.pk))
-        self.record_revision(instance, EntityRevision.ACTION_UPDATED, previous_snapshot=previous_snapshot)
+        self._record_plan_update(instance, previous_snapshot, bed_change)
+
+    def _bed_change_basis(
+        self, plan: PlantingPlan, data: dict[str, Any],
+    ) -> tuple[dict, dict] | None:
+        """The state to restore when a plan with a bed layout changes its bed (#3505).
+
+        A token change is already one undoable entry of its own (#2695).
+        """
+        if (not plan.layout or plan.direct_area or data.get('bed', plan.bed) == plan.bed
+                or get_request_api_token(self.request) is not None):
+            return None
+        return bed_change_history_basis(self.request.active_project, plan)
+
+    def _record_plan_update(
+        self, plan: PlantingPlan, previous_snapshot: dict[str, Any],
+        bed_change: tuple[dict, dict] | None,
+    ) -> None:
+        if bed_change is None:
+            self.record_revision(
+                plan, EntityRevision.ACTION_UPDATED, previous_snapshot=previous_snapshot,
+            )
+            return
+        record_bed_change(
+            self.request.active_project, plan, bed_change,
+            user=self.request.user, actor_label=_current_actor_label(self.request),
+        )
 
     def _requests_bed_area_check(self) -> bool:
         """The Crop Calendar's moves ask for the bed's free area to be enforced (#1519).

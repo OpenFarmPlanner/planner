@@ -391,6 +391,9 @@
       "doesNotFit": "Mit dem gewählten Abstand und Randabstand passt keine ganze Reihe auf diese Fläche.",
       "areaNeedsAreaPlan": "Ein Anbauplan mit festgelegten Reihen wird als Reihen platziert. Entferne die Reihen, um ihn als Fläche zu platzieren.",
       "bedChanged": "Entferne zuerst die Platzierung in der Grafik, bevor du den Anbauplan in ein anderes Beet verschiebst.",
+      "moveBedTooSmall": "Das neue Beet ist an dieser Position zu klein.",
+      "moveBedUnmeasured": "Das neue Beet hat keine Länge und Breite.",
+      "movePositionOccupied": "Die Position ist dort in diesem Zeitraum belegt.",
       "rowsFollowLayout": "Die Reihen eines platzierten Pflanzmusters ergeben sich aus seiner Fläche. Ändere das Pflanzmuster oder entferne die grafische Platzierung.",
       "unavailable": "Dieser Plan kann nicht grafisch platziert werden.",
       "corrections": {

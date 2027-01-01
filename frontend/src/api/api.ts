@@ -1088,6 +1088,11 @@ export const plantingPlanAPI = {
     http.post<PlantingPlan & { undo_batch_id: number | null }>(`/planting-plans/${id}/layout-placement/`, {
       layout, expected_updated_at, confirmed_allocation, confirmation_token, graphic_scene, ...spacing,
     }),
+  /** Writes nothing: asks whether saving `data` would lose the plan's crop layout (#3505). */
+  checkBedChange: (id: number, data: Partial<PlantingPlan>) =>
+    http.post<{ code: import('./types').PlacementMoveRefusal | null }>(
+      `/planting-plans/${id}/bed-change-check/`, data,
+    ),
   /** `checkBedArea` makes the server reject a prospective change beyond the bed's free area (#1519). */
   update: (id: number, data: PlantingPlan, options: { checkBedArea?: boolean } = {}) => (options.checkBedArea
     ? http.put<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data), { params: { check_bed_area: true } })

@@ -407,6 +407,9 @@
       "doesNotFit": "No cabe ninguna fila completa en esta superficie con las distancias y el margen elegidos.",
       "areaNeedsAreaPlan": "Una serie con filas definidas se coloca como filas. Elimina las filas para colocarla como superficie.",
       "bedChanged": "Quita primero la colocación en la vista gráfica antes de mover la serie a otro bancal.",
+      "moveBedTooSmall": "El nuevo bancal es demasiado pequeño en esta posición.",
+      "moveBedUnmeasured": "El nuevo bancal no tiene largo ni ancho.",
+      "movePositionOccupied": "Esa posición está ocupada allí durante este periodo.",
       "rowsFollowLayout": "Las filas de un patrón colocado dependen de su superficie. Edita el patrón o quita la colocación gráfica.",
       "unavailable": "Este plan no se puede colocar en el gráfico.",
       "corrections": {

@@ -407,6 +407,9 @@
       "doesNotFit": "Aucun rang complet ne tient sur cette surface avec l’espacement et la marge choisis.",
       "areaNeedsAreaPlan": "Une série avec des rangs définis se place en rangs. Supprimez les rangs pour la placer en surface.",
       "bedChanged": "Retirez d’abord le placement dans la vue graphique avant de déplacer la série vers une autre planche.",
+      "moveBedTooSmall": "La nouvelle planche est trop petite à cette position.",
+      "moveBedUnmeasured": "La nouvelle planche n’a ni longueur ni largeur.",
+      "movePositionOccupied": "Cette position y est occupée pendant la même période.",
       "rowsFollowLayout": "Les rangs d’un motif placé dépendent de sa surface. Modifiez le motif ou retirez le placement graphique.",
       "unavailable": "Ce plan ne peut pas être placé dans le plan graphique.",
       "corrections": {

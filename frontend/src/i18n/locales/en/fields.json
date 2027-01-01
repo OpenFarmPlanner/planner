@@ -391,6 +391,9 @@
       "doesNotFit": "No whole row fits this area with the chosen spacing and margin.",
       "areaNeedsAreaPlan": "A planting plan with explicit rows is placed as rows. Remove the rows to place it as an area.",
       "bedChanged": "Remove the placement in Graphic before moving the planting plan to another bed.",
+      "moveBedTooSmall": "The new bed is too small at this position.",
+      "moveBedUnmeasured": "The new bed has no length and width.",
+      "movePositionOccupied": "That position is occupied there during this period.",
       "rowsFollowLayout": "The rows of a placed layout follow its area. Edit the layout or remove its graphical placement.",
       "unavailable": "This plan cannot be placed in Graphic.",
       "corrections": {

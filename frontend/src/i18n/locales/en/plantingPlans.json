@@ -88,6 +88,10 @@
     "noOwnPropagation": "No own propagation, the plants are bought in.",
     "directSowingUnderSowing": "Direct sowing: the date is shown under “Sowing”."
   },
+  "growthDurationNote": {
+    "direct_sowing": "The harvest start is calculated with the growth duration for transplanting. The crop has no growth duration for direct sowing.",
+    "pre_cultivation": "The harvest start is calculated with the growth duration for direct sowing. The crop has no growth duration for transplanting."
+  },
   "hints": {
     "plantingDateSeasonRange": "Within the season: {{start}} – {{end}}"
   },
@@ -762,11 +766,16 @@
     "countChange": "{{from}} → {{to}}",
     "tooManyPlants_one": "At most {{max}} plants fit in {{count}} row at {{spacing}}.",
     "tooManyPlants_other": "At most {{max}} plants fit in {{count}} rows at {{spacing}}.",
+    "rowsTooWide_one": "At {{spacing}} spacing, at most {{formatted}} row fits.",
+    "rowsTooWide_other": "At {{spacing}} spacing, at most {{formatted}} rows fit side by side.",
+    "noPlantFits_one": "No plant fits in this row.",
+    "noPlantFits_other": "No plant fits in these rows.",
     "areaMismatch": "The occupied area does not match the rows.",
     "adjustArea": "Adjust area to the rows ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Not enough free bed area ({{requested}} needed, {{available}} free). Nothing was saved.",
     "invalid": {
       "rowCount": "Whole number from 1",
+      "tooLarge": "At most {{max}}",
       "positive": "Value above 0"
     },
     "previewMetres": "{{value}} m of rows",
@@ -982,6 +991,11 @@
       "standing_time_expired": "Usual productive lifespan ended on {{date}}; if the crop is still standing, enter the crop removal date after importing.",
       "fallback": "Invalid value."
     }
+  },
+  "placementMove": {
+    "title": "Move without placement?",
+    "message": "The placement cannot move along from “{{from}}” to “{{to}}”. {{reason}} Area, rows and plant count are kept.",
+    "confirm": "Move without placement"
   },
   "lockedCellReasons": {
     "individualArea": "Individual plants have no growing area. Enter the count under “Plants”.",

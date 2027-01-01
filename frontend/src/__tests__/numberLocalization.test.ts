@@ -2,6 +2,7 @@ import {
   formatLocalizedNumber,
   formatLocalizedNumberForInput,
   parseLocalizedNumber,
+  parseLocalizedWholeNumber,
   resolveLocaleFromLanguage,
 } from "../utils/numberLocalization";
 
@@ -174,5 +175,27 @@ describe('formatLocalizedNumber caching', () => {
     expect(formatLocalizedNumber(1.5, 'de-DE', { minimumFractionDigits: 3 })).toBe('1,500');
     expect(formatLocalizedNumber(1.5, 'de-DE', { minimumFractionDigits: 1 })).toBe('1,5');
     expect(formatLocalizedNumber(1.5, 'en-US', { minimumFractionDigits: 1 })).toBe('1.5');
+  });
+});
+
+describe("parseLocalizedWholeNumber (#3547)", () => {
+  it.each([
+    ["1000", "de-DE", 1000],
+    ["1.000", "de-DE", 1000],
+    [" 40.000 ", "de-DE", 40000],
+    ["1,000", "en-US", 1000],
+    ["1.000", "es-ES", 1000],
+    ["1\u202f000", "fr-FR", 1000],
+    ["1 000", "sv-SE", 1000],
+    ["1.000", "pt-PT", 1000],
+  ])("reads %s in %s as %d", (input, locale, expected) => {
+    expect(parseLocalizedWholeNumber(input, locale)).toBe(expected);
+  });
+
+  it.each([
+    ["1,5", "de-DE"], ["1.5", "en-US"], ["1.5", "de-DE"], ["1,5", "en-US"], ["1.00", "de-DE"],
+    ["1,00", "en-US"], ["1,000", "de-DE"], ["1.000", "en-US"], ["1.0000", "de-DE"], ["-3", "de-DE"], ["", "de-DE"],
+  ])("rejects %s in %s", (input, locale) => {
+    expect(parseLocalizedWholeNumber(input, locale)).toBeNull();
   });
 });
