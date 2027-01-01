@@ -803,7 +803,9 @@ class ProposalDeduplicationTests(DRFAPITestCase):
             self.assertEqual(s2.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
             self.assertEqual(s2.data['code'], 'pending_proposal_limit_exceeded')
 
-    def _values_updated_at(self, proposal: PublicCropChangeProposal) -> tuple[str | None, str | None]:
+    def _values_updated_at(
+        self, proposal: PublicCropChangeProposal,
+    ) -> tuple[str | None, str | None]:
         """The field as the contributor and as the moderation queue get it."""
         detail = self.contrib_client.get(
             f'{PUBLIC_CROPS_URL}my-contributions/{proposal.pk}/',
