@@ -1,0 +1,27 @@
+id = "3299-seed-table-on-phones"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Die Tabelle zur Saatgutmenge in den Kulturdetails passt jetzt auf schmale Handybildschirme."
+
+[text.en]
+summary = "The seed quantity table in the crop details now fits on narrow phone screens."
+
+[text.fr]
+summary = "Le tableau des quantités de semences dans le détail d’une culture tient désormais sur l’écran d’un téléphone."
+
+[text.es]
+summary = "La tabla de cantidad de semillas en los detalles del cultivo ya cabe en la pantalla del móvil."
+
+[text.it]
+summary = "La tabella della quantità di sementi nei dettagli della coltura ora sta nello schermo del telefono."
+
+[text.pt]
+summary = "A tabela da quantidade de sementes nos detalhes da cultura cabe agora no ecrã do telemóvel."
+
+[text.nl]
+summary = "De tabel met zaadhoeveelheden in de gewasdetails past nu op smalle telefoonschermen."
+
+[text.sv]
+summary = "Tabellen med utsädesmängder i grödans detaljer får nu plats på smala mobilskärmar."
