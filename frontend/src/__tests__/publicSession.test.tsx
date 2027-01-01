@@ -58,6 +58,7 @@ async function expectSignedOutLook(): Promise<void> {
   expect(screen.getByRole('link', { name: 'Registrieren' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Demo ohne Registrierung ansehen' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Demo starten' })).toBeInTheDocument();
+  expect(screen.queryByTestId('hero-height-keeper')).not.toBeInTheDocument();
 }
 
 beforeEach(() => {
@@ -85,6 +86,9 @@ describe('public page session (#2929)', () => {
     expect(screen.queryByRole('link', { name: 'Anmelden' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Registrieren' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Demo/ })).not.toBeInTheDocument();
+    // The hero card holds no placeholder; its height is kept outside it.
+    expect(within(screen.getByTestId('hero-card')).queryByText('Demo')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('hero-height-keeper')).toHaveLength(2);
   });
 
   it('only reads the session', async () => {

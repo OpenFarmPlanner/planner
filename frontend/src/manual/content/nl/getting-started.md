@@ -59,4 +59,4 @@ De meeste pagina's zijn tabellen die je bewerkt als een spreadsheet:
 
 ## Als app installeren
 
-OpenFarmPlanner werkt in de browser en kun je als app installeren op computers, tablets en telefoons. Kies **App installeren** op de startpagina of gebruik de installatiefunctie van je browser. Voor het opslaan van wijzigingen is een internetverbinding nodig.
+OpenFarmPlanner werkt in de browser en kun je als app installeren op computers, tablets en telefoons. Kies op een telefoon of tablet **App installeren** op de startpagina; gebruik op een computer de installatiefunctie van je browser. Voor het opslaan van wijzigingen is een internetverbinding nodig.

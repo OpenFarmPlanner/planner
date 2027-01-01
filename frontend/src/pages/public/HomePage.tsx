@@ -114,6 +114,24 @@ const HERO_PRIMARY_ACTION_SX: SxProps<Theme> = {
   },
 };
 
+// Half of the demo row (pill plus the action stack's gap) above and below the
+// signed-in card: the hero keeps its signed-out height, so nothing below moves
+// when the session check finishes. A single 0.5fr row is half as tall as its
+// content, which follows the text size.
+function HeroHeightKeeper({ label }: { label: string }) {
+  return (
+    <Box
+      aria-hidden
+      data-testid="hero-height-keeper"
+      sx={{ display: 'grid', gridTemplateRows: 'minmax(0, 0.5fr)', overflow: 'hidden', visibility: 'hidden', py: 0.5 }}
+    >
+      <Button component="div" tabIndex={-1} startIcon={<PlayArrowIcon />} sx={HERO_DEMO_PILL_SX}>
+        {label}
+      </Button>
+    </Box>
+  );
+}
+
 const CLOSING_ACTION_SX: SxProps<Theme> = { minHeight: 48, px: 4 };
 
 interface FeaturePoint {
@@ -370,6 +388,7 @@ export default function HomePage() {
             position: 'relative',
             width: '100%',
             display: 'flex',
+            flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
             textAlign: 'center',
@@ -380,7 +399,8 @@ export default function HomePage() {
           }}
         >
           <HeroImage alt={t('landing.heroImageAlt')} />
-          <Box sx={HERO_CARD_SX}>
+          {isSignedIn && <HeroHeightKeeper label={t('landing.actions.demoShort')} />}
+          <Box sx={HERO_CARD_SX} data-testid="hero-card">
             <Stack spacing={{ xs: 2, md: 2.2 }} sx={{ alignItems: 'center' }}>
               <Typography
                 variant="h1"
@@ -483,38 +503,34 @@ export default function HomePage() {
                     },
                   }}
                 />
-                <Button
-                  variant="text"
-                  disabled={isDemoButtonDisabled}
-                  onClick={() => {
-                    void startDemo();
-                  }}
-                  startIcon={isDemoStatusShown ? undefined : <PlayArrowIcon />}
-                  // The short visible label relies on context; screen readers get the
-                  // full meaning. Loading/retry states announce their visible text.
-                  aria-label={isDemoStatusShown ? undefined : t('landing.actions.demoWithoutRegistration')}
-                  // Hidden, not removed: the hero keeps its height when the
-                  // session check turns out signed in.
-                  sx={[
-                    HERO_DEMO_PILL_SX,
-                    isDemoStatusShown && HERO_DEMO_PILL_STATUS_SX,
-                    isSignedIn && { visibility: 'hidden' },
-                  ]}
-                >
-                  {isStartingDemo ? (
-                    <Stack component="span" direction="row" spacing={0.8} sx={{ alignItems: 'center' }}>
-                      <CircularProgress color="inherit" size={14} />
-                      <span>{t('landing.actions.startingDemo')}</span>
-                    </Stack>
-                  ) : (
-                    // An own element: a bare text node breaks on translated pages (docs/i18n.md).
-                    <span>
-                      {isDemoRetryBlocked
-                        ? t('landing.actions.demoAvailableIn', { time: compactRetryTime })
-                        : t('landing.actions.demoShort')}
-                    </span>
-                  )}
-                </Button>
+                {!isSignedIn && (
+                  <Button
+                    variant="text"
+                    disabled={isDemoButtonDisabled}
+                    onClick={() => {
+                      void startDemo();
+                    }}
+                    startIcon={isDemoStatusShown ? undefined : <PlayArrowIcon />}
+                    // The short visible label relies on context; screen readers get the
+                    // full meaning. Loading/retry states announce their visible text.
+                    aria-label={isDemoStatusShown ? undefined : t('landing.actions.demoWithoutRegistration')}
+                    sx={[HERO_DEMO_PILL_SX, isDemoStatusShown && HERO_DEMO_PILL_STATUS_SX]}
+                  >
+                    {isStartingDemo ? (
+                      <Stack component="span" direction="row" spacing={0.8} sx={{ alignItems: 'center' }}>
+                        <CircularProgress color="inherit" size={14} />
+                        <span>{t('landing.actions.startingDemo')}</span>
+                      </Stack>
+                    ) : (
+                      // An own element: a bare text node breaks on translated pages (docs/i18n.md).
+                      <span>
+                        {isDemoRetryBlocked
+                          ? t('landing.actions.demoAvailableIn', { time: compactRetryTime })
+                          : t('landing.actions.demoShort')}
+                      </span>
+                    )}
+                  </Button>
+                )}
               </Stack>
               {demoStartError && !isSignedIn ? (
                 <Alert
@@ -552,6 +568,7 @@ export default function HomePage() {
               </Stack>
             </Stack>
           </Box>
+          {isSignedIn && <HeroHeightKeeper label={t('landing.actions.demoShort')} />}
         </Box>
 
         <Container maxWidth="xl" sx={{ width: '100%', py: { xs: 6, md: 8 } }}>
