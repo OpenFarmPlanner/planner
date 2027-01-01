@@ -37,6 +37,7 @@
   "tooltip": {
     "crop": "Coltura",
     "plantingDate": "Data di trapianto",
+    "sowingDate": "Data di semina",
     "plannedStart": "Inizio previsto",
     "actualLater_one": "effettivo {{count}} giorno dopo",
     "actualLater_many": "effettivo {{count}} giorni dopo",

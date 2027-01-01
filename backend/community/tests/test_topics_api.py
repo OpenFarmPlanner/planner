@@ -71,6 +71,24 @@ class TopicTests(CommunityTestCase):
         found = self.anonymous_client.get(f'{API}/topics/', {'q': 'grosse'}).data
         self.assertEqual(found['count'], 1)
 
+    def test_search_and_similar_topics_find_umlauts_spelled_out(self) -> None:
+        topic = self.make_topic('Möhren säen', body='Die Rüben fehlen.')
+        self.make_topic('Neu: cour', body='Nothing else.')
+
+        def found(url: str, **params: str) -> list[int]:
+            response = self.anonymous_client.get(f'{API}/topics/{url}', params)
+            self.assertEqual(response.status_code, 200, response.data)
+            return [row['id'] for row in response.data['results']]
+
+        for query in ('moehren', 'Möhren', 'mohren', 'rueben saeen'):
+            with self.subTest(query=query):
+                self.assertEqual(found('', q=query), [topic.pk])
+        for query in ('coeur', 'neue', 'moehrte'):
+            with self.subTest(query=query):
+                self.assertEqual(found('', q=query), [])
+        self.assertEqual(found('similar/', title='Moehren saeen'), [topic.pk])
+        self.assertEqual(found('similar/', title='neue coeur'), [])
+
     def test_author_deletes_only_without_visible_replies(self) -> None:
         topic = self.make_topic()
         reply = self.make_reply(topic)

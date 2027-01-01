@@ -1,0 +1,28 @@
+id = "3344-info-icon-short-tap"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Info-Symbole auf dem Handy öffnen ihren Hinweis jetzt schon bei kurzem Antippen. Er bleibt offen, bis du woanders tippst."
+
+[text.en]
+summary = "Info icons on phones now open their hint on a short tap. It stays open until you tap somewhere else."
+
+[text.fr]
+summary = "Sur téléphone, les icônes d’information affichent leur aide dès un appui bref. Elle reste ouverte jusqu’à un appui ailleurs."
+
+[text.es]
+summary = "En el móvil, los iconos de información muestran su ayuda con un toque breve. Sigue abierta hasta que toques en otro lugar."
+
+[text.it]
+summary = "Sul telefono le icone informative mostrano il suggerimento con un tocco breve. Resta aperto finché non tocchi altrove."
+
+[text.pt]
+summary = "No telemóvel, os ícones de informação mostram a ajuda com um toque breve. Fica aberta até tocar noutro local."
+
+[text.nl]
+summary = "Op de telefoon tonen info-iconen hun uitleg nu al bij een korte tik. Die blijft open tot je ergens anders tikt."
+
+[text.sv]
+summary = "I mobilen visar infoikonerna sitt tips redan vid ett kort tryck. Det ligger kvar tills du trycker någon annanstans."

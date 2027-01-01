@@ -114,6 +114,10 @@ German says *neu*.
   punctuation.
 - Numbers, dates and months are never written into strings; they are
   formatted through `Intl` with the active locale (`fr-FR`, `es-ES`).
+- A size that combines both sides of an area is written **length × width**
+  (`{{length}} × {{width}}`) in every language and unit system, the order of the
+  form fields and of the growing areas list (#3506). Guarded by
+  `src/__tests__/i18nKeyParity.test.ts`.
 
 ## Plurals
 

@@ -439,7 +439,11 @@ save as free placement. Moving a draft stem between parents retains its ID.
 
 Crops renders phase colors from the selected crop date. The calendar popover
 provides Today, a specific date with an inclusive season slider, a custom date
-range, and Entire season. A multi-day projection shows intersecting crops in
+range, and Entire season. Without a usable choice of the user (none yet, or a
+date or range outside the season) it shows Today when today is inside the
+season and Entire season otherwise (#3329). The default is never stored, so it
+follows the season that is shown. New plantings do not take their date from
+this view: they use today, clamped to the season. A multi-day projection shows intersecting crops in
 planting order with neutral styling and occupation dates in the details. A
 one-day range uses the same projection as a specific date. The canvas projects
 the already loaded location plans, including individual placements.
@@ -1098,7 +1102,9 @@ a new one.
   forwards as above; "Sign out" is the regular `AuthContext.logout`. The
   switch must not move page content: the signed-in hero card drops the demo
   button and shrinks, and invisible height keepers outside the card hold the
-  hero section's height.
+  hero section's height. The topbar button is as wide as the longer of "Sign
+  in" and "Go to app" in both states, so no topbar control moves, and the
+  closing section swaps its demo title for one that fits "Go to app" (#3447).
 - **A stale request must not end a newer login.** Logging in rotates the
   session key and deletes the old session. Django's `SessionMiddleware`
   deletes the cookie on any response whose request's session came back

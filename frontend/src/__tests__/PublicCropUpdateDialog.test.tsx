@@ -87,6 +87,21 @@ describe('PublicCropUpdateDialog', () => {
     return onUpdated;
   };
 
+  it.each([
+    ['fills a phone screen', '(max-width:599.95px)', true],
+    ['stays a centred dialog on wider screens', '(min-width:600px)', false],
+  ])('%s', async (_name, matching, fullScreen) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes(matching), media: query, onchange: null,
+      addListener: vi.fn(), removeListener: vi.fn(),
+      addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
+    }));
+    await openDialog();
+
+    expect(screen.getByRole('dialog').classList.contains('MuiDialog-paperFullScreen')).toBe(fullScreen);
+    vi.unstubAllGlobals();
+  });
+
   it('stays closed until it is opened', () => {
     apiMocks.publicUpdate.mockResolvedValue({ data: varietyRenameUpdate });
     render(<DialogHarness crop={importedCrop} />);

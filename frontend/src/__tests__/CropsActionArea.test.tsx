@@ -749,13 +749,13 @@ describe('Crops action area', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Veröffentlichen' }));
 
     const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByText('Mit Kulturbibliothek abgleichen')).toBeInTheDocument();
+    expect(await within(dialog).findByRole('heading', { name: 'Zur Bibliothek beitragen' })).toBeInTheDocument();
     expect(within(dialog).queryByRole('combobox', { name: /Offizielle Kulturart/ })).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText('Originalsprache')).not.toBeInTheDocument();
     expect(publicCropListMock).not.toHaveBeenCalled();
 
     fireEvent.click(await within(dialog).findByRole('button', { name: 'Alle teilen' }));
-    const submit = within(dialog).getByRole('button', { name: 'Abgleichen' });
+    const submit = within(dialog).getByRole('button', { name: 'Beitragen' });
     await waitFor(() => expect(submit).toBeEnabled());
     fireEvent.click(submit);
 

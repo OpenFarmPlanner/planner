@@ -9,6 +9,8 @@ A vista gráfica mostra as áreas de cultivo como planta à escala, tal como est
    - **Planeamento**: colocar plantas nos canteiros e posicionar séries.
    - **Editar áreas**: adicionar, mover e rodar parcelas e canteiros e alterar as suas dimensões.
 
+O botão do calendário define a **Data de referência das culturas**. Se hoje estiver dentro da época selecionada, o gráfico abre em **Hoje**; caso contrário, em **Época completa**. A sua escolha é mantida.
+
 ## Selecionar
 
 - Clique num canteiro, parcela ou plantação para ver os detalhes e as tarefas no painel lateral. No telemóvel, aparecem num painel na parte inferior.

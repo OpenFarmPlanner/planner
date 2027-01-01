@@ -4,6 +4,9 @@ import { formatDateTime, TIME_WITH_SECONDS } from '../utils/dateFormat';
 
 const SHORT_TIME_OPTIONS: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
 
+/** Fits the longest date and time of any UI language on one line, e.g. "12/21/2026, 04:51 PM". */
+export const MOMENT_COLUMN_MIN_WIDTH = 164;
+
 /** Table cells of the API-access tables: every cell of a row is centred vertically. */
 export const settingsAccessTableSx = {
   width: '100%',

@@ -116,7 +116,7 @@ for (const width of [375, 1440]) {
       await expand.click();
       await expect(expand).toHaveText(de.library.sync.showLessValue);
       await expand.click();
-      await sync.getByRole('button', { name: de.library.sync.submit, exact: true }).click();
+      await sync.getByRole('button', { name: de.library.publicUpdate.apply, exact: true }).click();
       await expect(sync).toBeHidden();
       const pinned = await apiRequest<Crop>(page, 'GET', `/crops/${crop.id}/`);
       expect(pinned.library_pinned_fields).toContain('plant_health');
@@ -477,7 +477,7 @@ for (const width of [375, 1440]) {
       await page.screenshot({ path: info.outputPath(`sync-own-names-only-${width}.png`), animations: 'disabled' });
       await row.getByRole('radio', { name: de.library.sync.chooseMine }).locator('xpath=..').hover({ force: true });
       await expect(page.getByRole('tooltip')).toHaveText(de.plantHealth.officialHelper);
-      await sync.getByRole('button', { name: de.library.sync.submit, exact: true }).click();
+      await sync.getByRole('button', { name: de.library.publicUpdate.apply, exact: true }).click();
       await expect(sync).toBeHidden();
 
       const linked = await apiRequest<Crop>(page, 'GET', `/crops/${crop.id}/`);

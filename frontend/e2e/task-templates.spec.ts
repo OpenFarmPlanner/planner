@@ -314,7 +314,7 @@ test('perennial yearly calendar-date templates appear in each future season', as
   }
 });
 
-test('says that the basic tasks are created automatically, also on tap (#3211)', async ({ page, request }) => {
+test('says that the basic tasks are created automatically, also on a short tap (#3211, #3344)', async ({ page, request }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await loginWithDeterministicProject(page, request, 'automatic-tasks-hint', { loginAsAdmin: true });
   const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', { name: 'Synthetic crop without templates' });
@@ -325,15 +325,44 @@ test('says that the basic tasks are created automatically, also on tap (#3211)',
   await expect(section.getByRole('button', { name: de.taskTemplates.add })).toBeVisible();
   await expectNoHorizontalPageOverflow(page);
 
-  // `tap()` lifts the finger before the tooltip's timer can run, unlike a real tap.
   const hint = section.getByLabel(de.taskTemplates.hint);
   await hint.scrollIntoViewIfNeeded();
   const box = (await hint.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
   const touch = await page.context().newCDPSession(page);
-  await touch.send('Input.dispatchTouchEvent', {
-    type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
-  });
-  await expect(page.getByRole('tooltip')).toHaveText(de.taskTemplates.hint);
+  // A scroll that starts on the icon opens nothing.
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let step = 1; step <= 8; step += 1) {
+    await page.waitForTimeout(16);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - step * 20 }] });
+  }
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect.poll(() => page.evaluate(() => document.scrollingElement!.scrollTop)).toBeGreaterThan(0);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+
+  // A finger rests 30 to 50 ms on a tap.
+  await hint.scrollIntoViewIfNeeded();
+  const rest = (await hint.boundingBox())!;
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart', touchPoints: [{ x: rest.x + rest.width / 2, y: rest.y + rest.height / 2 }],
+  });
+  await page.waitForTimeout(40);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(page.getByRole('tooltip')).toHaveText(de.taskTemplates.hint);
+  // Past MUI's own touch and leave delays.
+  await page.waitForTimeout(2000);
   await expect(page.getByRole('tooltip')).toBeVisible();
+
+  await page.getByRole('heading', { level: 1 }).tap();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+
+  // The same short tap on another icon: the offline symbol in the topbar.
+  await page.context().setOffline(true);
+  const offline = page.getByRole('status', { name: /offline|Keine Verbindung/i });
+  await offline.tap();
+  await expect(page.getByRole('tooltip')).toHaveText((await offline.getAttribute('aria-label'))!);
+  await page.getByRole('heading', { level: 1 }).tap();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await page.context().setOffline(false);
 });

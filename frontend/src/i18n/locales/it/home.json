@@ -250,6 +250,7 @@
   },
   "closing": {
     "title": "Provalo in un'azienda di esempio.",
+    "titleSignedIn": "Continua con il tuo piano.",
     "startDemo": "Avvia demo",
     "aboutLink": "Scopri di più su OpenFarmPlanner e su chi c'è dietro"
   },

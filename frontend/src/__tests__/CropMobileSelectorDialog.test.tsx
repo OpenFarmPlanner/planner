@@ -121,4 +121,36 @@ describe('CropMobileSelectorDialog', () => {
     await user.keyboard(' ');
     expect(onSelect).toHaveBeenCalledWith(crop, 'variety', expect.any(String));
   });
+
+  it.each([
+    ['push', { source_public_crop: 1 }],
+    ['pull', { source_public_crop: 1, public_update_available: true }],
+    ['notAccepted', { source_public_crop: 1, public_publish_blocked_reason: 'values_not_accepted' as const }],
+    ['upToDate', { source_public_crop: 1, public_publish_blocked_reason: 'no_changes' as const }],
+    ['notLinked', {}],
+  ])('shows the %s library status in the row and its name', async (visual, state) => {
+    const onSelect = vi.fn();
+    render(
+      <CropMobileSelectorDialog
+        open
+        onClose={vi.fn()}
+        selectorControl={<div />}
+        crops={[{ ...crop, ...state }]}
+        selectedCropId={undefined}
+        onSelect={onSelect}
+        showLibraryStatus
+        t={((key: string) => key) as never}
+      />,
+    );
+
+    // The heading has no entry of its own, so only the variety row has a symbol.
+    await userEvent.click(await screen.findByRole('option', { name: 'Tomate' }));
+    const symbol = await screen.findByTestId('crop-list-library-status');
+    expect(symbol).toHaveAttribute('data-status', visual);
+    expect(screen.getByRole('option', { name: /^Roma, library\./ })).toContainElement(symbol);
+    onSelect.mockClear();
+    await userEvent.click(symbol);
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: crop.id }), 'variety', expect.any(String));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  });
 });

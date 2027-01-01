@@ -45,6 +45,7 @@ import {
   individualCanopyDefault, individualCropSpacings, individualPlacementPeriod,
   individualPositionLimit, plantingPeriodsMayOverlap,
 } from './individualPlantGeneration';
+import { isDirectSowingPlan } from './planSowingDate';
 import { individualSpacingDiagnostics, individualSpacingRecommendation, positiveMetres } from './plantingSpacingDiagnostics';
 import { explainIndividualPlantError, isUnsavedStem, newGraphicPlacementInput, readyForPlacement, validIndividualCanopy, type IndividualPlantsController, type PlantingToolSettings } from './useIndividualPlants';
 import { graphicConflictMessage } from '../utils/graphicConflicts';
@@ -361,6 +362,7 @@ export function GraphicalIndividualPlantsPanel({
     t('fields:individualPlants.dateOutOfSeason', {
       start: formatCalendarDate(season.start_date), end: formatCalendarDate(season.end_date),
     }));
+  const directSowing = isDirectSowingPlan({ cultivation_type: draft?.cultivation });
   const cultivationError = missing(Boolean(draft?.crop) && !draft?.cultivation, tr('cultivationRequired'));
   // Only a count-only draft is saved from here without positions; its count field takes the error.
   const plantsError = missing(creating && !stems.length && !canRecordPending, tr('countOrPlantRequired'));
@@ -572,7 +574,8 @@ export function GraphicalIndividualPlantsPanel({
             {!regularTool && recommendationText && (
               <Typography variant="body2">{recommendationText}</Typography>
             )}
-            <TextField type="date" size="small" label={t('plantingPlans:columns.plantingDate')} disabled={saving}
+            <TextField type="date" size="small" label={t(directSowing ? 'plantingPlans:columns.sowingDate' : 'plantingPlans:columns.plantingDate')}
+              disabled={saving}
               value={draft?.date ?? ''} onChange={event => updateDraft({ date: event.target.value })}
               error={Boolean(dateError)} helperText={dateError || undefined}
               slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: season.start_date, max: season.end_date } }} />
@@ -696,7 +699,7 @@ export function GraphicalIndividualPlantsPanel({
             </Typography>}
             {placing && !canAdd && validCanopy && !readyForPlacement(draft, season) && (draft.crop == null
               ? <Typography variant="body2" color="text.secondary" data-testid="placement-crop-hint">{tr('chooseCropFirst')}</Typography>
-              : <Alert severity="warning">{tr('placementNeedsInputs')}</Alert>)}
+              : <Alert severity="warning">{tr(directSowing ? 'placementNeedsInputsSowing' : 'placementNeedsInputs')}</Alert>)}
             {groups.size > 0 && !direct && <Box component="ul" aria-label={tr('parentSummary')} sx={{ my: 0, pl: 3 }}>
               {(append.groups ?? [...groups.values()]).map(group => {
                 const { parent } = group;

@@ -2352,7 +2352,7 @@
         "fields": {
           "name": "Coltura",
           "variety": "Varietà",
-          "notes": "Descrizione",
+          "notes": "Note",
           "seed_supplier": "Fornitore di sementi",
           "crop_family": "Famiglia botanica",
           "nutrient_demand": "Fabbisogno nutritivo",
@@ -2596,8 +2596,6 @@
     "sync": {
       "dialogTitle": "Sincronizza con la biblioteca delle colture",
       "intro": "La tua coltura differisce dalla voce pubblica «{{name}}». Scegli quale valore applicare per ogni differenza.",
-      "submit": "Sincronizza",
-      "submitting": "Sincronizzazione…",
       "ariaLabel": "Valori diversi",
       "columnLibrary": "Biblioteca",
       "columnMine": "La mia coltura",

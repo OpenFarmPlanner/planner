@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from functools import reduce
-from operator import add, and_
+from operator import add, and_, or_
 from typing import Any
 
 from django.db.models import (
@@ -22,7 +22,12 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 
 from community.models import CommunityReply, CommunityTopic, CommunityVote
-from farm.utils import normalize_search_text
+from farm.utils import (
+    all_terms_found,
+    build_search_text,
+    search_query_terms,
+    spelled_out_umlaut_fragments,
+)
 
 SORT_ACTIVITY = 'activity'
 SORT_VOTES = 'votes'
@@ -74,6 +79,43 @@ def visible_topics(user_id: int | None) -> QuerySet[CommunityTopic]:
     )
 
 
+def _holds_spelled_out(field: str, term: str) -> Q:
+    """Topics whose stored folded ``field`` may hold ``term`` with an umlaut spelled out."""
+    parts = spelled_out_umlaut_fragments(term) or [term]
+    return reduce(and_, [Q(**{f'search_{field}__contains': part}) for part in parts])
+
+
+def _search_topics(topics: QuerySet[CommunityTopic], terms: list[str]) -> QuerySet[CommunityTopic]:
+    """Topics with every term in title or body, umlauts also spelled out (docs/search.md)."""
+    matches = reduce(and_, [
+        _holds_spelled_out('title', term) | _holds_spelled_out('body', term) for term in terms
+    ])
+    if not any(spelled_out_umlaut_fragments(term) for term in terms):
+        return topics.filter(matches)
+    # The stored text lost its umlauts, so the candidates are checked against the original one.
+    candidates = topics.filter(matches).values_list('pk', 'title', 'body')
+    return topics.filter(pk__in=[
+        pk for pk, title, body in candidates
+        if all_terms_found(terms, [build_search_text(title), build_search_text(body)])
+    ])
+
+
+def _title_matches(topics: QuerySet[CommunityTopic], terms: list[str]) -> list[Q]:
+    """For each term, the topics with it in their title, umlauts also spelled out."""
+    spelled_out = [term for term in terms if spelled_out_umlaut_fragments(term)]
+    texts = {
+        pk: build_search_text(title)
+        for pk, title in topics.filter(
+            reduce(or_, [_holds_spelled_out('title', term) for term in spelled_out]),
+        ).values_list('pk', 'title')
+    } if spelled_out else {}
+    return [
+        Q(search_title__contains=term)
+        | Q(pk__in=[pk for pk, text in texts.items() if term in text])
+        for term in terms
+    ]
+
+
 def list_topics(user_id: int | None, filters: dict[str, Any]) -> QuerySet[CommunityTopic]:
     """Values of one filter combine with OR, filters and search with AND (docs/search.md)."""
     topics = visible_topics(user_id)
@@ -81,27 +123,27 @@ def list_topics(user_id: int | None, filters: dict[str, Any]) -> QuerySet[Commun
         topics = topics.filter(category__in=filters['category'])
     if filters['status']:
         topics = topics.filter(status__in=filters['status'])
-    terms = dict.fromkeys(normalize_search_text(filters['q']).split())
-    matches = [Q(search_title__contains=term) | Q(search_body__contains=term) for term in terms]
-    if matches:
-        topics = topics.filter(reduce(and_, matches))
+    terms = search_query_terms(filters['q'])
+    if terms:
+        topics = _search_topics(topics, terms)
     return topics.order_by(*_SORT_ORDER[filters['sort']])
 
 
 def similar_topics(user_id: int | None, title: str) -> QuerySet[CommunityTopic]:
     """Topics whose title shares at least half of the words of ``title``, best match first."""
     terms = [
-        term for term in dict.fromkeys(normalize_search_text(title).split())
+        term for term in search_query_terms(title)
         if len(term) >= _SIMILAR_MIN_TERM_LENGTH
     ][:SIMILAR_MAX_TERMS]
     if not terms:
         return CommunityTopic.objects.none()
+    topics = visible_topics(user_id)
     hits = reduce(add, [
-        Case(When(search_title__contains=term, then=1), default=0, output_field=IntegerField())
-        for term in terms
+        Case(When(matches, then=1), default=0, output_field=IntegerField())
+        for matches in _title_matches(topics, terms)
     ])
     return (
-        visible_topics(user_id)
+        topics
         .annotate(hits=hits)
         .filter(hits__gte=(len(terms) + 1) // 2)
         .order_by('-hits', '-vote_count', '-pk')[:SIMILAR_LIMIT]

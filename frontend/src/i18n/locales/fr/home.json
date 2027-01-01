@@ -250,6 +250,7 @@
   },
   "closing": {
     "title": "Essayez-le sur une ferme d'exemple.",
+    "titleSignedIn": "Continuez votre planification.",
     "startDemo": "Lancer la démo",
     "aboutLink": "En savoir plus sur OpenFarmPlanner et sur qui se trouve derrière"
   },

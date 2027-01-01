@@ -9,6 +9,8 @@ I den grafiska vyn ser du en skalenlig ritning över dina odlingsytor så som de
    - I **Planering** placerar du ut plantor i bäddarna och anger var odlingsplanerna ska ligga.
    - I **Redigera ytor** kan du lägga till, flytta och rotera skiften och bäddar samt ändra måtten.
 
+Med kalenderknappen väljer du **Referensdatum för grödor**. Om i dag ligger inom den valda säsongen öppnas grafiken med **I dag**, annars med **Hela säsongen**. Ditt eget val behålls.
+
 ## Markera
 
 - Klicka på en bädd, ett skifte eller en plantering för att se detaljer och uppgifter i sidopanelen. På telefonen visas de i en panel längst ned.

@@ -104,7 +104,7 @@ for (const language of languages) {
           if (width === 375) {
             const selector = page.getByRole('button', { name: language.cropSelectorLabel });
             await selector.click();
-            await page.getByRole('option', { name: 'Beetroot', exact: true }).click();
+            await page.getByRole('option', { name: /^Beetroot(,|$)/ }).click();
             await expect(selector).toHaveText('Beetroot');
           } else {
             await expect(page.getByText('Beetroot', { exact: true }).first()).toBeVisible();

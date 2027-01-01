@@ -30,7 +30,11 @@ from config.languages import resolve_request_language
 from config.responses import api_error_response
 from crops import services as crop_services
 from crops.permissions import is_public_library_moderator
-from crops.services import build_public_crop_search_query, find_exact_crop_match
+from crops.services import (
+    build_public_crop_search_query,
+    filter_public_crops_by_search,
+    find_exact_crop_match,
+)
 from farm.agent_api.permissions import (
     ApiTokenAccessPermission,
     get_request_api_token,
@@ -424,7 +428,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         crop_species_param = (self.request.query_params.get('crop_species') or '').strip()
 
         if query:
-            queryset = queryset.filter(build_public_crop_search_query(query)).distinct()
+            queryset = filter_public_crops_by_search(queryset, query, candidates=base_queryset)
         if name:
             queryset = queryset.filter(build_public_crop_search_query(name, include_variety=False)).distinct()
         if variety:

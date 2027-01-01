@@ -95,8 +95,8 @@ test('library versions show changed notes per language and fit a phone', async (
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(`/app/crop-library?cropId=${crop.id}&tab=versions`);
     await expect(page.getByRole('heading', { name: 'Version 3' })).toBeVisible();
-    await expect(page.getByText('Beschreibung (Deutsch)', { exact: true })).toHaveCount(1);
-    await expect(page.getByText('Beschreibung (Englisch)', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('Notizen (Deutsch)', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('Notizen (Englisch)', { exact: true })).toHaveCount(1);
     await expect(page.getByText('Nicht angegeben → Robust synthetic note')).toBeVisible();
     await expect(page.getByText('Bestehende öffentliche Notiz. → Verbesserte öffentliche Notiz.')).toHaveCount(1);
     await expect(page.getByText(/\{"/)).toHaveCount(0);
@@ -1130,7 +1130,7 @@ test('updating a crop with a pending proposal updates the single open proposal i
       const [response] = await Promise.all([
         memberPage.waitForResponse(response => response.url().endsWith(`/api/crops/${imported.crop.id}/public-sync/`)
           && response.request().method() === 'POST' && !response.request().postDataJSON().preview_only),
-        dialog.getByRole('button', { name: 'Abgleichen', exact: true }).click(),
+        dialog.getByRole('button', { name: 'Beitragen', exact: true }).click(),
       ]);
       expect(response.request().postDataJSON()).toMatchObject({
         public_crop_id: publicCrop.id,
@@ -1166,10 +1166,10 @@ test('updating a crop with a pending proposal updates the single open proposal i
 
     await expect(memberPage.getByTestId('crop-detail-publish-action')).toHaveText('Zur Bibliothek beitragen');
     await memberPage.getByTestId('crop-detail-publish-action').click();
-    const syncDialog1 = memberPage.getByRole('dialog', { name: 'Mit Kulturbibliothek abgleichen' });
+    const syncDialog1 = memberPage.getByRole('dialog', { name: 'Zur Bibliothek beitragen' });
     await expect(syncDialog1).toBeVisible();
     await syncDialog1.getByRole('button', { name: 'Alle teilen', exact: true }).click();
-    await syncDialog1.getByRole('button', { name: 'Abgleichen', exact: true }).click();
+    await syncDialog1.getByRole('button', { name: 'Beitragen', exact: true }).click();
     // First-time contributor sees the contribution terms consent step.
     await syncDialog1.getByRole('checkbox').check();
     const proposalId = await submitForModeration(syncDialog1, 72, 1);
@@ -1214,7 +1214,7 @@ test('updating a crop with a pending proposal updates the single open proposal i
 
     // 4. Submit the 74 update -> updates the existing proposal instead of creating a duplicate!
     await updateBtn.click();
-    const syncDialog2 = memberPage.getByRole('dialog', { name: 'Mit Kulturbibliothek abgleichen' });
+    const syncDialog2 = memberPage.getByRole('dialog', { name: 'Vorschlag aktualisieren' });
     await expect(syncDialog2).toBeVisible();
     await expect(syncDialog2).toContainText('Du hast bereits einen offenen Vorschlag');
     await syncDialog2.getByRole('button', { name: 'Alle teilen', exact: true }).click();
@@ -1290,7 +1290,7 @@ test('a sentence added to a long note is visible in the sync dialog and marked f
     await memberPage.goto(`/app/crops?cropId=${imported.crop.id}`);
     await waitForPageStable(memberPage);
     await memberPage.getByTestId('crop-detail-publish-action').click();
-    const syncDialog = memberPage.getByRole('dialog', { name: 'Mit Kulturbibliothek abgleichen' });
+    const syncDialog = memberPage.getByRole('dialog', { name: 'Zur Bibliothek beitragen' });
     const mine = syncDialog.getByTestId('public-crop-sync-value-content-mine-notes');
     for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 800 }, { width: 844, height: 390 }]) {
       await memberPage.setViewportSize(viewport);
@@ -1313,9 +1313,9 @@ test('a sentence added to a long note is visible in the sync dialog and marked f
     await syncDialog.getByTestId('public-crop-sync-toggle-notes').click();
     await expect(mine).toContainText('Hinweis 1:');
     await syncDialog.getByRole('button', { name: 'Alle teilen', exact: true }).click();
-    await syncDialog.getByRole('button', { name: 'Abgleichen', exact: true }).click();
+    await syncDialog.getByRole('button', { name: 'Beitragen', exact: true }).click();
     await syncDialog.getByRole('checkbox').check();
-    await syncDialog.getByRole('button', { name: 'Abgleichen', exact: true }).click();
+    await syncDialog.getByRole('button', { name: 'Beitragen', exact: true }).click();
     await expect(syncDialog).toBeHidden();
 
     await page.goto('/app/public-library-moderation');
@@ -1798,6 +1798,41 @@ test('a moderator token prepares changes as a package that a moderator confirms 
       const live = await apiRequest<{ growth_duration_days: number }>(page, 'GET', `/public-crops/${entry.id}/`);
       expect(live.growth_duration_days).toBe(51);
     }
+  } finally {
+    await resetE2EScenario(request, scenarioId);
+  }
+});
+
+test('the import dialog and the library page find the same crops without accents (#3456)', async ({ page, request }) => {
+  const scenarioId = `library-search-${Date.now()}`;
+  try {
+    await loginWithDeterministicProject(page, request, scenarioId, { loginAsAdmin: true, libraryModerator: true });
+    const stamp = Date.now();
+    const species = await apiRequest<CropSpecies>(page, 'POST', '/crop-species/', { name: `Suchrübe ${stamp}` });
+    await publishUniquePublicCrop(page, `Frühe ${stamp}`, undefined, species);
+    await publishUniquePublicCrop(page, `Späte ${stamp}`, undefined, species);
+    const expected = [species.name, `${species.name} (Frühe ${stamp})`, `${species.name} (Späte ${stamp})`];
+    const rowNames = (list: Locator): Promise<(string | null)[]> => (
+      list.getByRole('option').evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label')))
+    );
+
+    await page.goto('/app/crops?library=true');
+    const dialog = quickImportDialog(page);
+    // Only one variety name matches; both places still list the whole crop.
+    const query = `suchrube fruhe ${stamp}`;
+    await dialog.getByLabel('Kulturen suchen').fill(query);
+    await expect.poll(() => rowNames(dialog.getByRole('listbox'))).toEqual(expected);
+    // The umlaut itself and the spelled-out form find the same rows (#3471).
+    for (const spelling of [`Suchrübe Frühe ${stamp}`, `Suchruebe Fruehe ${stamp}`]) {
+      await dialog.getByLabel('Kulturen suchen').fill(spelling);
+      await expect.poll(() => rowNames(dialog.getByRole('listbox'))).toEqual(expected);
+    }
+    await dialog.getByLabel('Kulturen suchen').fill(query);
+
+    await dialog.getByRole('link', { name: 'Kulturbibliothek öffnen' }).click();
+    await expect(page.getByRole('heading', { name: 'Kulturbibliothek', exact: true })).toBeVisible();
+    await expect(page.getByLabel('Kulturen suchen')).toHaveValue(query);
+    await expect.poll(() => rowNames(page.getByRole('listbox', { name: 'Kulturbibliothek' }))).toEqual(expected);
   } finally {
     await resetE2EScenario(request, scenarioId);
   }

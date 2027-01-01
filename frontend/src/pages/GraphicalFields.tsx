@@ -871,14 +871,21 @@ export default function GraphicalFields({
       result.set(key, projectBedCultivation(cultivations, cropReference, individualSeason)
         .flatMap(entry => {
           const plan = byId.get(entry.plan.id);
-          return plan ? [{ plan, phase: entry.phase, proposed: arrangements.has(plan.id) }] : [];
+          return plan ? [{
+            plan, phase: entry.phase, recordedHarvest: entry.recordedHarvest, proposed: arrangements.has(plan.id),
+          }] : [];
         }));
     }
     if (editedLayoutPlan) {
       const key = parentKey(editedLayoutPlan);
       const current = key ? result.get(key) ?? [] : [];
       if (key && !current.some(entry => entry.plan.id === editedLayoutPlan.id)) {
-        result.set(key, [...current, { plan: editedLayoutPlan, phase: null }]);
+        // A saved plan keeps its phase while the plans reload: text and colour must not blink (#3356).
+        const [shown] = hasPersistedPlanId(editedLayoutPlan)
+          ? projectBedCultivation([cultivationPlan(editedLayoutPlan)], cropReference, individualSeason) : [];
+        result.set(key, [...current, {
+          plan: editedLayoutPlan, phase: shown?.phase ?? null, recordedHarvest: shown?.recordedHarvest,
+        }]);
       }
     }
     if (taskPlans) {
@@ -4298,8 +4305,12 @@ export default function GraphicalFields({
     confirmation: Boolean(geometryChangeOpen || cropLayout.confirmation || individualPlants.blockedMove || areaRemoval || removingPlants.length
       || failedCropLayoutRemoval || deletingCropLayoutPlan || convertingCropLayout),
     draft: workspaceDraft,
+    form: activeDraft?.requestId,
+    formHoldsPlanting: cropLayout.edit?.drawing ? !cropLayout.edit.creation : activeDraft?.planId !== undefined,
   });
-  const saveStatus = canEditAreas || individualPlants.canEdit ? saveState : null;
+  const showSaveStatus = canEditAreas || individualPlants.canEdit;
+  const saveStatus = showSaveStatus ? saveState.session : null;
+  const formSaveStatus = showSaveStatus ? saveState.form : null;
   useEffect(() => { onSaveStatusChange?.(saveStatus); }, [onSaveStatusChange, saveStatus]);
   useEffect(() => () => onSaveStatusChange?.(null), [onSaveStatusChange]);
   // Unsaved measurements keep their shortcuts while a clean selection can use saved history.
@@ -7127,7 +7138,7 @@ export default function GraphicalFields({
                         ? { onSelect: cropLayout.selectPart, onRemove: cropLayout.removePart } : undefined}
                       drawing={edit.drawing ? {
                         notice: individualPlants.editor.toolNotice && toolNoticeMessage(t, individualPlants.editor.toolNotice, measurements),
-                        status: <GraphicalSaveStatus status={saveStatus} labelled />,
+                        status: <GraphicalSaveStatus status={formSaveStatus} labelled />,
                         headerTarget: wideSidebar ? sidebarHeaderTarget : undefined,
                         unsaved: cropLayout.drawnUnsaved,
                         canRetry: cropLayout.errorRetryable,
@@ -7269,7 +7280,7 @@ export default function GraphicalFields({
                       batchId, t('fields:individualPlants.placementSaved'), selectionScope,
                     )}
                     onClose={() => canvasToolsRefs.current[locationId]?.focus({ preventScroll: true })}
-                    drawingStatus={<GraphicalSaveStatus status={saveStatus} labelled />}
+                    drawingStatus={<GraphicalSaveStatus status={formSaveStatus} labelled />}
                     headerTarget={wideSidebar ? sidebarHeaderTarget : undefined}
                     onFocusParent={focusIndividualParent}
                     tools={plantingTools ? {

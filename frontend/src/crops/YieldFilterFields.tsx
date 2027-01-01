@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { FilterNumberField } from '../components/filters/FilterNumberField';
+import { filterBoundFieldSx } from '../components/filters/filterFieldStyles';
 import { MeasurementField } from '../components/inputs/MeasurementField';
 import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
@@ -24,7 +25,7 @@ export function YieldFilterFields({ bounds, onBoundChange }: YieldFilterFieldsPr
           <FilterNumberField key={bound} label={label} value={bounds[bound]} inputMode="decimal"
             onValueChange={(value) => onBoundChange(bound, value)} />
         ) : (
-          <MeasurementField key={bound} label={label} size="small" kind="yieldPerArea"
+          <MeasurementField key={bound} label={label} size="small" kind="yieldPerArea" sx={filterBoundFieldSx}
             value={bounds[bound] ? Number(bounds[bound]) : null}
             onValueChange={(value) => onBoundChange(bound, value === null ? '' : String(value))} />
         );

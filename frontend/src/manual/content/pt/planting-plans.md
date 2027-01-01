@@ -8,7 +8,7 @@ Uma série define que cultura cresce em que canteiro e quando. Planeia em três 
 4. Introduza a data de transplantação (na sementeira direta, a data de sementeira) e escolha o canteiro.
 5. Introduza a área ocupada ou o número de plantas. O outro valor é calculado a partir dos espaçamentos.
 
-Com o botão direito, duplica uma série, por exemplo para uma sementeira escalonada. O campo de pesquisa e **Filtrar** voltam a encontrar registos individuais.
+Com o botão direito, duplica uma série, por exemplo para uma sementeira escalonada. O campo de pesquisa e **Filtrar** voltam a encontrar registos individuais. As vogais alemãs com trema também se encontram como ae, oe, ue («Moehre» encontra «Möhre»).
 
 No telemóvel, o formulário de uma série nova pré-seleciona o **tipo de cultivo** juntamente com a cultura. Um tipo escolhido manualmente mantém-se ao mudar de cultura, se a nova cultura o oferecer. Tal como na tabela, o formulário só oferece os tipos de cultivo da cultura; o tipo guardado de uma série mantém-se, mesmo que a cultura já não o ofereça, até ser alterado.
 

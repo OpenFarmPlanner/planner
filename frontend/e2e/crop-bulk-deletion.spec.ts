@@ -50,8 +50,8 @@ test('edits an inherited color by keyboard and undoes a selected reset on a phon
 
     await page.getByRole('button', { name: de.selectCrop, exact: true }).tap();
     const picker = page.getByRole('dialog', { name: de.selectCrop, exact: true });
-    await expect(picker.getByRole('option', { name: getCropSpeciesLabel(general), exact: true })).toBeVisible();
-    await expect(picker.getByRole('option', { name: 'Farbsorte', exact: true })).toBeVisible();
+    await expect(picker.getByRole('option', { name: new RegExp(`^${getCropSpeciesLabel(general)}(,|$)`) })).toBeVisible();
+    await expect(picker.getByRole('option', { name: /^Farbsorte(,|$)/ })).toBeVisible();
     await expect(picker.locator('[title$="#993355"], [title$="#227744"]')).toHaveCount(0);
     await picker.screenshot({ path: info.outputPath('culture-navigation-phone.png'), animations: 'disabled' });
     await picker.getByRole('button', { name: de.library.batchImport.selectCultures, exact: true }).tap();

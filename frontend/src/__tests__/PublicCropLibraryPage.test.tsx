@@ -367,6 +367,25 @@ describe('PublicCropLibraryPage', () => {
     });
   });
 
+  it.each([
+    ['?q=rube', 'rube', false],
+    ['', 'Maikönig', true],
+  ])('takes a handed-over search text over the remembered one: "%s" (#3456)', async (search, expected, showsSalad) => {
+    publicCropApiMocks.list.mockResolvedValue(paginated([
+      ...publicCrops, { ...publicCrops[0], id: 3, name: 'Rote Rübe', variety: '', crop_species_name: 'Rote Rübe' },
+    ]));
+    window.localStorage.setItem('publicCropLibraryViewState', JSON.stringify({
+      cropId: 2, tab: 'details', discussionId: null, query: 'Maikönig', listScrollTop: 0,
+    }));
+    renderPage([`/app/crop-library${search}`]);
+
+    const searchField = await screen.findByPlaceholderText('Kulturen suchen');
+    const list = await screen.findByRole('listbox');
+    await waitFor(() => expect(searchField).toHaveValue(expected));
+    expect(within(list).queryAllByRole('option', { name: 'Salat' })).toHaveLength(showsSalad ? 1 : 0);
+    expect(within(list).queryAllByRole('option', { name: 'Rote Rübe' })).toHaveLength(showsSalad ? 0 : 1);
+  });
+
   it.each([null, { entries: [] }])('shows inherited health-only sections while respecting an empty variety override: %j', async value => {
     const identity = '00000000-0000-4000-8000-000000000001';
     const general = { ...publicCrops[0], id: 10, name: 'Tomate', variety: '', crop_species: 77,

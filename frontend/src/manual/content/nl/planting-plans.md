@@ -8,7 +8,7 @@ Een teelt legt vast welk gewas wanneer op welk bed staat. Je plant in drie weerg
 4. Voer de plantdatum in – bij directe zaai de zaaidatum – en kies het bed.
 5. Voer de gebruikte oppervlakte of het aantal planten in. De andere waarde wordt berekend uit de plantafstanden.
 
-Met de rechtermuisknop dupliceer je een teelt, bijvoorbeeld voor een opeenvolgende zaai. Het zoekveld en **Filteren** vinden afzonderlijke items terug.
+Met de rechtermuisknop dupliceer je een teelt, bijvoorbeeld voor een opeenvolgende zaai. Het zoekveld en **Filteren** vinden afzonderlijke items terug. Umlauten vind je ook als ae, oe, ue („Moehre” vindt „Möhre”).
 
 Op een telefoon selecteert het formulier van een nieuwe teelt met het gewas ook de **teeltwijze** voor. Een teeltwijze die je zelf kiest, blijft bij het wisselen van gewas staan als het nieuwe gewas die aanbiedt. Net als in de tabel biedt het formulier alleen de teeltwijzen van het gewas aan; de opgeslagen teeltwijze van een teelt blijft staan, ook als het gewas die niet meer aanbiedt, totdat je die wijzigt.
 

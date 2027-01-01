@@ -538,6 +538,10 @@ The public Crop Library follows an open-data model:
   the same `CropSerializer`, and
   `test_crops_list_carries_library_status_fields` pins that every row carries
   the library fields at the unchanged query count.
+  The phone list (`CropMobileSelectorDialog`, #3362) shows the same circle at
+  the right edge of each row with a crop of its own, also while selecting
+  several crops. There it only shows the state: a tap anywhere in the row
+  selects the crop, and the tooltip text is part of the row's accessible name.
 - Declining a public change is a third, explicit outcome next to applying and
   cancelling. `POST /api/crops/<id>/public-update/reject/` stores
   `Crop.rejected_public_version` and touches no library-sourced field, so the
@@ -701,7 +705,8 @@ The public Crop Library follows an open-data model:
     crop with an unpinned local change whose library entry moved on never
     reaches the sync dialog — the pull is its only way to pin. The pull dialog
     (`PublicCropUpdateDialog`, from "Kultur aktualisieren", the crop library
-    and "Aktualisieren" in the bulk-import preview) therefore reviews the
+    and "Aktualisieren" in the bulk-import preview; it fills the screen below
+    the `sm` breakpoint, #3451) therefore reviews the
     update with the presentation of the sync dialog: the shared
     `PublicCropSyncPanel` with two columns, "Bibliothek" (blue) and "Nur
     lokal" (violet), the column shortcuts "Alle aus Bibliothek" / "Alle nur
@@ -3194,9 +3199,12 @@ projects that the catalogue does not know yet.
 When a project crop is already connected to a public entry — its own
 (`owned_public_crop_id`) or one it was imported from or linked to
 (`source_public_crop`) — the wizard is not a mapping flow but the sync dialog
-"Mit Kulturbibliothek abgleichen" with the field-by-field sync component above
-and the primary button "Abgleichen" (disabled with an explanatory tooltip while
-loading or when nothing differs). Confirming sends one `public-sync` request
+with the field-by-field sync component above. It is named after the action that
+opened it (#3477): "Zur Bibliothek beitragen" or "Vorschlag aktualisieren",
+and otherwise (the "values not accepted" chip) "Mit Kulturbibliothek
+abgleichen". The primary button reads "Beitragen" while at least one value will
+be shared and "Übernehmen" otherwise, at a constant width; it is disabled with
+an explanatory tooltip while loading or when nothing differs. Confirming sends one `public-sync` request
 with both `pull_fields` and `push_fields`; if the entry changed since the
 preview (409) or the request fails, the dialog stays open and reloads the
 differences. There is no species picker, variety selection or Sorten

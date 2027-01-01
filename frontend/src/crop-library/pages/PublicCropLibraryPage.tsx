@@ -279,7 +279,9 @@ export default function PublicCropLibraryPage() {
   const [rangeMenuAnchor, setRangeMenuAnchor] = useState<HTMLElement | null>(null);
   const [showEmptyRanges, setShowEmptyRanges] = useState(false);
   const selectedTopicId = activeTab === PUBLIC_CROP_TAB_INDEX_BY_PARAM.discussion ? selectedTopicIdFromUrl : null;
-  const [query, setQuery] = useState(() => storedViewState?.query ?? '');
+  // The import dialog hands its search text over; it replaces the remembered one.
+  const [handedOverQuery] = useState(() => searchParams.get('q'));
+  const [query, setQuery] = useState(() => handedOverQuery ?? storedViewState?.query ?? '');
   const [isSearchInputFocused, setIsSearchInputFocused] = useState(false);
   const [crops, setCrops] = useState<PublicCrop[]>([]);
   const [selectedCropId, setSelectedCropId] = useState<number | null>(() => (
@@ -357,7 +359,7 @@ export default function PublicCropLibraryPage() {
   const [libraryAreaMaxHeight, setLibraryAreaMaxHeight] = useState<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const cropListRef = useRef<HTMLUListElement>(null);
-  const cropListScrollTopRef = useRef<number>(storedViewState?.listScrollTop ?? 0);
+  const cropListScrollTopRef = useRef<number>(handedOverQuery === null ? storedViewState?.listScrollTop ?? 0 : 0);
   const cropListRequestIdRef = useRef(0);
   // Crops this client has saved, kept until a list response catches up with
   // them. Bumping cropListRequestIdRef on save only discards list requests
@@ -1066,10 +1068,12 @@ export default function PublicCropLibraryPage() {
           selectedCropIdRef.current = savedViewState.cropId;
           window.localStorage.setItem(SELECTED_PUBLIC_CROP_STORAGE_KEY, String(savedViewState.cropId));
         }
-        if (query !== savedViewState.query) {
-          setQuery(savedViewState.query);
+        if (handedOverQuery === null) {
+          if (query !== savedViewState.query) {
+            setQuery(savedViewState.query);
+          }
+          cropListScrollTopRef.current = savedViewState.listScrollTop;
         }
-        cropListScrollTopRef.current = savedViewState.listScrollTop;
         pendingNavigationCropIdRef.current = savedViewState.cropId;
         navigateToLibraryState({
           cropId: savedViewState.cropId,
@@ -1097,13 +1101,13 @@ export default function PublicCropLibraryPage() {
       return;
     }
 
-    if (hasExplicitLibraryState) {
-      // Stale or malformed library params without a valid cropId (e.g.
-      // ?tab=discussion or ?cropId=abc): drop them once with replace.
+    if (hasExplicitLibraryState || searchParams.has('q')) {
+      // Stale or malformed library params without a valid cropId (e.g. ?tab=discussion
+      // or ?cropId=abc), or a handed-over ?q= already in the field: drop them once.
       pendingNavigationCropIdRef.current = null;
       navigateToLibraryState({ cropId: null, replace: true });
     }
-  }, [hasExplicitLibraryState, navigateToLibraryState, query, selectedCropId, selectedCropIdFromUrl]);
+  }, [handedOverQuery, hasExplicitLibraryState, navigateToLibraryState, query, searchParams, selectedCropId, selectedCropIdFromUrl]);
 
   useEffect(() => {
     if (!hasExplicitLibraryState || selectedCrop === null) {

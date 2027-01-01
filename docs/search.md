@@ -29,6 +29,8 @@ It finds no farm records. See
 | Toolbar, filter popover/sheet, chips, empty state | `frontend/src/components/planting-plans/search/` |
 | Crop synonyms for search | `crop_species_search_names` on `GET /api/crops/` |
 | Backend crop search (`q` on `GET /api/crops/`, MCP `list_crops`) | `backend/farm/services/crop_search.py` |
+| Crop library match (import dialog and library page) | `frontend/src/crops/publicCropSearchMatch.ts` |
+| Backend crop library search (`q` on `GET /api/public-crops/`, MCP `list_public_crops`) | `backend/farm/services/public_crop_search.py`, `backend/crops/services.py` |
 | Tests | `frontend/src/__tests__/searchText.test.ts`, `plantingPlanSearch.test.ts`, `PlantingPlans.search.test.tsx`, `frontend/e2e/planting-plans-search.spec.ts` |
 
 ## Normalization
@@ -39,12 +41,27 @@ Query and record text are compared in a normalized form:
 2. `ß` (and `ẞ`) becomes `ss`: "Straße" matches "strasse".
 3. Unicode NFD decomposition, then every combining mark is removed, so
    diacritics do not matter: "rube" finds "Rübe", "creme" finds "Crème".
-   Umlauts fold to their base letter (`ü` → `u`), **not** to `ue`.
-4. The ligatures `œ` and `æ`, which NFD leaves intact, become `oe` and `ae`:
-   "coeur de boeuf" finds "Cœur de bœuf". The backend helper
-   `farm.utils.normalize_search_text` applies the same rules; the crop
-   library's variety trade names are stored in that form
-   ([RFC](./rfc-variety-trade-names.md)).
+   Umlauts fold to their base letter (`ü` → `u`).
+4. A record text with `ä`, `ö` or `ü` (composed or decomposed) is searched in a
+   second form too, with each spelled out as `ae`, `oe`, `ue`: "Moehre",
+   "Möhre" and "mohre" all find "Möhre". Only record texts are spelled out,
+   never the query, and only real umlauts: "coeur" does not find "cour", "neue"
+   does not find "neu", and "Citroën" is not "Citroeen". All umlauts of a text
+   are spelled out together, so one term cannot mix "ue" for one umlaut with a
+   bare "u" for another of the same text.
+5. The ligatures `œ` and `æ`, which NFD leaves intact, become `oe` and `ae`:
+   "coeur de boeuf" finds "Cœur de bœuf".
+
+Searches use `buildSearchText` (`farm.utils.build_search_text`) on record texts;
+both sides run the examples of `tests/fixtures/search_text.json`. Identity and
+duplicate comparisons use `normalizeSearchText` / `normalize_search_text`, which
+covers rules 1–3 and 5 only; the crop library's variety trade names are stored
+in that form ([RFC](./rfc-variety-trade-names.md)).
+
+Community topics and the plant-health catalogue store only the normalized text,
+which has no umlauts left. For a term that could hit a spelled-out umlaut, the
+backend narrows by the stored text and checks the candidates' original text;
+nothing stored is rewritten.
 
 ## Terms and AND
 
@@ -166,7 +183,8 @@ the visible crop name is not reported as a synonym hit.
   (`palette.searchHighlight`), also mid-word. Screen readers get the text in
   one piece from a visually hidden copy.
 - A synonym hit underlines the crop name with a dotted yellow line and shows a
-  small "Synonym: …" chip.
+  small "Synonym: …" chip. The planting plans and the crop library do this; the
+  library's rows use `search/SynonymHintedName.tsx`.
 - A notes hit gives the desktop notes icon a yellow background (the hover
   preview shows the note); on mobile, the card shows a line with the notes
   icon and the marked note excerpt.
@@ -175,6 +193,38 @@ the visible crop name is not reported as a synonym hit.
   because the page sets the `sticky-app-bar` body class (see
   [design-system.md](./design-system.md#5-the-two-remaining-stylesheets)); by
   default the app-wide `overflow-x` clamp disables `position: sticky`.
+
+## Crop library
+
+The import dialog and the crop library page load the published entries and match
+them in the browser with the same code, so a search text gives the same hits in
+both places:
+
+- Searched texts of an entry: its name, the variety name, every name of its crop
+  species (see [Synonyms](#synonyms)), the plant family (botanical and in the UI
+  language) and the EPPO code.
+- A hit shows the whole crop with all its varieties.
+- Hits in the visible names are marked in the list; accents do not matter.
+- A crop row says which species name matched ([Synonyms](#synonyms), as in the
+  planting plans) when a term occurs neither in the crop name nor in one of its
+  variety names: "Möhre" shows "Synonym: Möhre" at Karotte, "Spinat" shows
+  nothing at Spinat. Family and EPPO hits get no hint. The hint is part of the
+  row's accessible name, and in a narrow row it wraps below the crop name.
+- **Kulturbibliothek öffnen** in the dialog hands the search text to the page
+  (`?q=`), where it replaces the remembered search. Without a search text the
+  page opens with its remembered state.
+
+The server search (`q`) serves API and MCP clients and the name suggestions of
+the publishing flow. It returns the matching entries only, not their whole crop,
+and matches the union of:
+
+- the rules above over name, variety, trade names (all languages), species
+  names, plant family (all languages) and EPPO code, folded in Python because no
+  stored column and no database function folds accents on both PostgreSQL and
+  SQLite;
+- the older column lookup (`build_public_crop_search_query`), which also matches
+  any single word of an EPPO code and a few plural and regional forms, so nothing
+  a client found before is lost.
 
 ## Growing areas
 

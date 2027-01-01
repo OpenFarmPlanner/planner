@@ -2461,6 +2461,14 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return fallback?.label ?? "—";
   }, [cropOptions, crops]);
 
+  /** The notes dialog names its plan, as the drawer covers the table and the list (#3449). */
+  const getPlanNotesTitle = useCallback((row: PlantingPlanRow): string => {
+    const cropLabel = getCropLabel(row);
+    const title = t("plantingPlans:details.notesAndPhotos");
+    return cropLabel === "—" ? title : `${title} – ${cropLabel}`;
+  }, [getCropLabel, t]);
+  const gridNotes = useMemo(() => ({ ...planNotes, getTitle: getPlanNotesTitle }), [getPlanNotesTitle, planNotes]);
+
   // The plan's growing method's spacing wins over the crop's (#2912).
   const getPlantDensityForCrop = (cropId: string, growingMethod?: PlanGrowingMethodValue): PlantDensity | null => (
     planPlantDensity(findPlanCrop(crops, cropId), growingMethod)
@@ -4999,7 +5007,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           onColumnsPanelOpenChange={setIsColumnsPanelOpen}
           columnsPanelAnchorEl={columnsAnchorEl}
           externalFilter={gridExternalFilter}
-            notes={planNotes}
+            notes={gridNotes}
           />
           </Box>
         </PageSurface>}
@@ -5079,7 +5087,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       <NotesDrawer
         open={mobileNotesEditor.isOpen}
         readOnly={Boolean(mobileNotesEditor.currentRow && !canDocumentPlan(mobileNotesEditor.currentRow))}
-        title={t("common:fields.notes")}
+        title={mobileNotesEditor.currentRow
+          ? getPlanNotesTitle(mobileNotesEditor.currentRow) : t("plantingPlans:details.notesAndPhotos")}
         value={mobileNotesEditor.draft}
         onChange={mobileNotesEditor.setDraft}
         onSave={mobileNotesEditor.handleSave}

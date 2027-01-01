@@ -811,7 +811,7 @@ export default function HomePage() {
         <Container maxWidth="md" sx={{ width: '100%', py: { xs: 6, md: 8 } }}>
           <Stack spacing={3} sx={{ alignItems: 'center', textAlign: 'center' }}>
             <Typography variant="h4" component="h2" sx={{ fontWeight: 600 }}>
-              {t('closing.title')}
+              {t(isSignedIn ? 'closing.titleSignedIn' : 'closing.title')}
             </Typography>
             {isSignedIn ? (
               <Button

@@ -3,6 +3,7 @@ import { AxiosError, AxiosHeaders } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlantingPlan, Season } from '../api/types';
 import { useIndividualPlants } from '../pages/useIndividualPlants';
+import { formatDateToAPI } from '../utils/isoDate';
 
 const { listMock, saveMock, removeMock, translateMock, getMock, moveMock } = vi.hoisted(() => ({
   listMock: vi.fn(), saveMock: vi.fn(), removeMock: vi.fn(), translateMock: vi.fn(), getMock: vi.fn(),
@@ -40,6 +41,22 @@ describe('useIndividualPlants position drafts', () => {
     translateMock.mockReset();
     removeMock.mockReset();
   });
+
+  // Graphic's crop view may show the entire season (#3329); a new planting still gets one day.
+  it.each([['future', 1], ['current', 0], ['past', -1]])(
+    'gives new plants of a %s season a start date inside it', async (_, offset) => {
+      listMock.mockResolvedValue({ results: [] });
+      const today = formatDateToAPI(new Date());
+      const year = Number(today.slice(0, 4)) + offset;
+      const shown = { id: 3, start_date: `${year}-01-01`, end_date: `${year}-12-31` } as Season;
+      const { result } = renderHook(() => useIndividualPlants(5, shown, true));
+      await waitFor(() => expect(listMock).toHaveBeenCalled());
+
+      act(() => result.current.startDraft({ kind: 'field', id: 11 }));
+
+      expect(result.current.editor.draft?.date)
+        .toBe(offset > 0 ? shown.start_date : offset < 0 ? shown.end_date : today);
+    });
 
   it('saves a moved stem with the plan version and keeps the other stems', async () => {
     listMock.mockResolvedValue({ results: [plan()] });

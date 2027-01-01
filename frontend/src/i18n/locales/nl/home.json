@@ -246,6 +246,7 @@
   },
   "closing": {
     "title": "Probeer het op een voorbeeldbedrijf.",
+    "titleSignedIn": "Ga verder met je planning.",
     "startDemo": "Demo starten",
     "aboutLink": "Meer over OpenFarmPlanner en wie erachter zit"
   },

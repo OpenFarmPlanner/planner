@@ -1,0 +1,28 @@
+id = "3329-graphic-default-entire-season"
+category = "improved"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Die Grafik zeigt außerhalb der laufenden Saison beim Öffnen die ganze Saison, sodass geplante Kulturen sichtbar sind."
+
+[text.en]
+summary = "Outside the current season, Graphic now opens on the entire season, so planned crops are visible."
+
+[text.fr]
+summary = "Hors de la saison en cours, le graphique s’ouvre sur toute la saison : les cultures prévues sont visibles."
+
+[text.es]
+summary = "Fuera de la temporada actual, el gráfico se abre con toda la temporada, así se ven los cultivos planificados."
+
+[text.it]
+summary = "Fuori dalla stagione in corso, il grafico si apre sull’intera stagione, così le colture pianificate sono visibili."
+
+[text.pt]
+summary = "Fora da época atual, o gráfico abre com a época completa, para que as culturas planeadas fiquem visíveis."
+
+[text.nl]
+summary = "Buiten het lopende seizoen opent de grafische weergave op het hele seizoen, zodat geplande gewassen zichtbaar zijn."
+
+[text.sv]
+summary = "Utanför innevarande säsong öppnas grafiken med hela säsongen, så att planerade grödor syns."

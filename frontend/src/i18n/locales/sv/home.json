@@ -246,6 +246,7 @@
   },
   "closing": {
     "title": "Prova på en exempelgård.",
+    "titleSignedIn": "Fortsätt med din planering.",
     "startDemo": "Starta demo",
     "aboutLink": "Mer om OpenFarmPlanner och vem som står bakom projektet"
   },

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { PublicCrop } from '../api/types';
 import { PublicCropHierarchyList } from '../crops/PublicCropHierarchyList';
@@ -162,5 +162,48 @@ describe('PublicCropHierarchyList', () => {
     });
 
     expect(screen.getByText('(2)')).toBeInTheDocument();
+  });
+
+  const named = (id: number, name: string, searchNames: string[], variety = ''): PublicCrop => ({
+    id, status: 'published', name, variety, crop_species: id < 30 ? Math.floor(id / 10) : id,
+    crop_species_name: name, crop_species_search_names: searchNames, version: 1,
+  });
+  const synonymCrops: PublicCrop[] = [
+    named(10, 'Karotte', ['Karotte', 'Möhre', 'Daucus carota']),
+    named(11, 'Karotte', ['Karotte', 'Möhre', 'Daucus carota'], 'Nantaise'),
+    named(20, 'Spinat', ['Spinat', 'Spinacia oleracea']),
+    named(30, 'Winterportulak', ['Winterportulak', 'Kubaspinat']),
+  ];
+  const renderSearch = (searchQuery: string): ReturnType<typeof render> => render(
+    <PublicCropHierarchyList crops={synonymCrops} selectedCropId={null} isSpeciesView={false}
+      onSelect={vi.fn()} ariaLabel="Crop library" searchQuery={searchQuery} />,
+  );
+
+  it('names the synonym a crop matched through, also for screen readers (#3470)', () => {
+    renderSearch('mohre nantaise');
+
+    const row = screen.getByRole('option', { name: 'Karotte, Synonym: Möhre' });
+    expect(within(row).getByText('Synonym: Möhre')).toBeInTheDocument();
+    expect(screen.getAllByText(/^Synonym:/)).toHaveLength(1);
+  });
+
+  it('hints only where no visible name holds the term (#3470)', () => {
+    renderSearch('spinat');
+
+    expect(screen.getByRole('option', { name: 'Spinat' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Winterportulak, Synonym: Kubaspinat' })).toBeInTheDocument();
+    expect(screen.getAllByText(/^Synonym:/)).toHaveLength(1);
+  });
+
+  it.each(['karotte', 'Nantaise', ''])('shows no hint for "%s", and none after the search is cleared (#3470)', (query) => {
+    const view = renderSearch('mohre');
+    expect(screen.getByText('Synonym: Möhre')).toBeInTheDocument();
+
+    view.rerender(
+      <PublicCropHierarchyList crops={synonymCrops} selectedCropId={null} isSpeciesView={false}
+        onSelect={vi.fn()} ariaLabel="Crop library" searchQuery={query} />,
+    );
+
+    expect(screen.queryByText(/^Synonym:/)).not.toBeInTheDocument();
   });
 });

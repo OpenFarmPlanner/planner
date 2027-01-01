@@ -126,7 +126,7 @@ test('a source entered while syncing a linked crop is stored with the shared val
 
     await page.goto(`/app/crops?cropId=${crop.id}`);
     await page.getByTestId('crop-detail-publish-action').click();
-    const dialog = page.getByRole('dialog', { name: germanCrops.library.sync.dialogTitle, exact: true });
+    const dialog = page.getByRole('dialog', { name: germanCrops.library.libraryAction.pushUpdate, exact: true });
     await dialog.getByRole('button', { name: germanCrops.library.sync.allShare, exact: true }).click();
     await dialog.getByTestId('contributor-source-toggle').click();
     await dialog.getByRole('button', { name: contributor.kinds.reference, exact: true }).click();
@@ -137,7 +137,7 @@ test('a source entered while syncing a linked crop is stored with the shared val
       await page.screenshot({ path: testInfo.outputPath(`sync-source-${viewport.width}x${viewport.height}.png`), animations: 'disabled' });
     }
     await page.setViewportSize({ width: 1440, height: 900 });
-    await dialog.getByRole('button', { name: germanCrops.library.sync.submit, exact: true }).click();
+    await dialog.getByRole('button', { name: germanCrops.library.publishWizard.contribute, exact: true }).click();
     await expect(dialog).toBeHidden();
 
     const linked = await apiRequest<CropRow>(page, 'GET', `/crops/${crop.id}/`);

@@ -33,7 +33,10 @@ import { useOverlayHistory } from '../../../hooks/useOverlayHistory';
 import { getPublicCropTitle } from '../../publicCropDisplay';
 import { useSearchExpandedGroups } from '../../../crops/useSearchExpandedGroups';
 import { getSearchMatchedHierarchyGroupRowIds } from '../../../crops/cropGroupSearch';
-import { normalizePublicCropSearchQuery } from '../../../crops/publicCropSearchMatch';
+import { getPublicCropSynonymHints, normalizePublicCropSearchQuery } from '../../../crops/publicCropSearchMatch';
+import { SynonymHintedName } from '../../../search/SynonymHintedName';
+import { formatSynonymRowName } from '../../../search/synonymRowName';
+import { tokenizeSearchQuery } from '../../../search/searchText';
 import { isBatchImportParent } from '../../batchImport';
 import { PublicCropBatchRow } from '../PublicCropBatchSelection';
 import type { PublicCropBatchSelection } from '../../hooks/usePublicCropBatchSelection';
@@ -86,7 +89,13 @@ export function PublicCropMobileSelectorDialog({
     collapse,
   } = useExpandedState('publicCropLibraryMobile');
   const normalizedSearchQuery = normalizePublicCropSearchQuery(query);
+  const searchTerms = tokenizeSearchQuery(normalizedSearchQuery);
   const hierarchyItems = useMemo(() => buildCropHierarchy(crops, language), [crops, language]);
+
+  const synonymHints = useMemo(
+    () => getPublicCropSynonymHints(hierarchyItems, normalizedSearchQuery),
+    [hierarchyItems, normalizedSearchQuery],
+  );
 
   const selectedVarietyGroupRowIds = useMemo(() => {
     const selectedVariety = hierarchyItems.find((item) => (
@@ -184,12 +193,13 @@ export function PublicCropMobileSelectorDialog({
                   ? selectedSpeciesViewKey === node.speciesKey || !(crop.variety || '').trim()
                   : selectedSpeciesViewKey !== node.speciesKey),
               );
+              const synonym = synonymHints.get(node.id);
               const row = (
                 <ListItemButton
                   key={`mobile-public-${node.id}`}
                   role={isClickable ? (batchSelection ? 'button' : 'option') : 'presentation'}
                   aria-label={node.kind === 'species'
-                    ? node.label
+                    ? formatSynonymRowName(t, node.label, synonym)
                     : crop ? getPublicCropTitle(crop, language, t('library.translation.missingName')) : undefined}
                   aria-selected={isClickable && !batchSelection ? isRowSelected : undefined}
                   aria-current={batchSelection && isRowSelected ? 'true' : undefined}
@@ -230,12 +240,12 @@ export function PublicCropMobileSelectorDialog({
                     placeholderWidth={MOBILE_TOUCH_TARGET_SIZE}
                   />
                   <ListItemText
-                    primary={node.kind === 'species'
-                      ? <HighlightedText text={node.label} query={normalizedSearchQuery} />
+                    primary={synonym
+                      ? <SynonymHintedName synonym={synonym}><HighlightedText text={node.label} query={searchTerms} /></SynonymHintedName>
                       : (
                         <HighlightedText
                           text={node.label || (crop ? getPublicCropTitle(crop, language, t('library.translation.missingName')) : '')}
-                          query={normalizedSearchQuery}
+                          query={searchTerms}
                         />
                       )}
                     slotProps={{
