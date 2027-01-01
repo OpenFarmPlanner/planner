@@ -552,9 +552,10 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             response = self.client.get(entries_url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['count'], initial_entry_response.data['count'] + ROW_COUNT)
-        with self.assertNumQueries(len(initial_search)):
-            response = self.client.get(spelled_out_url)
-        self.assertEqual(response.data['count'], ROW_COUNT + 1)
+        for url in (spelled_out_url, f'{spelled_out_url}+schaed+aedling'):
+            with self.subTest(url=url), self.assertNumQueries(len(initial_search)):
+                response = self.client.get(url)
+            self.assertEqual(response.data['count'], ROW_COUNT + 1)
         with self.assertNumQueries(len(initial_hosts)):
             response = self.client.get(hosts_url)
         self.assertEqual(response.status_code, 200)
@@ -3677,6 +3678,11 @@ class CommunityBoardQueryCountTest(TestCase):
         for url in urls:
             with self.subTest(url=url), self.assertNumQueries(expected[url]):
                 response = self._get(url, None)
+            self.assertEqual(len(response.data['results']), ROW_COUNT + 1)
+        # Nor does the count grow with the number of words.
+        for url in urls:
+            with self.subTest(url=url, words=3), self.assertNumQueries(expected[url]):
+                response = self._get(f'{url}+aepfe+aepf', None)
             self.assertEqual(len(response.data['results']), ROW_COUNT + 1)
 
     def test_reply_list(self) -> None:

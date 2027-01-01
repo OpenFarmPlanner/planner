@@ -16,7 +16,12 @@ from rest_framework.response import Response
 
 from accounts.demo_access import guest_demo_forbidden_response, is_active_guest_demo_user
 from farm.services.public_pseudonyms import number_anonymous_authors
-from farm.utils import build_search_text, search_query_terms, spelled_out_umlaut_fragments
+from farm.utils import (
+    all_terms_found,
+    build_search_text,
+    search_query_terms,
+    spelled_out_umlaut_fragments,
+)
 
 from .agent_api.permissions import CropLibraryTokenAccessPermission
 from .models import CropSpecies
@@ -48,21 +53,21 @@ def _entry_names(entry: PlantHealthEntry) -> list[str]:
     return [entry.name, entry.scientific_name, entry.eppo_code, *translated]
 
 
-def _term_matches(queryset: QuerySet[PlantHealthEntry], term: str) -> Q:
-    """Entries found under ``term``, umlauts also spelled out (docs/search.md)."""
-    condition = _names_condition([term])
-    fragments = spelled_out_umlaut_fragments(term)
-    if not fragments:
-        return condition
-    candidates = (
-        queryset.filter(_names_condition(fragments))
-        .prefetch_related(None)
-        .prefetch_related("translations")
-    )
-    return condition | Q(pk__in=[
+def _search_entries(
+    queryset: QuerySet[PlantHealthEntry], terms: list[str],
+) -> QuerySet[PlantHealthEntry]:
+    """Entries found under every term, umlauts also spelled out (docs/search.md)."""
+    matches = queryset
+    for term in terms:
+        matches = matches.filter(_names_condition(spelled_out_umlaut_fragments(term) or [term]))
+    if not any(spelled_out_umlaut_fragments(term) for term in terms):
+        return matches
+    # The stored text lost its umlauts, so the candidates are checked against the original names.
+    candidates = matches.prefetch_related(None).prefetch_related("translations")
+    return queryset.filter(pk__in=[
         entry.pk
         for entry in candidates
-        if any(term in build_search_text(name) for name in _entry_names(entry))
+        if all_terms_found(terms, [build_search_text(name) for name in _entry_names(entry)])
     ])
 
 
@@ -112,8 +117,9 @@ class PlantHealthEntryViewSet(viewsets.ModelViewSet):
                 }) from error
             # Selection lookup narrows the ordinary permission-filtered queryset.
             queryset = queryset.filter(identity_key__in=keys)
-        for term in search_query_terms(self.request.query_params.get("q", "")[:200]):
-            queryset = queryset.filter(_term_matches(queryset, term))
+        terms = search_query_terms(self.request.query_params.get("q", "")[:200])
+        if terms:
+            queryset = _search_entries(queryset, terms)
         return queryset.distinct()
 
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:

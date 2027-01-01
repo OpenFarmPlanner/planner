@@ -22,7 +22,12 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 
 from community.models import CommunityReply, CommunityTopic, CommunityVote
-from farm.utils import build_search_text, search_query_terms, spelled_out_umlaut_fragments
+from farm.utils import (
+    all_terms_found,
+    build_search_text,
+    search_query_terms,
+    spelled_out_umlaut_fragments,
+)
 
 SORT_ACTIVITY = 'activity'
 SORT_VOTES = 'votes'
@@ -74,22 +79,41 @@ def visible_topics(user_id: int | None) -> QuerySet[CommunityTopic]:
     )
 
 
-def _term_matches(
-    topics: QuerySet[CommunityTopic], term: str, fields: tuple[str, ...] = ('title', 'body'),
-) -> Q:
-    """Topics with ``term`` in one of ``fields``, umlauts also spelled out (docs/search.md)."""
-    condition = reduce(or_, [Q(**{f'search_{field}__contains': term}) for field in fields])
-    fragments = spelled_out_umlaut_fragments(term)
-    if not fragments:
-        return condition
-    candidates = topics.filter(reduce(or_, [
-        reduce(and_, [Q(**{f'search_{field}__contains': part}) for part in fragments])
-        for field in fields
-    ])).values_list('pk', *fields)
-    return condition | Q(pk__in=[
-        pk for pk, *texts in candidates
-        if any(term in build_search_text(text) for text in texts)
+def _holds_spelled_out(field: str, term: str) -> Q:
+    """Topics whose stored folded ``field`` may hold ``term`` with an umlaut spelled out."""
+    parts = spelled_out_umlaut_fragments(term) or [term]
+    return reduce(and_, [Q(**{f'search_{field}__contains': part}) for part in parts])
+
+
+def _search_topics(topics: QuerySet[CommunityTopic], terms: list[str]) -> QuerySet[CommunityTopic]:
+    """Topics with every term in title or body, umlauts also spelled out (docs/search.md)."""
+    matches = reduce(and_, [
+        _holds_spelled_out('title', term) | _holds_spelled_out('body', term) for term in terms
     ])
+    if not any(spelled_out_umlaut_fragments(term) for term in terms):
+        return topics.filter(matches)
+    # The stored text lost its umlauts, so the candidates are checked against the original one.
+    candidates = topics.filter(matches).values_list('pk', 'title', 'body')
+    return topics.filter(pk__in=[
+        pk for pk, title, body in candidates
+        if all_terms_found(terms, [build_search_text(title), build_search_text(body)])
+    ])
+
+
+def _title_matches(topics: QuerySet[CommunityTopic], terms: list[str]) -> list[Q]:
+    """For each term, the topics with it in their title, umlauts also spelled out."""
+    spelled_out = [term for term in terms if spelled_out_umlaut_fragments(term)]
+    texts = {
+        pk: build_search_text(title)
+        for pk, title in topics.filter(
+            reduce(or_, [_holds_spelled_out('title', term) for term in spelled_out]),
+        ).values_list('pk', 'title')
+    } if spelled_out else {}
+    return [
+        Q(search_title__contains=term)
+        | Q(pk__in=[pk for pk, text in texts.items() if term in text])
+        for term in terms
+    ]
 
 
 def list_topics(user_id: int | None, filters: dict[str, Any]) -> QuerySet[CommunityTopic]:
@@ -99,9 +123,9 @@ def list_topics(user_id: int | None, filters: dict[str, Any]) -> QuerySet[Commun
         topics = topics.filter(category__in=filters['category'])
     if filters['status']:
         topics = topics.filter(status__in=filters['status'])
-    matches = [_term_matches(topics, term) for term in search_query_terms(filters['q'])]
-    if matches:
-        topics = topics.filter(reduce(and_, matches))
+    terms = search_query_terms(filters['q'])
+    if terms:
+        topics = _search_topics(topics, terms)
     return topics.order_by(*_SORT_ORDER[filters['sort']])
 
 
@@ -115,11 +139,8 @@ def similar_topics(user_id: int | None, title: str) -> QuerySet[CommunityTopic]:
         return CommunityTopic.objects.none()
     topics = visible_topics(user_id)
     hits = reduce(add, [
-        Case(
-            When(_term_matches(topics, term, ('title',)), then=1),
-            default=0, output_field=IntegerField(),
-        )
-        for term in terms
+        Case(When(matches, then=1), default=0, output_field=IntegerField())
+        for matches in _title_matches(topics, terms)
     ])
     return (
         topics
