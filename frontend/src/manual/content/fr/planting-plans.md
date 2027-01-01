@@ -35,7 +35,7 @@ Une série placée dans une planche en vue graphique peut aussi être déplacée
 
 ## Surface et nombre de plants
 
-Une surface vide ou **max** utilise la surface encore disponible sur la planche. Dans une nouvelle ligne du tableau, le choix d’une planche propose la surface libre avec le nombre de plants. La proposition suit la planche et les dates jusqu’à ce que vous saisissiez vous-même une surface ou un nombre de plants.
+Une surface vide ou **max** utilise la surface encore disponible sur la planche. S’il ne reste rien de libre, une boîte de dialogue l’indique. Dans une nouvelle ligne du tableau, le choix d’une planche propose la surface libre avec le nombre de plants. La proposition suit la planche et les dates jusqu’à ce que vous saisissiez vous-même une surface ou un nombre de plants.
 
 Sans rangs, le nombre de plants est estimé à partir de la surface et de l’espacement (≈). Si vous définissez des rangs dans les détails, il correspond au nombre de rangs × plants par rang.
 

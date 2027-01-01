@@ -1,0 +1,27 @@
+id = "3457-full-bed-explained"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Bei vollem Beet erklärt nun ein Dialog, warum eine neue Zeile mit leerer Fläche oder max nicht gespeichert wird."
+
+[text.en]
+summary = "On a full bed, a dialog now explains why a new row with an empty area or max is not saved."
+
+[text.fr]
+summary = "Sur une planche pleine, une boîte de dialogue explique pourquoi une ligne à surface vide ou max n’est pas enregistrée."
+
+[text.es]
+summary = "Con el bancal lleno, un diálogo explica ahora por qué no se guarda una fila con la superficie vacía o max."
+
+[text.it]
+summary = "Con un’aiuola piena, una finestra di dialogo spiega perché una riga con superficie vuota o max non viene salvata."
+
+[text.pt]
+summary = "Com o canteiro cheio, uma caixa de diálogo explica agora porque uma linha com área vazia ou max não é guardada."
+
+[text.nl]
+summary = "Bij een vol bed legt een dialoogvenster nu uit waarom een rij met lege oppervlakte of max niet wordt opgeslagen."
+
+[text.sv]
+summary = "När bädden är full förklarar en dialogruta nu varför en rad med tom yta eller max inte sparas."

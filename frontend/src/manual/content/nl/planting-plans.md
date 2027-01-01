@@ -35,7 +35,7 @@ Ook een teelt die in de grafische weergave in een bed is geplaatst, kun je in de
 
 ## Oppervlakte en aantal planten
 
-Laat je de oppervlakte leeg of voer je **max** in, dan wordt de resterende oppervlakte van het bed gebruikt. In een nieuwe tabelrij stelt de bedkeuze de vrije oppervlakte met het aantal planten voor. Het voorstel volgt bed en data tot je zelf een oppervlakte of aantal planten invoert.
+Laat je de oppervlakte leeg of voer je **max** in, dan wordt de resterende oppervlakte van het bed gebruikt. Is er niets meer vrij, dan meldt een dialoogvenster dat. In een nieuwe tabelrij stelt de bedkeuze de vrije oppervlakte met het aantal planten voor. Het voorstel volgt bed en data tot je zelf een oppervlakte of aantal planten invoert.
 
 Zonder rijen wordt het aantal planten geschat uit oppervlakte en plantafstanden (≈). Stel je in de details rijen in, dan is het aantal rijen × planten per rij.
 

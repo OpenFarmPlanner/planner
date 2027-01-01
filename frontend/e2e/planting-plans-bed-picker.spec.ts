@@ -115,6 +115,32 @@ test.describe('inline bed picker', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
+  test('saving a new row on a full bed explains it and returns to the area (#3457)', async ({ page, request }, testInfo) => {
+    await seedBeds(page, request, 'bed-picker-full', false, 2);
+    const { row, input, chooseBed } = await addRow(page);
+    await chooseBed('Salat 1');
+    await input('planting_date').fill('20.04.2026');
+    await expect(input('area_m2')).toHaveValue('');
+
+    for (const area of ['', 'max']) {
+      await input('area_m2').fill(area);
+      const dialog = page.getByRole('dialog');
+      // Right after a dialog closed, a save is held back for a moment.
+      await expect(async () => {
+        await input('area_m2').press('Enter');
+        await expect(dialog).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      await expect(dialog).toContainText('Für dieses Beet ist im gewählten Zeitraum keine freie Fläche verfügbar.');
+      await expect(dialog).toContainText(/Bereits belegt:\s*2,00\s*m²/);
+      if (!area) await page.screenshot({ path: testInfo.outputPath('full-bed-1440.png'), animations: 'disabled' });
+      await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+      await expect(input('area_m2')).toBeFocused();
+      await expect(input('area_m2')).toHaveValue(area);
+      await expect(input('planting_date')).toHaveValue('20.04.2026');
+      await expect(row).toHaveCount(1);
+    }
+  });
+
   test('opens by double click, Enter, F2 and typing, with focus returned on cancel', async ({ page, request }) => {
     await seedBeds(page, request, 'bed-picker-entry');
     const bedCell = cell(page, 'bed');

@@ -33,6 +33,8 @@ export interface AreaValidationDialogState {
   successionLimit?: SuccessionLimit | null;
   /** Why the plan's area must not be reduced here; the dialog then only explains (#1519). */
   reductionBlocker?: AreaReductionBlocker | null;
+  /** The cell that takes the focus after cancelling; otherwise it returns to where it was. */
+  cancelFocusField?: "area_m2";
 }
 
 export type AreaReductionBlocker = NonNullable<BedCapacityConflict["reduction_blocker"]>;

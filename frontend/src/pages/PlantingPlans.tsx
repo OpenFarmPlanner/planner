@@ -3978,6 +3978,14 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     await reloadPlans();
   };
 
+  const cancelAreaValidationDialog = (): void => {
+    const dialog = areaValidationDialogRef.current;
+    closeAreaValidationDialog();
+    if (dialog?.cancelFocusField) {
+      void gridCommandApiRef.current?.restoreDraftValues?.(dialog.rowId, {}, dialog.cancelFocusField);
+    }
+  };
+
   const commitAreaValidationDialogValue = async (dialog: AreaValidationDialogState): Promise<void> => {
     const nextArea = fittingPlanArea(areaValidationAcceptedArea(dialog), measurements.system);
     areaValidationDialogRef.current = null;
@@ -4878,6 +4886,18 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 lastEditedFieldRef.current = "area_m2";
                 return buildAreaAndPlantsDraft(row, fittingPlanArea(capacity.availableArea, measurements.system));
               }
+              openAreaValidationDialog({
+                rowId: row.id,
+                requestedArea: 0,
+                availableArea: capacity.availableArea,
+                bedArea: capacity.bedArea,
+                occupiedArea: capacity.occupiedArea,
+                areaCapacityKnown: capacity.areaCapacityKnown,
+                cropId: row.crop ?? undefined,
+                mode: "noRemainingArea",
+                successionLimit: capacity.successionLimit,
+                cancelFocusField: "area_m2",
+              });
               return false;
             }
             const requestedArea = getRequestedAreaForValidation(row);
@@ -5050,7 +5070,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       {areaValidationDialog && (
         <AreaValidationDialog
           dialog={areaValidationDialog}
-          onClose={closeAreaValidationDialog}
+          onClose={cancelAreaValidationDialog}
           onCommit={commitAreaValidationDialogValue}
         />
       )}

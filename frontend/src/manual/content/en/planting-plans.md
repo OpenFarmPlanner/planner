@@ -35,7 +35,7 @@ A planting plan placed in a bed in the Graphic view can also be moved to another
 
 ## Area and plant count
 
-Leaving the area blank or entering **max** uses the remaining area of the bed. In a new table row, choosing a bed suggests the free area with its plant count. The suggestion follows bed and dates until you enter an area or plant count yourself.
+Leaving the area blank or entering **max** uses the remaining area of the bed. If nothing is free, a dialog says so. In a new table row, choosing a bed suggests the free area with its plant count. The suggestion follows bed and dates until you enter an area or plant count yourself.
 
 Without rows, the plant count is estimated from the area and spacing (≈). If you set rows in the details, it is the number of rows × plants per row.
 

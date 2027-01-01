@@ -251,7 +251,8 @@ harmless and is reset on the next move.
   the bed's size) and the plant count of that area (#3348). While neither has
   been typed, the area stays a suggestion (`useAreaSuggestion`): it follows
   bed and period, is empty when nothing is free, is taken as free again by the
-  save check and rules no bed out in the picker (#3353).
+  save check and rules no bed out in the picker (#3353). Saving an empty or
+  `max` area on a full bed opens the area dialog (#3457).
   A plan that keeps a removed bed, parcel or site as recorded history sees it
   once, marked as its current value and not selectable, above the active results;
   the picker then opens with no result highlighted, so Enter assigns nothing

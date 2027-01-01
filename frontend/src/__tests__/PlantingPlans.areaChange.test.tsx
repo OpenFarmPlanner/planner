@@ -342,6 +342,26 @@ describe("PlantingPlans suggested area of a new row", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it.each(["", "max", "10"])("explains a full bed when saving the area %j", async (area) => {
+    occupyBedBInSpring(12);
+    const user = userEvent.setup();
+    await openNewRow(user);
+    plantOn("10.04.2026");
+    await waitFor(() => expect(inputOf("area_m2")).toHaveValue(""));
+    if (area) await user.type(inputOf("area_m2"), area);
+    await user.click(inputOf("area_m2"));
+    await user.keyboard("{Enter}");
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("keine freie Fläche");
+    expect(dialog).toHaveTextContent(/belegt: 12/);
+    await user.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await waitFor(() => expect(inputOf("area_m2")).toHaveFocus());
+    expect(inputOf("area_m2")).toHaveValue(area);
+    expect(inputOf("planting_date")).toHaveValue("10.04.2026");
+    expect(apiMocks.planCreate).not.toHaveBeenCalled();
+  });
+
   it("still asks for an area on a bed with individual plants", async () => {
     occupyBedBInSpring(0, false);
     const user = userEvent.setup();
