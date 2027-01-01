@@ -1475,7 +1475,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       // The columns may have changed while the offer stood.
       const focusField = field === 'planting_date' && isDirectSowingPlan(row) && isSowingColumnVisibleRef.current
         ? 'sowing_date' : field;
-      await gridCommandApiRef.current?.resolveSaveError?.(row.id, { ...planned, ...moved, ...cleared }, focusField);
+      // The calculated harvest end has no editor, so its cell only follows a changed row value.
+      const { harvest_end_date } = withLinkedHarvestDates({ ...row, ...planned }, crop);
+      await gridCommandApiRef.current?.resolveSaveError?.(
+        row.id, { ...planned, ...moved, ...cleared, harvest_end_date }, focusField,
+      );
     };
     return () => { void applyPlanned(); };
   }, [activeSeasonId, cropById, isSowingColumnVisible, setDateMode]);

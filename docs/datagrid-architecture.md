@@ -482,7 +482,8 @@ the cell as well. Where the Planned view can edit the date (propagation start,
 sowing, transplanting) the alert offers "Als Plandatum übernehmen"
 (`UseAsPlannedDateAction`); Tab moves to that button. Pressing it switches to
 the Planned view, moves the typed date there with the linked sowing or planting
-date (`plannedDatesFromColumn`), keeps the row in edit mode, returns focus to
+date (`plannedDatesFromColumn`) and the end of harvest that follows from it
+(#3346), keeps the row in edit mode, returns focus to
 the date and leaves saving to the user. Harvest dates are calculated in the
 table, so their refusal has no button. A stored actual date that is still in
 the future shows the same alert when its editor opens, and the button then

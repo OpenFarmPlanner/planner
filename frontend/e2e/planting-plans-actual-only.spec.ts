@@ -622,6 +622,9 @@ test('refuses a future actual date and takes it over as the planned one (#3205)'
   await expect(planting.locator('input[type="text"]')).toHaveValue('22.04.2090');
   await expect(planting.locator('input[type="text"]')).toBeFocused();
   await expect(row.locator('[data-field="sowing_date"] input[type="text"]')).toHaveValue('01.04.2090');
+  // The calculated end of harvest follows at once, without another key press (#3346).
+  await expect(row.locator('[data-field="harvest_date"] input[type="text"]')).toHaveValue('21.06.2090');
+  await expect(row.locator('[data-field="harvest_end_date"]')).toHaveText('1.7.2090');
   expect(writes, 'pressing the button must not save by itself').toEqual([]);
 
   await planting.locator('input[type="text"]').press('Enter');
@@ -709,6 +712,43 @@ test('refuses a future actual date and takes it over as the planned one (#3205)'
   const body = response.request().postDataJSON() as Record<string, unknown>;
   expect(body).toMatchObject({ planting_date: '2090-07-10' });
   expect(Object.keys(body).filter(key => key.startsWith('actual_') && body[key])).toEqual([]);
+});
+
+test('offers the button when a stored future actual date is double-clicked (#3346)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { bed, crop, create } = await seed(page, request, 'actual-only-stored-future');
+  const future = await create<{ id: number }>('/seasons/', { start_date: '2090-01-01', end_date: '2090-12-31' });
+  const plan = await create<PlantingPlan & { id: number }>('/planting-plans/', {
+    season: future.id, crop: crop.id, bed: bed.id, cultivation_type: 'direct_sowing',
+    planting_date: '2090-03-01', area_usage_sqm: 1,
+  });
+  // The API refuses a future actual date today; such a value was stored before #3205.
+  await page.route(/\/api\/planting-plans\/(\?.*)?$/, async route => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    const body = await response.json() as { results: PlantingPlan[] };
+    for (const item of body.results) if (item.id === plan.id) item.actual_sowing_date = '2090-05-01';
+    await route.fulfill({ response, json: body });
+  });
+  await openPlans(page, future.id);
+  await selectMode(page, 'Tatsächlich');
+  const sowing = page.locator(`[role="row"][data-id="${plan.id}"] [data-field="sowing_date"]`);
+  await expect(sowing).toHaveText('1.5.2090');
+  const input = sowing.getByRole('textbox', { name: 'Ist-Aussaattermin', exact: true });
+  const alert = page.getByRole('alert').filter({ has: usePlannedButton(page) });
+
+  await sowing.dblclick();
+  await expect(alert).toContainText('Ist-Aussaattermin: Dieses Datum liegt in der Zukunft.');
+  await input.press('Escape');
+  await expect(input).toHaveCount(0);
+  await expect(alert).toHaveCount(0);
+
+  await sowing.dblclick();
+  await expect(input).toBeFocused();
+  await input.press('Tab');
+  await expect(usePlannedButton(page)).toBeFocused();
+  await usePlannedButton(page).click();
+  await expect(sowing.locator('input[type="text"]')).toHaveValue('01.05.2090');
 });
 
 test('phone form refuses a future actual date and takes it over as the planned one (#3205)', async ({ page, request }, info) => {

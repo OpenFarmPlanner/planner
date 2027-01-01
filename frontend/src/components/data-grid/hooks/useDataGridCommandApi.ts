@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { GridRowModes } from '@mui/x-data-grid';
 import type { GridRowId, GridRowModesModel } from '@mui/x-data-grid';
 import type { Dispatch, MutableRefObject, ReactNode, SetStateAction } from 'react';
@@ -60,7 +60,9 @@ export function useDataGridCommandApi<T extends EditableRow>({
   focusTable,
   openRowById,
 }: UseDataGridCommandApiParams<T>): void {
-  useEffect(() => {
+  // A layout effect: a cell that opens its editor in the same commit calls a command from its own
+  // effect, which runs before this component's passive ones would have set the ref again (#3346).
+  useLayoutEffect(() => {
     if (!commandApiRef) {
       return;
     }
