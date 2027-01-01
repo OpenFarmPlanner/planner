@@ -302,6 +302,76 @@ describe("PlantingPlans mobile edit after a save", () => {
     expect(within(dialog).getByText("Gib einen gültigen Aussaattermin ein.")).toBeInTheDocument();
     expect(apiMocks.planUpdate).not.toHaveBeenCalled();
   });
+
+  describe("with an unknown free area (#3468)", () => {
+    const MESSAGE = /Wegen der Einzelpflanzen im Beet ist die genaue Restfläche unbekannt/;
+
+    beforeEach(() => {
+      apiMocks.bedList.mockResolvedValue({
+        data: { results: [101, 102].map((id) => (
+          { id, name: `Beet ${id - 100}`, field: 11, field_name: "Nordfeld", area_sqm: 10 }
+        )) },
+      });
+      apiMocks.remainingArea.mockResolvedValue({
+        data: {
+          bed_id: 101, bed_area_sqm: 10, has_bed_area: true, area_capacity_known: false,
+          overlapping_used_area_sqm: 0, remaining_area_sqm: 10, unallocated_measured_area_sqm: 10,
+          start_date: "2026-05-10", end_date: "2026-07-01", harvest_start_date: null, succession_limit: null,
+        },
+      });
+    });
+
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    const scrollIntoView = vi.fn();
+    beforeEach(() => { Element.prototype.scrollIntoView = scrollIntoView; });
+    afterEach(() => { Element.prototype.scrollIntoView = originalScrollIntoView; });
+
+    const areaOf = (dialog: HTMLElement) => within(dialog).getByRole("textbox", { name: /Fläche/ });
+    const expectAreaError = async (dialog: HTMLElement) => {
+      await waitFor(() => expect(areaOf(dialog)).toHaveFocus());
+      expect(areaOf(dialog)).toHaveAttribute("aria-invalid", "true");
+      expect(areaOf(dialog)).toHaveAccessibleDescription(MESSAGE);
+      // The message below the field comes into view with it.
+      expect(scrollIntoView.mock.contexts.at(-1)).toContainElement(within(dialog).getByText(MESSAGE));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(apiMocks.planCreate).not.toHaveBeenCalled();
+      expect(apiMocks.planUpdate).not.toHaveBeenCalled();
+    };
+
+    it.each(["", "max"])("shows it at the area field of a new plan with %j", async (area) => {
+      render(<MemoryRouter initialEntries={["/app/planting-plans?cropId=5&bedId=101"]}><PlantingPlans /></MemoryRouter>);
+      const user = userEvent.setup();
+      const dialog = await screen.findByRole("dialog", { name: "Anbauplan hinzufügen" });
+      await user.type(within(dialog).getByRole("textbox", { name: "Pflanztermin" }), "10.05.2026");
+      if (area) await user.type(areaOf(dialog), area);
+      await user.click(within(dialog).getByRole("button", { name: "Hinzufügen", exact: true }));
+      await expectAreaError(dialog);
+
+      // Another input leaves the error, an area or another bed removes it.
+      await user.type(within(dialog).getByRole("textbox", { name: /Notizen/ }), "Mulch");
+      expect(areaOf(dialog)).toHaveAttribute("aria-invalid", "true");
+      await user.clear(areaOf(dialog));
+      await user.type(areaOf(dialog), "2");
+      expect(areaOf(dialog)).toHaveAttribute("aria-invalid", "false");
+
+      await user.clear(areaOf(dialog));
+      await user.click(within(dialog).getByRole("button", { name: "Hinzufügen", exact: true }));
+      await expectAreaError(dialog);
+      await user.click(within(dialog).getByRole("combobox", { name: "Beet" }));
+      await user.click(screen.getByRole("option", { name: /^Nordfeld \| Beet 2/ }));
+      expect(areaOf(dialog)).toHaveAttribute("aria-invalid", "false");
+    });
+
+    it("shows it at the area field of an edited plan", async () => {
+      const user = await renderMobile();
+      await user.click(await actionsButton());
+      const dialog = await chooseEdit(user);
+      await user.clear(areaOf(dialog));
+      await user.type(areaOf(dialog), "max");
+      await user.click(within(dialog).getByRole("button", { name: "Speichern", exact: true }));
+      await expectAreaError(dialog);
+    });
+  });
 });
 
 describe("PlantingPlans phone form in a US customary project (#3231)", () => {

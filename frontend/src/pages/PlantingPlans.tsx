@@ -644,6 +644,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   );
   const [mobileCreateError, setMobileCreateError] = useState("");
   const [mobileFieldErrors, setMobileFieldErrors] = useState<PlanFormFieldErrors>({});
+  /** The phone form as it was when its free area turned out to be unknown (#3468). */
+  const [mobileUnknownAreaForm, setMobileUnknownAreaForm] = useState<MobileCreateFormState | null>(null);
   const [mobileInvalidFocusSeq, setMobileInvalidFocusSeq] = useState(0);
   const [mobileBedFocusSeq, setMobileBedFocusSeq] = useState(0);
   const [savingMobile, setSavingMobile] = useState(false);
@@ -3318,7 +3320,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     setMobileDateFocusSeq((seq) => seq + 1);
   };
 
-  const validateMobileFormState = (form: MobileCreateFormState) => {
+  const validateMobileFormState = (form: MobileCreateFormState, freeAreaUnknown = false) => {
     const individual = Boolean(readIndividualPlacementChoice(form.bed));
     return validatePlanForm(
       form,
@@ -3339,6 +3341,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         hideAreaAndPlants: Boolean(mobileDirectArea?.layout),
         plantsFromRows: mobileFormRows !== null,
         plannedDateOptional: mobileEditRow ? isActualOnlyPlan(mobileEditRow) : false,
+        freeAreaUnknown,
         language: uiLanguage,
       },
     );
@@ -3348,7 +3351,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   // alerts directly from the latest form state so multiple functional updates in
   // one event never clobber each other and no effect-driven setState is needed.
   const liveMobileValidation = Object.keys(mobileFieldErrors).length > 0
-    ? validateMobileFormState(mobileCreateForm)
+    ? validateMobileFormState(mobileCreateForm, mobileUnknownAreaForm !== null && !planFormAllocationChanged(
+      mobileUnknownAreaForm, mobileCreateForm, mobileLastEditedField, measurements, mobileKnownAreasSqm, uiLanguage,
+    ))
     : null;
   const visibleMobileFieldErrors: PlanFormFieldErrors = liveMobileValidation
     ? Object.fromEntries(
@@ -3369,6 +3374,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     : undefined;
 
   const validateMobileForm = (): boolean => {
+    // A new attempt asks for the free area again.
+    setMobileUnknownAreaForm(null);
     const { fieldErrors, recordableStartMessage, futureActualMessage } = validateMobileFormState(mobileCreateForm);
     const hasFieldErrors = Object.keys(fieldErrors).length > 0;
     setMobileFieldErrors(fieldErrors);
@@ -3486,7 +3493,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
     if (intent.kind === "auto") {
       if (!capacity.areaCapacityKnown) {
-        setAreaNotice({ severity: "warning", message: t("plantingPlans:areaValidation.maxAreaUnknown") });
+        setMobileUnknownAreaForm(mobileCreateForm);
+        setMobileFieldErrors({ area_m2: t("plantingPlans:areaValidation.maxAreaUnknown") });
+        setMobileInvalidFocusSeq((seq) => seq + 1);
         return { proceed: false };
       }
       const appliedArea = fittingPlanArea(capacity.availableArea, measurements.system);

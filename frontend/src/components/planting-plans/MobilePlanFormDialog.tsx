@@ -289,7 +289,9 @@ export function MobilePlanFormDialog({
       target.focusTarget?.focus({ preventScroll: true });
       return;
     }
-    focusFirstInvalidField([target]);
+    // The marked box includes the messages below a field, which the field alone would leave out of view.
+    const markedBox = target.focusTarget?.closest<HTMLElement>("[data-invalid-scroll-target]");
+    focusFirstInvalidField([{ ...target, scrollTarget: markedBox ?? target.scrollTarget }]);
   }, [invalidFocusSeq, error, errorAction]);
 
   // Hands focus back to the date once the alert button that moved it has gone (#3205).

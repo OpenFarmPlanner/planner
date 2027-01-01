@@ -1,0 +1,28 @@
+id = "3468-phone-plan-form-area-error"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Auf dem Handy steht die Bitte um eine Fläche bei Einzelpflanzen im Beet jetzt am Feld „Fläche“ und bleibt dort sichtbar."
+
+[text.en]
+summary = "On phones, the request for an area on a bed with individual plants now appears at the Area field and stays visible there."
+
+[text.fr]
+summary = "Sur téléphone, la demande de surface pour une planche avec des plantes individuelles s’affiche désormais au champ « Surface » et y reste."
+
+[text.es]
+summary = "En el móvil, la petición de superficie en un bancal con plantas individuales aparece ahora en el campo «Superficie» y permanece allí."
+
+[text.it]
+summary = "Sul telefono la richiesta della superficie per un’aiuola con piante singole compare ora nel campo «Superficie» e vi rimane."
+
+[text.pt]
+summary = "No telemóvel, o pedido de área num canteiro com plantas individuais surge agora no campo «Área» e permanece aí."
+
+[text.nl]
+summary = "Op een telefoon staat de vraag om een oppervlakte bij een bed met afzonderlijke planten nu bij het veld ‘Oppervlakte’ en blijft die zichtbaar."
+
+[text.sv]
+summary = "På mobilen visas nu begäran om en yta för en bädd med enskilda plantor vid fältet ”Yta” och ligger kvar där."

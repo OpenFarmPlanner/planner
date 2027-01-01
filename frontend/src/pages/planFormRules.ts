@@ -226,6 +226,7 @@ export function validatePlanForm(
     hideAreaAndPlants = false,
     plantsFromRows = false,
     plannedDateOptional = false,
+    freeAreaUnknown = false,
     language,
   }: {
     individual?: boolean;
@@ -234,6 +235,8 @@ export function validatePlanForm(
     plantsFromRows?: boolean;
     /** The edited plan has only actual dates (#3486). */
     plannedDateOptional?: boolean;
+    /** A save found that the free area a blank or `max` area asks for is unknown (#3468). */
+    freeAreaUnknown?: boolean;
     language?: string;
   } = {},
 ): PlanFormValidationResult {
@@ -298,6 +301,8 @@ export function validatePlanForm(
       const area = form.area_m2.trim();
       if (area !== '' && !isMaxKeyword(area, t) && parseLocalizedNumber(area, numberLocale) === null) {
         fieldErrors.area_m2 = t('common:validation.invalidNumberExample');
+      } else if (freeAreaUnknown) {
+        fieldErrors.area_m2 = t('plantingPlans:areaValidation.maxAreaUnknown');
       }
       if (!plantsFromRows && form.plants_count.trim() !== '' && parseLocalizedNumber(form.plants_count, numberLocale) === null) {
         fieldErrors.plants_count = t('common:validation.invalidNumberExample');
