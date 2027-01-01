@@ -6,7 +6,9 @@ import type { PublicCropRevision } from '../../../api/types';
 import {
   formatPublicCropValueInFormUnits,
   getPublicAuthorLabel,
+  getPublicCropDiffLabel,
   getPublicCropFormUnitFieldLabel,
+  splitNoteTranslationChanges,
   type PublicCropValues,
 } from './formatters';
 import { DisabledActionTooltip } from '../../../components/DisabledActionTooltip';
@@ -45,7 +47,9 @@ export function VersionCard({
   writeDisabledReason,
 }: VersionCardProps) {
   const isCurrentVersion = revision.version === currentVersion;
-  const changedFields = revision.changed_fields ?? [];
+  const changedFields = splitNoteTranslationChanges(
+    revision.changed_fields ?? [], valuesAfter?.original_language_code,
+  );
   const formatT = t as TFunction;
 
   return (
@@ -100,9 +104,11 @@ export function VersionCard({
       {changedFields.length > 0 ? (
         <Stack spacing={0.75} sx={{ mt: 1.25 }}>
           {changedFields.map((change) => (
-            <Box key={change.field}>
+            <Box key={`${change.field}-${change.language ?? ''}`}>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                {getPublicCropFormUnitFieldLabel(change.field, formatT, measurements)}
+                {getPublicCropDiffLabel(
+                  change, getPublicCropFormUnitFieldLabel(change.field, formatT, measurements), formatT, measurements,
+                )}
               </Typography>
               <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                 {formatPublicCropValueInFormUnits(change.field, change.old_value, formatT, measurements, valuesBefore)}

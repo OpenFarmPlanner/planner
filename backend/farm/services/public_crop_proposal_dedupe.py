@@ -162,6 +162,17 @@ def _append_consolidation_event(
     return events
 
 
+def values_updated_at(proposal: PublicCropChangeProposal) -> str | None:
+    """When the contribution's values last changed after it was submitted (#3495).
+
+    Not ``updated_at``, which also moves when a contribution is decided or reopened.
+    """
+    for event in reversed(proposal.consolidation_events or []):
+        if isinstance(event, dict) and event.get('action') in ('updated', 'merged'):
+            return event.get('at') or None
+    return None
+
+
 def _advance_updated_at(proposal: PublicCropChangeProposal, previous_updated_at: Any) -> None:
     """Guarantee ``updated_at`` advances strictly so stale timestamp checks always reject."""
     if previous_updated_at is None or proposal.updated_at > previous_updated_at:

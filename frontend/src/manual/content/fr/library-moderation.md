@@ -32,7 +32,7 @@ Dans les **Paramètres du compte**, choisissez **Renoncer au rôle de modérateu
 2. **Choisissez une contribution :** la colonne **Type** indique de quoi il s’agit : **Modification** d’une fiche, **Nouvelle fiche** ou **Correction de l'espèce cultivée**. Choisissez **Examiner**.
 3. **Comparez les valeurs :** les valeurs qui vont ensemble forment un groupe. **Actuel** est ce que contient la bibliothèque, **Proposé** est ce que la personne souhaite. Des indications en haut aident, par exemple **En attente car :** ou **Doublons possibles selon la similarité des noms**.
 4. **Décidez par groupe :** **Appliquer** ou **Ne pas appliquer**. Si vous refusez un groupe, vous pouvez écrire un **Motif (facultatif)**. Cette fenêtre ne permet pas de modifier les valeurs.
-5. **Écrivez un retour :** le champ **Retour pour la personne qui l'a soumise (facultatif)**.
+5. **Écrivez un retour :** le champ **Retour (facultatif)**.
 6. **Terminez :** **Approuver**, **Approuver en partie** (si vous n’appliquez pas certains groupes) ou **Refuser**. **Annuler** laisse la contribution ouverte pour plus tard.
 
 Pour approuver, au moins un groupe doit être appliqué. Pour une nouvelle fiche, le nom et l’espèce cultivée sont toujours repris ; s’ils sont faux, refusez toute la contribution.

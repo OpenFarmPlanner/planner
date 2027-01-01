@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { isFocusLost } from './isFocusLost';
 
 /**
  * Keeps keyboard focus in place after a decision on a moderation list (#2935).
@@ -15,11 +16,6 @@ const GIVE_UP_MS = 3000;
 const OPEN_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"]';
 
 type CaptureDecisionFocus = (list: string, rowKey: string) => () => void;
-
-function isFocusLost(): boolean {
-  const active = document.activeElement;
-  return !active || active === document.body || !active.isConnected || active.matches(':disabled');
-}
 
 /**
  * Call the returned capture before a decision, while its row still exists, and

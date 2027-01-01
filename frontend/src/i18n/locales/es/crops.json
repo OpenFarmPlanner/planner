@@ -1619,8 +1619,8 @@
           "rejectedAt": "Rechazada el"
         },
         "noFieldChanges": "No incluye cambios de campos.",
-        "reviewNote": "Comentarios para quien la envió (opcional)",
-        "reviewNoteHint": "Se muestran con la decisión. Si la rechazas, indica brevemente el motivo.",
+        "reviewNote": "Comentarios (opcional)",
+        "reviewNoteHint": "Se muestran a quien la envió junto con la decisión. Si la rechazas, indica brevemente el motivo.",
         "approveSuccess": "La contribución se ha aprobado y ya está en la biblioteca.",
         "rejectSuccess": "Se ha rechazado la contribución.",
         "undoReject": "Deshacer",
@@ -2405,6 +2405,7 @@
           "seeds_per_lfm": "Semillas/m lineal",
           "seeds_per_plant": "Semillas/planta"
         },
+        "fieldInLanguage": "{{label}} ({{language}})",
         "changeEntry": "{{label}}: {{oldValue}} → {{newValue}}"
       },
       "summaryTitle": "Resumen",
@@ -3084,6 +3085,7 @@
       "detailTitle": "Detalles de la contribución",
       "detailLoadError": "No se pudieron cargar los detalles de la contribución.",
       "submittedAt": "Enviada el {{date}}",
+      "updatedAt": "Actualizada el {{date}}",
       "submittedBy": "Enviada por {{name}}",
       "reviewedAt": "Decidida el {{date}}",
       "reviewedAtBy": "Decidida el {{date}} por {{name}}",

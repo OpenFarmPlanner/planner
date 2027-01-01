@@ -52,6 +52,7 @@ import type {
   PublicCropProposalReview,
   PublicCropTypeNameSpecies,
 } from '../../api/types';
+import { useFocusAfterUpdate } from '../useFocusAfterUpdate';
 import { AuthContext } from '../../auth/authContextShared';
 import { AppTooltip } from '../../components/AppTooltip';
 import { ConfirmationDialog } from '../../components/feedback/ConfirmationDialog';
@@ -174,7 +175,7 @@ export interface ChangeProposalQueueProps {
     action: 'approve' | 'reject',
     reviewNote: string,
     details: ChangeProposalReviewDetails,
-  ) => Promise<boolean | void>;
+  ) => Promise<boolean | 'failed' | void>;
   /** Active queue status tab; defaults to `pending` (#2603). */
   statusView?: ChangeProposalQueueStatusView;
   onStatusViewChange?: (status: ChangeProposalQueueStatusView) => void;
@@ -322,6 +323,12 @@ function ChangeProposalQueue({
   const titleId = useId();
   const [reviewing, setReviewing] = useState<PublicCropChangeProposal | null>(null);
   const [reviewNote, setReviewNote] = useState('');
+  // The decision that did not reach the server; the dialog stays open with its input (#3510).
+  const [failedDecision, setFailedDecision] = useState(false);
+  // The pressed button is disabled while the request runs, so its focus needs restoring.
+  const focusAfterDecision = useFocusAfterUpdate(busyAction !== null);
+  const rejectButtonRef = useRef<HTMLButtonElement>(null);
+  const approveButtonRef = useRef<HTMLButtonElement>(null);
   const [groupReview, setGroupReview] = useState<PublicCropProposalReview | null>(null);
   const [groupReviewError, setGroupReviewError] = useState(false);
   const [decisions, setDecisions] = useState<GroupDecisionDrafts>({});
@@ -477,6 +484,7 @@ function ChangeProposalQueue({
   const openReview = (proposal: PublicCropChangeProposal): void => {
     setReviewing(proposal);
     setReviewNote('');
+    setFailedDecision(false);
     setGroupReview(null);
     setGroupReviewError(false);
     setDecisions({});
@@ -527,6 +535,7 @@ function ChangeProposalQueue({
     setTextLossDecision(null);
     textLossAfterWarningRef.current = null;
     setReviewNote('');
+    setFailedDecision(false);
     setDecisions({});
     setProvenanceDrafts({});
     setReviewing(null);
@@ -595,6 +604,7 @@ function ChangeProposalQueue({
 
   const review = async (action: 'approve' | 'reject'): Promise<void> => {
     if (!reviewing) return;
+    setFailedDecision(false);
     const done = await onReview(reviewing, action, reviewNote.trim(), {
       review: groupReview,
       groupDecisions: action === 'approve' && groupReview
@@ -605,6 +615,11 @@ function ChangeProposalQueue({
         : undefined,
       aiSuggestionSubmittedAt: shownSuggestion?.submitted_at,
     });
+    if (done === 'failed') {
+      focusAfterDecision(() => (action === 'reject' ? rejectButtonRef : approveButtonRef).current);
+      setFailedDecision(true);
+      return;
+    }
     if (done === false) {
       setGroupReview(null);
       setGroupReviewError(false);
@@ -1098,12 +1113,19 @@ function ChangeProposalQueue({
                 ) : null}
               </Typography>
               <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
-                <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-                  {t('library.moderation.contributions.proposedBy', {
-                    name: formatModeratedContributorLabel(t, reviewing.proposed_by_label, reviewing.contributor_id),
-                    date: formatDate(reviewing.created_at),
-                  })}
-                </Typography>
+                <Box>
+                  <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                    {t('library.moderation.contributions.proposedBy', {
+                      name: formatModeratedContributorLabel(t, reviewing.proposed_by_label, reviewing.contributor_id),
+                      date: formatDate(reviewing.created_at),
+                    })}
+                  </Typography>
+                  {reviewing.values_updated_at ? (
+                    <Typography variant="body2" color="text.secondary">
+                      {t('library.contributions.updatedAt', { date: formatDate(reviewing.values_updated_at) })}
+                    </Typography>
+                  ) : null}
+                </Box>
                 {onManageContributor && typeof reviewing.contributor_id === 'number' ? (
                   <Button
                     size="small"
@@ -1430,6 +1452,12 @@ function ChangeProposalQueue({
             </Stack>
           ) : null}
         </DialogContent>
+        {failedDecision ? (
+          // Outside the scrolling content, so it shows wherever the dialog is scrolled to.
+          <Box sx={{ px: 3, pt: 1 }}>
+            <Alert severity="error">{t('library.moderation.actionError')}</Alert>
+          </Box>
+        ) : null}
         <DialogActions sx={{ flexWrap: 'wrap', gap: 1, '& > :not(style) ~ :not(style)': { ml: 0 } }}>
           <Button onClick={closeReview} disabled={busyAction !== null}>
             {isReviewingDecided ? t('common:actions.close') : t('library.moderation.cancel')}
@@ -1450,6 +1478,7 @@ function ChangeProposalQueue({
           ) : (
             <>
               <Button
+                ref={rejectButtonRef}
                 variant={preferReject ? 'contained' : 'outlined'}
                 color="error"
                 startIcon={<CloseOutlinedIcon />}
@@ -1460,6 +1489,7 @@ function ChangeProposalQueue({
               </Button>
               <DisabledActionTooltip title={approveDisabledReason}>
                 <Button
+                  ref={approveButtonRef}
                   variant={preferReject ? 'outlined' : 'contained'}
                   startIcon={<CheckOutlinedIcon />}
                   disabled={approveDisabledReason !== ''}

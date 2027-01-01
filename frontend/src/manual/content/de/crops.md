@@ -72,7 +72,7 @@ Die Kulturbibliothek enthält gemeinschaftlich gepflegte Kulturen, die alle Proj
 
 Einträge direkt in der Bibliothek bearbeiten können nur Moderatoren. Alle anderen tragen über ihre eigenen Kulturen bei; der Knopf **Bearbeiten** bleibt für sie deaktiviert.
 
-Jede Änderung in der Bibliothek wird als Version gespeichert. Stellt jemand anderes als ein Moderator eine Version wieder her, wartet das auf Prüfung durch die Moderation. Unter **Diskussionen** tauschst du dich mit anderen über einen Eintrag aus.
+Jede Änderung in der Bibliothek wird als Version gespeichert. Bei geänderten Notizen zeigt die Version jede geänderte Sprache einzeln mit altem und neuem Text. Stellt jemand anderes als ein Moderator eine Version wieder her, wartet das auf Prüfung durch die Moderation. Unter **Diskussionen** tauschst du dich mit anderen über einen Eintrag aus.
 
 > Das Symbol neben einer Kultur zeigt ihren Stand: noch nicht geteilt, aktuell, neuere Version in der Bibliothek, abweichend, Werte nicht übernommen oder wartet auf Freigabe.
 

@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { VersionCard } from '../crop-library/components/publicCropLibrary/VersionCard';
+import { formatPublicCropFieldChanges } from '../crop-library/components/publicCropLibrary/formatters';
+import type { TFunction } from 'i18next';
 import type { PublicCropRevision } from '../api/types';
 import i18n from '../i18n';
 import { loadLanguages } from '../i18n/config';
@@ -316,6 +318,83 @@ describe('VersionCard', () => {
       });
       const diff = screen.getByText(/a → b/);
       expect(window.getComputedStyle(diff).whiteSpace).toBe('pre-wrap');
+    });
+  });
+
+  describe('notes per language (#3442)', () => {
+    const noteChanges = (
+      before: Record<string, string>,
+      after: Record<string, string>,
+      original?: { old_value: string; new_value: string },
+    ): PublicCropRevision['changed_fields'] => [
+      ...(original ? [{ field: 'notes', ...original }] : []),
+      { field: 'translations', old_value: before, new_value: after },
+    ];
+
+    const renderChanges = (
+      changed_fields: PublicCropRevision['changed_fields'],
+      options: Omit<RenderOptions, 'rev'> = {},
+    ) => renderCard({ ...options, rev: revision({ changed_fields }) });
+
+    const diffRows = (): string[] => Array.from(
+      document.querySelectorAll('.MuiTypography-caption + .MuiTypography-body2'),
+    ).map((row) => `${row.previousElementSibling?.textContent}: ${row.textContent}`);
+
+    it('names an added language and leaves the unchanged one out', () => {
+      renderChanges(noteChanges({ en: 'Chard' }, { de: 'Mangold', en: 'Chard' }));
+      expect(diffRows()).toEqual(['Beschreibung (Deutsch): Nicht angegeben → Mangold']);
+      expect(document.body.textContent).not.toMatch(/[{}]|Übersetzungen/);
+    });
+
+    it('shows a change of the original language once', () => {
+      renderChanges(noteChanges(
+        { en: 'Old text' }, { en: 'New text' }, { old_value: 'Old text', new_value: 'New text' },
+      ));
+      expect(diffRows()).toEqual(['Beschreibung (Englisch): Old text → New text']);
+      expect(document.body.textContent).not.toContain('{');
+    });
+
+    it('shows one row per changed language, including a removed one', () => {
+      renderChanges(noteChanges(
+        { de: 'Alt', en: 'Old', fr: 'Vieux' }, { de: 'Neu', en: 'Old' },
+      ));
+      expect(diffRows()).toEqual([
+        'Beschreibung (Deutsch): Alt → Neu',
+        'Beschreibung (Französisch): Vieux → Nicht angegeben',
+      ]);
+      expect(document.body.textContent).not.toContain('{');
+    });
+
+    it('names the languages in the UI language', async () => {
+      await loadLanguages(['en']);
+      renderChanges(noteChanges({}, { de: 'Mangold' }), {
+        translate: i18n.getFixedT('en', ['crops', 'common']) as unknown as (key: string) => string,
+        locale: 'en-US',
+      });
+      expect(diffRows()).toEqual(['Description (German): Not specified → Mangold']);
+    });
+
+    it.each(['xx', 'not a code'])('shows no code for the unknown language "%s"', (code) => {
+      renderChanges(noteChanges({}, { [code]: 'Text' }));
+      expect(diffRows()).toEqual(['Beschreibung: Nicht angegeben → Text']);
+    });
+
+    it('keeps the notes row when the translations do not cover it', () => {
+      renderChanges(noteChanges(
+        { en: 'Same' }, { en: 'Same', de: 'Neu' }, { old_value: 'a', new_value: 'b' },
+      ));
+      expect(diffRows()).toEqual(['Beschreibung: a → b', 'Beschreibung (Deutsch): Nicht angegeben → Neu']);
+    });
+
+    it('reads the same in the one-line diff of notifications and species changes', () => {
+      const line = formatPublicCropFieldChanges(
+        noteChanges({ en: 'Old' }, { en: 'New', de: 'Neu' }, { old_value: 'Old', new_value: 'New' }),
+        t as unknown as TFunction,
+        testMeasurements('metric', 'de-DE'),
+      );
+      expect(line).toBe(
+        'Beschreibung (Deutsch): Nicht angegeben → Neu; Beschreibung (Englisch): Old → New',
+      );
     });
   });
 

@@ -395,6 +395,18 @@ describe('ChangeProposalQueue', () => {
       ).toBeInTheDocument();
     });
 
+    it.each([
+      ['2026-03-24T09:00:00Z', 1],
+      [null, 0],
+    ])('shows when an updated contribution was last changed (%s, #3495)', async (updatedAt, lines) => {
+      const user = userEvent.setup();
+      renderQueue({ proposals: [proposal({ values_updated_at: updatedAt })] });
+
+      await openReview(user);
+
+      expect(within(dialog()).queryAllByText(/^Aktualisiert am 2[34]\.03\.2026/)).toHaveLength(lines);
+    });
+
     it('repeats who submitted it and when', async () => {
       const user = userEvent.setup();
       renderQueue();
@@ -415,7 +427,7 @@ describe('ChangeProposalQueue', () => {
       await openReview(user);
 
       expect(
-        within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
+        within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ }),
       ).toHaveValue('');
     });
 
@@ -428,12 +440,12 @@ describe('ChangeProposalQueue', () => {
       // Worth knowing before writing one.
       expect(
         within(dialog()).getByText(
-          'Wird mit der Entscheidung angezeigt. Nenne bei einer Ablehnung kurz den Grund. Schreib am besten auf Englisch.',
+          'Wird der einreichenden Person mit der Entscheidung angezeigt. Nenne bei einer Ablehnung kurz den Grund. Schreib am besten auf Englisch.',
         ),
       ).toBeInTheDocument();
       // The backend's bound (#2422), enforced while typing.
       expect(
-        within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
+        within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ }),
       ).toHaveAttribute('maxlength', '2000');
     });
 
@@ -446,7 +458,7 @@ describe('ChangeProposalQueue', () => {
       const [first, second] = screen.getAllByRole('button', { name: 'Prüfen' });
       await user.click(first);
       await user.type(
-        within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
+        within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ }),
         'passt nicht',
       );
       await user.click(within(dialog()).getByRole('button', { name: 'Abbrechen' }));
@@ -459,7 +471,7 @@ describe('ChangeProposalQueue', () => {
       // A note meant for one submission must not follow the moderator to the
       // next one.
       expect(
-        within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
+        within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ }),
       ).toHaveValue('');
     });
   });
@@ -487,7 +499,7 @@ describe('ChangeProposalQueue', () => {
 
       await openReview(user);
       await user.type(
-        within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
+        within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ }),
         'Dublette',
       );
       await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
@@ -503,7 +515,7 @@ describe('ChangeProposalQueue', () => {
 
       await openReview(user);
       await user.type(
-        within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
+        within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ }),
         '  Dublette  ',
       );
       await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
@@ -546,7 +558,7 @@ describe('ChangeProposalQueue', () => {
       await user.click(reviewButton());
       const panel = await screen.findByRole('dialog');
       await user.type(
-        within(panel).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
+        within(panel).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ }),
         'Dublette',
       );
       await user.click(within(panel).getByRole('button', { name: 'Ablehnen' }));
@@ -1695,6 +1707,15 @@ describe('ChangeProposalQueue messages with the contributor (#2753)', () => {
     expect(onReview).not.toHaveBeenCalled();
     // The decision stays available while the question is open.
     expect(within(panel).getByRole('button', { name: 'Annehmen' })).toBeInTheDocument();
+    // The sent question took its button along; focus is back on the one that opened it (#3391).
+    const ask = within(panel).getByRole('button', { name: 'Rückfrage stellen' });
+    await waitFor(() => expect(ask).toHaveFocus());
+
+    await user.click(ask);
+    await user.click(within(panel).getByRole('textbox', { name: 'Rückfrage an die einreichende Person' }));
+    await user.tab();
+    await user.keyboard('{Enter}');
+    expect(within(panel).getByRole('button', { name: 'Rückfrage stellen' })).toHaveFocus();
   });
 
   it('marks the open question and the received reply on the queue rows', () => {
@@ -1771,6 +1792,7 @@ describe('ChangeProposalQueue messages with the contributor (#2753)', () => {
     await waitFor(() => expect(within(panel).queryByRole('button', { name: 'Als erledigt markieren' }))
       .not.toBeInTheDocument());
     expect(onMessagesChanged).toHaveBeenCalledWith(expect.objectContaining({ state: 'reply_handled' }));
+    await waitFor(() => expect(within(panel).getByRole('button', { name: 'Antworten' })).toHaveFocus());
   });
 
   it('opens a contribution requested from a reply notification', async () => {
@@ -1890,7 +1912,7 @@ describe('AI suggestions (#2751)', () => {
     expect(await within(dialog()).findByText(/Vorschlag übernommen/)).toBeVisible();
     expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Nicht übernehmen' }))
       .toHaveAttribute('aria-pressed', 'true');
-    expect(within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }))
+    expect(within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ }))
       .toHaveValue('Danke, der Reihenabstand bleibt.');
     expect(loadReview).toHaveBeenCalledTimes(2);
     expect(onReview).not.toHaveBeenCalled();
@@ -1962,7 +1984,7 @@ describe('AI suggestions (#2751)', () => {
     expect(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' })).toBeDisabled();
     expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Übernehmen' }))
       .toHaveAttribute('aria-pressed', 'true');
-    expect(within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ })).toHaveValue('');
+    expect(within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ })).toHaveValue('');
     expect(onReview).not.toHaveBeenCalled();
   });
 
@@ -2239,7 +2261,7 @@ describe('AI suggestions (#2751)', () => {
 
     await user.click(within(confirm).getByRole('button', { name: 'Rückmeldung bearbeiten' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rückmeldung prüfen' })).not.toBeInTheDocument());
-    const noteField = within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ });
+    const noteField = within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ });
     await waitFor(() => expect(noteField).toHaveFocus());
 
     // Without editing the note, approving asks again; "Send anyway" saves.
@@ -2295,7 +2317,7 @@ describe('AI suggestions (#2751)', () => {
     await openReview(user);
     await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
     await within(dialog()).findByText(/Vorschlag übernommen\./);
-    const note = within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ });
+    const note = within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ });
     await user.clear(note);
     await user.type(note, 'Doch abgelehnt.');
     await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
@@ -2313,7 +2335,7 @@ describe('AI suggestions (#2751)', () => {
     await openReview(user);
     await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
     await within(dialog()).findByText(/Vorschlag übernommen\./);
-    await user.clear(within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }));
+    await user.clear(within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ }));
     await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
     expect(screen.queryByRole('dialog', { name: 'Rückmeldung prüfen' })).not.toBeInTheDocument();
     expect(second.onReview).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'reject', '', expect.anything());
@@ -2328,7 +2350,7 @@ describe('AI suggestions (#2751)', () => {
     });
     await openReview(user);
     await user.type(
-      within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
+      within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ }),
       'Eigene Notiz',
     );
     await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
@@ -2376,7 +2398,7 @@ describe('AI suggestions (#2751)', () => {
     expect(within(dialog()).getByTestId('ai-suggestion-panel')).toHaveTextContent('Neue Begründung.');
     expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Übernehmen' }))
       .toHaveAttribute('aria-pressed', 'true');
-    expect(within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ })).toHaveValue('');
+    expect(within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ })).toHaveValue('');
     expect(within(dialog()).getByRole('button', { name: 'Ablehnen' })).toHaveClass('MuiButton-outlined');
     expect(onReview).not.toHaveBeenCalled();
 
@@ -2387,7 +2409,7 @@ describe('AI suggestions (#2751)', () => {
     expect(within(dialog()).queryByTestId('ai-suggestion-renewed')).not.toBeInTheDocument();
     expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Nicht übernehmen' }))
       .toHaveAttribute('aria-pressed', 'true');
-    expect(within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }))
+    expect(within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ }))
       .toHaveValue('Neuer Entwurf.');
     expect(within(dialog()).getByRole('button', { name: 'Ablehnen' })).toHaveClass('MuiButton-contained');
     expect(onReview).not.toHaveBeenCalled();
@@ -3606,7 +3628,7 @@ describe('confirming before discarding unsaved review input (#3352)', () => {
     });
 
     const panel = await openReview(user);
-    const feedback = within(panel).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ });
+    const feedback = within(panel).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ });
     await user.type(feedback, 'Längere Begründung zur Ablehnung');
 
     const backdrop = document.querySelector('.MuiBackdrop-root');
@@ -3627,7 +3649,7 @@ describe('confirming before discarding unsaved review input (#3352)', () => {
     });
 
     const panel = await openReview(user);
-    const feedback = within(panel).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ });
+    const feedback = within(panel).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ });
     await user.type(feedback, 'Bitte Einheit prüfen.');
 
     await user.keyboard('{Escape}');
@@ -3807,7 +3829,7 @@ describe('confirming before discarding unsaved review input (#3352)', () => {
     const growthGroup = within(panel).getByRole('region', { name: 'Wachstumsdauer (Tage)' });
     await user.click(within(growthGroup).getByRole('button', { name: 'Nicht übernehmen' }));
     await user.type(
-      within(panel).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
+      within(panel).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ }),
       'Erntedauer passt, Wachstumsdauer zu kurz.',
     );
 
@@ -3973,7 +3995,7 @@ describe('ChangeProposalQueue unsaved note or unsent message (#3390)', () => {
     await openReview(user);
     await user.click(within(groupSection('Lateinischer Name')).getByRole('button', { name: 'Nicht übernehmen' }));
     await user.type(
-      within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
+      within(dialog()).getByRole('textbox', { name: /^Rückmeldung \(optional\)/ }),
       'Danke',
     );
     await user.click(within(dialog()).getByTestId('contribution-internal-note-open'));
