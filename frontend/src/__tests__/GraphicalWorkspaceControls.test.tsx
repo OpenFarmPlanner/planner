@@ -29,20 +29,59 @@ describe('graphicSaveStatus (#1993)', () => {
 
   it('follows a write from saving to saved, or to failed while its error is shown', () => {
     const { result, rerender } = renderHook((state: GraphicSaveState) => useGraphicSaveStatus(state), { initialProps: idle });
-    expect(result.current).toBeNull();
+    expect(result.current.session).toBeNull();
     rerender({ ...idle, writing: true });
-    expect(result.current).toBe('saving');
+    expect(result.current.session).toBe('saving');
     rerender(idle);
-    expect(result.current).toBe('saved');
+    expect(result.current.session).toBe('saved');
     rerender({ ...idle, writing: true });
     rerender({ ...idle, failed: true });
-    expect(result.current).toBe('failed');
+    expect(result.current.session).toBe('failed');
     // Dismissing or reloading the error leaves no failed change behind.
     rerender(idle);
-    expect(result.current).toBeNull();
+    expect(result.current.session).toBeNull();
     // An undo or redo acknowledged with a batch counts as saved without a visible write flag.
     rerender({ ...idle, acknowledgedWrites: 1 });
-    expect(result.current).toBe('saved');
+    expect(result.current.session).toBe('saved');
+  });
+
+  it('claims saved for the Add plants form only after a write started in it (#3507)', () => {
+    const { result, rerender } = renderHook((state: GraphicSaveState) => useGraphicSaveStatus(state), { initialProps: idle });
+    const first = { ...idle, form: 'first' };
+    const held = { ...first, formHoldsPlanting: true };
+    rerender(first);
+    rerender({ ...first, writing: true });
+    rerender({ ...held, acknowledgedWrites: 1 });
+    expect(result.current).toEqual({ session: 'saved', form: 'saved' });
+
+    // Done, then a second form: nothing of it was saved yet, the session status stays.
+    rerender({ ...idle, acknowledgedWrites: 1 });
+    const second = { ...idle, acknowledgedWrites: 1, form: 'second' };
+    rerender(second);
+    expect(result.current).toEqual({ session: 'saved', form: null });
+    rerender({ ...second, writing: true });
+    expect(result.current.form).toBe('saving');
+    rerender({ ...second, formHoldsPlanting: true, acknowledgedWrites: 2 });
+    expect(result.current.form).toBe('saved');
+
+    // Undo takes the first planting back, Redo restores it.
+    rerender({ ...second, acknowledgedWrites: 2 });
+    expect(result.current).toEqual({ session: 'saved', form: null });
+    rerender({ ...second, formHoldsPlanting: true, acknowledgedWrites: 2 });
+    expect(result.current.form).toBe('saved');
+  });
+
+  it('keeps a write that finishes late with the form that started it, and shows failures (#3507)', () => {
+    const { result, rerender } = renderHook((state: GraphicSaveState) => useGraphicSaveStatus(state), { initialProps: idle });
+    rerender({ ...idle, form: 'first', writing: true });
+    const second = { ...idle, form: 'second', formHoldsPlanting: true };
+    rerender({ ...second, writing: true });
+    expect(result.current.form).toBe('saving');
+    rerender({ ...second, acknowledgedWrites: 1 });
+    expect(result.current).toEqual({ session: 'saved', form: null });
+    rerender({ ...second, acknowledgedWrites: 1, writing: true });
+    rerender({ ...second, acknowledgedWrites: 1, failed: true });
+    expect(result.current).toEqual({ session: 'failed', form: 'failed' });
   });
 
   it('reports a write waiting in the consequence dialog until the user decides', async () => {

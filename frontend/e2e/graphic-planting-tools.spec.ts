@@ -670,6 +670,10 @@ test('stores one vegetable layout in a bed and keeps an explicitly placed shrub 
   await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
   await openAddIndividualPlants(page, 'Johannisbeere');
   const single = placementTool(panel, 'Einzeln');
+  // The new form does not repeat the saved status of the previous planting (#3507).
+  await expect(page.getByTestId('graphical-save-status')).toHaveAttribute('data-status', 'saved');
+  await expect(plantCount(page)).toHaveText('0 Einzelpflanzen');
+  await expect(page.getByTestId('graphical-drawing-status')).toHaveCount(0);
   await expect(single).toHaveAttribute('aria-pressed', 'true');
   await single.click();
   await expect(single).toHaveAttribute('aria-pressed', 'false');
@@ -684,6 +688,17 @@ test('stores one vegetable layout in a bed and keeps an explicitly placed shrub 
   expect((await save).ok()).toBe(true);
   await expect(plantCount(page)).toHaveText('1 Einzelpflanze');
   await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toHaveCount(0);
+  const formStatus = page.getByTestId('graphical-drawing-status');
+  await expect(formStatus).toHaveAttribute('data-status', 'saved');
+  // Undoing the form's first planting leaves nothing to call saved; Redo restores it.
+  const history = page.getByTestId('graphical-history-tools');
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(plantCount(page)).toHaveText('0 Einzelpflanzen');
+  await expect(formStatus).toHaveCount(0);
+  await expect(page.getByTestId('graphical-save-status')).toHaveAttribute('data-status', 'saved');
+  await history.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect(plantCount(page)).toHaveText('1 Einzelpflanze');
+  await expect(formStatus).toHaveAttribute('data-status', 'saved');
   await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   const [shrubs] = await plansOf(page, currant.id);
   expect(shrubs).toMatchObject({ parcel: meadow.id, layout: null });
