@@ -1,11 +1,15 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import de from '../src/i18n/locales/de/account.json' with { type: 'json' };
+import en from '../src/i18n/locales/en/account.json' with { type: 'json' };
 import fr from '../src/i18n/locales/fr/account.json' with { type: 'json' };
 import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject } from './utils';
 
 const LONG_NAME = 'Gemüsegarten Planungsassistent mit sehr langem Namen für Wochenmarkt-Auswertung';
-const NOW = Date.now();
-const day = (offset: number): string => new Date(NOW + offset * 86_400_000).toISOString();
+// Fixed moments with a two-digit day and month: the widest date and time each language writes (#3464).
+const CREATED = '2025-12-21T16:51:00Z';
+const LAST_USED = '2025-11-22T16:51:00Z';
+const PAST = '2025-12-24T16:51:00Z';
+const FUTURE = '2099-12-23T16:51:00Z';
 
 function projectToken(id: number, overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -21,9 +25,9 @@ function projectToken(id: number, overrides: Record<string, unknown> = {}): Reco
     library_moderation_suggest: false,
     token_prefix: `ofp_${id}`,
     status: 'active',
-    created_at: day(-30),
-    expires_at: day(30),
-    last_used_at: day(-1),
+    created_at: CREATED,
+    expires_at: FUTURE,
+    last_used_at: LAST_USED,
     revoked_at: null,
     ...overrides,
   };
@@ -36,7 +40,7 @@ function libraryToken(id: number, overrides: Record<string, unknown> = {}): Reco
     scope: 'write',
     token_prefix: `ofl_${id}`,
     status: 'active',
-    created_at: day(-20),
+    created_at: CREATED,
     expires_at: null,
     last_used_at: null,
     revoked_at: null,
@@ -58,8 +62,8 @@ function mcpConnection(id: number, overrides: Record<string, unknown> = {}): Rec
     library_moderation_read: true,
     library_moderation_suggest: true,
     status: 'active',
-    created_at: day(-10),
-    last_used_at: day(-2),
+    created_at: CREATED,
+    last_used_at: LAST_USED,
     revoked_at: null,
     ...overrides,
   };
@@ -84,18 +88,18 @@ async function mockAccessLists(page: Page): Promise<void> {
   await page.route(/\/api\/api-tokens\/$/, json([
     projectToken(1, { name: LONG_NAME, library_direct_edit: true, library_changes: 'prepare', library_moderation_read: true, library_moderation_suggest: true }),
     projectToken(2),
-    projectToken(3, { name: 'Abgelaufen', status: 'expired', expires_at: day(-3) }),
-    projectToken(4, { name: 'Widerrufen', status: 'revoked', revoked_at: day(-5) }),
+    projectToken(3, { name: 'Abgelaufen', status: 'expired', expires_at: PAST }),
+    projectToken(4, { name: 'Widerrufen', status: 'revoked', revoked_at: PAST }),
   ]));
   await page.route(/\/api\/crop-library-tokens\/$/, json([
     libraryToken(1, { name: LONG_NAME }),
-    libraryToken(2, { scope: 'read', expires_at: day(60), last_used_at: day(-1) }),
-    libraryToken(3, { name: 'Widerrufen', status: 'revoked', revoked_at: day(-5) }),
+    libraryToken(2, { scope: 'read', expires_at: FUTURE, last_used_at: LAST_USED }),
+    libraryToken(3, { name: 'Widerrufen', status: 'revoked', revoked_at: PAST }),
   ]));
   await page.route(/\/api\/mcp\/oauth\/connections\/$/, json([
     mcpConnection(1, { client_name: LONG_NAME }),
     mcpConnection(2, { projects: [], library_moderation_read: false, library_moderation_suggest: false }),
-    mcpConnection(3, { status: 'revoked', revoked_at: day(-4) }),
+    mcpConnection(3, { status: 'revoked', revoked_at: PAST }),
   ]));
 }
 
@@ -118,6 +122,24 @@ async function expectGridFits(grid: Locator, label: string): Promise<void> {
   }
 }
 
+async function expectDatesInFull(grid: Locator, label: string): Promise<void> {
+  const cells = grid.locator(['created_at', 'expires_at', 'last_used_at']
+    .map(field => `.MuiDataGrid-cell[data-field="${field}"]`).join(', '));
+  await expect(cells.first()).toBeVisible();
+  const clipped = await cells.evaluateAll(nodes => nodes.flatMap(cell => {
+    const style = getComputedStyle(cell);
+    const room = cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const text = cell.firstElementChild;
+    const width = text ? text.scrollWidth : 0;
+    return width > room + 0.5 ? [`${cell.getAttribute('data-field')} "${text!.textContent}" ${width}>${room}`] : [];
+  }));
+  expect(clipped, `${label}: a date is cut off`).toEqual([]);
+  const chips = await grid.locator('.MuiChip-label').evaluateAll(
+    labels => labels.filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.textContent),
+  );
+  expect(chips, `${label}: a chip label is truncated`).toEqual([]);
+}
+
 async function expectRowCellsCentred(grid: Locator, label: string): Promise<void> {
   const offsets = await grid.locator('.MuiDataGrid-row').first().evaluate(row => {
     const bounds = row.getBoundingClientRect();
@@ -131,10 +153,11 @@ async function expectRowCellsCentred(grid: Locator, label: string): Promise<void
 }
 
 const widths = [[1440, 900], [1920, 1080]] as const;
-const languages = [['de', de], ['fr', fr]] as const;
+// 'en' is British English.
+const languages = [['de', de], ['fr', fr], ['en-US', en], ['en', en]] as const;
 
 test('the API-access tables fit without horizontal scrolling and keep every column visible', async ({ page, request }, info) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await loginWithDeterministicProject(page, request, 'account-api-tables', { loginAsAdmin: true });
   await mockAccessLists(page);
 
@@ -144,7 +167,7 @@ test('the API-access tables fit without horizontal scrolling and keep every colu
       await page.setViewportSize({ width, height });
       await page.goto('/app/account-settings#api-access');
       await page.reload();
-      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      await expect(page.locator('html')).toHaveAttribute('lang', language.slice(0, 2));
       const titles = [text.apiTokens.title, text.cropLibraryToken.title, text.mcpOAuth.connections.title];
       for (const title of titles) {
         const section = page.locator('section').filter({
@@ -156,11 +179,13 @@ test('the API-access tables fit without horizontal scrolling and keep every colu
         const label = `${language} ${width}px ${title}`;
         await expectGridFits(grid, label);
         await expectRowCellsCentred(grid, label);
+        await expectDatesInFull(grid, label);
         await section.getByRole('button', { name: /\(\d+\)/ }).click({ timeout: 10_000 });
         const inactiveGrid = section.getByRole('grid').nth(1);
         await expect(inactiveGrid).toBeVisible();
         await expectGridFits(inactiveGrid, `${label} (inactive)`);
         await expectRowCellsCentred(inactiveGrid, `${label} (inactive)`);
+        await expectDatesInFull(inactiveGrid, `${label} (inactive)`);
       }
       await expectNoHorizontalPageOverflow(page);
       await page.screenshot({ path: info.outputPath(`api-tables-${language}-${width}.png`), fullPage: true, animations: 'disabled' });

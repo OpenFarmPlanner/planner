@@ -1,0 +1,28 @@
+id = "3464-api-table-dates"
+category = "fixed"
+highlight = false
+link = "/app/account-settings"
+
+[text.de]
+summary = "API-Zugriff: Die Tabellen zeigen Datum und Uhrzeit jetzt auch auf Englisch vollständig."
+
+[text.en]
+summary = "API access: the tables now show date and time in full, also in English."
+
+[text.fr]
+summary = "Accès API : les tableaux affichent désormais la date et l’heure en entier, aussi en anglais."
+
+[text.es]
+summary = "Acceso a la API: las tablas muestran ahora la fecha y la hora completas, también en inglés."
+
+[text.it]
+summary = "Accesso API: le tabelle ora mostrano data e ora per intero, anche in inglese."
+
+[text.pt]
+summary = "Acesso à API: as tabelas mostram agora a data e a hora por completo, também em inglês."
+
+[text.nl]
+summary = "API-toegang: de tabellen tonen datum en tijd nu volledig, ook in het Engels."
+
+[text.sv]
+summary = "API-åtkomst: tabellerna visar nu datum och tid i sin helhet, även på engelska."

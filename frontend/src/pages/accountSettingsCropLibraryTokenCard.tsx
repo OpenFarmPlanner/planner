@@ -37,7 +37,7 @@ import { getDataGridLocaleText } from '../components/data-grid/localeText';
 import { mediumStackedFieldSx, wideSingleColumnFieldSx } from '../components/forms/formLayout';
 import { actionButtonSx } from './accountSettingsForm';
 import MomentCell from './AccountSettingsMomentCell';
-import { settingsAccessTableSx, useWideSettingsTable } from './accountSettingsTable';
+import { MOMENT_COLUMN_MIN_WIDTH, settingsAccessTableSx, useWideSettingsTable } from './accountSettingsTable';
 import { InlineEditor, SectionAlerts } from './accountSettingsCards';
 import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { SettingsSubsection } from '../components/settings/SettingsSection';
@@ -104,7 +104,7 @@ function CropLibraryTokenTable({ tokens, onRevoke, showActions = true }: CropLib
           field: 'scope',
           headerName: t('cropLibraryToken.columns.scope'),
           flex: 1,
-          minWidth: wide ? 130 : 140,
+          minWidth: wide ? 160 : 140,
           renderCell: (params) => (
             <Chip size="small" variant="outlined" label={t(`cropLibraryToken.scopes.${params.value}`)} />
           ),
@@ -113,7 +113,7 @@ function CropLibraryTokenTable({ tokens, onRevoke, showActions = true }: CropLib
           field: 'created_at',
           headerName: t('cropLibraryToken.columns.created'),
           flex: 1,
-          minWidth: wide ? 140 : 150,
+          minWidth: wide ? MOMENT_COLUMN_MIN_WIDTH : 150,
           valueGetter: (_value, row) => getTimestamp(row.created_at),
           renderCell: (params) => <MomentCell value={params.row.created_at} fallback="–" />,
         },
@@ -121,7 +121,7 @@ function CropLibraryTokenTable({ tokens, onRevoke, showActions = true }: CropLib
           field: 'expires_at',
           headerName: t('cropLibraryToken.columns.expires'),
           flex: 1,
-          minWidth: wide ? 140 : 150,
+          minWidth: wide ? MOMENT_COLUMN_MIN_WIDTH : 150,
           valueGetter: (_value, row) => getTimestamp(row.expires_at),
           renderCell: (params) => (
             <MomentCell value={params.row.expires_at} fallback={t('cropLibraryToken.meta.never')} />
