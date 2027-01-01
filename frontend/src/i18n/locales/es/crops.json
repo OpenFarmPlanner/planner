@@ -2405,6 +2405,7 @@
           "seeds_per_lfm": "Semillas/m lineal",
           "seeds_per_plant": "Semillas/planta"
         },
+        "fieldInLanguage": "{{label}} ({{language}})",
         "changeEntry": "{{label}}: {{oldValue}} → {{newValue}}"
       },
       "summaryTitle": "Resumen",

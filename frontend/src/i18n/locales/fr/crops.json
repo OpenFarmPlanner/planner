@@ -2405,6 +2405,7 @@
           "seeds_per_lfm": "Graines/m linéaire",
           "seeds_per_plant": "Graines/plant"
         },
+        "fieldInLanguage": "{{label}} ({{language}})",
         "changeEntry": "{{label}} : {{oldValue}} → {{newValue}}"
       },
       "summaryTitle": "Récapitulatif",

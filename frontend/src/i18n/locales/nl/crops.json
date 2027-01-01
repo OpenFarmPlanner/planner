@@ -2339,6 +2339,7 @@
           "seeds_per_lfm": "Zaden/strekkende m",
           "seeds_per_plant": "Zaden/plant"
         },
+        "fieldInLanguage": "{{label}} ({{language}})",
         "changeEntry": "{{label}}: {{oldValue}} → {{newValue}}"
       },
       "summaryTitle": "Samenvatting",

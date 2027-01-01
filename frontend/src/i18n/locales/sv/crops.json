@@ -2339,6 +2339,7 @@
           "seeds_per_lfm": "Frön/löpmeter",
           "seeds_per_plant": "Frön/planta"
         },
+        "fieldInLanguage": "{{label}} ({{language}})",
         "changeEntry": "{{label}}: {{oldValue}} → {{newValue}}"
       },
       "summaryTitle": "Sammanfattning",
