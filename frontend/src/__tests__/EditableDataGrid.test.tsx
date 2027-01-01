@@ -134,6 +134,9 @@ vi.mock('@mui/x-data-grid', async () => {
         }
         mockScrollToIndexes(indexes);
       };
+      apiRef.current.getCellElement = (id: string | number, field: string) => (
+        rootElementRef.current?.querySelector(`[role="row"][data-id="${String(id)}"] [data-field="${field}"]`) ?? null
+      );
       apiRef.current.setCellFocus = (id: string | number, field: string) => {
         mockSetCellFocus(id, field);
         apiRef.current.state.focus.cell = { id, field };
@@ -238,7 +241,9 @@ vi.mock('@mui/x-data-grid', async () => {
                     <input
                       aria-label={`Editor ${row.id}-${col.field}`}
                       data-testid={`edit-input-${row.id}-${col.field}`}
-                      readOnly
+                      onChange={(event) => {
+                        apiRef?.current?.setEditCellValue({ id: row.id, field: col.field, value: event.target.value });
+                      }}
                       value={String(editValues[editValueKey] ?? row[col.field as keyof TestGridRow] ?? '')}
                     />
                   ) : null}
@@ -1061,10 +1066,12 @@ describe('EditableDataGrid', () => {
   });
 
   it('starts editing from a typed number and replaces the focused cell value', async () => {
+    const user = userEvent.setup();
     render(<EditableDataGrid {...baseProps()} showDeleteAction={false} />);
 
     const cell = await screen.findByRole('button', { name: 'Zelle 1-area_sqm' });
-    fireEvent.keyDown(cell, { key: '5' });
+    cell.focus();
+    await user.keyboard('5');
 
     await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
     await waitFor(() => {
@@ -1075,10 +1082,12 @@ describe('EditableDataGrid', () => {
   });
 
   it('starts editing from a typed letter and replaces the focused cell value', async () => {
+    const user = userEvent.setup();
     render(<EditableDataGrid {...baseProps()} showDeleteAction={false} />);
 
     const cell = await screen.findByRole('button', { name: 'Zelle 1-name' });
-    fireEvent.keyDown(cell, { key: 'A' });
+    cell.focus();
+    await user.keyboard('A');
 
     await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
     await waitFor(() => {
@@ -1088,12 +1097,12 @@ describe('EditableDataGrid', () => {
   });
 
   it('keeps multiple fast typed characters when starting edit mode', async () => {
+    const user = userEvent.setup();
     render(<EditableDataGrid {...baseProps()} showDeleteAction={false} />);
 
     const cell = await screen.findByRole('button', { name: 'Zelle 1-area_sqm' });
-    fireEvent.keyDown(cell, { key: '1' });
-    fireEvent.keyDown(cell, { key: '2' });
-    fireEvent.keyDown(cell, { key: '3' });
+    cell.focus();
+    await user.keyboard('123');
 
     await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
     await waitFor(() => {

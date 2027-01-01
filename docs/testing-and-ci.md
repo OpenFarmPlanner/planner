@@ -1350,8 +1350,8 @@ the config pins comes from the runner image, which is the fast path
 
 `frontend/playwright.cross-browser.config.ts` runs `frontend/e2e-cross-browser/`
 in three engines on desktop and phones. Functional and layout assertions
-cover overflow, dialog/action bounds, field widths, navigation, dates and
-responsive variants. It remains separate from the Chrome-channel suite in
+cover overflow, dialog/action bounds, field widths, navigation, dates, typing
+into table cells and responsive variants. It remains separate from the Chrome-channel suite in
 `playwright.config.ts`. Neither suite compares screenshot pixels.
 **Chrome remains the manual reference browser.**
 
