@@ -1189,9 +1189,7 @@ function FieldsBedsHierarchy({
       ].filter((field) => columnVisibilityModelRef.current[field] !== false);
     const focusableFields = !canEdit
       ? ["notes"]
-      : row.type === "location"
-        ? ["name", ...visibleConditionFields, "notes"]
-        : ["name", "length_m", "width_m", ...visibleConditionFields, "notes"];
+      : ["name", "length_m", "width_m", ...visibleConditionFields, "notes"];
     return focusableFields.includes(preferredField) ? preferredField : focusableFields[0] ?? null;
   }, [canEdit]);
 

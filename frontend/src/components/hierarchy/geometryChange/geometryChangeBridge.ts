@@ -28,6 +28,16 @@ export function geometryPreviewRequest(error: unknown): GeometryPreviewRequired 
   return data as GeometryPreviewRequired;
 }
 
+/**
+ * Whether a save failed only because the measurement dialog was cancelled: the
+ * write then rejects with the preview conflict, possibly wrapped as `cause`.
+ * That is a choice, not a failed save.
+ */
+export function isGeometryChangeCancelled(error: unknown): boolean {
+  return geometryPreviewRequest(error) !== null
+    || (error instanceof Error && geometryPreviewRequest(error.cause) !== null);
+}
+
 let openChanges = 0;
 const openChangeListeners = new Set<() => void>();
 const notifyOpenChanges = () => openChangeListeners.forEach(listener => listener());
