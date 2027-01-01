@@ -556,6 +556,25 @@
     "laterSeasonConflict": "Não é possível na época {{season}}: {{reason}}",
     "laterSeasonUsedByPlans": "Na época {{season}} também já foi registado cultivo ou a data de plantação foi atingida. Crie primeiro uma época posterior.",
     "laterSeasonUsedByTasks": "A época {{season}} também já tem tarefas iniciadas ou concluídas. Crie primeiro uma época posterior.",
+    "beds": {
+      "pending_one": "{{formatted}} canteiro também muda de {{from}} para {{to}} {{unit}}.",
+      "pending_many": "{{formatted}} canteiros também mudam de {{from}} para {{to}} {{unit}}.",
+      "pending_other": "{{formatted}} canteiros também mudam de {{from}} para {{to}} {{unit}}.",
+      "pendingTo_one": "{{formatted}} canteiro também ficará com {{to}} {{unit}} de comprimento.",
+      "pendingTo_many": "{{formatted}} canteiros também ficarão com {{to}} {{unit}} de comprimento.",
+      "pendingTo_other": "{{formatted}} canteiros também ficarão com {{to}} {{unit}} de comprimento.",
+      "saved_one": "{{formatted}} canteiro também mudou de {{from}} para {{to}} {{unit}}.",
+      "saved_many": "{{formatted}} canteiros também mudaram de {{from}} para {{to}} {{unit}}.",
+      "saved_other": "{{formatted}} canteiros também mudaram de {{from}} para {{to}} {{unit}}.",
+      "savedTo_one": "{{formatted}} canteiro tem agora também {{to}} {{unit}} de comprimento.",
+      "savedTo_many": "{{formatted}} canteiros têm agora também {{to}} {{unit}} de comprimento.",
+      "savedTo_other": "{{formatted}} canteiros têm agora também {{to}} {{unit}} de comprimento.",
+      "resetDone_one": "{{formatted}} canteiro tem novamente {{length}} {{unit}} de comprimento.",
+      "resetDone_many": "{{formatted}} canteiros têm novamente {{length}} {{unit}} de comprimento.",
+      "resetDone_other": "{{formatted}} canteiros têm novamente {{length}} {{unit}} de comprimento.",
+      "reset": "Repor os canteiros em {{length}} {{unit}}",
+      "finding": "«{{name}}»: {{reason}}"
+    },
     "shortenPlans": {
       "hint_one": "A série pode ser encurtada com o canteiro:",
       "hint_many": "As séries podem ser encurtadas com o canteiro:",
@@ -567,7 +586,11 @@
       "area": "{{change}} {{unit}}",
       "rowLength": "Comprimento das linhas {{change}} {{unit}}",
       "rowCount": "Linhas {{change}}",
-      "plantCount": "Plantas {{change}}"
+      "plantCount": "Plantas {{change}}",
+      "parcelHint_one": "A série já não cabe e pode ser encurtada com o canteiro:",
+      "parcelHint_many": "As séries já não cabem e podem ser encurtadas com os canteiros:",
+      "parcelHint_other": "As séries já não cabem e podem ser encurtadas com os canteiros:",
+      "parcelAction": "Encurtar tudo em conjunto"
     }
   },
   "plantCounts": {

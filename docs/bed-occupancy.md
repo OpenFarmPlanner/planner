@@ -275,7 +275,7 @@ differs from this rule, the plan details offer a neutral one-click suggestion
 that saves only the calculated area. The one other place that applies the rule
 to saved plans is the offer to
 [shorten plans together with their bed](growing-area-geometry-history.md#implementation-status)
-(#3357).
+(#3357), also when the bed follows its parcel (#3358).
 
 ## UI
 

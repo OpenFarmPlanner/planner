@@ -670,6 +670,7 @@
       "cropLayoutChange": "Den grafiska planteringsplanen har ändrats",
       "graphicAreaMove": "Odlingsytor har flyttats i den grafiska vyn",
       "geometryChange": "Måtten för {{name}} har ändrats",
+      "bedsReset": "Bäddarna i {{name}} har fått tillbaka sin tidigare längd",
       "areaRetirement": "{{name}} har tagits bort från säsongen {{season}}",
       "areaRemoval": "{{name}} har tagits bort",
       "areaRemovalMany_one": "{{formatted}} odlingsyta har tagits bort",

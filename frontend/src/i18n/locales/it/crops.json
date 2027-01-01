@@ -687,6 +687,7 @@
       "cropLayoutChange": "Disposizione grafica della coltura modificata",
       "graphicAreaMove": "Aree di coltivazione spostate nella vista grafica",
       "geometryChange": "Misure di {{name}} modificate",
+      "bedsReset": "Aiuole di {{name}} riportate alla lunghezza precedente",
       "areaRetirement": "{{name}} rimossa dalla stagione {{season}}",
       "areaRemoval": "{{name}} rimossa",
       "areaRemovalMany_one": "{{formatted}} superficie coltivata rimossa",

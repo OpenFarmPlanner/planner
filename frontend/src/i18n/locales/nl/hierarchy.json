@@ -528,6 +528,20 @@
     "laterSeasonConflict": "Niet mogelijk in seizoen {{season}}: {{reason}}",
     "laterSeasonUsedByPlans": "Ook in seizoen {{season}} is al teelt vastgelegd of is de plantdatum bereikt. Maak eerst een later seizoen aan.",
     "laterSeasonUsedByTasks": "Seizoen {{season}} heeft ook al gestarte of afgeronde taken. Maak eerst een later seizoen aan.",
+    "beds": {
+      "pending_one": "{{formatted}} bed verandert mee: van {{from}} naar {{to}} {{unit}}.",
+      "pending_other": "{{formatted}} bedden veranderen mee: van {{from}} naar {{to}} {{unit}}.",
+      "pendingTo_one": "{{formatted}} bed wordt ook {{to}} {{unit}} lang.",
+      "pendingTo_other": "{{formatted}} bedden worden ook {{to}} {{unit}} lang.",
+      "saved_one": "{{formatted}} bed is ook van {{from}} naar {{to}} {{unit}} gewijzigd.",
+      "saved_other": "{{formatted}} bedden zijn ook van {{from}} naar {{to}} {{unit}} gewijzigd.",
+      "savedTo_one": "{{formatted}} bed is nu ook {{to}} {{unit}} lang.",
+      "savedTo_other": "{{formatted}} bedden zijn nu ook {{to}} {{unit}} lang.",
+      "resetDone_one": "{{formatted}} bed is weer {{length}} {{unit}} lang.",
+      "resetDone_other": "{{formatted}} bedden zijn weer {{length}} {{unit}} lang.",
+      "reset": "Bedden weer op {{length}} {{unit}} zetten",
+      "finding": "‘{{name}}’: {{reason}}"
+    },
     "shortenPlans": {
       "hint_one": "De teelt kan met het bed worden ingekort:",
       "hint_other": "De teelten kunnen met het bed worden ingekort:",
@@ -537,7 +551,10 @@
       "area": "{{change}} {{unit}}",
       "rowLength": "Rijlengte {{change}} {{unit}}",
       "rowCount": "Rijen {{change}}",
-      "plantCount": "Planten {{change}}"
+      "plantCount": "Planten {{change}}",
+      "parcelHint_one": "De teelt past niet meer en kan met het bed worden ingekort:",
+      "parcelHint_other": "De teelten passen niet meer en kunnen met de bedden worden ingekort:",
+      "parcelAction": "Alles samen inkorten"
     }
   },
   "plantCounts": {

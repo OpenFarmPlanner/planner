@@ -556,6 +556,25 @@
     "laterSeasonConflict": "Impossible pour la saison {{season}} : {{reason}}",
     "laterSeasonUsedByPlans": "Pour la saison {{season}} également, une culture est déjà enregistrée ou la date de plantation est atteinte. Créez d’abord une saison ultérieure.",
     "laterSeasonUsedByTasks": "La saison {{season}} comporte déjà aussi des tâches commencées ou terminées. Créez d’abord une saison ultérieure.",
+    "beds": {
+      "pending_one": "{{formatted}} planche change aussi : de {{from}} à {{to}} {{unit}}.",
+      "pending_many": "{{formatted}} planches changent aussi : de {{from}} à {{to}} {{unit}}.",
+      "pending_other": "{{formatted}} planches changent aussi : de {{from}} à {{to}} {{unit}}.",
+      "pendingTo_one": "{{formatted}} planche mesurera aussi {{to}} {{unit}} de long.",
+      "pendingTo_many": "{{formatted}} planches mesureront aussi {{to}} {{unit}} de long.",
+      "pendingTo_other": "{{formatted}} planches mesureront aussi {{to}} {{unit}} de long.",
+      "saved_one": "{{formatted}} planche passe aussi de {{from}} à {{to}} {{unit}}.",
+      "saved_many": "{{formatted}} planches passent aussi de {{from}} à {{to}} {{unit}}.",
+      "saved_other": "{{formatted}} planches passent aussi de {{from}} à {{to}} {{unit}}.",
+      "savedTo_one": "{{formatted}} planche mesure maintenant aussi {{to}} {{unit}} de long.",
+      "savedTo_many": "{{formatted}} planches mesurent maintenant aussi {{to}} {{unit}} de long.",
+      "savedTo_other": "{{formatted}} planches mesurent maintenant aussi {{to}} {{unit}} de long.",
+      "resetDone_one": "{{formatted}} planche mesure à nouveau {{length}} {{unit}} de long.",
+      "resetDone_many": "{{formatted}} planches mesurent à nouveau {{length}} {{unit}} de long.",
+      "resetDone_other": "{{formatted}} planches mesurent à nouveau {{length}} {{unit}} de long.",
+      "reset": "Remettre les planches à {{length}} {{unit}}",
+      "finding": "« {{name}} » : {{reason}}"
+    },
     "shortenPlans": {
       "hint_one": "La série peut être raccourcie avec la planche :",
       "hint_many": "Les séries peuvent être raccourcies avec la planche :",
@@ -567,7 +586,11 @@
       "area": "{{change}} {{unit}}",
       "rowLength": "Longueur des rangs {{change}} {{unit}}",
       "rowCount": "Rangs {{change}}",
-      "plantCount": "Plants {{change}}"
+      "plantCount": "Plants {{change}}",
+      "parcelHint_one": "La série ne rentre plus et peut être raccourcie avec la planche :",
+      "parcelHint_many": "Les séries ne rentrent plus et peuvent être raccourcies avec les planches :",
+      "parcelHint_other": "Les séries ne rentrent plus et peuvent être raccourcies avec les planches :",
+      "parcelAction": "Tout raccourcir ensemble"
     }
   },
   "plantCounts": {

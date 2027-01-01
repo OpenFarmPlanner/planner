@@ -670,6 +670,7 @@
       "cropLayoutChange": "Grafisches Pflanzmuster geändert",
       "graphicAreaMove": "Anbauflächen in der Grafik verschoben",
       "geometryChange": "Maße von {{name}} geändert",
+      "bedsReset": "Beete von {{name}} auf frühere Länge gesetzt",
       "areaRetirement": "{{name}} ab Saison {{season}} entfernt",
       "areaRemoval": "{{name}} entfernt",
       "areaRemovalMany_one": "{{formatted}} Anbaufläche entfernt",

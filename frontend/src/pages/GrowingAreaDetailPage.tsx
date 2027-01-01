@@ -41,7 +41,8 @@ import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import { useNavigationBlocker } from '../hooks/autosave';
 import { useHierarchyData } from '../components/hierarchy/hooks/useHierarchyData';
 import { requestAreaRemoval } from '../components/hierarchy/geometryChange/geometryChangeBridge';
-import { bedAPI, fieldAPI, growingAreaGeometryAPI, locationAPI, plantingPlanAPI } from '../api/api';
+import { saveParcel } from '../components/hierarchy/geometryChange/saveParcel';
+import { bedAPI, growingAreaGeometryAPI, locationAPI, plantingPlanAPI } from '../api/api';
 import type { Bed, Field, Location, PlantingPlan } from '../api/types';
 import { extractApiErrorMessage, isAreaNameTakenError } from '../api/errors';
 import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
@@ -282,12 +283,12 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
         setLocations((previous) => previous.map((item) => (item.id === location.id ? response.data : item)));
       } else if (type === 'field') {
         const field = resolved.entity as Field;
-        const response = await fieldAPI.update(field.id!, {
+        const saved = await saveParcel(field.id!, {
           ...field,
           ...common,
           cultivation_environment: (draft.cultivation_environment || null) as Field['cultivation_environment'],
         });
-        setFields((previous) => previous.map((item) => (item.id === field.id ? response.data : item)));
+        setFields((previous) => previous.map((item) => (item.id === field.id ? saved : item)));
       } else {
         const bed = resolved.entity as Bed;
         const response = await bedAPI.update(bed.id!, { ...bed, ...common });
