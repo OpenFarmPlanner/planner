@@ -1,0 +1,28 @@
+id = "3376-type-whole-date"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "In den Anbauplänen kannst du ein ganzes Datum am Stück tippen, auch ohne Trennzeichen; die Eingabe springt von selbst weiter."
+
+[text.en]
+summary = "In planting plans you can now type a whole date in one go, even without separators; the field moves on by itself."
+
+[text.fr]
+summary = "Dans le plan de culture, vous pouvez saisir une date d’un trait, même sans séparateurs ; la saisie avance toute seule."
+
+[text.es]
+summary = "En el plan de cultivos puedes escribir una fecha de una vez, incluso sin separadores; el campo avanza solo."
+
+[text.it]
+summary = "Nel piano colturale puoi digitare una data tutta di seguito, anche senza separatori; il campo avanza da solo."
+
+[text.pt]
+summary = "No plano de cultivo pode agora escrever uma data de uma só vez, mesmo sem separadores; o campo avança sozinho."
+
+[text.nl]
+summary = "In het teeltplan typ je nu een hele datum in één keer, ook zonder scheidingstekens; de invoer springt zelf verder."
+
+[text.sv]
+summary = "I odlingsplanerna kan du nu skriva ett helt datum i ett svep, även utan skiljetecken; fältet går vidare av sig självt."

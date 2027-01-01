@@ -62,6 +62,16 @@ export interface DateTextSegment {
 }
 
 /**
+ * Which part each run of digits in an editor's text is: a four-digit run says
+ * where the year stands; while a year is still being typed, the notation does.
+ */
+export const getWrittenDateOrder = (runs: readonly string[], language?: string): readonly DatePart[] => {
+  const { order } = getDateNotation(language);
+  if (runs[0]?.length === 4) return ['year', 'month', 'day'];
+  return order[0] === 'year' && runs.at(-1)?.length === 4 ? ['day', 'month', 'year'] : order;
+};
+
+/**
  * Where day, month and year stand in an editor's text, in the order they are
  * written there. Incomplete text gets the positions of the language's notation.
  */
@@ -69,11 +79,7 @@ export const getDateTextSegments = (text: string, language?: string): DateTextSe
   const { order } = getDateNotation(language);
   const runs = [...text.matchAll(/\d+/g)];
   if (runs.length === 3) {
-    const yearFirst = runs[0][0].length === 4;
-    const written: readonly DatePart[] = yearFirst
-      ? ['year', 'month', 'day']
-      : order[0] === 'year' ? ['day', 'month', 'year'] : order;
-    return written.map((part, index) => ({
+    return getWrittenDateOrder(runs.map((run) => run[0]), language).map((part, index) => ({
       part, start: runs[index].index, end: runs[index].index + runs[index][0].length,
     }));
   }

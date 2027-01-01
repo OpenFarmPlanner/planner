@@ -15,6 +15,7 @@ import { FullCellTooltip } from '../components/data-grid/FullCellTooltip';
 import { CellHint } from '../components/data-grid/CellHint';
 import { cellHintUnderlineSx } from '../components/data-grid/styles';
 import { parseEditableDateText, toGridDateValue, toIsoDateString } from '../components/data-grid/dateEditCellUtils';
+import { typeDateCharacter } from '../components/data-grid/dateTyping';
 import { useTranslation } from '../i18n';
 import { formatCalendarDate } from '../utils/dateFormat';
 import { PlanDateComparisonText } from './PlantingPlanExecutionDates';
@@ -257,7 +258,10 @@ export function ActualPlanDateCell({
   useDialogEditCellOpenRequest(id, field, initialKey => {
     api.setCellFocus(id, field);
     if (draft) return;
-    const initialText = initialKey && /^\d$/.test(initialKey) ? initialKey : undefined;
+    // The digit that opened the editor counts as typed into it: a `4` as the day is complete.
+    const initialText = initialKey && /^\d$/.test(initialKey)
+      ? typeDateCharacter({ text: '', selectionStart: 0, selectionEnd: 0 }, initialKey, language).text
+      : undefined;
     closing.current = false;
     updateDraft({ text: initialText });
     setError('');

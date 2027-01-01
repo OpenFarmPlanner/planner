@@ -19,14 +19,17 @@ type DataGridMouseEvent = React.MouseEvent & {
 
 export type SpreadsheetEditTrigger = 'typing' | 'f2' | 'enter' | 'doubleClick';
 
-// Typing a character into a date or select cell would replace its value with
-// that single character, which neither editor can make sense of. Those cells
-// start editing only by double click, Enter or F2; once open, their editors
-// take typed input (segmented date entry, select typeahead) themselves.
-const COLUMN_TYPES_WITHOUT_TYPED_START = new Set(['date', 'dateTime', 'singleSelect']);
+// A single character would replace the value of a select cell with something
+// that is no option, so those start editing only by double click, Enter or F2
+// and take typed input (typeahead) themselves. A date editor takes a typed
+// digit as the first one of the day, month or year (#3376), but nothing else.
+const COLUMN_TYPES_WITHOUT_TYPED_START = new Set(['dateTime', 'singleSelect']);
 
-export const acceptsTypedStartValue = (params: Pick<GridCellParams, 'colDef'>): boolean =>
-  !COLUMN_TYPES_WITHOUT_TYPED_START.has(params.colDef?.type ?? 'string');
+export const acceptsTypedStartValue = (params: Pick<GridCellParams, 'colDef'>, key: string): boolean => (
+  params.colDef?.type === 'date'
+    ? /^\d$/.test(key)
+    : !COLUMN_TYPES_WITHOUT_TYPED_START.has(params.colDef?.type ?? 'string')
+);
 
 interface SpreadsheetEditApi {
   getCellElement?: (id: GridRowId, field: string) => HTMLElement | null;
@@ -243,7 +246,7 @@ export function useSpreadsheetEditStarter<Row extends GridValidRowModel>({
       return false;
     }
 
-    const canEditFromView = canStartEdit(params) && acceptsTypedStartValue(params);
+    const canEditFromView = canStartEdit(params) && acceptsTypedStartValue(params, keyboardEvent.key);
     if (!canEditFromView && !canReplaceEditingCell(params, keyboardEvent)) {
       return false;
     }
