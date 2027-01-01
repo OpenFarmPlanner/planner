@@ -618,7 +618,7 @@
     "appendChanged": "Os planos de cultivo compatíveis mudaram. Recarregue e reveja as opções.",
     "placementSaved": "Posicionamento das plantas guardado.",
     "geometryUnknown": "Faltam as dimensões medidas desta área de cultivo.",
-    "locationSizeMissing": "Não é possível guardar a planta: faltam o comprimento e a largura da exploração. Introduz ambos na exploração, na lista em «Áreas de cultivo».",
+    "locationSizeMissing": "Não é possível guardar a planta: faltam o comprimento e a largura da exploração. Introduza ambos na exploração, na lista em «Áreas de cultivo».",
     "outsideLocation": "Coloque a planta dentro dos limites do local.",
     "parentAmbiguous": "Este ponto está em áreas de cultivo sobrepostas. Escolha uma posição inequívoca.",
     "geometryChanged": "As áreas de cultivo mudaram. Atualize o mapa e volte a verificar as posições.",
