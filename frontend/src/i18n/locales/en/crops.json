@@ -2288,7 +2288,7 @@
         "fields": {
           "name": "Crop",
           "variety": "Variety",
-          "notes": "Description",
+          "notes": "Notes",
           "seed_supplier": "Seed supplier",
           "crop_family": "Crop family",
           "nutrient_demand": "Nutrient demand",

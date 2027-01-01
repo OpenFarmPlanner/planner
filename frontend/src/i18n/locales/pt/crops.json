@@ -2352,7 +2352,7 @@
         "fields": {
           "name": "Cultura",
           "variety": "Variedade",
-          "notes": "Descrição",
+          "notes": "Notas",
           "seed_supplier": "Fornecedor de sementes",
           "crop_family": "Família botânica",
           "nutrient_demand": "Necessidades nutritivas",

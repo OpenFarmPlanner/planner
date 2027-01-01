@@ -95,8 +95,8 @@ test('library versions show changed notes per language and fit a phone', async (
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(`/app/crop-library?cropId=${crop.id}&tab=versions`);
     await expect(page.getByRole('heading', { name: 'Version 3' })).toBeVisible();
-    await expect(page.getByText('Beschreibung (Deutsch)', { exact: true })).toHaveCount(1);
-    await expect(page.getByText('Beschreibung (Englisch)', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('Notizen (Deutsch)', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('Notizen (Englisch)', { exact: true })).toHaveCount(1);
     await expect(page.getByText('Nicht angegeben → Robust synthetic note')).toBeVisible();
     await expect(page.getByText('Bestehende öffentliche Notiz. → Verbesserte öffentliche Notiz.')).toHaveCount(1);
     await expect(page.getByText(/\{"/)).toHaveCount(0);

@@ -1,0 +1,28 @@
+id = "3394-one-name-for-crop-notes"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Der Vergleich mit der Kulturbibliothek nennt das Feld jetzt „Notizen“ wie das Kulturformular."
+
+[text.en]
+summary = "The crop library comparison now calls the field “Notes”, as the crop form does."
+
+[text.fr]
+summary = "La comparaison avec la bibliothèque nomme désormais ce champ « Notes », comme le formulaire."
+
+[text.es]
+summary = "La comparación con la biblioteca llama ahora al campo «Notas», igual que el formulario."
+
+[text.it]
+summary = "Il confronto con la biblioteca ora chiama il campo «Note», come nel modulo della coltura."
+
+[text.pt]
+summary = "A comparação com a biblioteca passa a chamar «Notas» a este campo, como no formulário."
+
+[text.nl]
+summary = "De vergelijking met de bibliotheek noemt dit veld nu ‘Notities’, net als het gewasformulier."
+
+[text.sv]
+summary = "Jämförelsen med biblioteket kallar nu fältet ”Anteckningar”, precis som grödformuläret."

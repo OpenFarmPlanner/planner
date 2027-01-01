@@ -2288,7 +2288,7 @@
         "fields": {
           "name": "Gröda",
           "variety": "Sort",
-          "notes": "Beskrivning",
+          "notes": "Anteckningar",
           "seed_supplier": "Utsädesleverantör",
           "crop_family": "Växtfamilj",
           "nutrient_demand": "Näringsbehov",

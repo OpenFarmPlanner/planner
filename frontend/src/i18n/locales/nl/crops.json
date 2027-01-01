@@ -2288,7 +2288,7 @@
         "fields": {
           "name": "Gewas",
           "variety": "Ras",
-          "notes": "Beschrijving",
+          "notes": "Notities",
           "seed_supplier": "Zaadleverancier",
           "crop_family": "Plantenfamilie",
           "nutrient_demand": "Voedingsbehoefte",

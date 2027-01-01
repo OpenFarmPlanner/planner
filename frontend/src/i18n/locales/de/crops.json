@@ -2288,7 +2288,7 @@
         "fields": {
           "name": "Kulturart",
           "variety": "Sorte",
-          "notes": "Beschreibung",
+          "notes": "Notizen",
           "seed_supplier": "Saatgutlieferant",
           "crop_family": "Pflanzenfamilie",
           "nutrient_demand": "Nährstoffbedarf",

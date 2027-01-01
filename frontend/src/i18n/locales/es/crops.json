@@ -2354,7 +2354,7 @@
         "fields": {
           "name": "Cultivo",
           "variety": "Variedad",
-          "notes": "Descripción",
+          "notes": "Notas",
           "seed_supplier": "Proveedor de semillas",
           "crop_family": "Familia botánica",
           "nutrient_demand": "Necesidades de nutrientes",
