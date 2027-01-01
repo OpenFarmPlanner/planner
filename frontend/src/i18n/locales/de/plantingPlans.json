@@ -726,7 +726,7 @@
     "rowMetres": "Reihenlänge gesamt",
     "metres": "{{value}} {{unit}}",
     "centimetres": "{{value}} {{unit}}",
-    "inRowSpacing": "Abstand in der Reihe",
+    "inRowSpacing": "Pflanzabstand",
     "rowSpacing": "Reihenabstand",
     "autoMarker": "auto",
     "autoDescription": "Wird automatisch berechnet",
@@ -739,7 +739,7 @@
     "plants": "Pflanzen",
     "estimate": "≈ {{value}}",
     "missing": {
-      "inRowSpacing": "Fehlt: Abstand in der Reihe",
+      "inRowSpacing": "Fehlt: Pflanzabstand",
       "rowLength": "Fehlt: Reihenlänge"
     },
     "add": "Reihen festlegen",
@@ -750,7 +750,7 @@
     "fields": {
       "rowCount": "Reihenanzahl",
       "rowLength": "Reihenlänge ({{unit}})",
-      "inRowSpacing": "Abstand in der Reihe ({{unit}})",
+      "inRowSpacing": "Pflanzabstand ({{unit}})",
       "rowSpacing": "Reihenabstand ({{unit}})",
       "areaSqm": "Belegte Fläche ({{unit}})"
     },

@@ -96,13 +96,13 @@ test('250 ft² with 10 x 4 in give the plant count of the metric project, and 2.
   await page.getByRole('checkbox', { name: 'Reihen festlegen' }).click();
   const form = page.getByRole('form', { name: 'Reihen festlegen' });
   await expect(form.getByRole('textbox', { name: 'Reihenlänge (ft)' })).toHaveValue('100');
-  await form.getByRole('textbox', { name: 'Abstand in der Reihe (in)' }).fill('2,5');
+  await form.getByRole('textbox', { name: 'Pflanzabstand (in)' }).fill('2,5');
   const rowsSaved = written(page, `/planting-plans/${typed.id}/`);
   await form.getByRole('button', { name: 'Speichern' }).click();
   expect((await rowsSaved).status()).toBe(200);
   expect(Number((await load(typed.id)).in_row_spacing_m)).toBe(0.0635);
   await page.reload();
-  await expect(page.getByText('Abstand in der Reihe', { exact: true }).locator('..')).toHaveText('Abstand in der Reihe2,5 in');
+  await expect(page.getByText('Pflanzabstand', { exact: true }).locator('..')).toHaveText('Pflanzabstand2,5 in');
   await expect(page.getByText('3 × 100 ft')).toBeVisible();
 });
 
@@ -143,7 +143,7 @@ test('a crop keeps the inches, ounces and pounds typed into its form', async ({ 
   await page.goto('/app/crops');
   await page.getByRole('button', { name: 'Kultur hinzufügen', exact: true }).click();
   const typed: Record<string, string> = {
-    'Abstand in der Reihe (in)': '2,5', 'Reihenabstand (in)': '10',
+    'Pflanzabstand (in)': '2,5', 'Reihenabstand (in)': '10',
     'Saattiefe von (in)': '0,125', 'Saattiefe bis (in)': '0,25',
     'Optimale Keimtemperatur von (°F)': '50',
     'Durchschnittsgewicht (oz je Stück)': '1,25',
@@ -204,7 +204,7 @@ test('a metric library entry has no difference to its crop in a US customary pro
     expect((await saved).status()).toBe(200);
     await expect(form).toBeHidden();
   };
-  await edit({ 'Reihenabstand (in)': '12', 'Abstand in der Reihe (in)': '9,84' });
+  await edit({ 'Reihenabstand (in)': '12', 'Pflanzabstand (in)': '9,84' });
   await edit({ 'Reihenabstand (in)': '11,81' });
   expect([(await load()).row_spacing_m, (await load()).distance_within_row_m]).toEqual([0.3, 0.25]);
   await expect(status).toHaveText('Aktuell');

@@ -971,7 +971,7 @@ class Crop(TimestampedModel):
     def _clean_seed_rates(self, errors: dict[str, str]) -> None:
         """Validate spacing plus the legacy, direct-sowing and pre-cultivation seed rates."""
         non_negative_fields = (
-            ('distance_within_row_m', 'Distance within row must be non-negative.'),
+            ('distance_within_row_m', 'In-row spacing must be non-negative.'),
             ('row_spacing_m', 'Row spacing must be non-negative.'),
         )
         for field_name, message in non_negative_fields:

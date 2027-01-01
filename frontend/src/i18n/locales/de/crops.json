@@ -85,7 +85,7 @@
       "notes": "Notizen"
     },
     "fields": {
-      "distanceWithinRow": "Abstand in der Reihe",
+      "distanceWithinRow": "Pflanzabstand",
       "rowSpacing": "Reihenabstand",
       "sowingDepth": "Saattiefe",
       "seedSafetyMargin": "Sicherheitszuschlag Saatgut",
@@ -298,7 +298,7 @@
     "expectedYieldChooseUnit": "Wähle zuerst die Ertragseinheit.",
     "expectedYieldPlaceholder": "z. B. {{value}}",
     "expectedYieldError": "Erwarteter Ertrag muss ≥ 0 sein",
-    "distanceWithinRowCm": "Abstand in der Reihe ({{unit}})",
+    "distanceWithinRowCm": "Pflanzabstand ({{unit}})",
     "distanceWithinRowCmPlaceholder": "z.B. {{value}}",
     "distanceWithinRowCmError": "Abstand muss ≥ 0 sein",
     "rowSpacingCm": "Reihenabstand ({{unit}})",
@@ -476,7 +476,7 @@
     "inputActions": {
       "area": "Beetfläche ergänzen",
       "rowSpacing": "Reihenabstand ergänzen",
-      "distanceWithinRow": "Abstand in der Reihe ergänzen",
+      "distanceWithinRow": "Pflanzabstand ergänzen",
       "rowLength": "Reihenlänge ergänzen",
       "seedRate": "Aussaatmenge ergänzen",
       "seedRateUnit": "Einheit der Aussaatmenge prüfen",
@@ -1153,7 +1153,7 @@
         "propagationDurationDays": "Anzuchtdauer (Tage)",
         "cropFamily": "Pflanzenfamilie",
         "nutrientDemand": "Nährstoffbedarf",
-        "distanceWithinRow": "Abstand in der Reihe",
+        "distanceWithinRow": "Pflanzabstand",
         "rowSpacing": "Reihenabstand",
         "sowingDepth": "Saattiefe",
         "seedRate": "Saatgutmenge",

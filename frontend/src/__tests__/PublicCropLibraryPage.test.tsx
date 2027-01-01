@@ -4036,7 +4036,7 @@ describe('PublicCropLibraryPage', () => {
       expect(rowSpacingIcon).toHaveAccessibleName(/Reihenabstand.*Kuratiert.*Übernommen · Geschützt/i);
 
       expect(withinRowIcon.querySelector('[data-testid="MenuBookOutlinedIcon"]')).not.toBeNull();
-      expect(withinRowIcon).toHaveAccessibleName(/Abstand in der Reihe.*Quelle angegeben/i);
+      expect(withinRowIcon).toHaveAccessibleName(/Pflanzabstand.*Quelle angegeben/i);
 
       // Value without provenance (e.g. growth_duration_days) renders no icon.
       expect(screen.queryByTestId('field-provenance-growth_duration_days')).not.toBeInTheDocument();

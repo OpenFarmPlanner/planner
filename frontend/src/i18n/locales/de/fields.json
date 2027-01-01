@@ -615,7 +615,7 @@
       "orientation": "Reihenrichtung",
       "length": "Entlang der Länge",
       "width": "Entlang der Breite",
-      "plantSpacing": "Pflanzabstand in der Reihe ({{unit}})",
+      "plantSpacing": "Pflanzabstand ({{unit}})",
       "rowSpacing": "Reihenabstand ({{unit}})",
       "marginWidth": "Seitlicher Rand ({{unit}})",
       "marginLength": "Rand an den Kopfenden ({{unit}})",

@@ -1,7 +1,7 @@
 import { SPECIFIC_PROPERTY_PREFIX, SPECIFIC_PROPERTY_REGISTRY } from './specificProperties';
 import { TEMPERATURE_REQUIREMENTS, GERMINATION_LIGHT_REQUIREMENTS } from './germination';
 import { PLANNING_TYPES, SITE_HEALTH_CHOICES, type SiteHealthChoiceField } from './siteHealth';
-import { cropFileLabel } from './cropFileLabels';
+import { cropFileLabel, FORMER_CROP_FILE_HEADINGS } from './cropFileLabels';
 
 export type SpreadsheetColumnDef = {
   headerKey: string;
@@ -419,7 +419,10 @@ export const CROP_COLUMNS: SpreadsheetColumnDef[] = [
   {
     key: 'distance_within_row_cm',
     headerKey: 'form.distanceWithinRowCm',
-    aliases: ['pflanzenabstand', 'abstand in der reihe', 'abstand reihe', 'distance_within_row_cm'],
+    aliases: [
+      'pflanzenabstand', 'pflanzabstand', 'abstand in der reihe', 'abstand reihe', 'in-row spacing',
+      'distance within row', 'distance_within_row_cm',
+    ],
     type: 'number',
   },
   {
@@ -613,6 +616,9 @@ export const buildHeaderToKeyMap = (...translators: SpreadsheetT[]): Map<string,
   }
   for (const col of CROP_COLUMNS) {
     map.set(normalizeHeaderForLookup(col.headerKey), col.key);
+    for (const heading of FORMER_CROP_FILE_HEADINGS[col.headerKey] ?? []) {
+      map.set(normalizeHeaderForLookup(heading), col.key);
+    }
     for (const alias of col.aliases) {
       map.set(normalizeHeaderForLookup(alias), col.key);
     }
