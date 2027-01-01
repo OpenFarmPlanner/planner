@@ -405,3 +405,86 @@ describe('useOccupancyHierarchyFilter — hierarchy nodes', () => {
     expect(buildHierarchyMock.mock.calls.length).toBe(callsAfterMount);
   });
 });
+
+describe('useOccupancyHierarchyFilter — expand state while filtering', () => {
+  const TREE: OccupancyHierarchyNode[] = [
+    node('location-1', 'location', { parentId: null, name: 'Hof', locationId: 1, tasks: [] }),
+    node('field-1', 'field', { parentId: 'location-1', name: 'Acker', locationId: 1, fieldId: 10, tasks: [] }),
+    node('bed-1', 'bed', { parentId: 'field-1', name: 'Beet 1', locationId: 1, fieldId: 10, tasks: [], occupiedBedCount: 1 }),
+    node('location-2', 'location', { parentId: null, name: 'Pacht', locationId: 2, tasks: [] }),
+    node('field-2', 'field', { parentId: 'location-2', name: 'Wiese', locationId: 2, fieldId: 20, tasks: [] }),
+    node('bed-2', 'bed', { parentId: 'field-2', name: 'Beet 2', locationId: 2, fieldId: 20, tasks: [], occupiedBedCount: 1 }),
+  ];
+  const STORAGE_KEY = `${EXPANDED_PREFIX}occupancyTree.1`;
+  const stored = (): string[] => JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null');
+
+  const setupFiltering = (persisted: string[], searchText = '') => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+    buildHierarchyMock.mockReturnValue(TREE);
+    const plantingPlans: PlantingPlan[] = [{ id: 1, crop: 1, bed: 1, planting_date: '2026-03-01' }];
+    return renderHook(
+      (props: { searchText: string; locations: Location[] }) => useOccupancyHierarchyFilter({
+        ...EMPTY_DATA, plantingPlans, activeProjectId: 1, ...props,
+      }),
+      { initialProps: { searchText, locations: [] as Location[] } },
+    );
+  };
+  const open = (ids: ReadonlySet<string | number>) => [...ids].sort();
+
+  it('opens the rows above the matches of a filter without storing them', () => {
+    const { result } = setupFiltering([]);
+
+    act(() => result.current.setOccupancyLocationFilter(1));
+
+    expect(open(result.current.expandedHierarchyIds)).toEqual(['field-1', 'location-1']);
+    expect(stored()).toEqual([]);
+
+    act(() => result.current.setOccupancyLocationFilter('all'));
+    expect(open(result.current.expandedHierarchyIds)).toEqual([]);
+  });
+
+  it('reveals a restored search without changing the stored rows', () => {
+    const { result } = setupFiltering(['location-2'], 'Beet 1');
+
+    expect(open(result.current.expandedHierarchyIds)).toEqual(['field-1', 'location-1', 'location-2']);
+    expect(stored()).toEqual(['location-2']);
+  });
+
+  it('keeps a row closed over a data reload and reopens it for a changed search', () => {
+    const { result, rerender } = setupFiltering([], 'Beet');
+
+    act(() => result.current.toggleHierarchyExpand('location-1'));
+    rerender({ searchText: 'Beet', locations: [{ id: 1, name: 'Hof' }] });
+    expect(result.current.expandedHierarchyIds.has('location-1')).toBe(false);
+
+    rerender({ searchText: 'Beet 1', locations: [] });
+    expect(result.current.expandedHierarchyIds.has('location-1')).toBe(true);
+  });
+
+  it('keeps what the user closed and leaves untouched rows as before', () => {
+    const { result, rerender } = setupFiltering(['location-1', 'field-1'], 'Beet');
+
+    act(() => result.current.toggleHierarchyExpand('field-1'));
+    rerender({ searchText: '', locations: [] });
+
+    expect(open(result.current.expandedHierarchyIds)).toEqual(['location-1']);
+  });
+
+  it('steps levels over the shown rows only, keeping hidden rows stored', () => {
+    const { result } = setupFiltering(['location-2', 'field-2']);
+    act(() => result.current.setOccupancyLocationFilter(1));
+
+    act(() => result.current.hierarchyLevelToggle.collapseOneLevel());
+    expect(result.current.expandedHierarchyIds.has('field-1')).toBe(false);
+    expect(result.current.expandedHierarchyIds.has('location-1')).toBe(true);
+
+    act(() => result.current.hierarchyLevelToggle.collapseOneLevel());
+    expect(result.current.expandedHierarchyIds.has('location-1')).toBe(false);
+    expect(result.current.hierarchyLevelToggle.canCollapse).toBe(false);
+
+    act(() => result.current.hierarchyLevelToggle.expandOneLevel());
+    expect(result.current.expandedHierarchyIds.has('location-1')).toBe(true);
+    act(() => result.current.setOccupancyLocationFilter('all'));
+    expect(open(result.current.expandedHierarchyIds)).toEqual(['field-2', 'location-1', 'location-2']);
+  });
+});

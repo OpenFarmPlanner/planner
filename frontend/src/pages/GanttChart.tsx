@@ -459,6 +459,7 @@ function GanttChartPage() {
     plantingPlans: occupancyPlans,
     crops,
     activeProjectId,
+    searchText: occupancySearchText,
   });
 
   const occupancyFilters = {

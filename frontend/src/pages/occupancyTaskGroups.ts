@@ -20,20 +20,26 @@ export interface BuildOccupancyTaskGroupsOptions {
   t: OccupancyGroupTranslator;
 }
 
+export type OccupancyFilterOptions = Pick<
+  BuildOccupancyTaskGroupsOptions,
+  'nodes' | 'onlyOccupiedBeds' | 'searchText' | 'locationFilter' | 'fieldFilter'
+>;
+
 /**
- * Builds the flat, expand-aware task-group rows the bed-occupancy calendar
- * renders, applying the structural "only occupied beds" pruning and the
- * location/field/search filters. Pure function of its options.
+ * Applies the structural "only occupied beds" pruning and the
+ * location/field/search filters. `visibleIds` (matches plus their ancestors)
+ * is null while neither a location, a field nor a search narrows the view.
  */
-export function buildOccupancyTaskGroups({
+export function filterOccupancyNodes({
   nodes: occupancyHierarchyNodes,
   onlyOccupiedBeds,
   searchText: occupancySearchText,
   locationFilter: occupancyLocationFilter,
   fieldFilter: occupancyFieldFilter,
-  expandedIds: expandedHierarchyIds,
-  t,
-}: BuildOccupancyTaskGroupsOptions): GanttTaskGroup[] {
+}: OccupancyFilterOptions): {
+  prunedNodes: OccupancyHierarchyNode[];
+  visibleIds: Set<string | number> | null;
+} {
   // The empty-bed filter removes empty beds (and any
   // now-childless field/location ancestors) from the tree entirely,
   // independent of expand/collapse state.
@@ -65,38 +71,48 @@ export function buildOccupancyTaskGroups({
     || occupancyLocationFilter !== 'all'
     || occupancyFieldFilter !== 'all';
 
-  let visibleIds: Set<string | number> | null = null;
-  if (isActivelyFiltering) {
-    const matchedPlanGroupIds = new Set(
-      prunedNodes
-        .filter((node) => {
-          if (node.type !== 'bed' && node.type !== 'individual') {
-            return false;
-          }
-          if (occupancyLocationFilter !== 'all' && node.locationId !== occupancyLocationFilter) {
-            return false;
-          }
-          if (occupancyFieldFilter !== 'all' && node.fieldId !== occupancyFieldFilter) {
-            return false;
-          }
-          if (!normalizedSearch) {
-            return true;
-          }
-          const haystack = [
-            node.name,
-            node.fieldId !== undefined ? fieldNameById.get(node.fieldId) : undefined,
-            locationNameById.get(node.locationId),
-            ...node.tasks.map((task) => task.cropName),
-          ]
-            .filter(Boolean)
-            .join(' ')
-            .toLowerCase();
-          return haystack.includes(normalizedSearch);
-        })
-        .map((node) => node.id),
-    );
-    visibleIds = collectVisibleIdsWithAncestors(prunedNodes, matchedPlanGroupIds);
+  if (!isActivelyFiltering) {
+    return { prunedNodes, visibleIds: null };
   }
+
+  const matchedPlanGroupIds = new Set(
+    prunedNodes
+      .filter((node) => {
+        if (node.type !== 'bed' && node.type !== 'individual') {
+          return false;
+        }
+        if (occupancyLocationFilter !== 'all' && node.locationId !== occupancyLocationFilter) {
+          return false;
+        }
+        if (occupancyFieldFilter !== 'all' && node.fieldId !== occupancyFieldFilter) {
+          return false;
+        }
+        if (!normalizedSearch) {
+          return true;
+        }
+        const haystack = [
+          node.name,
+          node.fieldId !== undefined ? fieldNameById.get(node.fieldId) : undefined,
+          locationNameById.get(node.locationId),
+          ...node.tasks.map((task) => task.cropName),
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(normalizedSearch);
+      })
+      .map((node) => node.id),
+  );
+  return { prunedNodes, visibleIds: collectVisibleIdsWithAncestors(prunedNodes, matchedPlanGroupIds) };
+}
+
+/**
+ * Builds the flat, expand-aware task-group rows the bed-occupancy calendar
+ * renders from the filtered tree. Pure function of its options.
+ */
+export function buildOccupancyTaskGroups(options: BuildOccupancyTaskGroupsOptions): GanttTaskGroup[] {
+  const { expandedIds: expandedHierarchyIds, t } = options;
+  const { prunedNodes, visibleIds } = filterOccupancyNodes(options);
 
   // Summaries come from the filtered node set (structural "nur belegte
   // Beete" pruning plus the location/field/search match), so the grey
