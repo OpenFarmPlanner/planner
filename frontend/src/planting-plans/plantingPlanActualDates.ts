@@ -68,7 +68,9 @@ type ActivityDatePlan = PlantingPlanActualDates & Pick<PlantingPlan,
 
 export type DateReadOnlyReason = 'originSeason' | 'calculated' | 'noPlannedHarvest' | 'noHarvestOccurrence'
   | 'noOwnPropagation' | 'missingPropagationDuration' | 'afterSaving' | 'directSowingUnderSowing'
-  | HarvestStartLock;
+  | 'fixedHarvestEndDate' | HarvestStartLock;
+
+export type PlannedHarvestField = 'harvest_date' | 'harvest_end_date';
 
 /** Why a planned harvest start cannot move the planting date (#3212). */
 export type HarvestStartLock = 'noCrop' | 'missingGrowthDuration' | 'fixedHarvestDate' | 'recordedFieldStart';
@@ -103,10 +105,19 @@ export function getHarvestStartLock(plan: HarvestStartPlan, crop?: Crop): Harves
     ? null : 'missingGrowthDuration';
 }
 
+/** Whether the planned harvest date was entered, so it does not follow the planting date (#3371). */
+export function isFixedHarvestDate(plan: ActivityDatePlan & HarvestStartPlan, field: PlannedHarvestField, crop?: Crop): boolean {
+  const explicit = field === 'harvest_date' ? plan.harvest_date_is_explicit : plan.harvest_end_date_is_explicit;
+  return Boolean(explicit && !plan.isNew && !plan.seasonal_harvest && !isPerennialRow(plan, crop));
+}
+
 function getPlannedHarvestReadOnlyReason(
-  plan: ActivityDatePlan & HarvestStartPlan, field: 'harvest_date' | 'harvest_end_date', crop?: Crop,
+  plan: ActivityDatePlan & HarvestStartPlan, field: PlannedHarvestField, crop?: Crop,
 ): DateReadOnlyReason | null {
   const dates = recordedHarvestComparison(plan, field === 'harvest_date' ? 'harvestStart' : 'harvestEnd');
+  if (dates.planned && isFixedHarvestDate(plan, field, crop)) {
+    return field === 'harvest_date' ? 'fixedHarvestDate' : 'fixedHarvestEndDate';
+  }
   const calculated = dates.planned ? 'calculated' : 'noPlannedHarvest';
   if (field === 'harvest_end_date' || plan.carried_over || plan.seasonal_harvest || isPerennialRow(plan, crop)) {
     return calculated;

@@ -80,7 +80,8 @@
     "calculatedHarvestEndDate": "Wird automatisch aus Erntebeginn und Erntedauer der Kultur berechnet. Bei mehrjährigen Kulturen mit jährlichem Erntefenster gelten die Termine der gewählten Saison.",
     "noPlannedPlantingDate": "Kein geplanter Pflanztermin, daher kein geplanter Erntetermin.",
     "missingGrowthDuration": "Nicht berechenbar, da für diese Kultur keine Wachstumsdauer hinterlegt ist.",
-    "fixedHarvestDate": "Der Erntetermin ist fest eingetragen. Entfernen kannst du ihn in den Anbauplan-Details unter „{{action}}“.",
+    "fixedHarvestDate": "Fest eingetragen. Der Erntebeginn wandert nicht mit, wenn du die Pflanzung verschiebst.",
+    "fixedHarvestEndDate": "Fest eingetragen. Das Ernteende wandert nicht mit, wenn du die Pflanzung verschiebst.",
     "recordedFieldStart": "Der Erntebeginn lässt sich nicht mehr verschieben, weil Anzucht, Aussaat oder Pflanzung schon erfasst ist.",
     "missingHarvestDuration": "Nicht berechenbar, da für diese Kultur keine Erntedauer hinterlegt ist.",
     "missingGrowthAndHarvestDuration": "Nicht berechenbar, da für diese Kultur weder eine Wachstumsdauer noch eine Erntedauer hinterlegt ist.",
@@ -683,7 +684,11 @@
     "invalidStart": "Der Erntebeginn darf nicht vor dem Anbaudatum liegen.",
     "invalidEnd": "Gib einen Erntebeginn vor oder am Ernteende an.",
     "saveFailed": "Die Erntetermine konnten nicht gespeichert werden.",
-    "unsaved": "Du hast ungespeicherte Erntetermine."
+    "unsaved": "Du hast ungespeicherte Erntetermine.",
+    "fixed": "Fest eingetragen",
+    "recalculate": "Wieder berechnen",
+    "releasedStart": "Der Erntebeginn wird wieder berechnet.",
+    "releasedEnd": "Das Ernteende wird wieder berechnet."
   },
   "perennial": {
     "title": "Standzeit und Räumung",

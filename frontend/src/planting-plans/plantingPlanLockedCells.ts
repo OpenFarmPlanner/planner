@@ -12,6 +12,7 @@ import {
   type HarvestStartLock,
   type PlantingPlanDateColumn,
   type PlantingPlanDateMode,
+  type PlannedHarvestField,
 } from './plantingPlanActualDates';
 
 export type PlantingPlanLockRow = Partial<PlantingPlan> & {
@@ -43,6 +44,8 @@ export interface ResolvePlantingPlanCellLockOptions {
 export interface PlantingPlanCellLockDetail {
   reason: string;
   originSeasonAction: boolean;
+  /** The fixed harvest date the user can have calculated again here (#3371). */
+  releaseField?: PlannedHarvestField;
 }
 
 export const PLANTING_PLAN_SUMMARY_LOCKED_FIELDS = new Set([
@@ -63,8 +66,7 @@ export function harvestStartLockText(lock: HarvestStartLock, t: TFunction): stri
   switch (lock) {
     case 'noCrop': return t('fields:individualPlants.chooseCropFirst');
     case 'missingGrowthDuration': return t('plantingPlans:tooltips.missingGrowthDuration');
-    case 'fixedHarvestDate':
-      return t('plantingPlans:tooltips.fixedHarvestDate', { action: t('plantingPlans:plannedHarvest.edit') });
+    case 'fixedHarvestDate': return t('plantingPlans:tooltips.fixedHarvestDate');
     case 'recordedFieldStart': return t('plantingPlans:tooltips.recordedFieldStart');
   }
 }
@@ -129,6 +131,14 @@ function getDateReasonDetail(
   }
   if (code === 'noOwnPropagation' || code === 'missingPropagationDuration' || code === 'directSowingUnderSowing') {
     return { reason: t(`plantingPlans:tooltips.${code}`), originSeasonAction: false };
+  }
+  if (code === 'fixedHarvestDate' || code === 'fixedHarvestEndDate') {
+    // A carried-over plan is changed in its originating season only.
+    return {
+      reason: t(`plantingPlans:tooltips.${code}`),
+      originSeasonAction: false,
+      ...(row.carried_over ? {} : { releaseField: dateField as PlannedHarvestField }),
+    };
   }
   if (isHarvestStartLock(code)) {
     return { reason: harvestStartLockText(code, t), originSeasonAction: false };

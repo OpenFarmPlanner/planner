@@ -5,10 +5,12 @@ import { plantingPlanAPI } from '../api/api';
 import { extractApiErrorMessage } from '../api/errors';
 import type { HarvestActualOccurrence, PlantingPlan, PlantingPlanActualDates, Season } from '../api/types';
 import { DetailSection } from '../components/layout/DetailPrimitives';
+import { FixedDateIcon } from '../components/planting-plans/FixedDateIcon';
 import { useTranslation } from '../i18n';
 import { formatCalendarDate } from '../utils/dateFormat';
 import {
-  ACTUAL_DATE_FIELDS, getDetailHarvestDates, getPlanActivityDates, isFutureActualDate, planDateDeviationLabel,
+  ACTUAL_DATE_FIELDS, getDetailHarvestDates, getPlanActivityDates, isFixedHarvestDate, isFutureActualDate,
+  planDateDeviationLabel,
   type PlantingPlanDateComparison,
 } from './plantingPlanActualDates';
 import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
@@ -46,9 +48,11 @@ export function ActualPlanDateField({
   );
 }
 
-export function PlanDateComparisonText({ dates, omitMissing = false }: {
+export function PlanDateComparisonText({ dates, omitMissing = false, fixedPlanned = false }: {
   dates: PlantingPlanDateComparison;
   omitMissing?: boolean;
+  /** The planned date was entered and does not follow the planting date (#3371). */
+  fixedPlanned?: boolean;
 }) {
   const { t } = useTranslation('plantingPlans');
   const dateLabel = (value: string | null) => value ? formatCalendarDate(value) : t('actualDates.missing');
@@ -62,6 +66,7 @@ export function PlanDateComparisonText({ dates, omitMissing = false }: {
       </Typography>
       {(!omitMissing || dates.planned) && <Typography component="span" variant="inherit">{t('actualDates.modes.planned')}{' '}
         <Box component="span">{plannedLabel}</Box>
+        {fixedPlanned && dates.planned && <FixedDateIcon />}
       </Typography>}
       {(!omitMissing || dates.actual) && <Typography component="span" variant="inherit">{t('actualDates.modes.actual')}{' '}
         <Box component="span">{dateLabel(dates.actual)}</Box>
@@ -221,7 +226,11 @@ export function PlantingPlanExecutionDates({
             gap: { xs: 1, sm: 1.5 }, pl: 0, m: 0, listStyle: 'none', width: '100%',
           }}>
             {visibleDates.map(date => (
-              <Box key={date.activity} component="li"><PlanDateComparisonText dates={date} omitMissing /></Box>
+              <Box key={date.activity} component="li">
+                <PlanDateComparisonText dates={date} omitMissing fixedPlanned={isHarvest && isFixedHarvestDate(
+                  plan, date.activity === 'harvestStart' ? 'harvest_date' : 'harvest_end_date',
+                )} />
+              </Box>
             ))}
           </Box>}
           {isHarvest && (!children || plan.harvest_date) && !dates.some(date => date.planned) && (

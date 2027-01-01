@@ -8,7 +8,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from farm.models import Bed, Crop, CropGrowingMethod, PlantingPlan, Season
+from farm.models import Bed, Crop, CropGrowingMethod, PlantingPlan, Season, Task
 from farm.services.operational_dates import operational_dates
 from farm.services.seasons import copy_planting_plans
 from farm.services.tasks import plan_event_dates
@@ -212,6 +212,23 @@ class FixedHarvestStartEndTest(ProjectApiTestCase):
             ),
             ('2026-05-15', '2026-05-29', False, False),
         )
+
+    def test_the_open_harvest_task_follows_a_released_start_and_its_undo(self) -> None:
+        plan = self._create_plan()
+        url = f'{PLANS_URL}{plan.pk}/'
+        harvest_task = f'plan:{plan.pk}:event:harvest_start'
+        # "Calculate again" sends null, its undo the released date (#3371).
+        for sent, due in (
+            ('2026-06-01', date(2026, 6, 1)),
+            (None, date(2026, 5, 22)),
+            ('2026-06-01', date(2026, 6, 1)),
+        ):
+            with self.subTest(planned_harvest_start_date=sent):
+                response = self.client.patch(
+                    url, {'planned_harvest_start_date': sent}, format='json',
+                )
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertEqual(Task.objects.get(source_key=harvest_task).due_date, due)
 
     def test_fixed_start_and_fixed_end_stay_and_contradictions_still_fail(self) -> None:
         plan = self._create_plan()

@@ -80,7 +80,8 @@
     "calculatedHarvestEndDate": "Beräknas automatiskt utifrån skördestarten och skördens längd för grödan. För fleråriga grödor med årlig skördeperiod visas datumen för den valda säsongen.",
     "noPlannedPlantingDate": "Det finns inget planerat planteringsdatum och därför inget planerat skördedatum.",
     "missingGrowthDuration": "Kan inte beräknas eftersom grödans tillväxttid saknas.",
-    "fixedHarvestDate": "Skördedatumet är fast. Du kan ta bort det i Uppgifter om odlingsplanen under ”{{action}}”.",
+    "fixedHarvestDate": "Fast datum. Skördestarten flyttas inte med när du flyttar planteringsdatumet.",
+    "fixedHarvestEndDate": "Fast datum. Skördeslutet flyttas inte med när du flyttar planteringsdatumet.",
     "recordedFieldStart": "Skördestarten kan inte längre flyttas eftersom förkultivering, sådd eller plantering redan har registrerats.",
     "missingHarvestDuration": "Kan inte beräknas eftersom skördens längd saknas för grödan.",
     "missingGrowthAndHarvestDuration": "Kan inte beräknas eftersom både tillväxttid och skördens längd saknas för grödan.",
@@ -683,7 +684,11 @@
     "invalidStart": "Skörden får inte börja före planteringsdatumet.",
     "invalidEnd": "Ange en skördestart som infaller senast på skördens slutdatum.",
     "saveFailed": "Det gick inte att spara de planerade skördedatumen.",
-    "unsaved": "Det finns osparade planerade skördedatum."
+    "unsaved": "Det finns osparade planerade skördedatum.",
+    "fixed": "Fast datum",
+    "recalculate": "Beräkna igen",
+    "releasedStart": "Skördestarten beräknas igen.",
+    "releasedEnd": "Skördeslutet beräknas igen."
   },
   "perennial": {
     "title": "Flerårig odling",

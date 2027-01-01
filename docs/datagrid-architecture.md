@@ -572,9 +572,21 @@ Season, capacity, rotation and timing-window checks run on the planting date.
 
 `getHarvestStartLock` locks the start, with a reason, when the row has no crop,
 the growth duration is missing, the plan has a fixed harvest date
-(`harvest_date_is_explicit`, removed in the plan details), or its propagation,
+(`harvest_date_is_explicit`, released as below), or its propagation,
 sowing or transplanting is recorded. Perennials keep their calculated annual
 harvest. A recorded harvest alone does not lock the planned start.
+
+**Fixed harvest dates (#3371).** An entered harvest start or end
+(`isFixedHarvestDate`; not for perennials or unsaved copies) carries a lock icon
+in the table and the plan details. Its locked cell names the reason and offers
+**Calculate again** (`releaseField` of the lock, like the originating-season
+action; not for a carried-over plan). The table saves at once: it patches
+`planned_harvest_start_date` or `planned_harvest_end_date` to `null`, and the
+undo message patches the old date back (`useHarvestDateRelease`). The phone form
+offers it for the harvest start only, as part of the draft
+(`releases_harvest_date`): it is saved with the form, and the same button takes
+it back before that. The server refuses a release that would put the start after
+a fixed end; its message is shown and nothing changes.
 
 A harvest start calculated with the growth duration of the other cultivation type
 carries a note ([growing methods](growing-methods.md#a-growth-duration-meant-for-the-other-cultivation-type-3500)).

@@ -81,7 +81,8 @@
     "calculatedHarvestEndDate": "Calcolato automaticamente dall'inizio della raccolta e dalla durata della raccolta della coltura. Per le colture perenni con un periodo annuale di raccolta si mostrano le date della stagione selezionata.",
     "noPlannedPlantingDate": "Nessuna data di trapianto pianificata, quindi nessuna data di raccolta pianificata.",
     "missingGrowthDuration": "Impossibile calcolare: per questa coltura non è impostata una durata della coltura.",
-    "fixedHarvestDate": "La data di raccolta è fissa. Puoi rimuoverla in Dettagli della serie, alla voce «{{action}}».",
+    "fixedHarvestDate": "Data fissa. L'inizio della raccolta non si sposta quando cambi la data di trapianto.",
+    "fixedHarvestEndDate": "Data fissa. La fine della raccolta non si sposta quando cambi la data di trapianto.",
     "recordedFieldStart": "L'inizio della raccolta non si può più spostare perché vivaio, semina o trapianto sono già registrati.",
     "missingHarvestDuration": "Impossibile calcolare: per questa coltura non è impostata una durata della raccolta.",
     "missingGrowthAndHarvestDuration": "Impossibile calcolare: per questa coltura non sono impostate né la durata della coltura né la durata della raccolta.",
@@ -699,7 +700,11 @@
     "invalidStart": "La raccolta non può iniziare prima della data di impianto.",
     "invalidEnd": "Indica un inizio di raccolta non successivo alla fine.",
     "saveFailed": "Impossibile salvare le date di raccolta pianificate.",
-    "unsaved": "Ci sono date di raccolta non salvate."
+    "unsaved": "Ci sono date di raccolta non salvate.",
+    "fixed": "Data fissa",
+    "recalculate": "Ricalcola",
+    "releasedStart": "L'inizio della raccolta viene di nuovo calcolato.",
+    "releasedEnd": "La fine della raccolta viene di nuovo calcolata."
   },
   "perennial": {
     "title": "Coltura perenne",
