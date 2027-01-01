@@ -2,6 +2,7 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -804,6 +805,11 @@ class GrowingMethodPlanImportTest(GrowingMethodTestCase):
 
     def setUp(self):
         super().setUp()
+        # An imported plan that is already over is a record without a calculated harvest.
+        today = patch('farm.services.planting_plan_import.matching.timezone.localdate',
+                      return_value=date(2027, 3, 1))
+        today.start()
+        self.addCleanup(today.stop)
         Season.objects.create(
             project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
         )

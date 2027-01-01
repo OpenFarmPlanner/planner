@@ -617,12 +617,13 @@ class ParcelRotationUnequalAndLayoutsTest(ProjectApiTestCase):
         from farm.models import GrowingAreaGeometryVersion as Version
 
         area = Decimal(str(width * length)).quantize(Decimal('0.1'))
-        Version.objects.create(
-            project=self.project, bed=bed, parent_field=bed.field,
-            effective_from=day, origin=Version.ORIGIN_PHYSICAL_CHANGE,
-            width_m=width, length_m=length, confirmed_area_sqm=area,
-            measurement_basis=Version.BASIS_DIMENSIONS,
-        )
+        # A bed created on ``day`` already has its first observation then.
+        Version.objects.update_or_create(bed=bed, effective_from=day, defaults={
+            'project': self.project, 'parent_field': bed.field,
+            'origin': Version.ORIGIN_PHYSICAL_CHANGE,
+            'width_m': width, 'length_m': length, 'confirmed_area_sqm': area,
+            'measurement_basis': Version.BASIS_DIMENSIONS,
+        })
 
     def test_unequal_bed_counts_8_to_6_and_6_to_8_in_one_group(self):
         field_a, beds_a = self._parcel('East', 8, area='10.0')

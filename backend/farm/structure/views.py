@@ -5,6 +5,7 @@ import hmac
 import logging
 from contextlib import contextmanager
 from datetime import date
+from typing import Any
 
 from django.core import signing
 from django.db import IntegrityError, transaction
@@ -13,6 +14,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError as DRFValidationError
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -396,6 +398,9 @@ class FieldViewSet(
             self.request, serializer.instance, serializer.validated_data,
             graphic_position_edit=graphic, placement=placement,
         )
+        saved_with_beds = hasattr(self.request, 'parcel_bed_receipt')
+        if saved_with_beds:
+            serializer.instance = lock_individual_parcel(serializer.instance)
         validate_individual_parcel_dimensions(serializer.instance, serializer.validated_data)
         previous_snapshot = _serialize_instance(serializer.instance)
         previous_location_id = serializer.instance.location_id
@@ -411,7 +416,21 @@ class FieldViewSet(
         if placement is not None:
             # A resize in Graphic moves the parcel with its measurements, in one request (#1636).
             place_area_layout(instance, placement, user_name=_current_actor_label(self.request))
+        if saved_with_beds and not _diff_changed_fields(
+            previous_snapshot, _serialize_instance(instance),
+        ):
+            return  # the measurements have their own history entry with the beds
         self.record_revision(instance, EntityRevision.ACTION_UPDATED, previous_snapshot=previous_snapshot)
+
+    def update(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """Report the beds that changed with the parcel's length (#3358)."""
+        response = super().update(request, *args, **kwargs)
+        receipt = getattr(request, 'parcel_bed_receipt', None)
+        if receipt is not None:
+            response.data['bed_lengths'] = {
+                **receipt['bed_lengths'], 'batch_id': receipt['batch_id'],
+            }
+        return response
 
     @action(detail=True, methods=['post'], url_path='duplicate')
     def duplicate(self, request, pk: str | None = None) -> Response:

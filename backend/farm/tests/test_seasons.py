@@ -2980,12 +2980,15 @@ class SeasonRestoreAnnouncementTest(ProjectApiTestCase):
             PlantingPlan.objects.filter(season_id=season_id).values_list('planting_date', flat=True)
         )
 
-    def _deleted_next_season(self, **source_fields: Any) -> tuple[Season, int]:
-        """2026 with one plan, and a deleted 2027 that held its copy."""
-        source = self._season(date(2026, 1, 1), date(2026, 12, 31))
-        self._plan(source, date(2026, 4, 1), **source_fields)
+    def _deleted_next_season(
+        self, year: int = 2026, **source_fields: Any,
+    ) -> tuple[Season, int]:
+        """A season with one plan, and a deleted next season that held its copy."""
+        source = self._season(date(year, 1, 1), date(year, 12, 31))
+        self._plan(source, date(year, 4, 1), **source_fields)
         created = self.client.post(f'{self.BASE}create-and-copy/', {
-            'start_date': '2027-01-01', 'end_date': '2027-12-31', 'source_season_id': source.pk,
+            'start_date': f'{year + 1}-01-01', 'end_date': f'{year + 1}-12-31',
+            'source_season_id': source.pk,
         })
         self.assertEqual(created.status_code, 201, created.data)
         self._delete(created.data['id'])
@@ -3105,10 +3108,11 @@ class SeasonRestoreAnnouncementTest(ProjectApiTestCase):
         }
 
     def test_copies_that_do_not_fit_leave_the_season_deleted(self) -> None:
-        source, target_id = self._deleted_next_season(**self._layout_fields())
+        # Future dates: the measured bed size applies from today on.
+        source, target_id = self._deleted_next_season(2090, **self._layout_fields())
 
         response = self.client.post(f'{self.BASE}create-and-copy/', {
-            'start_date': '2027-01-01', 'end_date': '2027-12-31', 'source_season_id': source.pk,
+            'start_date': '2091-01-01', 'end_date': '2091-12-31', 'source_season_id': source.pk,
         })
 
         self.assertEqual(response.status_code, 409)

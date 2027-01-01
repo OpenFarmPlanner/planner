@@ -22,6 +22,8 @@ import {
   parseRowMeasurements,
 } from "../utils/hierarchyAreaParsing";
 import { formatBedAreaOverflowValues } from "../utils/dimensionCellState";
+import { bedAreaOverflow } from "../utils/parcelBedAreas";
+import { saveParcel } from "../geometryChange/saveParcel";
 import { useMeasurements } from "../../../hooks/useMeasurements";
 import { exceedsArea } from "../../../utils/measurementConversion";
 import type { TFunction } from "i18next";
@@ -499,15 +501,17 @@ export function useHierarchyRowUpdate({
           throw new Error(t("validation.areaMustBePositive"));
         }
 
-        const sum = getBedAreaSum(newRow.fieldId!);
-        if (fieldArea !== undefined && exceedsArea(sum, fieldArea)) {
-          const msg = t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(sum, fieldArea, measurements));
+        const overflow = bedAreaOverflow(
+          beds, fields.find((field) => field.id === newRow.fieldId), newRow.fieldId!, parsedRow,
+        );
+        if (overflow) {
+          const msg = t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(overflow.sum, overflow.limit, measurements));
           setError(msg);
           throw new Error(msg);
         }
 
         try {
-          const updated = await fieldAPI.update(newRow.fieldId!, {
+          const saved = await saveParcel(newRow.fieldId!, {
             name: newRow.name,
             location: newRow.locationId!,
             area_sqm: fieldArea,
@@ -517,18 +521,18 @@ export function useHierarchyRowUpdate({
             ...pickFieldCultivationEnvironment(newRow),
             ...pickInlineSiteConditions(newRow),
           });
-          const updatedArea = normalizeAreaValue(parseAreaValue(updated.data.area_sqm));
+          const updatedArea = normalizeAreaValue(parseAreaValue(saved.area_sqm));
 
           setFields((prevFields) =>
             prevFields.map((f) =>
               f.id === newRow.fieldId
                 ? {
                     ...f,
-                    ...updated.data,
-                    id: updated.data.id,
+                    ...saved,
+                    id: saved.id,
                     area_sqm: updatedArea,
-                    length_m: updated.data.length_m,
-                    width_m: updated.data.width_m,
+                    length_m: saved.length_m,
+                    width_m: saved.width_m,
                   }
                 : f,
             ),
@@ -537,13 +541,13 @@ export function useHierarchyRowUpdate({
           clearRowSaveErrorFields?.(newRow.id);
           return {
             ...newRow,
-            name: updated.data.name,
+            name: saved.name,
             area_sqm: updatedArea,
-            length_m: updated.data.length_m,
-            width_m: updated.data.width_m,
-            notes: updated.data.notes,
-            cultivation_environment: updated.data.cultivation_environment ?? null,
-            effectiveCultivationEnvironment: resolveEffectiveCultivationEnvironment(updated.data),
+            length_m: saved.length_m,
+            width_m: saved.width_m,
+            notes: saved.notes,
+            cultivation_environment: saved.cultivation_environment ?? null,
+            effectiveCultivationEnvironment: resolveEffectiveCultivationEnvironment(saved),
           };
         } catch (err) {
           const errorMessage = locations.length > 1 && isRequiredFieldError(err, 'location')
@@ -625,6 +629,7 @@ export function useHierarchyRowUpdate({
       return newRow;
     },
     [
+      beds,
       clearRowSaveErrorFields,
       discardRowEdit,
       exitToViewPreservingDraft,

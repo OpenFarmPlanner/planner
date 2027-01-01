@@ -687,6 +687,7 @@
       "cropLayoutChange": "Disposition graphique de plantation modifiée",
       "graphicAreaMove": "Surfaces de culture déplacées dans le graphique",
       "geometryChange": "Dimensions de {{name}} modifiées",
+      "bedsReset": "Planches de {{name}} remises à leur longueur précédente",
       "areaRetirement": "{{name}} retirée à partir de la saison {{season}}",
       "areaRemoval": "{{name}} retirée",
       "areaRemovalMany_one": "{{formatted}} surface de culture retirée",

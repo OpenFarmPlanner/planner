@@ -777,6 +777,8 @@ describe('GanttChartPage', () => {
   });
 
   it('restores the saved calendar mode, timeline period, and row scroll for the active project', async () => {
+    // Without a season the calendar covers the current year, which has to contain the saved date.
+    vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
     window.localStorage.setItem(GANTT_STATE_STORAGE_KEY, JSON.stringify({
       calendarMode: 'seedlings',
       timelineViewMode: 'week',
@@ -808,20 +810,24 @@ describe('GanttChartPage', () => {
       },
     });
 
-    renderWithAuth();
+    try {
+      renderWithAuth();
 
-    const scrollContainer = await screen.findByTestId('mock-gantt-scroll-container');
-    const virtualViewport = await screen.findByTestId('gantt-virtual-viewport');
-    await waitFor(() => {
-      expect(mocks.ganttProps.mock.calls.at(-1)?.[0]?.viewMode).toBe('week');
-      expect(scrollContainer.scrollLeft).toBeGreaterThan(700);
-      expect(scrollContainer.scrollLeft).toBeLessThan(900);
-      expect(virtualViewport.scrollTop).toBe(144);
-    });
-    await waitFor(() => expect(topbarContext.latestTitleActions).toHaveLength(2));
-    expect(getTopbarAction('calendar-view-mode-seedlings')).toMatchObject({
-      active: true,
-    });
+      const scrollContainer = await screen.findByTestId('mock-gantt-scroll-container');
+      const virtualViewport = await screen.findByTestId('gantt-virtual-viewport');
+      await waitFor(() => {
+        expect(mocks.ganttProps.mock.calls.at(-1)?.[0]?.viewMode).toBe('week');
+        expect(scrollContainer.scrollLeft).toBeGreaterThan(700);
+        expect(scrollContainer.scrollLeft).toBeLessThan(900);
+        expect(virtualViewport.scrollTop).toBe(144);
+      });
+      await waitFor(() => expect(topbarContext.latestTitleActions).toHaveLength(2));
+      expect(getTopbarAction('calendar-view-mode-seedlings')).toMatchObject({
+        active: true,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps the current row scroll position when switching calendar modes mid-session', async () => {

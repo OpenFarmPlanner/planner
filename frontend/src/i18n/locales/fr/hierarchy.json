@@ -529,7 +529,7 @@
       "geometry_request_changed": "Cette modification a déjà été enregistrée autrement. Rechargez la page.",
       "geometry_season_required": "Choisissez une saison pour la modification physique.",
       "geometry_undo_done": "Cette modification a déjà été annulée.",
-      "geometry_undo_changed": "Les dimensions ont été modifiées à nouveau depuis et ne peuvent plus être rétablies.",
+      "geometry_undo_changed": "Les dimensions ou une série ont été modifiées à nouveau depuis et ne peuvent plus être rétablies.",
       "geometry_undo_blocked": "Les séries existantes ne correspondent plus aux dimensions précédentes.",
       "not_found": "Cette surface n’existe plus."
     },
@@ -555,7 +555,43 @@
     "continuingCultivationPerennial": "{{plan}} est encore en cours. Enregistrez d’abord la date de fin de culture.",
     "laterSeasonConflict": "Impossible pour la saison {{season}} : {{reason}}",
     "laterSeasonUsedByPlans": "Pour la saison {{season}} également, une culture est déjà enregistrée ou la date de plantation est atteinte. Créez d’abord une saison ultérieure.",
-    "laterSeasonUsedByTasks": "La saison {{season}} comporte déjà aussi des tâches commencées ou terminées. Créez d’abord une saison ultérieure."
+    "laterSeasonUsedByTasks": "La saison {{season}} comporte déjà aussi des tâches commencées ou terminées. Créez d’abord une saison ultérieure.",
+    "beds": {
+      "pending_one": "{{formatted}} planche change aussi : de {{from}} à {{to}} {{unit}}.",
+      "pending_many": "{{formatted}} planches changent aussi : de {{from}} à {{to}} {{unit}}.",
+      "pending_other": "{{formatted}} planches changent aussi : de {{from}} à {{to}} {{unit}}.",
+      "pendingTo_one": "{{formatted}} planche mesurera aussi {{to}} {{unit}} de long.",
+      "pendingTo_many": "{{formatted}} planches mesureront aussi {{to}} {{unit}} de long.",
+      "pendingTo_other": "{{formatted}} planches mesureront aussi {{to}} {{unit}} de long.",
+      "saved_one": "{{formatted}} planche passe aussi de {{from}} à {{to}} {{unit}}.",
+      "saved_many": "{{formatted}} planches passent aussi de {{from}} à {{to}} {{unit}}.",
+      "saved_other": "{{formatted}} planches passent aussi de {{from}} à {{to}} {{unit}}.",
+      "savedTo_one": "{{formatted}} planche mesure maintenant aussi {{to}} {{unit}} de long.",
+      "savedTo_many": "{{formatted}} planches mesurent maintenant aussi {{to}} {{unit}} de long.",
+      "savedTo_other": "{{formatted}} planches mesurent maintenant aussi {{to}} {{unit}} de long.",
+      "resetDone_one": "{{formatted}} planche mesure à nouveau {{length}} {{unit}} de long.",
+      "resetDone_many": "{{formatted}} planches mesurent à nouveau {{length}} {{unit}} de long.",
+      "resetDone_other": "{{formatted}} planches mesurent à nouveau {{length}} {{unit}} de long.",
+      "reset": "Remettre les planches à {{length}} {{unit}}",
+      "finding": "« {{name}} » : {{reason}}"
+    },
+    "shortenPlans": {
+      "hint_one": "La série peut être raccourcie avec la planche :",
+      "hint_many": "Les séries peuvent être raccourcies avec la planche :",
+      "hint_other": "Les séries peuvent être raccourcies avec la planche :",
+      "action_one": "Raccourcir la planche et la série",
+      "action_many": "Raccourcir la planche et les séries",
+      "action_other": "Raccourcir la planche et les séries",
+      "change": "{{from}} → {{to}}",
+      "area": "{{change}} {{unit}}",
+      "rowLength": "Longueur des rangs {{change}} {{unit}}",
+      "rowCount": "Rangs {{change}}",
+      "plantCount": "Plants {{change}}",
+      "parcelHint_one": "La série ne rentre plus et peut être raccourcie avec la planche :",
+      "parcelHint_many": "Les séries ne rentrent plus et peuvent être raccourcies avec les planches :",
+      "parcelHint_other": "Les séries ne rentrent plus et peuvent être raccourcies avec les planches :",
+      "parcelAction": "Tout raccourcir ensemble"
+    }
   },
   "plantCounts": {
     "crop": "Culture",

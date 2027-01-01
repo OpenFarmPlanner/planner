@@ -51,9 +51,13 @@ test.describe('calendar move respects bed capacity (#1519)', () => {
   test('valid move saves; a conflict offers the remaining area or only cancelling', async ({ page, request }) => {
     await loginWithDeterministicProject(page, request, 'gantt-move-capacity', { loginAsAdmin: true });
     await page.setViewportSize({ width: 1440, height: 900 });
+    // Beds exist from today on, so the calendar knows their size only in a season that has not ended.
+    const year = new Date().getFullYear();
+    // The calendar opens at today: fix it so that the dragged bars are on screen.
+    await page.clock.setFixedTime(new Date(year, 4, 1, 12));
 
     const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
-      name: '2026', start_date: '2026-01-01', end_date: '2026-12-31',
+      name: String(year), start_date: `${year}-01-01`, end_date: `${year}-12-31`,
     });
     const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Standort Test' });
     const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name: 'Parzelle Test', location: location.id });
@@ -79,10 +83,10 @@ test.describe('calendar move respects bed capacity (#1519)', () => {
       planting_date: plantingDate,
       area_usage_sqm: area,
     });
-    const neighbour = await plan(roomyBed.id, '2026-04-01', 18);
-    const moved = await plan(roomyBed.id, '2026-08-01', 20);
-    const fullNeighbour = await plan(fullBed.id, '2026-04-01', 30);
-    const fullMoved = await plan(fullBed.id, '2026-08-01', 10);
+    const neighbour = await plan(roomyBed.id, `${year}-04-01`, 18);
+    const moved = await plan(roomyBed.id, `${year}-08-01`, 20);
+    const fullNeighbour = await plan(fullBed.id, `${year}-04-01`, 30);
+    const fullMoved = await plan(fullBed.id, `${year}-08-01`, 10);
     const stored = (id: number) => apiRequest<PlanResponse>(page, 'GET', `/planting-plans/${id}/`);
 
     await page.goto('/app/gantt-chart?view=field');
@@ -103,7 +107,7 @@ test.describe('calendar move respects bed capacity (#1519)', () => {
       expect((await save).status()).toBe(200);
       await expect(page.getByRole('dialog')).toHaveCount(0);
       const after = await stored(moved.id);
-      expect(after.planting_date > '2026-08-01').toBeTruthy();
+      expect(after.planting_date > `${year}-08-01`).toBeTruthy();
       expect(Number(after.area_usage_sqm)).toBe(20);
     });
     const validMove = await stored(moved.id);
@@ -138,7 +142,7 @@ test.describe('calendar move respects bed capacity (#1519)', () => {
       await expect(dialog).toHaveCount(0);
       await expect.poll(async () => Number((await stored(moved.id)).area_usage_sqm)).toBe(12);
       const after = await stored(moved.id);
-      expect(after.planting_date < '2026-06-01').toBeTruthy();
+      expect(after.planting_date < `${year}-06-01`).toBeTruthy();
       // 16 plants per m² at 25 cm x 25 cm.
       expect(validMove.plants_count).toBe(320);
       expect(after.plants_count).toBe(192);

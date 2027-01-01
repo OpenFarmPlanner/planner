@@ -43,6 +43,17 @@ NOVEMBER_END = date(NEXT_YEAR - 1, 11, 30)
 DECEMBER_MID = date(NEXT_YEAR - 1, 12, 10)
 
 
+class NovemberEnd(date):
+    """Pins the day geometry is viewed on, so the season's late observation is in effect."""
+
+    @classmethod
+    def today(cls) -> date:
+        return NOVEMBER_END
+
+
+viewed_in_november = patch('farm.services.growing_area_geometry.date', NovemberEnd)
+
+
 class GeometryChangeTestCase(ProjectApiTestCase):
     def setUp(self):
         super().setUp()
@@ -655,6 +666,7 @@ class SeasonalPhysicalChangeTest(GeometryChangeTestCase):
         self.assertEqual(self.bed_at(self.start).version_id, receipt.data['version_id'])
         self.assertEqual(self.bed_at(self.start - timedelta(days=1)).status, 'unknown')
 
+    @viewed_in_november
     def test_explicit_correction_previews_even_an_unused_existing_version(self):
         before = self.client.get(self.url).data['geometry']
         response = self.client.patch(
@@ -1059,6 +1071,7 @@ class SeasonalPhysicalChangeTest(GeometryChangeTestCase):
             {'source': 'tasks', 'plans': {'count': 0, 'results': []}},
         )
 
+    @viewed_in_november
     def test_dated_geometry_reports_correction_available_only_for_recorded_active_version(self):
         self.plan(self.start, self.start + timedelta(days=30), '2')
         headers = {'HTTP_X_SEASON_ID': str(self.season.pk)}
@@ -1077,6 +1090,7 @@ class SeasonalPhysicalChangeTest(GeometryChangeTestCase):
         self.assertEqual(unknown_edit.status_code, 409, unknown_edit.data)
         self.assertFalse(unknown_edit.data['correction_available'])
 
+    @viewed_in_november
     @patch('farm.services.geometry_changes.timezone.localdate', return_value=NOVEMBER_END)
     def test_graphic_resize_switched_to_correction_supports_undo(self, _localdate):
         plan = self.plan(self.start + timedelta(days=10), self.start + timedelta(days=50), '2')
@@ -1341,7 +1355,7 @@ class ChildAreaTest(GeometryChangeTestCase):
         self.field.save()
         version = Version.objects.get(field=self.field)
         body = {'kind': 'field', 'id': self.field.pk, 'action': 'correction',
-                'version_id': version.pk, 'length_m': 3, 'width_m': 3}
+                'version_id': version.pk, 'length_m': 10, 'width_m': 1}
         unused = self.client.post(PREVIEW_URL, body, format='json')
         self.assertTrue(unused.data['can_confirm'])
         self.assertEqual(unused.data['warnings'][0]['code'], 'geometry_children_exceed_area')
@@ -1379,7 +1393,7 @@ class ContainmentTest(GeometryChangeTestCase):
         self.assertTrue(fits.data['can_confirm'], fits.data)
 
     def test_a_parcel_cannot_shrink_below_one_of_its_beds(self):
-        shrunk = self.correction('field', self.field, length_m=3, width_m=3)
+        shrunk = self.correction('field', self.field, length_m=10, width_m=0.9)
         fits = self.correction('field', self.field, length_m=5, width_m=5)
 
         self.assertEqual(self.codes(shrunk), ['bed_larger_than_parcel'])
