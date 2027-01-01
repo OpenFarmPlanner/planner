@@ -3448,6 +3448,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     setMobileCreateForm((previous) => ({
       ...previous, records_actual_start: true, sowing_date: "", harvest_date: undefined, ...clearSupplementalPlannedDates,
     }));
+    setMobileDateFocusSeq((seq) => seq + 1);
   };
 
   // The reverse (#3205): a date the calendar has not reached yet is planned, not recorded.

@@ -1,0 +1,28 @@
+id = "3276-focus-planned-and-actual-date"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Tab erreicht „Als Plandatum übernehmen“ auch in neuen Zeilen; auf dem Handy springt der Fokus nach „Als Ist-Termin übernehmen“ ins Datumsfeld."
+
+[text.en]
+summary = 'Tab now reaches "Use as planned date" in new rows; on phones, focus moves to the date after "Use as actual date".'
+
+[text.fr]
+summary = "Tab atteint aussi le bouton de date prévue dans une nouvelle ligne ; sur téléphone, le focus passe à la date réelle reprise."
+
+[text.es]
+summary = "Tab llega al botón de fecha prevista también en filas nuevas; en el móvil, el foco pasa a la fecha tras usarla como real."
+
+[text.it]
+summary = "Tab raggiunge il pulsante della data prevista anche nelle righe nuove; sul telefono il focus passa alla data effettiva."
+
+[text.pt]
+summary = "A tecla Tab chega ao botão da data prevista também em linhas novas; no telemóvel, o foco passa para a data real."
+
+[text.nl]
+summary = "Tab bereikt de knop voor de geplande datum nu ook in nieuwe regels; op de telefoon gaat de focus naar de werkelijke datum."
+
+[text.sv]
+summary = "Tabb når knappen för planerat datum även i nya rader; på telefonen hamnar fokus i datumfältet efteråt."

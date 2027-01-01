@@ -562,6 +562,8 @@ test('mobile form takes a planned start before the season over as the actual one
   expect(writes, 'pressing the button must not save by itself').toEqual([]);
   const actual = dialog.getByRole('textbox', { name: 'Ist-Aussaattermin', exact: true });
   await expect(actual).toHaveValue('19.12.2022');
+  // The button went with its alert, so the focus moves on to the date it filled (#3276).
+  await expect(actual).toBeFocused();
   await expect(dialog.getByRole('textbox', { name: 'Aussaattermin', exact: true })).toHaveCount(0);
 
   await dialog.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
@@ -698,8 +700,10 @@ test('refuses a future actual date and takes it over as the planned one (#3205)'
   await start.press('Enter');
   const actualStart = start.getByRole('textbox', { name: 'Ist-Pflanztermin', exact: true });
   await actualStart.fill('10.07.2090');
-  await actualStart.press('Enter');
-  await usePlannedButton(page).click();
+  // Tab reaches the button in a new row too, as in a saved one (#3276).
+  await actualStart.press('Tab');
+  await expect(usePlannedButton(page)).toBeFocused();
+  await usePlannedButton(page).press('Enter');
 
   await expect(modeName('Geplant')).toBeVisible();
   await expect(start.locator('input[type="text"]')).toHaveValue('10.07.2090');

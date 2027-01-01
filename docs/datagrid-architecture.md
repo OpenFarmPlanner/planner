@@ -480,7 +480,9 @@ open, saves nothing and shows the refusal through the grid's error alert
 (`showEditError` / `clearEditError` on the command API), with the message at
 the cell as well. Where the Planned view can edit the date (propagation start,
 sowing, transplanting) the alert offers "Als Plandatum übernehmen"
-(`UseAsPlannedDateAction`); Tab moves to that button. Pressing it switches to
+(`UseAsPlannedDateAction`); Tab moves to that button, in a new row too: the
+editor marks itself (`data-grid-editor-owns-tab`) so the grid's own Tab handling
+of an open row leaves the key to it (#3276). Pressing it switches to
 the Planned view, moves the typed date there with the linked sowing or planting
 date (`plannedDatesFromColumn`) and the end of harvest that follows from it
 (#3346), keeps the row in edit mode, returns focus to
