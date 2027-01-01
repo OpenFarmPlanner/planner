@@ -452,6 +452,28 @@ describe('CropBulkLibraryUpdateDialog', () => {
     }));
   });
 
+  it('puts the focus on the radio of a clicked value box, so arrow keys stay in the row (#3434)', async () => {
+    api.bulkLibraryUpdatePreview.mockResolvedValue({ data: makeConflictPreview() });
+    const user = userEvent.setup();
+    render(
+      <CropBulkLibraryUpdateDialog
+        target={{ expected_project_id: 7, crop_ids: [10, 11, 12] }}
+        onClose={vi.fn()}
+        onComplete={vi.fn()}
+      />,
+    );
+    await user.click(await screen.findByRole('radio', { name: /Einzeln entscheiden/i }));
+    const box = await screen.findByTestId('bulk-library-decision-10-expected_yield-keep');
+    const radio = within(box).getByRole('radio');
+
+    await user.click(box);
+    expect(radio).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    const pin = within(screen.getByTestId('bulk-library-decision-10-expected_yield-pin')).getByRole('radio');
+    expect(pin).toHaveFocus();
+    expect(pin).toBeChecked();
+  });
+
   it('cancels without mutations, handles stale preview & network retry with same request_id, and shows partial outcomes', async () => {
     api.bulkLibraryUpdatePreview.mockResolvedValue({ data: makePreview() });
     const onClose = vi.fn();

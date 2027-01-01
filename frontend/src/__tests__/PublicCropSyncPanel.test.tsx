@@ -284,6 +284,26 @@ describe('PublicCropSyncPanel', () => {
     expect(screen.queryByRole('button', { name: 'Alle aus Bibliothek' })).not.toBeInTheDocument();
   });
 
+  it('puts the focus on the radio of a clicked value box, also when it is chosen already (#3434)', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const row = screen.getByTestId('public-crop-sync-row-harvest_duration_days');
+    const library = within(row).getByRole('radio', { name: 'Aus Bibliothek übernehmen' });
+    const mine = within(row).getByRole('radio', { name: 'Meinen Wert übernehmen' });
+    const box = (choice: string) => row.querySelector(`[data-choice="${choice}"]`) as HTMLElement;
+
+    await user.click(box('mine'));
+    expect(mine).toHaveFocus();
+    expect(mine).toBeChecked();
+
+    await user.click(box('mine'));
+    expect(mine).toHaveFocus();
+
+    await user.keyboard('{ArrowLeft}');
+    expect(library).toHaveFocus();
+    expect(library).toBeChecked();
+  });
+
   it('opens a link inside a Markdown value without switching sides', () => {
     const changes: PublicCropSyncFieldChange[] = [
       { field: 'notes', local_value: 'Mein Text', public_value: '[Quelle](https://example.com)', pushable: true },
@@ -294,6 +314,7 @@ describe('PublicCropSyncPanel', () => {
     fireEvent.click(within(row).getByRole('radio', { name: 'Meinen Wert übernehmen' }));
     fireEvent.click(within(row).getByRole('link', { name: 'Quelle' }));
     expect(within(row).getByRole('radio', { name: 'Meinen Wert übernehmen' })).toBeChecked();
+    expect(within(row).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).not.toHaveFocus();
   });
 
   it('renders Markdown values with the shared Markdown renderer, opening links in a new tab', () => {

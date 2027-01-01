@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
@@ -44,6 +44,7 @@ import type {
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { useTranslation } from '../i18n';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
+import { handleValueBoxClick } from './handleValueBoxClick';
 import { getPublicCropFormUnitFieldLabel } from '../crop-library/components/publicCropLibrary/formatters';
 import { formatBulkLibraryGroupValue, getBulkLibraryGroupLabel } from './bulkLibraryUpdateFormatters';
 import { MAX_BULK_LIBRARY_UPDATE_CROPS } from './CropBulkSelectionControls';
@@ -173,12 +174,6 @@ function DecisionCard({
   children: ReactNode;
   testId: string;
 }) {
-  const handleClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (disabled || checked) return;
-    if (event.target instanceof Element && event.target.closest('a, input, button')) return;
-    onSelect();
-  };
-
   return (
     <Box
       sx={OPTION_CARD_SX}
@@ -186,7 +181,7 @@ function DecisionCard({
       data-disabled={disabled}
       data-decision={decision}
       data-testid={testId}
-      onClick={handleClick}
+      onClick={(event) => handleValueBoxClick(event, { disabled, checked, onSelect })}
     >
       <input
         type="radio"
