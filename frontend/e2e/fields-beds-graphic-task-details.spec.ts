@@ -9,12 +9,14 @@ import {
 const layoutTask = 'Alle äußeren Blätter der Jungpflanzen auf Veränderungen kontrollieren';
 const stemTask = 'Stammposition prüfen';
 const undatedTask = 'Mulch nachlegen';
+// Graphic offers no layout in a season that has ended.
+const year = new Date().getFullYear();
 
 async function seed(page: Page, request: APIRequestContext, scenario: string) {
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
-  await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
+  await page.clock.setFixedTime(new Date(year, 4, 15, 12));
   const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
-    start_date: '2026-01-01', end_date: '2026-12-31',
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
   });
   const site = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Aufgabengarten' });
   const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
@@ -26,7 +28,7 @@ async function seed(page: Page, request: APIRequestContext, scenario: string) {
   const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
     name: 'Blattgemüse', cultivation_type: 'direct_sowing', growth_duration_days: 60,
   });
-  const plan = { bed: bed.id, season: season.id, crop: crop.id, cultivation_type: 'direct_sowing', planting_date: '2026-05-01' };
+  const plan = { bed: bed.id, season: season.id, crop: crop.id, cultivation_type: 'direct_sowing', planting_date: `${year}-05-01` };
   const layout = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
     ...plan, layout: { kind: 'area', x_m: 0.3, y_m: 0.4, width_m: 1, length_m: 1.5 },
   });
@@ -40,8 +42,8 @@ async function seed(page: Page, request: APIRequestContext, scenario: string) {
     }
   }
   for (const [title, due_date, planting_plan] of [
-    [layoutTask, '2026-05-15', layout.id], ['Ernte beginnen', '2027-01-29', layout.id],
-    [stemTask, '2026-05-16', stem.id], [undatedTask, null, layout.id],
+    [layoutTask, `${year}-05-15`, layout.id], ['Ernte beginnen', `${year + 1}-01-29`, layout.id],
+    [stemTask, `${year}-05-16`, stem.id], [undatedTask, null, layout.id],
   ]) {
     await apiRequest(page, 'POST', '/tasks/', { title, due_date, planting_plan, season: season.id });
   }
@@ -79,7 +81,7 @@ for (const phone of [false, true]) {
         if (kind !== 'layout') await expect(rows.filter({ hasText: stemTask })).toContainText('Morgen');
         if (kind !== 'plant') {
           await expect(rows.filter({ hasText: layoutTask })).toContainText('Heute');
-          await expect(rows.filter({ hasText: 'Ernte beginnen' })).toContainText('29.1.2027');
+          await expect(rows.filter({ hasText: 'Ernte beginnen' })).toContainText(`29.1.${year + 1}`);
         }
         // The checkbox comes first and the due date last in each row.
         const order = await rows.first().evaluate(row => [
@@ -137,7 +139,7 @@ for (const phone of [false, true]) {
       await page.getByRole('button', { name: /^Stichtag für Kulturen · / }).click();
       const dialog = page.getByRole('dialog', { name: 'Stichtag für Kulturen' });
       await dialog.getByRole('button', { name: 'Stichtag', exact: true }).click();
-      await dialog.locator('input[type="date"]').fill('2026-03-01');
+      await dialog.locator('input[type="date"]').fill(`${year}-03-01`);
       await page.keyboard.press('Escape');
       await target.press('Enter');
       await preview.getByRole('button', { name: new RegExp(`Anbauplan ${fixture.layout}\\b`) }).press('Enter');
