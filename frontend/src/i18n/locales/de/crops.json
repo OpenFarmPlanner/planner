@@ -1567,8 +1567,8 @@
           "rejectedAt": "Abgelehnt am"
         },
         "noFieldChanges": "Keine Feldänderungen enthalten.",
-        "reviewNote": "Rückmeldung an die einreichende Person (optional)",
-        "reviewNoteHint": "Wird mit der Entscheidung angezeigt. Nenne bei einer Ablehnung kurz den Grund.",
+        "reviewNote": "Rückmeldung (optional)",
+        "reviewNoteHint": "Wird der einreichenden Person mit der Entscheidung angezeigt. Nenne bei einer Ablehnung kurz den Grund.",
         "approveSuccess": "Der Beitrag wurde angenommen und ist jetzt in der Bibliothek.",
         "rejectSuccess": "Der Beitrag wurde abgelehnt.",
         "undoReject": "Rückgängig",
@@ -2979,6 +2979,7 @@
       "detailTitle": "Beitragsdetails",
       "detailLoadError": "Beitragsdetails konnten nicht geladen werden.",
       "submittedAt": "Eingereicht am {{date}}",
+      "updatedAt": "Aktualisiert am {{date}}",
       "submittedBy": "Eingereicht von {{name}}",
       "reviewedAt": "Entschieden am {{date}}",
       "reviewedAtBy": "Entschieden am {{date}} von {{name}}",

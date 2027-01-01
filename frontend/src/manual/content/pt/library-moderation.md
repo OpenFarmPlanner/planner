@@ -32,7 +32,7 @@ Nas **Definições da conta**, escolhe-se **Deixar a função de moderação** e
 2. **Escolher uma contribuição:** a coluna **Tipo** mostra do que se trata: **Editar** um registo, **Novo registo** ou **Correção da espécie cultivada**. Escolher **Rever**.
 3. **Comparar os valores:** os valores que pertencem juntos formam um grupo. **Atual** é o que está hoje na biblioteca, **Proposto** é o que a pessoa pretende. No topo há indicações úteis, como **Em análise porque:** ou **Possíveis duplicados por semelhança de nome**.
 4. **Decidir por grupo:** **Aplicar** ou **Não aplicar**. Ao não aplicar um grupo, pode escrever-se um **Motivo (opcional)**. Nesta janela não é possível alterar os valores.
-5. **Escrever um comentário:** o campo **Comentários para quem enviou a contribuição (opcional)**.
+5. **Escrever um comentário:** o campo **Comentários (opcional)**.
 6. **Concluir:** **Aprovar**, **Aprovar em parte** (se algum grupo não for aplicado) ou **Rejeitar**. **Cancelar** deixa a contribuição aberta para mais tarde.
 
 Para aprovar, pelo menos um grupo tem de ser aplicado. Num registo novo, o nome e a espécie cultivada são sempre aceites; se estiverem errados, rejeita-se a contribuição inteira.

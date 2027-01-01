@@ -1575,7 +1575,7 @@ test('a moderator filters by an AI suggestion, takes it over into the form and s
     await expect(panel).toContainText('Die 58 Tage decken sich mit dem Katalog.');
     await expect(panel.getByRole('link')).toHaveCount(1);
     await expect(panel.getByRole('link')).toHaveAttribute('href', 'https://example.org/katalog');
-    const note = dialog.getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ });
+    const note = dialog.getByRole('textbox', { name: /^Rückmeldung \(optional\)/ });
     await expect(note).toHaveValue('');
     await panel.getByRole('button', { name: 'KI-Vorschlag übernehmen' }).click();
     await expect(dialog.getByText(/Vorschlag übernommen/)).toBeVisible();

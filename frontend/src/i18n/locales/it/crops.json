@@ -1617,8 +1617,8 @@
           "rejectedAt": "Rifiutato il"
         },
         "noFieldChanges": "Nessuna modifica ai campi inclusa.",
-        "reviewNote": "Feedback per chi ha inviato il contributo (facoltativo)",
-        "reviewNoteHint": "Viene mostrato con la decisione. Se rifiuti, indica brevemente il motivo.",
+        "reviewNote": "Feedback (facoltativo)",
+        "reviewNoteHint": "Viene mostrato a chi ha inviato il contributo, insieme alla decisione. Se rifiuti, indica brevemente il motivo.",
         "approveSuccess": "Il contributo è stato approvato ed è ora nella biblioteca.",
         "rejectSuccess": "Il contributo è stato rifiutato.",
         "undoReject": "Annulla",
@@ -3085,6 +3085,7 @@
       "detailTitle": "Dettagli del contributo",
       "detailLoadError": "Impossibile caricare i dettagli del contributo.",
       "submittedAt": "Inviato il {{date}}",
+      "updatedAt": "Aggiornato il {{date}}",
       "submittedBy": "Inviato da {{name}}",
       "reviewedAt": "Deciso il {{date}}",
       "reviewedAtBy": "Deciso il {{date}} da {{name}}",
