@@ -231,9 +231,9 @@ export function PublicCropLibraryDialog({
   const filterOptions = useMemo(() => getPublicCropFilterOptions(crops), [crops]);
   const filterMatchingCrops = useMemo(
     () => crops.filter((entry) => matchesPublicCropFilters(
-      entry, filters, measurements, filterOptions.plantHealthValues, filterOptions.harvestMethods,
+      entry, filters, measurements, filterOptions.plantHealthValues, filterOptions.generalEntries,
     )),
-    [crops, filters, filterOptions.plantHealthValues, filterOptions.harvestMethods, measurements],
+    [crops, filters, filterOptions.plantHealthValues, filterOptions.generalEntries, measurements],
   );
   const matchesSearchQuery = useCallback(
     (entry: PublicCrop, searchQuery: string) => publicCropMatchesSearchQuery(entry, searchQuery, {
