@@ -225,6 +225,8 @@ export async function continueIndividualPlacement(page: Page, crop: string) {
   await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
   await page.getByRole('option', { name: crop, exact: true }).click();
   await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true })).toHaveText(crop);
+  // The backdrop of the closing list still covers the drawing and would swallow the next tap.
+  await expect(page.getByRole('listbox', { includeHidden: true })).toHaveCount(0);
 }
 
 /** Starts adding plants from the Graphic sidebar, or its bottom sheet on narrow layouts (#1993). */
