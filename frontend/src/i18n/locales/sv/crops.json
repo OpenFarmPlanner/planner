@@ -2531,8 +2531,6 @@
     "sync": {
       "dialogTitle": "Synkronisera med grödbiblioteket",
       "intro": "Din gröda skiljer sig från den offentliga posten ”{{name}}”. Välj vilket värde som ska gälla för varje avvikelse.",
-      "submit": "Synkronisera",
-      "submitting": "Synkroniserar …",
       "ariaLabel": "Avvikande värden",
       "columnLibrary": "Bibliotek",
       "columnMine": "Min gröda",

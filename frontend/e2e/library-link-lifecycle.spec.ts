@@ -144,9 +144,9 @@ test('a linked crop with local changes is synced field by field with its entry',
   await openCrop(page, variety);
   await page.getByTestId('crop-detail-publish-action').click();
 
-  const dialog = page.getByRole('dialog', { name: 'Mit Kulturbibliothek abgleichen' });
+  const dialog = page.getByRole('dialog', { name: 'Zur Bibliothek beitragen' });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Abgleichen' }).click();
+  await dialog.getByRole('button', { name: 'Beitragen' }).click();
 
   await expect(page.getByTestId('crop-detail-library-status')).toHaveText('Aktuell');
   expect(failures).toEqual([]);
@@ -185,7 +185,7 @@ test('a value the variety only takes from its crop is marked and not shared by d
       detailUrl = page.url();
     }
     await page.getByTestId('crop-detail-publish-action').click();
-    const dialog = page.getByRole('dialog', { name: germanCrops.library.sync.dialogTitle });
+    const dialog = page.getByRole('dialog', { name: germanCrops.library.libraryAction.pushUpdate });
     await expect(dialog).toBeVisible();
     const row = dialog.getByTestId('public-crop-sync-row-row_spacing_m');
     await expect(row.getByTestId('public-crop-sync-inherited-hint-row_spacing_m'))
@@ -964,14 +964,14 @@ for (const width of [375, 1440]) {
       const copy = await apiRequest<State>(page, 'GET', `/crops/${imported.crop.id}/`);
       await page.goto(`/app/crops?cropId=${copy.id}`);
       await page.getByTestId('crop-detail-publish-action').click();
-      const dialog = page.getByRole('dialog', { name: germanCrops.library.sync.dialogTitle });
+      const dialog = page.getByRole('dialog', { name: germanCrops.library.libraryAction.pushUpdate });
       await dialog.getByRole('button', { name: 'Alle aus Bibliothek', exact: true }).click();
       const selections = () => dialog.locator('input[type="radio"]').evaluateAll(nodes =>
         nodes.map(node => ({ value: (node as HTMLInputElement).value, checked: (node as HTMLInputElement).checked })));
       const choices = await selections();
       const rejected = page.waitForResponse(response => response.request().method() === 'POST'
         && response.url().endsWith(`/crops/${copy.id}/public-sync/`));
-      await dialog.getByRole('button', { name: 'Abgleichen', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Übernehmen', exact: true }).click();
       const failure = await rejected;
       expect(failure.status()).toBe(409);
       expect((await failure.json()).code).toBe('crop_name_conflict');
@@ -1000,7 +1000,7 @@ for (const width of [375, 1440]) {
         [row, ...row.querySelectorAll('*')].filter(el => el.scrollWidth > el.clientWidth + 1).length)).toBe(0);
       await page.screenshot({ path: testInfo.outputPath(`library-sync-long-value-${width}.png`), animations: 'disabled' });
       await dialog.getByRole('button', { name: 'Alle aus Bibliothek', exact: true }).click();
-      await dialog.getByRole('button', { name: 'Abgleichen', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Übernehmen', exact: true }).click();
       await expect(dialog).not.toBeVisible();
       const resolved = await apiRequest<State>(page, 'GET', `/crops/${copy.id}/`);
       expect(resolved.id).toBe(copy.id);
@@ -1020,7 +1020,7 @@ for (const width of [375, 1440]) {
       await apiRequest(page, 'PATCH', `/crops/${longCopy.crop.id}/`, { growth_duration_days: 50 });
       await page.goto(`/app/crops?cropId=${longCopy.crop.id}`);
       await page.getByTestId('crop-detail-publish-action').click();
-      const introDialog = page.getByRole('dialog', { name: germanCrops.library.sync.dialogTitle });
+      const introDialog = page.getByRole('dialog', { name: germanCrops.library.libraryAction.pushUpdate });
       const intro = introDialog.getByText(longVariety, { exact: false }).first();
       await expect(intro).toBeVisible();
       await page.evaluate(() => document.fonts.ready);

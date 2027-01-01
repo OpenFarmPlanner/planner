@@ -2596,8 +2596,6 @@
     "sync": {
       "dialogTitle": "Sincronizar com a biblioteca de culturas",
       "intro": "A cultura difere do registo público «{{name}}». Escolha o valor a aplicar a cada diferença.",
-      "submit": "Sincronizar",
-      "submitting": "A sincronizar…",
       "ariaLabel": "Valores diferentes",
       "columnLibrary": "Biblioteca",
       "columnMine": "Cultura do projeto",

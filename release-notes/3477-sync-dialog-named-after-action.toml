@@ -1,0 +1,28 @@
+id = "3477-sync-dialog-named-after-action"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Der Abgleichdialog heißt nach der Aktion, die ihn öffnet, und bestätigt wird mit „Beitragen“ oder „Übernehmen“."
+
+[text.en]
+summary = "The sync dialog is named after the action that opened it, and you confirm with “Contribute” or “Apply”."
+
+[text.fr]
+summary = "La fenêtre de synchronisation porte le nom de l’action qui l’ouvre ; on confirme avec « Contribuer » ou « Appliquer »."
+
+[text.es]
+summary = "El diálogo de sincronización se llama como la acción que lo abre y se confirma con «Contribuir» o «Aplicar»."
+
+[text.it]
+summary = "La finestra di sincronizzazione prende il nome dall’azione che la apre e si conferma con «Contribuisci» o «Applica»."
+
+[text.pt]
+summary = "O diálogo de sincronização tem o nome da ação que o abre e confirma-se com «Contribuir» ou «Aplicar»."
+
+[text.nl]
+summary = "Het synchronisatievenster heet naar de actie die het opent; je bevestigt met ‘Bijdragen’ of ‘Toepassen’."
+
+[text.sv]
+summary = "Synkroniseringsdialogen heter som åtgärden som öppnade den, och du bekräftar med ”Bidra” eller ”Tillämpa”."

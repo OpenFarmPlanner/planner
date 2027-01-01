@@ -2531,8 +2531,6 @@
     "sync": {
       "dialogTitle": "Mit Kulturbibliothek abgleichen",
       "intro": "Deine Kultur weicht vom öffentlichen Eintrag „{{name}}“ ab. Wähle für jeden abweichenden Wert, welcher gelten soll.",
-      "submit": "Abgleichen",
-      "submitting": "Wird abgeglichen …",
       "ariaLabel": "Abweichende Werte",
       "columnLibrary": "Bibliothek",
       "columnMine": "Meine Kultur",

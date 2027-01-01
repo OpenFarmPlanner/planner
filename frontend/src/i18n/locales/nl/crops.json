@@ -2531,8 +2531,6 @@
     "sync": {
       "dialogTitle": "Synchroniseren met de gewassenbibliotheek",
       "intro": "Je gewas wijkt af van het openbare item ‘{{name}}’. Kies bij elk verschil welke waarde geldt.",
-      "submit": "Synchroniseren",
-      "submitting": "Synchroniseren…",
       "ariaLabel": "Afwijkende waarden",
       "columnLibrary": "Bibliotheek",
       "columnMine": "Mijn gewas",

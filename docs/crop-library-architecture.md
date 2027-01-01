@@ -3194,9 +3194,12 @@ projects that the catalogue does not know yet.
 When a project crop is already connected to a public entry — its own
 (`owned_public_crop_id`) or one it was imported from or linked to
 (`source_public_crop`) — the wizard is not a mapping flow but the sync dialog
-"Mit Kulturbibliothek abgleichen" with the field-by-field sync component above
-and the primary button "Abgleichen" (disabled with an explanatory tooltip while
-loading or when nothing differs). Confirming sends one `public-sync` request
+with the field-by-field sync component above. It is named after the action that
+opened it (#3477): "Zur Bibliothek beitragen" or "Vorschlag aktualisieren",
+and otherwise (the "values not accepted" chip) "Mit Kulturbibliothek
+abgleichen". The primary button reads "Beitragen" while at least one value will
+be shared and "Übernehmen" otherwise, at a constant width; it is disabled with
+an explanatory tooltip while loading or when nothing differs. Confirming sends one `public-sync` request
 with both `pull_fields` and `push_fields`; if the entry changed since the
 preview (409) or the request fails, the dialog stays open and reloads the
 differences. There is no species picker, variety selection or Sorten
