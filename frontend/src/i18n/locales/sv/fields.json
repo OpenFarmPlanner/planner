@@ -391,6 +391,9 @@
       "doesNotFit": "Ingen hel rad får plats på den här ytan med valt avstånd och marginal.",
       "areaNeedsAreaPlan": "En odlingsplan med angivna rader placeras som rader. Ta bort raderna för att placera den som yta.",
       "bedChanged": "Ta först bort placeringen i den grafiska vyn innan du flyttar odlingsplanen till en annan bädd.",
+      "moveBedTooSmall": "Den nya bädden är för liten på den här positionen.",
+      "moveBedUnmeasured": "Den nya bädden saknar längd och bredd.",
+      "movePositionOccupied": "Positionen är upptagen där under samma period.",
       "rowsFollowLayout": "Raderna i ett placerat planteringsmönster följer ytan. Ändra mönstret eller ta bort placeringen i grafiken.",
       "unavailable": "Planen kan inte placeras i grafiken.",
       "corrections": {
@@ -599,6 +602,7 @@
     "appendChanged": "De kompatibla odlingsplanerna har ändrats. Läs in på nytt och granska alternativen.",
     "placementSaved": "Plantans placering har sparats.",
     "geometryUnknown": "Mått saknas för den här odlingsytan.",
+    "locationSizeMissing": "Plantan kan inte sparas: odlingsplatsen saknar längd och bredd. Fyll i båda för odlingsplatsen i listan under ”Odlingsytor”.",
     "outsideLocation": "Placera stammen inom odlingsplatsens gräns.",
     "parentAmbiguous": "Punkten ligger där odlingsytor överlappar varandra. Välj en entydig position.",
     "geometryChanged": "Odlingsytorna har ändrats. Uppdatera vyn och kontrollera positionerna igen.",

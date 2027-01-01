@@ -106,6 +106,20 @@ describe('useIndividualPlants direct placement (#2716)', () => {
     expect(onDirectWrite).toHaveBeenCalledTimes(3);
   });
 
+  it('adds no plant and names the missing location size for a point without a location frame (#3304)', async () => {
+    fakeBackend();
+    const { result } = await startDirect();
+
+    let added = true;
+    act(() => { added = result.current.addStem({ x_m: 1, y_m: 1 }); });
+
+    expect(added).toBe(false);
+    expect(result.current.editor.toolNotice?.problem).toBe('locationSizeMissing');
+    expect(result.current.editor.draft?.stems).toEqual([]);
+    expect(result.current.directUnsaved).toBe(false);
+    expect(writeMock).not.toHaveBeenCalled();
+  });
+
   it('keeps plants placed while the plan is being created and writes them into that plan', async () => {
     fakeBackend();
     let finishFirst: () => void = () => undefined;

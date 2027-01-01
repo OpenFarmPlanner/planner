@@ -5,7 +5,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { Bed, Field } from '../api/api';
 import type { CropHistoryEntry, GeometryChangePreview, GeometryFactsPayload, GeometryPreviewRequired } from '../api/types';
 import { GeometryChangeDialogHost } from '../components/hierarchy/geometryChange/GeometryChangeDialogHost';
-import { requestGeometryChange } from '../components/hierarchy/geometryChange/geometryChangeBridge';
+import {
+  GEOMETRY_CHANGE_COMMITTED_EVENT, requestGeometryChange, type GeometryChangeCommitted,
+} from '../components/hierarchy/geometryChange/geometryChangeBridge';
 import { saveParcel } from '../components/hierarchy/geometryChange/saveParcel';
 import { GROWING_AREA_UNDONE_EVENT } from '../components/hierarchy/hooks/useHierarchyData';
 import { bedAreaOverflow } from '../components/hierarchy/utils/parcelBedAreas';
@@ -217,6 +219,47 @@ describe('beds follow the length of their parcel (#3358)', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       expect(api.confirm).not.toHaveBeenCalled();
       expect(messages).toEqual([]);
+    });
+  });
+
+  describe('from a resize in Graphic (#3364)', () => {
+    const resized = (length: number): GeometryPreviewRequired => ({
+      ...request(length),
+      graphic_resize: { expected_revision: 3, view_season: 1, x: 0, y: 0 } as GeometryPreviewRequired['graphic_resize'],
+    });
+    const save = async (length: number) => {
+      api.preview.mockResolvedValueOnce(preview(length));
+      api.confirm.mockResolvedValueOnce({ data: { batch_id: 9, location_id: 1 } });
+      render(<GeometryChangeDialogHost canUndoRemoval />);
+      let done: Promise<unknown> = Promise.resolve();
+      act(() => { done = requestGeometryChange(resized(length)); });
+      await expect(done).resolves.toBe(true);
+    };
+
+    it.each([18, 22])('leaves the one message for %s m to Graphic, whose history undoes the same step', async length => {
+      const committed: GeometryChangeCommitted[] = [];
+      const showInGraphic = (event: Event) => {
+        event.preventDefault();
+        committed.push((event as CustomEvent<GeometryChangeCommitted>).detail);
+      };
+      window.addEventListener(GEOMETRY_CHANGE_COMMITTED_EVENT, showInGraphic);
+      try {
+        await save(length);
+      } finally { window.removeEventListener(GEOMETRY_CHANGE_COMMITTED_EVENT, showInGraphic); }
+      expect(committed).toHaveLength(1);
+      expect(committed[0]).toMatchObject({ batchId: 9, graphicScope: { locationId: 1, season: 1 } });
+      expect(committed[0].bedMessage).toMatch(new RegExp(`8 Beete auch von 20 auf ${length} m geändert\\.$`));
+      expect(messages).toEqual([]);
+    });
+
+    it('offers undo of the whole step instead of only the beds when Graphic was left meanwhile', async () => {
+      await save(22);
+      expect(messages).toHaveLength(1);
+      expect(lastMessage().actionLabel).toBe('Rückgängig');
+      api.revertBatch.mockResolvedValueOnce({});
+      await lastMessage().onAction?.();
+      expect(api.revertBatch).toHaveBeenCalledWith(9);
+      expect(api.resetBeds).not.toHaveBeenCalled();
     });
   });
 

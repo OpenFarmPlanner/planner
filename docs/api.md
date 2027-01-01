@@ -146,7 +146,8 @@ Branch on `code`, never on `detail`. Messages may be reworded; codes are stable
 | `crop_import_operation_unavailable` | 409 | planting-plan import apply | The `request_id` was already used for different rows; use a new one. |
 | `layout_allocation_busy` | 409 | planting-plan import apply, planting-plan PATCH (token) | Another change is being saved in the project; nothing was saved, retry (with the same `request_id` on import). |
 | `planting_plan_changed` | 409 | planting-plan PATCH (token) | `expected_updated_at` is outdated; nothing was saved, `current` holds the plan to retry from. |
-| `planting_plan_changed_in_app_only` | 409 | planting-plan PATCH (token) | The plan has recorded work, individual plants or a drawn layout (`reason`); change it in the app. |
+| `planting_plan_changed_in_app_only` | 409 | planting-plan PATCH (token) | The plan has recorded work, individual plants or a drawn layout (`reason`); change it in the app. A bed change that cannot take a bed layout along adds `placement_code` (one of the three codes below). |
+| `layout_move_bed_too_small`, `layout_move_bed_unmeasured`, `layout_move_position_occupied` | 409 | planting-plan PUT/PATCH (session) | The crop layout cannot move unchanged to the new bed; nothing was saved. Resend with `allow_placement_removal: true` to move without the placement. `POST /api/planting-plans/{id}/bed-change-check/` with the values to be saved answers the question without saving (`code`, or null). |
 | `area_follows_rows` | 409 | planting-plan PATCH (token) | The area of a plan with explicit rows follows its rows; leave `area_usage_sqm` out. |
 | `field_not_allowed`, `actual_dates_not_allowed`, `rotation_conflict_accepted_not_allowed` | 400 | planting-plan PATCH (token) | A field outside the token allowlist (`fields`); nothing was saved. |
 | `crop_name_required` | 400 | `publish-public` | The crop has no name. |

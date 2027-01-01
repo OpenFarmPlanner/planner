@@ -165,14 +165,11 @@ describe('locked-cell reason completeness', () => {
       expect(lock?.reason).not.toBe('Pflanzmuster bearbeiten');
     }
 
-    // Bed-placed plan drawn in Graphic (area or row layout) locks the bed cell until placement is removed (#3309).
-    const bedLayoutReason = t('fields:graphical.cropLayout.bedChanged');
+    // A bed layout moves with its plan or asks before it is removed, so the bed stays editable (#3505).
     for (const kind of ['area', 'rows'] as const) {
       const bedPlaced = { id: 20, bed: 10, placement_mode: 'area' as const, layout: { kind, x_m: 0, y_m: 0, width_m: 1, length_m: 2 } };
-      expect(resolve(bedPlaced, 'bed')).toEqual({ reason: bedLayoutReason, originSeasonAction: false });
-      expect(resolve({ ...bedPlaced, isNew: true }, 'bed')).toBeNull();
+      expect(resolve(bedPlaced, 'bed')).toBeNull();
     }
-    expect(resolve({ id: 20, bed: 10, placement_mode: 'area' as const, layout: null }, 'bed')).toBeNull();
 
     // Continued plan (including overwintering annuals)
     const continued = {

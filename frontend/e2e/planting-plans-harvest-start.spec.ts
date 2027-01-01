@@ -419,3 +419,79 @@ test('emptied durations are saved as not set: the variety inherits and an empty 
   await page.goto('/app/planting-plans');
   await expect(cellOf(rowOf(page, planId), 'planting_date')).toContainText(/10\.0?4\.2026/);
 });
+
+test.describe('a growth duration meant for the other cultivation type (#3500)', () => {
+  const note = 'Der Erntebeginn ist mit der Wachstumsdauer für Pflanzung berechnet. In der Kultur fehlt die Wachstumsdauer für Direktsaat.';
+  /** The crop's one growth duration is for transplanting, its default; a method supplies one for direct sowing. */
+  const createSalad = (fixture: HarvestFixture) => fixture.createCrop({
+    name: 'Pflanzsalat', cultivation_type: 'pre_cultivation', cultivation_types: ['pre_cultivation', 'direct_sowing'],
+    propagation_duration_days: 28, growth_duration_days: 60, harvest_duration_days: 14, plants_per_m2: 10,
+    growing_methods: [{ name: 'Gesät', cultivation_type: 'direct_sowing', growth_duration_days: 80 }],
+  });
+
+  test('is named at the harvest start and in the details until a growing method supplies the missing one', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await createHarvestFixture(page, request, 'growth-duration-note-table');
+    const planId = await fixture.createPlan({ crop: await createSalad(fixture), cultivation_type: 'direct_sowing' });
+    await page.goto('/app/planting-plans');
+    const row = rowOf(page, planId);
+    const harvestStart = cellOf(row, 'harvest_date');
+    await expect(harvestStart).toHaveText('9.6.2026');
+    await harvestStart.hover();
+    await expect(page.getByRole('tooltip').filter({ hasText: note })).toBeVisible();
+    await page.mouse.move(0, 0);
+
+    await page.goto(`/app/planting-plans/${planId}`);
+    await expect(page.getByText(note, { exact: true })).toBeVisible();
+
+    await page.goto('/app/planting-plans');
+    const chooseCultivation = async (option: string): Promise<void> => {
+      await cellOf(row, 'cultivation_type').getByRole('combobox').click();
+      await page.getByRole('option', { name: option, exact: true }).click();
+    };
+    await cellOf(row, 'harvest_date').dblclick();
+    await expect(inputOf(row, 'harvest_date')).toHaveAccessibleDescription(note);
+    await chooseCultivation('Pflanzung · ohne Verfahren');
+    await expect(inputOf(row, 'harvest_date')).toHaveValue('09.06.2026');
+    await expect(inputOf(row, 'harvest_date')).toHaveAccessibleDescription('');
+    await chooseCultivation('Direktsaat · ohne Verfahren');
+    await expect(inputOf(row, 'harvest_date')).toHaveAccessibleDescription(note);
+    await chooseCultivation('Direktsaat · Gesät');
+    await expect(inputOf(row, 'harvest_date')).toHaveValue('29.06.2026');
+    await expect(inputOf(row, 'harvest_date')).toHaveAccessibleDescription('');
+    await inputOf(row, 'harvest_date').press('Enter');
+    await expect(inputOf(row, 'harvest_date')).toHaveCount(0);
+    await expect(harvestStart).toHaveText('29.6.2026');
+    await expect(harvestStart.getByTestId('cell-hint')).toHaveCount(0);
+
+    await page.goto(`/app/planting-plans/${planId}`);
+    await expect(page.getByText('29.6.2026', { exact: true })).toBeVisible();
+    await expect(page.getByText(note, { exact: true })).toHaveCount(0);
+  });
+
+  test('is named on the card and follows the phone form', async ({ page, request }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    const fixture = await createHarvestFixture(page, request, 'growth-duration-note-phone');
+    const planId = await fixture.createPlan({ crop: await createSalad(fixture), cultivation_type: 'direct_sowing' });
+    await page.goto('/app/planting-plans');
+    const card = page.locator(`[data-mobile-card-id="${planId}"]`);
+    await card.getByRole('button', { name: 'Details anzeigen' }).click();
+    await expect(card.getByText(note)).toBeVisible();
+
+    await card.getByRole('button', { name: /Aktionen für Anbauplan/ }).click();
+    await page.getByRole('menuitem', { name: 'Bearbeiten', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Anbauplan bearbeiten' });
+    await expect(dialog.getByText(note)).toBeVisible();
+    const chooseCultivation = async (option: string): Promise<void> => {
+      await dialog.getByRole('combobox', { name: 'Anbauart' }).click();
+      await page.getByRole('option', { name: option, exact: true }).click();
+    };
+    await chooseCultivation('Pflanzung · ohne Verfahren');
+    await expect(dialog.getByText(note)).toHaveCount(0);
+    await chooseCultivation('Direktsaat · ohne Verfahren');
+    await expect(dialog.getByText(note)).toBeVisible();
+    await expect(dialog.getByRole('textbox', { name: 'Erntebeginn' })).toHaveValue('09.06.2026');
+    await chooseCultivation('Direktsaat · Gesät');
+    await expect(dialog.getByText(note)).toHaveCount(0);
+  });
+});

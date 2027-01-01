@@ -89,6 +89,10 @@
     "noOwnPropagation": "Nessun vivaio proprio: le piantine vengono acquistate.",
     "directSowingUnderSowing": "Semina diretta: la data è indicata in «Semina»."
   },
+  "growthDurationNote": {
+    "direct_sowing": "L'inizio della raccolta è calcolato con la durata della coltura per il trapianto. Alla coltura manca la durata per la semina diretta.",
+    "pre_cultivation": "L'inizio della raccolta è calcolato con la durata della coltura per la semina diretta. Alla coltura manca la durata per il trapianto."
+  },
   "hints": {
     "plantingDateSeasonRange": "Entro la stagione: {{start}} – {{end}}"
   },
@@ -780,11 +784,18 @@
     "tooManyPlants_one": "In {{count}} fila con {{spacing}} di distanza entrano al massimo {{max}} piante.",
     "tooManyPlants_many": "In {{count}} file con {{spacing}} di distanza entrano al massimo {{max}} piante.",
     "tooManyPlants_other": "In {{count}} file con {{spacing}} di distanza entrano al massimo {{max}} piante.",
+    "rowsTooWide_one": "Con {{spacing}} di distanza entra al massimo {{formatted}} fila.",
+    "rowsTooWide_many": "Con {{spacing}} di distanza entrano al massimo {{formatted}} file affiancate.",
+    "rowsTooWide_other": "Con {{spacing}} di distanza entrano al massimo {{formatted}} file affiancate.",
+    "noPlantFits_one": "In questa fila non entra nessuna pianta.",
+    "noPlantFits_many": "In queste file non entra nessuna pianta.",
+    "noPlantFits_other": "In queste file non entra nessuna pianta.",
     "areaMismatch": "La superficie occupata non corrisponde alle file.",
     "adjustArea": "Adatta la superficie alle file ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Superficie libera insufficiente nell’aiuola ({{requested}} richiesti, {{available}} liberi). Non è stato salvato nulla.",
     "invalid": {
       "rowCount": "Numero intero da 1",
+      "tooLarge": "Al massimo {{max}}",
       "positive": "Valore maggiore di 0"
     },
     "previewMetres": "{{value}} m di file",
@@ -1018,6 +1029,11 @@
       "standing_time_expired": "Durata produttiva abituale terminata il {{date}}; se la coltura è ancora in campo, inserisci la data di fine coltivazione dopo l’importazione.",
       "fallback": "Valore non valido."
     }
+  },
+  "placementMove": {
+    "title": "Spostare senza posizionamento?",
+    "message": "Il posizionamento non può passare da «{{from}}» a «{{to}}». {{reason}} Superficie, file e numero di piante restano invariati.",
+    "confirm": "Sposta senza posizionamento"
   },
   "lockedCellReasons": {
     "individualArea": "Le piante singole non hanno una superficie coltivata. Inserisci il numero in «Piante».",

@@ -457,6 +457,14 @@ describe('fill whole area precision (#3404)', () => {
     }
   });
 
+  it('names the missing location size for a point that leaves its area without a location frame (#3304)', () => {
+    const { parcels } = buildScene({ parcelSize: { width: 20, length: 40 }, bedSize: { width: 1.2, length: 6 } });
+    const context = createParentLocalPlacement({ kind: 'bed', id: 3 }, parcels, 0)!;
+
+    expect(context.resolveWorld({ x: context.surface.x - 1, y: context.surface.y })).toEqual({ error: 'locationSizeMissing' });
+    expect(context.resolveWorld({ x: context.surface.x, y: context.surface.y })).toHaveProperty('local');
+  });
+
   it('strips IEEE-754 noise directly in areaLayout without flipping square bed direction', () => {
     const { context } = buildScene({
       locationSize: { width: 20, length: 20 },

@@ -554,6 +554,8 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
                       sourceSeasonId={editableOrigin} season={recordSeason} occurrence={occurrence}
                       showOccurrenceYear={harvestEntries.length > 1}
                       observedFirstHarvest={showObserved ? observedHarvest : undefined}
+                      note={index === 0 && loadedPlan.missing_growth_duration_type
+                        ? t(`growthDurationNote.${loadedPlan.missing_growth_duration_type}`) : undefined}
                       editable={Boolean(occurrence && recordSeason) || harvestDatesEditable}
                       onDirtyChange={dirty => setDirtyHarvestYears(current => {
                         const next = new Set(current);

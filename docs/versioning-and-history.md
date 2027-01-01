@@ -288,6 +288,13 @@ revision. The receipt keeps the previous footprint, area, row count, row
 length and plan-local spacings plus the allocation basis used to check restoration. Unplacing a layout
 leaves the plan's existing allocation and linked records intact.
 
+Changing the bed of a plan with a bed layout in the table or plan form (#3505)
+records the same kind of batch as a Graphic transfer, without a Graphic scene,
+whether the layout moved along or was removed: one undo restores bed, layout and
+a plant cap the removal had kept in the row settings. It restores the other
+fields saved in the same edit no more than a transfer does. An API token's bed
+change stays its own "Planting plan changed" entry.
+
 Administrators can undo the committed change from Graphic or Project History.
 The checked undo requires the saved plan revision to still be current, or every
 later change of the plan to be undone again with the plan back at exactly that

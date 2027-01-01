@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { Crop, PlantingPlan } from '../api/types';
+import type { Crop, CultivationType, PlantingPlan } from '../api/types';
 import { formatEditableDate, parseEditableDateText, toIsoDateString } from '../components/data-grid/dateEditCellUtils';
 import { formatLocalizedNumberForInput, parseLocalizedNumber } from '../utils/numberLocalization';
 import {
@@ -12,7 +12,7 @@ import {
   isDirectSowingPlan,
 } from './planSowingDate';
 import {
-  actualFieldStartFields, getHarvestStartLock, isFutureActualDate, isPerennialRow, plantingDateActivity, type HarvestStartLock,
+  actualFieldStartFields, getHarvestStartLock, isFutureActualDate, isPerennialRow, missingGrowthDurationType, plantingDateActivity, type HarvestStartLock,
 } from '../planting-plans/plantingPlanActualDates';
 import { toGrowingMethodId } from '../planting-plans/planGrowingMethod';
 import {
@@ -173,6 +173,20 @@ export function planFormHarvestStart(
   const planting = toIsoDateString(parseEditableDateText(form.planting_date, language));
   const calculated = planting ? getHarvestDatesFromPlantingDate(planting, edited, crop).harvest_date : null;
   return { value: form.harvest_date ?? formatEditableDate(calculated, language), lock };
+}
+
+/** The form's `missingGrowthDurationType`; `plan` is the saved plan being edited. */
+export function planFormMissingGrowthDurationType(
+  form: MobileCreateFormState, crops: readonly Crop[], plan: PlantingPlan | undefined, language?: string,
+): CultivationType | null {
+  // The form shows no harvest start for a recorded field start.
+  if (form.records_actual_start) return null;
+  const crop = findPlanCrop(crops, form.crop);
+  return missingGrowthDurationType({
+    ...plan, planning_type: form.planning_type || undefined, cultivation_type: form.cultivation_type,
+    growing_method: toGrowingMethodId(form.growing_method),
+    planting_date: toIsoDateString(parseEditableDateText(form.planting_date, language)),
+  }, crop, crops.find((item) => item.id === crop?.general_crop));
 }
 
 /** The planting date text that follows from the form's harvest start. */

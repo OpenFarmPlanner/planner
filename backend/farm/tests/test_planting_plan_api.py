@@ -2562,7 +2562,9 @@ def test_layouts_are_rejected_with_a_stable_code_instead_of_guessed():
 
     placed = client.post(url, {**plan, 'layout': rows}, format='json').json()
     other_bed = Bed.objects.create(name='Beet B', field=bed.field, project=project)
-    assert code(client.patch(f"{url}{placed['id']}/", {'bed': other_bed.id}, format='json')) == (
+    moved = client.patch(f"{url}{placed['id']}/", {'bed': other_bed.id}, format='json')
+    assert (moved.status_code, moved.json()['code']) == (409, 'layout_move_bed_unmeasured')
+    assert code(client.patch(f"{url}{placed['id']}/", {'bed': None}, format='json')) == (
         'layout_bed_changed'
     )
     assert code(client.patch(f"{url}{placed['id']}/", {'row_count': 9}, format='json')) == (

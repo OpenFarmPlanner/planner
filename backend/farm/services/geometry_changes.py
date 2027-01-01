@@ -85,6 +85,13 @@ from farm.services.bed_capacity import (
     planned_occupancies,
 )
 from farm.services.bed_layouts import move_bed_layouts
+from farm.services.bed_positions import (
+    BedMove,
+    BedPositionsChanged,
+    bed_moves,
+    recorded_moves,
+    save_bed_moves,
+)
 from farm.services.beds_follow_parcel import (
     FollowingBed,
     FollowingBedsChanged,
@@ -225,6 +232,8 @@ class GeometryPreview:
     later_season_block: dict[str, Any] | None = None
     # The beds that change with their parcel's length (#3358).
     beds: list[FollowingBed] = field(default_factory=list)
+    # The saved bed positions that a change of the length in Graphic adjusts (#3364).
+    bed_moves: list[BedMove] = field(default_factory=list)
     conflicts: list[dict[str, Any]] = field(default_factory=list)
     warnings: list[dict[str, Any]] = field(default_factory=list)
     fingerprint: str = ''
@@ -786,12 +795,9 @@ def _check_child_geometry_layout(project, preview, *, placement):
 def _following_beds(
     project: Project, preview: GeometryPreview, *, lock: bool,
 ) -> list[FollowingBed]:
-    """The beds that change with this parcel; Graphic resizes the parcel alone."""
+    """The beds that change with this parcel, wherever its length is edited."""
     request = preview.request
-    if (
-        request.kind != 'field' or request.action == ACTION_RETIREMENT or request.beds_stay
-        or request.graphic_position_edit or request.graphic_resize
-    ):
+    if request.kind != 'field' or request.action == ACTION_RETIREMENT or request.beds_stay:
         return []
     change = ParcelLengthChange.between(preview.previous, request.facts)
     if change is None:
@@ -801,11 +807,37 @@ def _following_beds(
         physical_season=request.season if request.action == ACTION_PHYSICAL_CHANGE else None,
         lock=lock,
     )
-    return beds if change.shortens else _beds_with_room(project, preview, beds)
+    return beds if change.shortens else _beds_with_room(project, preview, beds, lock=lock)
+
+
+def _shows_placements(request: GeometryChangeRequest) -> bool:
+    """Whether positions sent or computed for this change belong to the season shown in Graphic."""
+    resize = request.graphic_resize
+    return resize is None or request.action == ACTION_CORRECTION or (
+        (request.season.pk if request.season else None) == resize['view_season']
+    )
+
+
+def _bed_moves(
+    project: Project, preview: GeometryPreview, beds: list[FollowingBed], *, lock: bool,
+) -> list[BedMove]:
+    """New positions of the beds in a parcel whose length changes in Graphic (#3364)."""
+    request = preview.request
+    graphic = request.graphic_position_edit or request.graphic_resize
+    if request.kind != 'field' or not graphic or not _shows_placements(request):
+        return []
+    change = ParcelLengthChange.between(preview.previous, request.facts)
+    if change is None:
+        return []
+    return bed_moves(
+        preview.area, change, _following_facts(beds, preview.effective_from),
+        as_of=preview.effective_from, starts_on=preview.check_from, ends_on=preview.interval_end,
+        lock=lock,
+    )
 
 
 def _beds_with_room(
-    project: Project, preview: GeometryPreview, beds: list[FollowingBed],
+    project: Project, preview: GeometryPreview, beds: list[FollowingBed], *, lock: bool,
 ) -> list[FollowingBed]:
     """A longer parcel never fails because of its beds: those that cannot grow stay."""
     if not beds:
@@ -821,6 +853,9 @@ def _beds_with_room(
                             'runs_across_parcel': layout.runs_across_parcel}
             for layout in BedLayout.objects.filter(bed_id__in=[item.bed.pk for item in beds])
         }
+        for move in _bed_moves(project, preview, beds, lock=lock):
+            if move.layout.bed_id in placements:
+                placements[move.layout.bed_id].update(zip(('x', 'y'), move.after, strict=True))
         beds = [item for item in beds if child_area_position_issue(
             parcel, item.after, placements.get(item.bed.pk), crops,
         ) is None]
@@ -857,15 +892,15 @@ def _child_areas(preview: GeometryPreview) -> dict[int, Decimal]:
              if entry.status == STATUS_ACTIVE and entry.area_sqm is not None]
     if not preview.beds:
         return {entry.area_id: entry.area_sqm for entry in known}
-    following = _following_facts(preview)
+    following = _following_facts(preview.beds, preview.effective_from)
     return {
         entry.area_id: _unrounded_area(following.get(entry.area_id, entry)) for entry in known
     }
 
 
-def _following_facts(preview: GeometryPreview) -> dict[int, GeometryFacts]:
+def _following_facts(beds: list[FollowingBed], day: date) -> dict[int, GeometryFacts]:
     """The new facts of each following bed on the day of the change."""
-    ordered = sorted(preview.beds, key=lambda item: item.covers(preview.effective_from))
+    ordered = sorted(beds, key=lambda item: item.covers(day))
     return {item.bed.pk: item.after for item in ordered}
 
 
@@ -977,8 +1012,9 @@ def _containment_conflict(
             })
             return
     if kind != 'bed' and (previous.area_sqm is None or area < previous.area_sqm):
+        following = _following_facts(preview.beds, preview.effective_from)
         largest = largest_child_area(project, kind, preview.area.pk, on, {
-            bed_id: item.area_sqm for bed_id, item in _following_facts(preview).items()
+            bed_id: item.area_sqm for bed_id, item in following.items()
         })
         code = children_violation_code(kind, area, largest)
         if code is not None:
@@ -1421,6 +1457,7 @@ def _fingerprint(preview: GeometryPreview, versions: list[Version]) -> str:
             [item.bed.pk, item.version.pk, item.version.revision, item.after.length_m,
              str(item.starts_on), str(item.resumes_on)] for item in preview.beds
         ]} if preview.beds else {}),
+        **({'bed_moves': [move.record for move in preview.bed_moves]} if preview.bed_moves else {}),
         'descendant_versions': sorted(
             [kind, area_id, *(v.pk for v in versions), *(v.revision for v in versions)]
             for (kind, area_id), versions in preview.descendants.items()
@@ -1527,8 +1564,12 @@ def _build_preview(
     project: Project, request: GeometryChangeRequest, *, lock: bool,
     child_placement=USE_CURRENT_POSITION,
     recorded_beds: Callable[[GeometryPreview], list[FollowingBed]] | None = None,
+    recorded_bed_moves: list[BedMove] | None = None,
 ) -> GeometryPreview:
-    """Locate and check a change; an inverse passes the beds it recorded instead of the rule."""
+    """Locate and check a change.
+
+    Undo and redo pass the beds and positions they recorded instead of the rule.
+    """
     area = _load_area(project, request.kind, request.area_id, lock=lock)
     versions = _timeline(request.kind, area.pk, lock=lock)
     if resize := request.graphic_resize:
@@ -1585,6 +1626,10 @@ def _build_preview(
     preview.beds = (
         recorded_beds(preview) if recorded_beds
         else _following_beds(project, preview, lock=lock)
+    )
+    preview.bed_moves = (
+        _bed_moves(project, preview, preview.beds, lock=lock) if recorded_bed_moves is None
+        else recorded_bed_moves
     )
     _run_checks(project, preview, request.facts)
     if not retiring and not preview.conflicts:
@@ -1747,14 +1792,16 @@ def _rechecked_with_plans(
 def _plan_shortening(project: Project, preview: GeometryPreview) -> PlanShorteningOffer | None:
     """The offer to shorten the plans with their bed, when that alone makes the change possible.
 
-    A parcel offers it for all beds that get shorter with it. Graphic keeps its
-    own flow. Plans placed there and plans with recorded or possibly started
-    cultivation never change; when one of them would have to, nothing is offered.
+    A parcel offers it for all beds that get shorter with it, also in Graphic; a
+    bed resized there does not. Plans placed in Graphic and plans with recorded or
+    possibly started cultivation never change; when one of them would have to,
+    nothing is offered.
     """
     request = preview.request
     if (
         request.kind == 'location' or request.action == ACTION_RETIREMENT
-        or request.graphic_position_edit or request.graphic_resize or not preview.conflicts
+        or (request.kind == 'bed' and (request.graphic_position_edit or request.graphic_resize))
+        or not preview.conflicts
         or any(item['code'] != 'geometry_capacity_exceeded'
                or ('bed_id' in item) != (request.kind == 'field') for item in preview.conflicts)
     ):
@@ -2048,19 +2095,14 @@ def confirm_geometry_change(
 
 def _previewed_resize_placement(request: GeometryChangeRequest) -> dict | None:
     resize = request.graphic_resize
-    if not resize or not resize['placement']:
+    if not resize or not resize['placement'] or not _shows_placements(request):
         return None
-    if request.action == ACTION_CORRECTION or (
-        request.season is not None and request.season.pk == resize['view_season']
-    ):
-        return resize['placement']
-    return None
+    return resize['placement']
 
 
 def _previewed_pins(request: GeometryChangeRequest) -> list[dict[str, Any]]:
     resize = request.graphic_resize
-    season = request.season.pk if request.season else None
-    if resize and (request.action == ACTION_CORRECTION or season == resize['view_season']):
+    if resize and _shows_placements(request):
         return resize['expected_geometry'].get('inferred_positions', [])
     return []
 
@@ -2174,11 +2216,12 @@ def _apply_geometry_batch(
             '_geometry_season': request.season.pk if request.season else None,
             **({'_initial_setup': True} if initial_setup else {}),
         }
-        if placement is not None:
-            graphic_context['_placement_before'] = measurement_placement(area)
-            graphic_context['_placement_after'] = placement
         if pins:
             graphic_context['_placements_inferred'] = pins
+    if placement is not None and (graphic or preview.bed_moves):
+        graphic_context['_placement_before'] = measurement_placement(area)
+        graphic_context['_placement_after'] = placement
+    move_records = [move.record for move in preview.bed_moves]
     created = (_retire(preview) if request.action == ACTION_RETIREMENT
                else [_apply(preview, request.facts)])
     version = created[0]
@@ -2191,6 +2234,7 @@ def _apply_geometry_batch(
                                         actor_label=actor_label)
         _record(project, area, changed, actor_label=actor_label, batch=batch)
         bed_changes = _save_bed_changes(project, preview, actor_label=actor_label, batch=batch)
+        save_bed_moves(project, preview.bed_moves, actor_label=actor_label)
         _save_plan_changes(project, plan_changes, source='before', target='after',
                            actor_label=actor_label, batch=batch)
     if graphic:
@@ -2216,8 +2260,9 @@ def _apply_geometry_batch(
         **({'_plan_changes': list(plan_changes)} if plan_changes else {}),
         **({'bed_lengths': bed_lengths(preview.beds), '_bed_changes': bed_changes}
            if bed_changes else {}),
+        **({'_bed_moves': move_records} if move_records else {}),
         **({'_geometry_season': request.season.pk if request.season else None}
-           if plan_changes or bed_changes else {}),
+           if plan_changes or bed_changes or move_records else {}),
         **graphic_context,
     }
     batch.completed_at = timezone.now()
@@ -2261,6 +2306,17 @@ def _check_graphic_history(area, context):
         raise GeometryChangeConflict('geometry_undo_changed', 'The graphical area changed.')
 
 
+def _check_saved_placement(area: Model, context: dict[str, Any], side: str) -> None:
+    """Outside the Graphic history nothing else notices that the area moved meanwhile."""
+    if side not in context:
+        return
+    saved, current = context[side], measurement_placement(area)
+    if (saved is None) != (current is None) or (
+        saved and any(saved[axis] != current[axis] for axis in ('x', 'y'))
+    ):
+        raise GeometryChangeConflict('geometry_undo_changed', 'The area moved after this action.')
+
+
 def _checked_measurement_inverse(project, batch, kind, area):
     context = batch.context
     versions = _timeline(kind, area.pk, lock=True)
@@ -2285,6 +2341,7 @@ def _checked_measurement_inverse(project, batch, kind, area):
         project, inverse, lock=True,
         child_placement=context.get('_placement_before', USE_CURRENT_POSITION),
         recorded_beds=_recorded_beds(project, batch),
+        recorded_bed_moves=_recorded_bed_moves(project, context, source='after', target='before'),
     )
     if changes := context.get('_plan_changes'):
         preview = _rechecked_with_plans(
@@ -2298,7 +2355,7 @@ def _checked_measurement_inverse(project, batch, kind, area):
             'geometry_undo_blocked', 'Current plans no longer fit the previous measurements.',
             conflicts=preview.conflicts,
         )
-    return version, previous, preview.beds
+    return version, previous, preview
 
 
 def _active_bed_changes(context: dict[str, Any]) -> list[dict[str, Any]]:
@@ -2323,6 +2380,20 @@ def _recorded_beds(
                 'geometry_undo_changed', 'A bed changed after this action.',
             ) from exc
     return inverse
+
+
+def _recorded_bed_moves(
+    project: Project, context: dict[str, Any], *, source: str, target: str,
+) -> list[BedMove]:
+    """The positions a batch saved with its parcel, refused once a bed moved again."""
+    try:
+        return recorded_moves(
+            project, context.get('_bed_moves', []), source=source, target=target,
+        )
+    except BedPositionsChanged as exc:
+        raise GeometryChangeConflict(
+            'geometry_undo_changed', 'A bed moved after this action.',
+        ) from exc
 
 
 def _save_beds_inverse(
@@ -2379,7 +2450,9 @@ def undo_geometry_change(
         graphic = '_after_history_revision' in context
         if graphic:
             _check_graphic_history(area, context)
-        version, previous, beds = _checked_measurement_inverse(project, batch, kind, area)
+        else:
+            _check_saved_placement(area, context, '_placement_after')
+        version, previous, preview = _checked_measurement_inverse(project, batch, kind, area)
         revert = start_batch_operation(
             project=project, operation_type=BatchOperation.TYPE_REVERTED,
             context={'reverted_operation_type': batch.operation_type,
@@ -2398,10 +2471,13 @@ def undo_geometry_change(
             changed = _sync_mirror_after(area, kind, actor_label=actor_label)
             _undo_measurement_placements(project, kind, area, context, actor_label=actor_label)
             _record(project, area, changed, actor_label=actor_label, batch=revert)
-            _save_beds_inverse(project, batch, beds, actor_label=actor_label, batch=revert)
+            _save_beds_inverse(
+                project, batch, preview.beds, actor_label=actor_label, batch=revert,
+            )
+            save_bed_moves(project, preview.bed_moves, actor_label=actor_label)
             _save_plan_changes(project, context.get('_plan_changes', []), source='after',
                                target='before', actor_label=actor_label, batch=revert)
-        if '_plan_changes' in context or '_bed_changes' in context:
+        if context.keys() & {'_plan_changes', '_bed_changes', '_bed_moves'}:
             revert.context[PLAN_SHORTENING_REDO] = batch.pk
         if graphic:
             scene = load_graphic_area_scene(measurement_location(area))
@@ -2451,6 +2527,8 @@ def redo_checked_measurement(
     area = _load_area(project, kind, area_id, lock=True)
     if graphic:
         _check_graphic_history(area, inverse_context)
+    else:
+        _check_saved_placement(area, context, '_placement_before')
     previous = _facts_from_dict(context['previous'])
     season = Season.objects.filter(project=project, pk=context['_geometry_season']).first()
     effective = date.fromisoformat(context['effective_from'])
@@ -2465,6 +2543,7 @@ def redo_checked_measurement(
     preview = _build_preview(
         project, request, lock=True,
         child_placement=context.get('_placement_after', USE_CURRENT_POSITION),
+        recorded_bed_moves=_recorded_bed_moves(project, context, source='before', target='after'),
     )
     if preview.previous != previous or preview.effective_from != effective:
         raise GeometryChangeConflict('geometry_undo_changed', 'The original measurements changed.')
@@ -2668,29 +2747,31 @@ def redo_beds_reset(
 
 def save_parcel_with_beds(
     project: Project, parcel: Field, target: Version, facts: GeometryFacts, *,
-    user_id: int, actor_label: str,
+    user_id: int, actor_label: str, graphic: bool = False,
+    placement: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     """Correct an unused parcel in place together with the beds that follow its length.
 
-    Returns the receipt, or None without a change when no bed follows. Raises
+    From Graphic it also saves the parcel's own ``placement`` and its beds' positions.
+    Returns the receipt, or None without a change when no bed is affected. Raises
     ``GeometryChangeConflict`` when the beds cannot follow a shorter parcel. Call
     it under the project lock.
     """
     preview = _build_preview(project, GeometryChangeRequest(
         kind='field', area_id=parcel.pk, action=ACTION_CORRECTION, facts=facts,
-        version_id=target.pk, revision=target.revision,
-    ), lock=True)
-    if not preview.beds:
+        version_id=target.pk, revision=target.revision, graphic_position_edit=graphic,
+    ), lock=True, child_placement=placement or USE_CURRENT_POSITION)
+    if not preview.beds and not preview.bed_moves:
         return None
     if not preview.can_confirm:
-        if not preview.beds[0].shortens:
+        if facts.length_m > preview.previous.length_m:
             return None
         raise GeometryChangeConflict('geometry_change_blocked', 'The beds cannot follow.')
     batch = start_batch_operation(
         project=project, operation_type=BatchOperation.TYPE_GEOMETRY_CHANGE,
         initiated_by_id=user_id, user_name=actor_label,
     )
-    _apply_geometry_batch(project, batch, preview, actor_label=actor_label)
+    _apply_geometry_batch(project, batch, preview, actor_label=actor_label, placement=placement)
     return {**_public_context(batch.context), 'batch_id': batch.pk}
 
 

@@ -1,0 +1,28 @@
+id = "3505-keep-placement-on-bed-change"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Bei in der Grafik platzierten Anbauplänen änderst du das Beet direkt. Passt die Platzierung dorthin und ist frei, wandert sie mit."
+
+[text.en]
+summary = "You can now change the bed of a plan placed in the Graphic view. If the placement fits and is free there, it moves along."
+
+[text.fr]
+summary = "Vous pouvez changer la planche d’une série placée en vue graphique. Si le placement y tient et que la place est libre, il suit."
+
+[text.es]
+summary = "Ya puedes cambiar el bancal de una serie colocada en la vista gráfica. Si la colocación cabe y está libre allí, la acompaña."
+
+[text.it]
+summary = "Ora puoi cambiare l’aiuola di una serie posizionata nella vista grafica. Se il posizionamento ci sta ed è libero, la segue."
+
+[text.pt]
+summary = "Já é possível mudar o canteiro de uma série posicionada na vista gráfica. Se o posicionamento couber e estiver livre, acompanha-a."
+
+[text.nl]
+summary = "Je kunt nu het bed van een in de grafische weergave geplaatste teelt wijzigen. Past de plaatsing en is ze vrij, dan gaat ze mee."
+
+[text.sv]
+summary = "Nu kan du byta bädd för en plan placerad i den grafiska vyn. Får placeringen plats och är ledig där följer den med."

@@ -1,0 +1,28 @@
+id = "3546-row-editor-saved-direction"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Beim erneuten Bearbeiten von Reihen quer zum Beet berechnet OpenFarmPlanner die belegte Fläche wieder richtig."
+
+[text.en]
+summary = "When you edit rows that run across the bed again, OpenFarmPlanner now calculates the occupied area correctly."
+
+[text.fr]
+summary = "En modifiant à nouveau des rangs placés en travers de la planche, la surface occupée est désormais calculée correctement."
+
+[text.es]
+summary = "Al volver a editar filas que cruzan el bancal, la superficie ocupada vuelve a calcularse correctamente."
+
+[text.it]
+summary = "Modificando di nuovo file disposte di traverso all’aiuola, la superficie occupata viene ora calcolata correttamente."
+
+[text.pt]
+summary = "Ao voltar a editar linhas dispostas na transversal do canteiro, a área ocupada é agora calculada corretamente."
+
+[text.nl]
+summary = "Als je rijen dwars op het bed opnieuw bewerkt, wordt het bezette oppervlak nu weer juist berekend."
+
+[text.sv]
+summary = "När du redigerar rader tvärs över bädden igen beräknas den upptagna ytan nu rätt."

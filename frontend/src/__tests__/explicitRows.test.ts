@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import cases from '../../../tests/fixtures/explicit_rows.json';
 import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
 import {
-  compatibleRowSettings, explicitRowFields, hasExplicitRows, inRowSpacingForPlantCount,
+  compatibleRowSettings, explicitRowFields, hasExplicitRows, inferRowDirection, inRowSpacingForPlantCount,
   plantsInFullestRow, plantsInRows, roundAreaSqm, rowLengthForPlantCount, rowsAreaSqm,
   suggestNumericRows, suggestRowsForPlantCount, toPositiveNumber, US_IN_ROW_SPACING_STEP_M,
 } from '../planting-plans/explicitRows';
@@ -17,6 +17,13 @@ describe('explicit rows (shared fixture)', () => {
     expect(rowsAreaSqm(item.row_count, Number(item.row_length_m), Number(item.row_spacing_m), {
       bedLengthM: Number(item.bed_length_m), bedWidthM: Number(item.bed_width_m), bedAreaSqm: Number(item.bed_area_sqm),
     })).toBe(Number(item.area_sqm));
+  });
+
+  it.each(cases.inferRowDirection)('infers $direction for $row_count × $row_length_m m on $bed_length_m × $bed_width_m m like the backend (#3546)', (item) => {
+    expect(inferRowDirection(
+      item.row_count, Number(item.row_length_m), Number(item.row_spacing_m),
+      Number(item.bed_length_m), Number(item.bed_width_m),
+    )).toBe(item.direction);
   });
 
   it.each(cases.rowLengthForPlantCount)('computes row length for $plant_count plants in $row_count rows at $in_row_spacing_m m like the backend (#3407)', (item) => {
