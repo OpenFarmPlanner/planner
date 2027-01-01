@@ -26,6 +26,7 @@ import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
 import ContributionDecisionSummary from './ContributionDecisionSummary';
 import DiscardChangesConfirmation from './DiscardChangesConfirmation';
+import { useFocusAfterUpdate } from '../useFocusAfterUpdate';
 import { formatDateTime } from '../../utils/dateFormat';
 
 /** The backend's bound for one message (#2753); the thread payload repeats it. */
@@ -88,6 +89,11 @@ export default function ContributionMessageThread(props: ContributionMessageThre
   const [discardOpen, setDiscardOpen] = useState(false);
   const ownInputRef = useRef<HTMLTextAreaElement>(null);
   const fieldRef = inputRef ?? ownInputRef;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const openButtonRef = useRef<HTMLButtonElement>(null);
+  const sendButtonRef = useRef<HTMLButtonElement>(null);
+  const markDoneButtonRef = useRef<HTMLButtonElement>(null);
+  const focusAfterUpdate = useFocusAfterUpdate(disabled || sending);
 
   const canWriteThread = thread
     ? (isModeratorThread(thread) ? thread.can_send : thread.can_reply)
@@ -185,7 +191,13 @@ export default function ContributionMessageThread(props: ContributionMessageThre
     : thread.entries.filter((entry) => entry.kind !== 'decision');
   if (entries.length === 0 && !canWrite && !canMarkDone) return null;
 
+  /** The button that opens the field, or the heading where there is none anymore. */
+  const focusOpenButton = (): void => {
+    focusAfterUpdate(() => openButtonRef.current ?? headingRef.current);
+  };
+
   const closeComposer = (): void => {
+    focusOpenButton();
     setComposerOpen(false);
     setDraft('');
     setFieldError('');
@@ -240,6 +252,7 @@ export default function ContributionMessageThread(props: ContributionMessageThre
       closeComposer();
       showGlobalSnackbar({ message: t('library.contributionMessages.sent'), severity: 'success' });
     } catch (error) {
+      focusAfterUpdate(() => sendButtonRef.current ?? openButtonRef.current ?? headingRef.current);
       handleError(error, 'library.contributionMessages.sendError');
     } finally {
       setSending(false);
@@ -251,8 +264,10 @@ export default function ContributionMessageThread(props: ContributionMessageThre
     try {
       const { data } = await publicCropAPI.markContributionRepliesDone(contributionId);
       applyThread(data);
+      focusOpenButton();
       showGlobalSnackbar({ message: t('library.contributionMessages.markedDone'), severity: 'success' });
     } catch (error) {
+      focusAfterUpdate(() => markDoneButtonRef.current ?? headingRef.current);
       handleError(error, 'library.contributionMessages.markDoneError');
     } finally {
       setSending(false);
@@ -263,7 +278,7 @@ export default function ContributionMessageThread(props: ContributionMessageThre
 
   return (
     <Stack spacing={1} data-testid="contribution-messages">
-      <Typography component="h3" variant="subtitle2" id={headingId}>
+      <Typography component="h3" variant="subtitle2" id={headingId} ref={headingRef} tabIndex={-1}>
         {t('library.contributionMessages.heading')}
       </Typography>
       {loadErrorAlert}
@@ -338,6 +353,7 @@ export default function ContributionMessageThread(props: ContributionMessageThre
               {t('common:actions.cancel')}
             </Button>
             <Button
+              ref={sendButtonRef}
               size="small"
               variant="contained"
               startIcon={<SendOutlinedIcon fontSize="small" />}
@@ -354,6 +370,7 @@ export default function ContributionMessageThread(props: ContributionMessageThre
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
           {canWrite && !composerOpen ? (
             <Button
+              ref={openButtonRef}
               size="small"
               variant="outlined"
               startIcon={asksQuestion
@@ -368,6 +385,7 @@ export default function ContributionMessageThread(props: ContributionMessageThre
           ) : null}
           {canMarkDone ? (
             <Button
+              ref={markDoneButtonRef}
               size="small"
               startIcon={<DoneAllOutlinedIcon fontSize="small" />}
               disabled={busy}

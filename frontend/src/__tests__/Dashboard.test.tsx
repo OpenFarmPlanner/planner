@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Dashboard from '../pages/Dashboard';
+import { peekSeasonSwitchState, stashSeasonSwitchState } from '../seasons/seasonSwitchState';
 import type { Task } from '../api/types';
 
 const mocks = vi.hoisted(() => ({
@@ -18,7 +19,10 @@ const mocks = vi.hoisted(() => ({
   members: vi.fn(),
 }));
 
-const outletState = vi.hoisted(() => ({ activeSeason: { id: 1 } as { id: number } | null, activeSeasonLoaded: true }));
+const outletState = vi.hoisted(() => ({
+  activeSeason: { id: 1 } as { id: number } | null, activeSeasonLoaded: true, hasSeasons: true,
+  requestSeasonCreation: vi.fn(),
+}));
 
 const projectRequirementState = vi.hoisted(() => ({
   activeProjectId: 1,
@@ -42,7 +46,7 @@ vi.mock('../api/api', async () => {
 
 vi.mock('react-router', async () => ({
   ...await vi.importActual<typeof import('react-router')>('react-router'),
-  useOutletContext: () => ({ ...outletState, requestSeasonCreation: vi.fn() }),
+  useOutletContext: () => ({ ...outletState }),
 }));
 
 vi.mock('../hooks/useProjectRequirement', () => ({ useProjectRequirement: () => projectRequirementState }));
@@ -61,6 +65,8 @@ describe('Dashboard', () => {
     vi.clearAllMocks();
     outletState.activeSeason = { id: 1 };
     outletState.activeSeasonLoaded = true;
+    outletState.hasSeasons = true;
+    window.sessionStorage.clear();
     projectRequirementState.shouldShowProjectRequiredState = false;
     projectRequirementState.missingProjectReason = null;
     mocks.locationList.mockResolvedValue({ data: { results: [] } });
@@ -99,7 +105,7 @@ describe('Dashboard', () => {
   it('shows unified onboarding checklist for a completely empty project', async () => {
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     expect(await screen.findByText('Projektstart')).toBeInTheDocument();
-    expect(screen.getByText('OpenFarmPlanner unterstützt dich bei der strukturierten Planung von Flächen, Kulturen und Anbauzyklen. Beginne mit deiner ersten Parzelle.')).toBeInTheDocument();
+    expect(screen.getByText('OpenFarmPlanner unterstützt dich bei der strukturierten Planung von Flächen, Kulturen und Anbauzyklen.')).toBeInTheDocument();
     expect(screen.queryByText('Standort hinzufügen')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Parzelle hinzufügen' })).toHaveAttribute('href', '/app/fields-beds?action=add-parcel');
     expect(screen.queryByText('Anstehende Aufgaben')).not.toBeInTheDocument();
@@ -132,6 +138,83 @@ describe('Dashboard', () => {
     expect(libraryLink.className).toContain('MuiButton-contained');
     expect(createCropLink).toHaveAttribute('href', '/app/crops?create=true');
     expect(createCropLink.className).toContain('MuiButton-outlined');
+  });
+
+  const readyForPlanning = (): void => {
+    mocks.fieldList.mockResolvedValue({ data: { results: [{ id: 2, name: 'Nord', location: 1 }] } });
+    mocks.bedList.mockResolvedValue({ data: { results: [{ id: 3, name: 'Beet A', field: 2 }] } });
+    mocks.cropList.mockResolvedValue({ data: { results: [{ id: 4, name: 'Salat' }] } });
+  };
+  const withoutSeason = (): void => {
+    outletState.activeSeason = null;
+    outletState.hasSeasons = false;
+  };
+  const stepState = (label: string): string => {
+    const row = screen.getByText(label, { selector: 'p' }).parentElement as HTMLElement;
+    return within(row).queryByTestId('CheckBoxIcon') ? 'done' : 'open';
+  };
+
+  it.each([
+    ['an empty project', 'Parzelle hinzufügen', () => {}],
+    ['a parcel only', 'Anbauflächen öffnen', () => {
+      mocks.fieldList.mockResolvedValue({ data: { results: [{ id: 2, name: 'Nord', location: 1 }] } });
+    }],
+    ['a parcel and bed', 'Kultur hinzufügen', () => {
+      mocks.fieldList.mockResolvedValue({ data: { results: [{ id: 2, name: 'Nord', location: 1 }] } });
+      mocks.bedList.mockResolvedValue({ data: { results: [{ id: 3, name: 'Beet A', field: 2 }] } });
+    }],
+  ])('keeps the season step open and unoffered for %s', async (_stage, nextAction, arrange) => {
+    withoutSeason();
+    arrange();
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(await screen.findByRole('link', { name: nextAction })).toBeInTheDocument();
+    expect(stepState('Saison anlegen')).toBe('open');
+    expect(screen.queryByRole('button', { name: 'Saison anlegen' })).not.toBeInTheDocument();
+  });
+
+  it('asks for the season before the first planting plan and opens the season dialog', async () => {
+    withoutSeason();
+    readyForPlanning();
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    const create = await screen.findByRole('button', { name: 'Saison anlegen' });
+    expect(screen.queryByRole('link', { name: 'Anbauplan hinzufügen' })).not.toBeInTheDocument();
+    const season = screen.getByText('Saison anlegen', { selector: 'p' });
+    const plan = screen.getByText('Anbauplan hinzufügen', { selector: 'p' });
+    expect(season.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(create);
+    expect(outletState.requestSeasonCreation).toHaveBeenCalledTimes(1);
+  });
+
+  it('ticks the season step and offers the planting plan once a season exists', async () => {
+    readyForPlanning();
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    const add = await screen.findByRole('link', { name: 'Anbauplan hinzufügen' });
+    expect(stepState('Saison anlegen')).toBe('done');
+    expect(stepState('Anbauplan hinzufügen')).toBe('open');
+    expect(add).not.toHaveFocus();
+  });
+
+  it('focuses the planting-plan action after the reload that follows creating the season here', async () => {
+    withoutSeason();
+    readyForPlanning();
+    const view = render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Saison anlegen' }));
+    stashSeasonSwitchState(1);
+    view.unmount();
+    outletState.activeSeason = { id: 1 };
+    outletState.hasSeasons = true;
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Anbauplan hinzufügen' })).toHaveFocus());
+    expect(peekSeasonSwitchState(1, 'dashboardSeasonStep')).toBeNull();
+  });
+
+  it('shows no checklist for perennial plans of an earlier season without asking for a season (#3111)', async () => {
+    withoutSeason();
+    readyForPlanning();
+    mocks.planList.mockResolvedValue({ data: { results: [{ id: 5, crop: 4, bed: 3, carried_over: true }] } });
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: 'Aufgaben', level: 1 })).toBeInTheDocument();
+    expect(screen.queryByText('Projektstart')).not.toBeInTheDocument();
   });
 
   it('shows persisted tasks and ready state when setup is complete', async () => {

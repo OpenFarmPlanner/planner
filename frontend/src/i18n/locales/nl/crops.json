@@ -1567,8 +1567,8 @@
           "rejectedAt": "Afgewezen op"
         },
         "noFieldChanges": "Geen veldwijzigingen opgenomen.",
-        "reviewNote": "Feedback voor de indiener (optioneel)",
-        "reviewNoteHint": "Wordt getoond bij de beslissing. Geef bij een afwijzing kort de reden.",
+        "reviewNote": "Feedback (optioneel)",
+        "reviewNoteHint": "De indiener ziet dit bij de beslissing. Geef bij een afwijzing kort de reden.",
         "approveSuccess": "De bijdrage is goedgekeurd en staat nu in de bibliotheek.",
         "rejectSuccess": "De bijdrage is afgewezen.",
         "undoReject": "Ongedaan maken",
@@ -2339,6 +2339,7 @@
           "seeds_per_lfm": "Zaden/strekkende m",
           "seeds_per_plant": "Zaden/plant"
         },
+        "fieldInLanguage": "{{label}} ({{language}})",
         "changeEntry": "{{label}}: {{oldValue}} → {{newValue}}"
       },
       "summaryTitle": "Samenvatting",
@@ -2978,6 +2979,7 @@
       "detailTitle": "Details van bijdrage",
       "detailLoadError": "Details van de bijdrage konden niet worden geladen.",
       "submittedAt": "Ingediend op {{date}}",
+      "updatedAt": "Bijgewerkt op {{date}}",
       "submittedBy": "Ingediend door {{name}}",
       "reviewedAt": "Beoordeeld op {{date}}",
       "reviewedAtBy": "Beoordeeld op {{date}} door {{name}}",

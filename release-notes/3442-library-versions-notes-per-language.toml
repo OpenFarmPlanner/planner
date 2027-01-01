@@ -1,0 +1,28 @@
+id = "3442-library-versions-notes-per-language"
+category = "fixed"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Bibliotheksversionen zeigen geänderte Notizen jetzt je Sprache mit dem alten und neuen Text."
+
+[text.en]
+summary = "Library versions now show changed notes language by language, with the old and new text."
+
+[text.fr]
+summary = "Les versions de la bibliothèque affichent les notes modifiées langue par langue, avec l’ancien et le nouveau texte."
+
+[text.es]
+summary = "Las versiones de la biblioteca muestran las notas modificadas idioma por idioma, con el texto anterior y el nuevo."
+
+[text.it]
+summary = "Le versioni della biblioteca mostrano le note modificate lingua per lingua, con il testo precedente e quello nuovo."
+
+[text.pt]
+summary = "As versões da biblioteca mostram as notas alteradas idioma a idioma, com o texto anterior e o novo."
+
+[text.nl]
+summary = "Versies in de bibliotheek tonen gewijzigde notities nu per taal, met de oude en de nieuwe tekst."
+
+[text.sv]
+summary = "Bibliotekets versioner visar nu ändrade anteckningar språk för språk, med den gamla och den nya texten."

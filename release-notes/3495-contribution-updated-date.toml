@@ -1,0 +1,27 @@
+id = "3495-contribution-updated-date"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Bei einem nachträglich geänderten Beitrag zur Kulturbibliothek steht unter dem Einreichdatum jetzt, wann er zuletzt aktualisiert wurde."
+
+[text.en]
+summary = "A crop library contribution changed after submitting now shows below the submission date when it was last updated."
+
+[text.fr]
+summary = "Pour une contribution modifiée après l’envoi, la date de dernière mise à jour s’affiche désormais sous la date de soumission."
+
+[text.es]
+summary = "Una contribución modificada después de enviarla muestra ahora, bajo la fecha de envío, cuándo se actualizó por última vez."
+
+[text.it]
+summary = "Per un contributo modificato dopo l’invio, sotto la data di invio compare ora quando è stato aggiornato l’ultima volta."
+
+[text.pt]
+summary = "Uma contribuição alterada após o envio mostra agora, por baixo da data de submissão, quando foi atualizada pela última vez."
+
+[text.nl]
+summary = "Bij een bijdrage die na het indienen is gewijzigd, staat onder de indieningsdatum nu wanneer ze voor het laatst is bijgewerkt."
+
+[text.sv]
+summary = "Ett bidrag som ändrats efter att det skickats in visar nu under inskickningsdatumet när det senast uppdaterades."

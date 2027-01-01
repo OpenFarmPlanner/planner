@@ -775,6 +775,37 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         }
         self.assertEqual(shown_colors, colors)
 
+    def test_crops_list_changed_notes_language_query_count_is_flat(self) -> None:
+        """Changed notes are labelled against the synced library text (#3389): one
+        baseline and one decision lookup for the page, never per crop."""
+        from farm.services.public_crops import ensure_public_crop_revision
+
+        def change_copy(public_crop: PublicCrop) -> None:
+            public_crop.notes = 'Shared notes'
+            public_crop.save(update_fields=['notes'])
+            ensure_public_crop_revision(public_crop)
+            Crop.objects.filter(source_public_crop=public_crop).update(
+                notes='Shared notes', notes_language_code='en',
+                source_public_version=public_crop.version, is_modified_from_source=True,
+            )
+
+        def count_and_labels() -> tuple[int, int]:
+            with CaptureQueriesContext(connection) as queries:
+                response = self.client.get('/openfarmplanner/api/crops/')
+            labels = [row['description_language_code'] for row in response.data['results']]
+            return len(queries), labels.count('en')
+
+        change_copy(self.public_crops[0])
+        one_count, one_labels = count_and_labels()
+        for public_crop in self.public_crops[1:]:
+            change_copy(public_crop)
+        all_count, all_labels = count_and_labels()
+
+        self.assertEqual((one_labels, all_labels), (1, ROW_COUNT))
+        self.assertEqual(all_count, one_count)
+        with self.assertNumQueries(one_count):
+            self.client.get('/openfarmplanner/api/crops/')
+
     def test_crops_list_query_count_stays_flat_after_import_batches(self) -> None:
         for batch in range(2):
             response = self.client.post('/openfarmplanner/api/crops/import/apply/', {

@@ -10,6 +10,8 @@ Una serie define qué cultivo crece en qué bancal y cuándo. Planificas en tres
 
 Con el clic derecho duplicas una serie, por ejemplo para una siembra escalonada. El campo de búsqueda y **Filtrar** encuentran de nuevo cada entrada.
 
+En el móvil, el formulario de una serie nueva preselecciona el **tipo de cultivo** junto con el cultivo. El tipo que elijas tú se mantiene al cambiar de cultivo, si el nuevo cultivo lo ofrece.
+
 Cada serie tiene su propio **Tipo de planificación**, al principio el de su cultivo. Muestra la columna **Tipo de planificación** desde **Columnas** para cambiarlo o filtrar por él; en el móvil lo eliges en el formulario de la serie. Solo puedes cambiarlo en la temporada en la que se creó la serie y mientras no haya cosechas registradas. Al elegir un cultivo, la fila muestra su tipo de planificación; el que elijas tú se mantiene hasta que cambies de cultivo.
 
 Si el cultivo ofrece [métodos de cultivo](manual:crops), elige uno en **Tipo de cultivo**, en la tabla o en el formulario de la serie, por ejemplo «Siembra directa · Cebolla de siembra». La serie usa entonces el tipo de cultivo, las duraciones, las distancias y los periodos estacionales del método; las fechas calculadas se recalculan y las fechas de cosecha que introdujiste se mantienen. Una entrada «sin método» usa los valores del cultivo. Si cambias a un cultivo que no tiene el método, se quita.

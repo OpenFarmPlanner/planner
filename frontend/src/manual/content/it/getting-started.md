@@ -10,12 +10,13 @@ Nella pagina iniziale puoi avviare la **Demo** senza registrarti. Lavori in un p
 
 ## La lista «Avvio del progetto»
 
-In un nuovo progetto, la **Panoramica** mostra la lista «Avvio del progetto». Ti guida nei primi quattro passi:
+In un nuovo progetto, la **Panoramica** mostra la lista «Avvio del progetto». Ti guida nei primi cinque passi:
 
 1. **Aggiungi appezzamento**, vedi [Superfici coltivate](manual:growing-areas).
 2. **Aggiungi aiuola**.
 3. **Aggiungi coltura**, vedi [Colture](manual:crops).
-4. **Aggiungi serie**, vedi [Piano colturale](manual:planting-plans).
+4. **Crea stagione**, vedi [Stagioni](manual:projects-and-seasons#stagioni).
+5. **Aggiungi serie**, vedi [Piano colturale](manual:planting-plans).
 
 Dopo, la Panoramica mostra le attività della stagione attiva.
 

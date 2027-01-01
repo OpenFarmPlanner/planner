@@ -71,7 +71,7 @@
   "pages": {
     "dashboard": {
       "title": "Hjälp med översikten",
-      "intro": "Checklistan hjälper dig att komma i gång med skiften, bäddar, grödor och odlingsplaner. I uppgiftsöversikten visas sparade uppgifter för den aktiva säsongen under Öppna, Pågående och Slutförda. Filtrera efter period, gröda, skifte eller ansvarig. Nyckeltalen visar hur många uppgifter som återstår. På stora skärmar kan du dra korten. På en pekskärm håller du först ned fingret en kort stund. Tryck på grödan eller skiftet på kortet för att se detaljer. Via kortmenyn kan du också ändra status med tangentbordet. På små skärmar visas en kompakt lista."
+      "intro": "Checklistan hjälper dig att komma i gång med skiften, bäddar, grödor, säsong och odlingsplaner. I uppgiftsöversikten visas sparade uppgifter för den aktiva säsongen under Öppna, Pågående och Slutförda. Filtrera efter period, gröda, skifte eller ansvarig. Nyckeltalen visar hur många uppgifter som återstår. På stora skärmar kan du dra korten. På en pekskärm håller du först ned fingret en kort stund. Tryck på grödan eller skiftet på kortet för att se detaljer. Via kortmenyn kan du också ändra status med tangentbordet. På små skärmar visas en kompakt lista."
     },
     "locations": {
       "title": "Hjälp med odlingsplatser",

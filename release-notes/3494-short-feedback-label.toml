@@ -1,0 +1,28 @@
+id = "3494-short-feedback-label"
+category = "fixed"
+highlight = false
+audience = "moderators"
+
+[text.de]
+summary = "Im Prüfdialog ist die Beschriftung des Rückmeldefelds auch auf dem Smartphone ganz lesbar; wer den Text sieht, steht darunter."
+
+[text.en]
+summary = "In the review dialog the label of the feedback field is now fully readable on phones, and the text below it says who sees your feedback."
+
+[text.fr]
+summary = "Dans la fenêtre d’examen, le libellé du champ de retour est lisible en entier sur téléphone ; le texte en dessous dit qui le voit."
+
+[text.es]
+summary = "En el diálogo de revisión, la etiqueta del campo de comentarios se lee entera en el móvil; el texto de debajo indica quién los ve."
+
+[text.it]
+summary = "Nella finestra di revisione l’etichetta del campo di feedback si legge per intero sul telefono; il testo sotto dice chi lo vede."
+
+[text.pt]
+summary = "No diálogo de revisão, a etiqueta do campo de comentários lê-se por inteiro no telemóvel; o texto por baixo indica quem os vê."
+
+[text.nl]
+summary = "In het beoordelingsvenster is het label van het feedbackveld op de telefoon volledig leesbaar; eronder staat wie je feedback ziet."
+
+[text.sv]
+summary = "I granskningsdialogen syns hela etiketten för återkopplingsfältet även på mobilen, och texten under säger vem som ser den."

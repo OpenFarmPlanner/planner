@@ -10,12 +10,13 @@ Op de startpagina kun je de **Demo** zonder registratie starten. Je werkt in een
 
 ## De checklist ‘Projectstart’
 
-In een nieuw project toont het **Overzicht** de checklist ‘Projectstart’. Die leidt je door de eerste vier stappen:
+In een nieuw project toont het **Overzicht** de checklist ‘Projectstart’. Die leidt je door de eerste vijf stappen:
 
 1. **Perceel toevoegen**, zie [Teeltoppervlakken](manual:growing-areas).
 2. **Bed toevoegen**.
 3. **Gewas toevoegen**, zie [Gewassen](manual:crops).
-4. **Teelt toevoegen**, zie [Teeltplan](manual:planting-plans).
+4. **Seizoen maken**, zie [Seizoenen](manual:projects-and-seasons#seizoenen).
+5. **Teelt toevoegen**, zie [Teeltplan](manual:planting-plans).
 
 Daarna toont het Overzicht de taken van het actieve seizoen.
 
