@@ -30,12 +30,8 @@ def area_units_per_meter(kind, parent_size):
     return (width - 20) / parent_size[0], (height - 44) / parent_size[1]
 
 
-def placed_direct_layouts(parent, *, starts_on=None, ends_on=None):
-    parent_lookup = 'site_id' if isinstance(parent, Location) else 'parcel_id'
-    plans = PlantingPlan.objects.filter(
-        project_id=parent.project_id, direct_area=True, season__deleted_at__isnull=True,
-        **{parent_lookup: parent.pk},
-    ).exclude(layout={})
+def in_seasons_between(plans, *, starts_on=None, ends_on=None):
+    """Plans whose season may lie in the period; an open side does not limit it."""
     if starts_on is not None:
         plans = plans.filter(
             Q(season__isnull=True) | Q(season__end_date__gte=starts_on),
@@ -44,7 +40,18 @@ def placed_direct_layouts(parent, *, starts_on=None, ends_on=None):
         plans = plans.filter(
             Q(season__isnull=True) | Q(season__start_date__lte=ends_on),
         )
-    return list(plans.values_list('layout', flat=True))
+    return plans
+
+
+def placed_direct_layouts(parent, *, starts_on=None, ends_on=None):
+    parent_lookup = 'site_id' if isinstance(parent, Location) else 'parcel_id'
+    plans = PlantingPlan.objects.filter(
+        project_id=parent.project_id, direct_area=True, season__deleted_at__isnull=True,
+        **{parent_lookup: parent.pk},
+    ).exclude(layout={})
+    return list(in_seasons_between(
+        plans, starts_on=starts_on, ends_on=ends_on,
+    ).values_list('layout', flat=True))
 
 
 def child_area_position_issue(parent, area, placement, crops, *, boundary=None):

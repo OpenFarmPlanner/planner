@@ -336,6 +336,9 @@ the top moves down just enough to stay uncovered. Escape first drops unsaved
 values, then clears the selection. Releasing a handle or pressing Enter or
 leaving the two numeric inputs commits one checked physical change from the
 selected season. Tab between the inputs keeps both values in the same edit.
+While the length of a parcel changes, its beds are drawn with the lengths and
+positions they will get
+([rule](growing-area-geometry-history.md#beds-in-graphic), #3364).
 An invalid value stays editable with an error. When plans or history prevent
 the change, the dialog shows the consequence at that point. Explicit
 measurement correction still has Save/Cancel and its confirmation.

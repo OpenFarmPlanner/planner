@@ -47,8 +47,9 @@ import { AreaRemovalDialog, MAX_AREA_REMOVAL_TARGETS } from "../components/hiera
 import { DisabledActionTooltip } from "../components/DisabledActionTooltip";
 import { areaRemovalMessage } from "../components/hierarchy/geometryChange/areaRemovalFeedback";
 import {
-  GEOMETRY_CHANGE_COMMITTED_EVENT, isGeometryChangeOpen, subscribeGeometryChangeOpen, type AreaRemovalRequest, type GeometryChangeCommitted,
+  announceGeometryChange, GEOMETRY_CHANGE_COMMITTED_EVENT, isGeometryChangeOpen, subscribeGeometryChangeOpen, type AreaRemovalRequest, type GeometryChangeCommitted,
 } from "../components/hierarchy/geometryChange/geometryChangeBridge";
+import { useBedLengthFeedback } from "../components/hierarchy/geometryChange/useBedLengthFeedback";
 import { useCommittedGraphicUndo } from "./useCommittedGraphicUndo";
 import { useGraphicSaveStatus } from "./graphicalSaveStatus";
 import { GraphicalAreaPositionDialog } from './GraphicalAreaPositionDialog';
@@ -59,6 +60,7 @@ import {
   revertedDimensionEdit, stepDimensionEdit,
   type AreaDraft, type DimensionEdit, type DrawnAreaSnapping, type MetricObstacle,
 } from "./graphicalAreaDraft";
+import { directParcelCrops, previewParcelBeds, withPreviewedLengths, type ParcelBedPreview } from "./graphicalParcelLength";
 import { GraphicalAreaDraftPanel, GraphicalDimensionToolbar } from "./GraphicalAreaDraftPanel";
 import { getNewBedDimensions } from "../components/hierarchy/utils/bedDimensions";
 import { getLocationPathSpacing } from "../components/hierarchy/utils/locationPathSpacing";
@@ -495,6 +497,9 @@ export default function GraphicalFields({
   const [dimensionEdit, setDimensionEdit] = useState<DimensionEdit | null>(null);
   const [dimensionSaving, setDimensionSaving] = useState(false);
   const [dimensionCommit, setDimensionCommit] = useState<DimensionEdit | null>(null);
+  const [committedParcelBeds, setCommittedParcelBeds] = useState<ParcelBedPreview | null>(null);
+  /** The message about beds that changed with a parcel, shown once the save is complete (#3364). */
+  const bedLengthReport = useRef<{ message: string; undo?: GlobalSnackbarAction } | null>(null);
   const dimensionWrite = useRef(false);
   const dimensionPreview = dimensionCommit ?? dimensionEdit;
   const typingStep = useRef(false);
@@ -706,6 +711,7 @@ export default function GraphicalFields({
   }, [cropLayoutMoveScope, cancelLayoutMoveGesture, clearGroupSelection]);
   // Ctrl/⌘+Z for checked saved changes of this Graphic session (#1780).
   const committedUndo = useCommittedGraphicUndo(canRevertHistory, canEditPhysicalAreas);
+  const { describeBeds, reportBeds } = useBedLengthFeedback(canRevertHistory);
   // Every checked write that returns a batch was acknowledged by the server, also those finished by a dialog.
   const [acknowledgedWrites, setAcknowledgedWrites] = useState(0);
   const recordCommittedWrite: typeof committedUndo.record = (...args) => {
@@ -714,16 +720,6 @@ export default function GraphicalFields({
   };
   const resetCommittedHistory = committedUndo.reset;
   useEffect(() => { queueMicrotask(resetCommittedHistory); }, [historyLocationId, activeSeasonId, resetCommittedHistory]);
-  useEffect(() => {
-    const onCommitted = (event: Event) => {
-      const { batchId, graphicScope } = (event as CustomEvent<GeometryChangeCommitted>).detail;
-      if (graphicScope && (graphicScope.locationId !== activeLocationId
-        || graphicScope.season !== (activeSeasonId ?? null))) return;
-      recordCommittedWrite(batchId, false, true);
-    };
-    window.addEventListener(GEOMETRY_CHANGE_COMMITTED_EVENT, onCommitted);
-    return () => window.removeEventListener(GEOMETRY_CHANGE_COMMITTED_EVENT, onCommitted);
-  });
   // Several stems of the open position-editor draft, moved together by the arrow keys (#1779).
   const [draftStemSelection, setDraftStemSelection] = useState<{ requestId: string; keys: string[] } | null>(null);
   // The selection box (#1779): a mouse drag from free canvas space (#2115), or one box from the touch tool.
@@ -1341,15 +1337,26 @@ export default function GraphicalFields({
       } : {}),
     }, areaDraft, areaDraft?.kind === 'field' ? draftAutoPlacement.position : undefined,
   ), [fields, dimensionPreview, movedArea, pinnedFieldPositions, layoutsByField, areaDraft, draftAutoPlacement.position]);
+  // Beds follow the length of their parcel (#3364), always calculated from the saved state.
+  const resizedParcel = dimensionPreview?.kind === 'field'
+    ? fields.find(field => field.id === dimensionPreview.id) : undefined;
+  const resizedParcelCrops = useMemo(() => (resizedParcel?.id === undefined ? null
+    : directParcelCrops(resizedParcel.id, layoutSourcePlans)), [resizedParcel, layoutSourcePlans]);
+  const resizedLengthM = resizedParcel ? dimensionPreview?.lengthM ?? null : null;
+  const resizedWidthM = resizedParcel ? dimensionPreview?.widthM ?? null : null;
+  const editedParcelBeds = useMemo(() => (resizedParcel && resizedParcelCrops && resizedLengthM && resizedWidthM
+    ? previewParcelBeds(resizedParcel, { lengthM: resizedLengthM, widthM: resizedWidthM }, beds, layoutsByBed, resizedParcelCrops)
+    : null), [resizedParcel, resizedParcelCrops, resizedLengthM, resizedWidthM, beds, layoutsByBed]);
+  const followingBeds = dimensionCommit ? committedParcelBeds : editedParcelBeds;
   const [layoutBeds, layoutBedPositions] = useMemo(() => withBedDraft(
-    withEditedDimensions(beds, 'bed', dimensionPreview), {
-      ...pinnedBedPositions, ...layoutsByBed,
+    withPreviewedLengths(withEditedDimensions(beds, 'bed', dimensionPreview), followingBeds), {
+      ...pinnedBedPositions, ...layoutsByBed, ...followingBeds?.layouts,
       ...(movedArea?.kind === 'bed' ? { [movedArea.id]: {
         bed: movedArea.id, location: movedArea.locationId, ...movedArea.position,
         runs_across_parcel: Boolean(movedArea.runsAcross),
       } } : {}),
     }, areaDraft, areaDraft?.kind === 'bed' ? draftAutoPlacement.position : undefined,
-  ), [beds, dimensionPreview, movedArea, pinnedBedPositions, layoutsByBed, areaDraft, draftAutoPlacement.position]);
+  ), [beds, dimensionPreview, followingBeds, movedArea, pinnedBedPositions, layoutsByBed, areaDraft, draftAutoPlacement.position]);
   const layoutLocations = useMemo(
     () => withEditedDimensions(locations, 'location', dimensionPreview), [locations, dimensionPreview],
   );
@@ -3065,6 +3072,15 @@ export default function GraphicalFields({
     setMixedAreaRemoval(null);
     setBulkCreateFieldId(null);
   }
+  /** The one message of a save that changed beds; its Undo is the same step as Ctrl/⌘+Z. */
+  const showBedLengthReport = () => {
+    const report = bedLengthReport.current;
+    bedLengthReport.current = null;
+    if (report) showGlobalSnackbar({
+      severity: 'success', message: report.message, autoHideDuration: DELETE_UNDO_DURATION_MS,
+      ...(report.undo && { actionLabel: t('common:actions.undo'), onAction: report.undo }),
+    });
+  };
   const loadCurrentDimensions = useEventCallback(async () => {
     const edit = dimensionEdit;
     if (!edit || dimensionWrite.current) return;
@@ -3133,6 +3149,10 @@ export default function GraphicalFields({
     const area = declaredArea ?? (lengthM && widthM ? normalizeAreaValue(lengthM * widthM) : undefined);
     dimensionWrite.current = true;
     setDimensionCommit(edit);
+    const parcel = edit.kind === 'field' ? fields.find(field => field.id === edit.id) : undefined;
+    setCommittedParcelBeds(parcel && lengthM && widthM
+      ? previewParcelBeds(parcel, { lengthM, widthM }, beds, layoutsByBed, directParcelCrops(edit.id, layoutSourcePlans))
+      : null);
     setDimensionSaving(true);
     setDimensionError(null);
     setDimensionErrorRetryable(true);
@@ -3151,6 +3171,10 @@ export default function GraphicalFields({
           } }),
         }),
       }, { correction: edit.correction, automatic: edit.automatic });
+      const changedBeds = 'bed_lengths' in data ? data.bed_lengths : undefined;
+      if (changedBeds && !announceGeometryChange(
+        { batch_id: changedBeds.batch_id }, undefined, describeBeds(changedBeds, 'saved'),
+      )) reportBeds(changedBeds, changedBeds.batch_id, undefined, false);
       if (!edit.automatic && !edit.correction && data.length_m === edit.lengthM && data.width_m === edit.widthM) {
         try { await keepUnsavedSiblingsInPlace(edit.kind, edit.locationId, true); } catch { /* Refresh below. */ }
       }
@@ -3200,7 +3224,9 @@ export default function GraphicalFields({
     } finally {
       dimensionWrite.current = false;
       setDimensionCommit(null);
+      setCommittedParcelBeds(null);
       setDimensionSaving(false);
+      showBedLengthReport();
     }
   });
   // Resizing with handles in Edit graphic (#1636, #2486): a Konva Transformer on a proxy of the
@@ -3309,6 +3335,9 @@ export default function GraphicalFields({
     node.scale({ x: 1, y: 1 });
     if (!next) return;
     node.setAttrs(next.snapped);
+    const shown = resizeResult.current;
+    if (shown?.lengthM === next.lengthM && shown.widthM === next.widthM
+      && shown.position?.x === next.position.x && shown.position.y === next.position.y) return;
     const draft = { ...start, lengthM: next.lengthM, widthM: next.widthM, position: next.position };
     resizeResult.current = draft;
     setDimensionEdit(draft);
@@ -3942,12 +3971,13 @@ export default function GraphicalFields({
       await reconcileAreaRemoval();
     })());
   });
-  const stepCommittedHistory = useEventCallback((direction: 'undo' | 'redo') => {
+  const stepCommittedHistory = useEventCallback((direction: 'undo' | 'redo', batchId?: number) => {
     if (activeLocationId === null || movePending.current || moveKeys.current || moveDrag.current
       || stemMoveKeys.current || draggedStem || individualPlants.editor.saving || layoutMoveGesture.current
       || layoutMoveKeys.current.size || cropLayout.saving || dimensionWrite.current
       || (dimensionEdit && dimensionEditChanged(dimensionEdit))) return;
-    const action = direction === 'undo' ? committedUndo.undoLast() : committedUndo.redoLast();
+    const action = batchId !== undefined ? committedUndo.revert(batchId, true)
+      : direction === 'undo' ? committedUndo.undoLast() : committedUndo.redoLast();
     if (!action) return;
     // History buttons become disabled during the checked write. Keep arrow-key focus in Graphic.
     if (acceptsGraphicKeys(document.activeElement)) focusGraphicWorkspace();
@@ -3978,6 +4008,36 @@ export default function GraphicalFields({
       movePending.current = false;
       setMoveSaving(false);
     });
+  });
+  const graphicMounted = useRef(false);
+  useEffect(() => {
+    graphicMounted.current = true;
+    return () => { graphicMounted.current = false; };
+  }, []);
+  /** The message may outlive its location or Graphic itself, for example in the List. */
+  const undoBedLengths = async (batchId: number) => {
+    if (graphicMounted.current && activeLocationRef.current !== null) {
+      stepCommittedHistory('undo', batchId);
+      return;
+    }
+    const outcome = await committedUndo.revert(batchId, true);
+    window.dispatchEvent(new Event(GROWING_AREA_UNDONE_EVENT));
+    showCommittedUndoOutcome(outcome);
+  };
+  useEffect(() => {
+    const onCommitted = (event: Event) => {
+      const { batchId, graphicScope, bedMessage } = (event as CustomEvent<GeometryChangeCommitted>).detail;
+      if (graphicScope && (graphicScope.locationId !== activeLocationId
+        || graphicScope.season !== (activeSeasonId ?? null))) return;
+      const undo = () => undoBedLengths(batchId);
+      if (bedMessage && dimensionWrite.current) {
+        event.preventDefault();
+        bedLengthReport.current = { message: bedMessage, undo: canRevertHistory ? undo : undefined };
+      }
+      recordCommittedWrite(batchId, false, true, () => dismissActionSnackbar(undo));
+    };
+    window.addEventListener(GEOMETRY_CHANGE_COMMITTED_EVENT, onCommitted);
+    return () => window.removeEventListener(GEOMETRY_CHANGE_COMMITTED_EVENT, onCommitted);
   });
   const committedControls = {
     canUndo: committedUndo.canUndo,

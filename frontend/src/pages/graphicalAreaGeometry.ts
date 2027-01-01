@@ -97,6 +97,14 @@ function legacyUsableArea(field: Field): Rect {
   return getFieldUsableArea(frame);
 }
 
+/** How many units of a saved bed position make a metre, which depends on the parcel's size. */
+export function storedBedUnitsPerMeter(field: Field): Point | null {
+  const meters = measuredSize(field, 0);
+  if (!meters) return null;
+  const usable = legacyUsableArea(field);
+  return { x: usable.width / meters.width, y: usable.height / meters.height };
+}
+
 function sizeInWorld(meters: RectSize): RectSize {
   return { width: meters.width * FIELD_WORLD_PX_PER_METER, height: meters.height * FIELD_WORLD_PX_PER_METER };
 }
@@ -201,10 +209,7 @@ export function getGraphicalBedLayout(
   const usableArea = rotateRect({ ...unrotated, x: 0, y: 0 }, unrotated, rotation);
   const scaleX = unrotated.width / storedUsableArea.width;
   const scaleY = unrotated.height / storedUsableArea.height;
-  const storedMeters = measuredSize(field, 0);
-  const storedPixelsPerMeter = storedMeters
-    ? { x: storedUsableArea.width / storedMeters.width, y: storedUsableArea.height / storedMeters.height }
-    : null;
+  const storedPixelsPerMeter = storedBedUnitsPerMeter(field);
   const fieldMeters = measuredSize(field, rotation);
   const pixelsPerMeter = fieldMeters ? { x: FIELD_WORLD_PX_PER_METER, y: FIELD_WORLD_PX_PER_METER } : null;
   const sizes = new Map<number, RectSize>();

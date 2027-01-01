@@ -1,7 +1,9 @@
 """Beds follow when the length of their parcel changes (#3358)."""
 
+import json
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
@@ -15,6 +17,7 @@ from farm.models import (
     BedLayout,
     EntityRevision,
     Field,
+    FieldLayout,
     GrowingAreaGeometryVersion,
     Location,
     PlantingPlan,
@@ -23,6 +26,7 @@ from farm.models import (
     Season,
 )
 from farm.services.beds_follow_parcel import ParcelLengthChange
+from farm.services.graphic_child_placement import area_units_per_meter
 from farm.services.growing_area_geometry import (
     GeometryFacts,
     correct_version,
@@ -35,6 +39,9 @@ from farm.tests.test_plan_shortening import day
 Version = GrowingAreaGeometryVersion
 RESET_URL = '/openfarmplanner/api/growing-area-geometry/reset-beds/'
 FT = 0.3048
+SHARED_CASES = json.loads(
+    (Path(__file__).resolve().parents[3] / 'tests/fixtures/beds_follow_parcel.json').read_text(),
+)
 
 
 def parcel_facts(length, width=10.0):
@@ -89,6 +96,22 @@ class BedsFollowRuleTest(SimpleTestCase):
     def test_a_bed_keeps_its_length_when_the_new_area_cannot_be_stored(self):
         self.assertIsNone(self.new_length(20, 0.1, bed_facts(20, 0.05)))
         self.assertIsNone(self.new_length(20, 1e9, bed_facts(20, 9)))
+
+
+class SavedOffsetTest(SimpleTestCase):
+    def test_saved_offsets_keep_their_place_in_metres(self):
+        """The preview in Graphic reads the same offsets (#3364)."""
+        for case in SHARED_CASES['storedPositions']:
+            with self.subTest(case=case):
+                old, new = (
+                    area_units_per_meter('bed', (case[key]['width'], case[key]['length']))
+                    for key in ('from', 'to')
+                )
+                for index, axis in enumerate(('x', 'y')):
+                    self.assertAlmostEqual(
+                        case['position'][axis] / old[index] * new[index],
+                        case['expected'][axis], places=9,
+                    )
 
 
 class BedsFollowTestCase(GeometryChangeTestCase):
@@ -537,12 +560,13 @@ class BedsFollowUnusedParcelTest(BedsFollowTestCase):
         self.assertEqual(self.lengths(), [20] * 8 + [12])
         self.assertFalse(BatchOperation.objects.exists())
 
-    def test_a_position_edit_in_graphic_changes_only_the_parcel(self):
+    def test_a_position_edit_in_graphic_takes_the_beds_along(self):
         response = self.client.patch(
             self.url, {'length_m': 22, 'graphic_position_edit': True}, format='json',
         )
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(self.lengths(), [20] * 8 + [12])
+        self.assertEqual(response.data['bed_lengths']['count'], 8)
+        self.assertEqual(self.lengths(), [22] * 8 + [12])
 
     def test_a_used_parcel_asks_for_the_checked_change(self):
         self.plan(day(3), day(5), '1')
@@ -736,3 +760,334 @@ class OtherParcelWritersTest(BedsFollowTestCase):
         elsewhere.refresh_from_db()
         self.assertEqual(elsewhere.length_m, 20)
         self.assertEqual(Season.objects.count(), 1)
+
+
+class GraphicParcelLengthTest(BedsFollowTestCase):
+    """The length of a parcel changed in Graphic, with a handle or in the sidebar (#3364)."""
+
+    def setUp(self):
+        super().setUp()
+        Bed.objects.filter(pk__in=[bed.pk for bed in self.long_beds[1:]]).delete()
+        self.location.width_m, self.location.length_m = 40, 60
+        self.location.boundary_x = self.location.boundary_y = 0
+        self.location.save()
+        self.layout = FieldLayout.objects.create(
+            project=self.project, location=self.location, field=self.field, x=90, y=180,
+        )
+        self.place(self.bed, 0.5, 0)
+        self.place(self.short_bed, 2.5, 5)
+        self.season = {'HTTP_X_SEASON_ID': str(self.next_season.pk)}
+
+    def place(self, bed, x_m, y_m, *, length=20, width=10, **values):
+        sx, sy = area_units_per_meter('bed', (width, length))
+        return BedLayout.objects.update_or_create(
+            bed=bed, defaults={'project': self.project, 'location': self.location,
+                               'x': x_m * sx, 'y': y_m * sy, **values},
+        )[0]
+
+    def resize(self, length, *, width=10, correction=False, seasonless=False, **body):
+        """What Graphic sends on release, up to the preview that its dialog reads."""
+        headers = {} if seasonless else self.season
+        match = self.measurement_match(self.url, with_position=True, **headers)
+        query = '?graphic_measurement=checked' if not correction else '?geometry_action=correction'
+        refused = self.client.patch(self.url + query, {
+            'length_m': length, 'width_m': width, 'graphic_position_edit': True,
+            'expected_geometry': match, **body,
+        }, format='json', **headers)
+        self.assertEqual(refused.status_code, 409, refused.data)
+        self.assertEqual(refused.data['code'], 'geometry_preview_required', refused.data)
+        action = refused.data['measurement_action']
+        preview = self.preview(
+            kind='field', id=self.field.pk, action=action, length_m=length, width_m=width,
+            season=refused.data['season'] if action == 'physical_change' else None,
+            version_id=refused.data['version_id'], revision=refused.data['revision'],
+            graphic_position_edit=True, graphic_resize=refused.data['graphic_resize'],
+        )
+        self.assertEqual(preview.status_code, 200, preview.data)
+        return preview
+
+    def save(self, length, **options):
+        preview = self.resize(length, **options)
+        self.assertTrue(preview.data['can_confirm'], preview.data['conflicts'])
+        receipt = self.confirm(preview)
+        self.assertEqual(receipt.status_code, 200, receipt.data)
+        return receipt
+
+    def place_of(self, bed, *, length, width=10):
+        layout = BedLayout.objects.get(bed=bed)
+        sx, sy = area_units_per_meter('bed', (width, length))
+        return round(layout.x / sx, 6), round(layout.y / sy, 6)
+
+    def state(self):
+        self.layout.refresh_from_db()
+        return (
+            self.parcel_length(), self.lengths(), (self.layout.x, self.layout.y),
+            list(BedLayout.objects.order_by('pk').values_list('x', 'y')),
+        )
+
+    def lengths(self, on=None):
+        beds = Bed.objects.filter(field=self.field).order_by('pk').values_list('pk', flat=True)
+        resolved = resolve_geometry(self.project, on or day(1), beds=beds)
+        return [resolved.get('bed', pk).length_m for pk in beds]
+
+    def test_the_acceptance_cases(self):
+        for length, lengths, start in ((18, [18, 12], 5), (15, [15, 12], 3), (10, [10, 10], 0)):
+            with self.subTest(length=length):
+                before = self.state()
+                receipt = self.save(length)
+                self.assertEqual(self.lengths(), lengths)
+                self.assertEqual(self.place_of(self.bed, length=length), (0.5, 0))
+                self.assertEqual(self.place_of(self.short_bed, length=length), (2.5, start))
+                self.assertEqual(self.undo(receipt).status_code, 200)
+                self.assertEqual(self.state(), before)
+
+    def create_shared_case(self, index, case):
+        self.field = Field.objects.create(
+            project=self.project, location=self.location, name=f'Parcel {index}',
+            length_m=case['from']['length'], width_m=case['from']['width'],
+        )
+        beds = {}
+        for bed in case['beds']:
+            row = beds[str(bed['id'])] = self.add_bed(
+                f"Bed {bed['id']}", bed['length'], bed['width'],
+                area_sqm=None if bed['length'] else Decimal('5'),
+            )
+            if 'x' in bed:
+                self.place(row, bed['x'], bed['y'], **case['from'],
+                           runs_across_parcel=bed.get('across', False))
+        for crop in case.get('crops', []):
+            self.crop_on_parcel({
+                'kind': 'area', 'x_m': crop['x'], 'y_m': crop['y'],
+                'width_m': crop['width'], 'length_m': crop['length'],
+            })
+        if 'plants' in case:
+            PlantingPlan.objects.create(
+                project=self.project, crop=self.crop, planting_date=day(3),
+                season=self.next_season, parcel=self.field, individual_count=len(case['plants']),
+                individual_positions=[
+                    {'id': str(uuid4()), 'x_m': plant['x'], 'y_m': plant['y']}
+                    for plant in case['plants']
+                ],
+            )
+        return self.field, beds
+
+    def test_the_cases_shared_with_the_preview_in_graphic(self):
+        created = [
+            self.create_shared_case(index, case) for index, case in enumerate(SHARED_CASES['cases'])
+        ]
+        for case, (self.field, beds) in zip(SHARED_CASES['cases'], created, strict=True):
+            with self.subTest(case['name']):
+                old, new = case['from'], case['to']
+                self.url = f'/openfarmplanner/api/fields/{self.field.pk}/'
+                if old != new:
+                    self.save(new['length'], width=new['width'])
+                resolved = resolve_geometry(
+                    self.project, day(1), beds=[bed.pk for bed in beds.values()],
+                )
+                for key, expected in case['expected'].items():
+                    bed = beds[key]
+                    self.assertEqual(
+                        resolved.get('bed', bed.pk).length_m, expected['length'],
+                    )
+                    if expected['y'] is None:
+                        self.assertFalse(BedLayout.objects.filter(bed=bed).exists())
+                        continue
+                    # Another width alone leaves the saved offsets as they are.
+                    size = new if old['length'] != new['length'] else old
+                    self.assertAlmostEqual(
+                        self.place_of(bed, **size)[1], expected['y'], places=6,
+                    )
+
+    def crop_on_parcel(self, layout):
+        return PlantingPlan.objects.create(
+            project=self.project, crop=self.crop, planting_date=day(3), season=self.next_season,
+            parcel=self.field, direct_area=True, area_usage_sqm=Decimal('0.5'), layout=layout,
+        )
+
+    def test_handle_sidebar_and_correction_give_the_same_result(self):
+        before = self.state()
+        states = []
+        for options in ({}, {'layout': {'x': 90, 'y': 180}}, {'correction': True}):
+            receipt = self.save(15, **options)
+            states.append(self.state())
+            self.assertEqual(self.undo(receipt).status_code, 200)
+            self.assertEqual(self.state(), before)
+        self.assertEqual(states, [states[0]] * 3)
+
+    def test_an_origin_side_handle_moves_the_parcel_with_its_beds(self):
+        before = self.state()
+        receipt = self.save(18, layout={'x': 90, 'y': 216})
+        self.layout.refresh_from_db()
+        self.assertEqual((self.layout.x, self.layout.y), (90, 216))
+        self.assertEqual(self.place_of(self.short_bed, length=18), (2.5, 5))
+        self.assertEqual(self.undo(receipt).status_code, 200)
+        self.assertEqual(self.state(), before)
+
+    def test_one_undo_and_redo_cover_parcel_beds_positions_and_plans(self):
+        plan = self.plan(day(3), day(5), '15')
+        before = self.state()
+        preview = self.resize(18, layout={'x': 90, 'y': 216})
+        self.assertFalse(preview.data['can_confirm'])
+        offered = preview.data['plan_shortening']['plans']
+        self.assertEqual([item['id'] for item in offered], [plan.pk])
+        self.assertEqual(self.state(), before)
+        batches = BatchOperation.objects.count()
+        receipt = self.accept(preview)
+        self.assertEqual(receipt.status_code, 200, receipt.data)
+        self.assertEqual(BatchOperation.objects.count(), batches + 1)
+        self.assertEqual(receipt.data['bed_lengths'],
+                         {'count': 1, 'previous_length_m': 20, 'length_m': 18})
+        after = self.state()
+        self.assertEqual(after[:2], (18, [18, 12]))
+        plan.refresh_from_db()
+        self.assertEqual(plan.area_usage_sqm, Decimal('13.5'))
+        undone = self.undo(receipt)
+        self.assertEqual(undone.status_code, 200, undone.data)
+        self.assertEqual(self.state(), before)
+        plan.refresh_from_db()
+        self.assertEqual(plan.area_usage_sqm, Decimal('15'))
+        redone = self.undo(undone)
+        self.assertEqual(redone.status_code, 200, redone.data)
+        self.assertEqual(self.state(), after)
+        self.assertEqual(self.undo(redone).status_code, 200)
+        self.assertEqual(self.state(), before)
+
+    def test_undo_is_refused_once_a_bed_moved(self):
+        for options in ({}, {'correction': True}):
+            with self.subTest(options=options):
+                receipt = self.save(15, **options)
+                layout = BedLayout.objects.get(bed=self.short_bed)
+                moved = layout.y
+                layout.y += 1
+                layout.save()
+                refused = self.undo(receipt)
+                self.assertEqual(refused.status_code, 409)
+                self.assertEqual(refused.data['code'], 'geometry_undo_changed')
+                layout.y = moved
+                layout.save()
+                if options:
+                    self.assertEqual(self.undo(receipt).status_code, 200)
+                else:
+                    self.field.refresh_from_db()
+                    self.place(self.bed, 0.5, 0)
+                    self.place(self.short_bed, 2.5, 5)
+                    self.save(20)
+
+    def test_a_bed_that_moved_since_the_preview_makes_it_stale(self):
+        preview = self.resize(15)
+        BedLayout.objects.filter(bed=self.short_bed).update(y=1)
+        refused = self.confirm(preview)
+        self.assertEqual(refused.status_code, 409)
+        self.assertEqual(self.lengths(), [20, 12])
+
+    def test_a_crop_on_the_parcel_keeps_its_space(self):
+        self.crop_on_parcel(
+            {'kind': 'area', 'x_m': 2.6, 'y_m': 4, 'width_m': 0.5, 'length_m': 0.5},
+        )
+        # Every place inside would cover the crop, so the bed stays where it is, uncut.
+        self.save(15)
+        self.assertEqual(self.lengths(), [15, 12])
+        self.assertEqual(self.place_of(self.short_bed, length=15), (2.5, 5))
+
+    def test_a_narrower_parcel_changes_no_bed(self):
+        before = self.state()
+        receipt = self.save(20, width=2)
+        self.assertNotIn('bed_lengths', receipt.data)
+        self.assertEqual(self.state(), before)
+        batch = BatchOperation.objects.get(pk=receipt.data['batch_id'])
+        self.assertEqual(set(batch.revisions.values_list('entity_type', flat=True)), {'field'})
+
+    def test_a_longer_parcel_takes_only_its_full_length_bed_along(self):
+        self.save(30)
+        self.assertEqual(self.lengths(), [30, 12])
+        self.assertEqual(self.place_of(self.short_bed, length=30), (2.5, 5))
+
+    def test_a_seasonless_setup_follows_as_well(self):
+        before = self.lengths(date.today())
+        receipt = self.save(15, seasonless=True)
+        self.assertEqual(self.lengths(date.today()), [15, 12])
+        self.assertEqual(self.place_of(self.short_bed, length=15), (2.5, 3))
+        self.assertEqual(self.undo(receipt).status_code, 200)
+        self.assertEqual(self.lengths(date.today()), before)
+
+    def test_an_unused_parcel_saved_without_a_preview_follows_as_well(self):
+        before = self.state()
+        response = self.client.patch(self.url, {
+            'length_m': 15, 'layout': {'x': 90, 'y': 270}, 'graphic_position_edit': True,
+        }, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(self.lengths(), [15, 12])
+        self.assertEqual(self.place_of(self.short_bed, length=15), (2.5, 3))
+        self.layout.refresh_from_db()
+        self.assertEqual(self.layout.y, 270)
+        reverted = self.revert_latest()
+        self.assertEqual(reverted.status_code, 200, reverted.data)
+        self.assertEqual(self.state(), before)
+
+    def test_only_moved_beds_need_no_following_bed(self):
+        self.bed.delete()
+        response = self.client.patch(
+            self.url, {'length_m': 15, 'graphic_position_edit': True}, format='json',
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertNotIn('bed_lengths', response.data)
+        self.assertEqual(self.lengths(), [12])
+        self.assertEqual(self.place_of(self.short_bed, length=15), (2.5, 3))
+
+    def test_a_later_season_keeps_the_positions_of_the_season_shown(self):
+        later = Season.objects.create(
+            project=self.project, start_date=date(NEXT_YEAR + 1, 1, 1),
+            end_date=date(NEXT_YEAR + 1, 12, 31),
+        )
+        before = self.state()[3]
+        shown = self.resize(15)
+        preview = self.preview(
+            kind='field', id=self.field.pk, length_m=15, width_m=10, season=later.pk,
+            graphic_position_edit=True, graphic_resize=self.client.patch(
+                f'{self.url}?graphic_measurement=checked', {
+                    'length_m': 15, 'graphic_position_edit': True,
+                    'expected_geometry': self.measurement_match(
+                        self.url, with_position=True, **self.season,
+                    ),
+                }, format='json', **self.season,
+            ).data['graphic_resize'],
+        )
+        self.assertEqual(self.confirm(preview).status_code, 200)
+        self.assertEqual(self.lengths(later.start_date), [15, 12])
+        self.assertEqual(self.lengths(), [20, 12])
+        self.assertEqual(list(BedLayout.objects.order_by('pk').values_list('x', 'y')), before)
+        self.assertEqual(self.confirm(shown).status_code, 409)
+
+    def test_a_bed_resized_alone_gets_no_offer(self):
+        self.plan(day(3), day(5), '15')
+        preview = self.preview(
+            length_m=18, width_m=0.75, graphic_position_edit=True,
+        )
+        self.assertFalse(preview.data['can_confirm'])
+        self.assertIsNone(preview.data['plan_shortening'])
+
+    def test_queries_do_not_grow_with_beds_and_their_positions(self):
+        counts = []
+        parcels = [Field.objects.create(
+            project=self.project, location=self.location, name=f'Parcel of {number}',
+            length_m=20, width_m=10,
+        ) for number in (2, 4, 24)]
+        for parcel, number in zip(parcels, (2, 4, 24), strict=True):
+            self.field = parcel
+            for index in range(number):
+                # Half of them follow, the others have to move inside.
+                long = bool(index % 2)
+                bed = self.add_bed(f'Bed {parcel.pk}-{index}', 20 if long else 12, 0.1)
+                self.place(bed, index * 0.2, 0 if long else 8)
+        for parcel in parcels:
+            self.field = parcel
+            self.url = f'/openfarmplanner/api/fields/{parcel.pk}/'
+            preview = self.resize(15)
+            self.assertTrue(preview.data['can_confirm'], preview.data)
+            with CaptureQueriesContext(connection) as confirmed:
+                self.assertEqual(self.confirm(preview).status_code, 200)
+            with CaptureQueriesContext(connection) as undone:
+                self.assertEqual(self.revert_latest().status_code, 200)
+            counts.append((len(confirmed), len(undone)))
+        # The first write of the project also records its checkpoint.
+        self.assertEqual(counts[1], counts[2])
