@@ -599,6 +599,7 @@
     "appendChanged": "De kompatibla odlingsplanerna har ändrats. Läs in på nytt och granska alternativen.",
     "placementSaved": "Plantans placering har sparats.",
     "geometryUnknown": "Mått saknas för den här odlingsytan.",
+    "locationSizeMissing": "Plantan kan inte sparas: odlingsplatsen saknar längd och bredd. Fyll i båda för odlingsplatsen i listan under ”Odlingsytor”.",
     "outsideLocation": "Placera stammen inom odlingsplatsens gräns.",
     "parentAmbiguous": "Punkten ligger där odlingsytor överlappar varandra. Välj en entydig position.",
     "geometryChanged": "Odlingsytorna har ändrats. Uppdatera vyn och kontrollera positionerna igen.",

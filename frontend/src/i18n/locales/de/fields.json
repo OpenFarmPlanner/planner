@@ -599,6 +599,7 @@
     "appendChanged": "Die passenden Anbaupläne haben sich geändert. Auswahl neu laden und prüfen.",
     "placementSaved": "Pflanzenplatzierung gespeichert.",
     "geometryUnknown": "Für diese Anbaufläche fehlen gemessene Maße.",
+    "locationSizeMissing": "Pflanze nicht speicherbar: Dem Standort fehlen Länge und Breite. Trage beide unter „Anbauflächen“ in der Liste beim Standort ein.",
     "outsideLocation": "Setze die Pflanze innerhalb der Standortgrenze.",
     "parentAmbiguous": "Der Punkt liegt in überlappenden Anbauflächen. Wähle eine eindeutige Position.",
     "geometryChanged": "Die Anbauflächen wurden geändert. Lade die Grafik neu und prüfe die Positionen erneut.",

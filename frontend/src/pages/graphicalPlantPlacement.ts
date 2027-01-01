@@ -14,7 +14,7 @@ type PlacementFrame = Rect & {
   across?: boolean;
 };
 
-export type GraphicPlacementError = 'geometryUnknown' | 'outsideLocation' | 'parentAmbiguous';
+export type GraphicPlacementError = 'geometryUnknown' | 'locationSizeMissing' | 'outsideLocation' | 'parentAmbiguous';
 export type GraphicPlacementResolution = { error: GraphicPlacementError } | {
   point?: GraphicStemPoint;
   frame: PlacementFrame;
@@ -196,7 +196,8 @@ export function createParentLocalPlacement(
     return { frame, local: stem };
   };
   const resolveWorld = (point: Position): GraphicPlacementResolution => {
-    if (!contains(world, point)) return { error: 'geometryUnknown' };
+    // Leaving the area needs the location-wide frame, which only a measured location has.
+    if (!contains(world, point)) return { error: 'locationSizeMissing' };
     const stem = canvasToStem(point, { width_m: meters.width, length_m: meters.height }, world, orientation, grid);
     return stem ? resolveLocal(parent, stem) : { error: 'geometryUnknown' };
   };

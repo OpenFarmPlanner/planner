@@ -618,6 +618,7 @@
     "appendChanged": "I piani di coltivazione compatibili sono cambiati. Ricarica e verifica le opzioni.",
     "placementSaved": "Posizionamento delle piante salvato.",
     "geometryUnknown": "Mancano le dimensioni misurate di questa area di coltivazione.",
+    "locationSizeMissing": "Impossibile salvare la pianta: al sito mancano lunghezza e larghezza. Inseriscile per il sito nell’elenco, in «Superfici coltivate».",
     "outsideLocation": "Posiziona la pianta entro il confine della sede.",
     "parentAmbiguous": "Questo punto si trova in aree di coltivazione sovrapposte. Scegli una posizione univoca.",
     "geometryChanged": "Le aree di coltivazione sono cambiate. Aggiorna la mappa e controlla di nuovo le posizioni.",

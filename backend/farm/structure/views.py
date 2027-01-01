@@ -413,7 +413,7 @@ class FieldViewSet(
                 BedLayout.objects.filter(project_id=instance.project_id, bed__field=instance),
                 instance.location_id, user_name=_current_actor_label(self.request),
             )
-        if placement is not None:
+        if placement is not None and not saved_with_beds:
             # A resize in Graphic moves the parcel with its measurements, in one request (#1636).
             place_area_layout(instance, placement, user_name=_current_actor_label(self.request))
         if saved_with_beds and not _diff_changed_fields(
@@ -426,7 +426,7 @@ class FieldViewSet(
         """Report the beds that changed with the parcel's length (#3358)."""
         response = super().update(request, *args, **kwargs)
         receipt = getattr(request, 'parcel_bed_receipt', None)
-        if receipt is not None:
+        if receipt is not None and 'bed_lengths' in receipt:
             response.data['bed_lengths'] = {
                 **receipt['bed_lengths'], 'batch_id': receipt['batch_id'],
             }

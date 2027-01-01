@@ -618,6 +618,7 @@
     "appendChanged": "Les plans de culture compatibles ont changé. Rechargez et vérifiez les options.",
     "placementSaved": "Placement des plantes enregistré.",
     "geometryUnknown": "Les dimensions mesurées de cette zone de culture sont manquantes.",
+    "locationSizeMissing": "Impossible d’enregistrer la plante : la longueur et la largeur du site manquent. Saisissez-les pour le site dans la liste, sous « Surfaces de culture ».",
     "outsideLocation": "Placez la plante à l’intérieur de la limite du site.",
     "parentAmbiguous": "Ce point se trouve dans des zones de culture qui se chevauchent. Choisissez une position sans ambiguïté.",
     "geometryChanged": "Les zones de culture ont changé. Actualisez le plan et vérifiez de nouveau les positions.",

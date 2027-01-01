@@ -1,0 +1,28 @@
+id = "3364-graphic-beds-follow-parcel-length"
+category = "improved"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Änderst du in der Grafik die Länge einer Parzelle, passen sich gleich lange Beete schon beim Ziehen an. Kürzere Beete rücken nach innen, wenn sie überstehen."
+
+[text.en]
+summary = "When you change the length of a field in the Graphic, beds of the same length follow while you drag. Shorter beds move inside if they would stick out."
+
+[text.fr]
+summary = "Dans la vue graphique, les planches aussi longues que la parcelle suivent sa longueur pendant le glissement. Les plus courtes se décalent si elles dépassent."
+
+[text.es]
+summary = "En la vista gráfica, los bancales igual de largos que la parcela siguen su longitud al arrastrar. Los más cortos se desplazan hacia dentro si sobresalen."
+
+[text.it]
+summary = "Nella vista grafica, le aiuole lunghe quanto l’appezzamento ne seguono la lunghezza mentre trascini. Quelle più corte si spostano all’interno se sporgono."
+
+[text.pt]
+summary = "Na vista gráfica, os canteiros tão compridos como a parcela seguem o comprimento dela ao arrastar. Os mais curtos deslocam-se para dentro se ficarem de fora."
+
+[text.nl]
+summary = "Wijzig je in de grafiek de lengte van een perceel, dan gaan even lange bedden al tijdens het slepen mee. Kortere bedden schuiven naar binnen als ze uitsteken."
+
+[text.sv]
+summary = "Om du ändrar ett skiftes längd i grafiken följer lika långa bäddar med redan när du drar. Kortare bäddar flyttas inåt om de skulle sticka ut."
