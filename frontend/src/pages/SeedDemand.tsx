@@ -29,6 +29,7 @@ import { bedAPI, cropAPI, fieldAPI, locationAPI, plantingPlanAPI } from '../api/
 import type { Crop, CropSupplierData, SeedDemand } from '../api/types';
 import { useTranslation } from '../i18n';
 import { ContextMenuActionItem } from '../components/contextMenu/ContextMenuActionItem';
+import { AlertSnackbar } from '../components/feedback/AlertSnackbar';
 import { ContextMenuIndicator } from '../components/contextMenu/ContextMenuIndicator';
 import {
   contextMenuActionsCellSx,
@@ -645,11 +646,12 @@ export default function SeedDemandPage() {
         {!isLoading && !error && !showSearch && (
           <Box sx={{ width: '100%', textAlign: 'right' }}>{exportAction}</Box>
         )}
-        {saveFailed && (
-          <Alert severity="error" onClose={() => setSaveFailed(false)} sx={{ mb: 1.25 }}>
-            {t('seedDemand.saveError')}
-          </Alert>
-        )}
+        <AlertSnackbar
+          open={saveFailed}
+          onClose={() => setSaveFailed(false)}
+          severity="error"
+          message={t('seedDemand.saveError')}
+        />
         {offerNotice && (
           <Alert severity={offerNotice === 'loadError' ? 'error' : 'info'} onClose={() => setOfferNotice(null)} sx={{ mb: 1.25 }}>
             {offerNotice === 'loadError' ? t('seedDemand.offerLoadError') : t('seedDemand.offerUnavailable')}
