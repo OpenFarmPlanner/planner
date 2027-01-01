@@ -19,7 +19,7 @@ summary = "Si falla una decisión sobre una contribución, el diálogo de revisi
 summary = "Se una decisione su un contributo non riesce, la finestra di revisione resta aperta con quanto scritto e puoi riprovare."
 
 [text.pt]
-summary = "Se uma decisão sobre um contributo falhar, o diálogo de revisão mantém-se aberto com o texto introduzido para tentar de novo."
+summary = "Se uma decisão sobre uma contribuição falhar, o diálogo de revisão mantém-se aberto com o texto introduzido para tentar de novo."
 
 [text.nl]
 summary = "Mislukt een beslissing over een bijdrage, dan blijft het beoordelingsvenster open met je invoer en kun je het opnieuw proberen."
