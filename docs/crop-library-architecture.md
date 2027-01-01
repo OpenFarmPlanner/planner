@@ -701,7 +701,8 @@ The public Crop Library follows an open-data model:
     crop with an unpinned local change whose library entry moved on never
     reaches the sync dialog — the pull is its only way to pin. The pull dialog
     (`PublicCropUpdateDialog`, from "Kultur aktualisieren", the crop library
-    and "Aktualisieren" in the bulk-import preview) therefore reviews the
+    and "Aktualisieren" in the bulk-import preview; it fills the screen below
+    the `sm` breakpoint, #3451) therefore reviews the
     update with the presentation of the sync dialog: the shared
     `PublicCropSyncPanel` with two columns, "Bibliothek" (blue) and "Nur
     lokal" (violet), the column shortcuts "Alle aus Bibliothek" / "Alle nur

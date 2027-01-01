@@ -170,6 +170,10 @@ test('wraps a long unbreakable variety name in the library update dialog notice'
     expect(await message.evaluate((el) => el.scrollWidth - el.clientWidth), `${viewport.width}px: the notice text overflows`)
       .toBeLessThanOrEqual(1);
     await page.screenshot({ path: testInfo.outputPath(`update-dialog-variety-${viewport.width}.png`) });
+    // A phone gets the whole screen (#3451), wider layouts keep the margin.
+    const box = await dialog.boundingBox();
+    expect(box?.width === viewport.width && box?.height === viewport.height, `${viewport.width}px: full screen`)
+      .toBe(viewport.width < 600);
     await dialog.getByRole('button', { name: 'Abbrechen' }).click();
     await expect(dialog).toBeHidden();
   }
