@@ -1693,9 +1693,11 @@ test.describe('crop time on a touch-capable phone', () => {
 
     await switchSeason('Folgesaison');
     await trigger.tap();
+    // A range from another season does not apply: a season without today opens whole (#3329).
     await expect(dialog.getByRole('button', { name: 'Heute' })).toBeDisabled();
-    await expect(picker).toHaveValue('2024-04-01');
+    await expect(dialog.getByRole('button', { name: 'Ganze Saison' })).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');
+    await expect(trigger).toHaveAccessibleName('Stichtag für Kulturen · Ganze Saison');
     await switchSeason('Schaltjahrsaison');
     await expect(trigger).toHaveAccessibleName(/Zeitraum · .*31\.12\.2023.*0?1\.0?3\.2024/);
   });

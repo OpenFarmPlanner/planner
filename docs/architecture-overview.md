@@ -437,7 +437,11 @@ save as free placement. Moving a draft stem between parents retains its ID.
 
 Crops renders phase colors from the selected crop date. The calendar popover
 provides Today, a specific date with an inclusive season slider, a custom date
-range, and Entire season. A multi-day projection shows intersecting crops in
+range, and Entire season. Without a usable choice of the user (none yet, or a
+date or range outside the season) it shows Today when today is inside the
+season and Entire season otherwise (#3329). The default is never stored, so it
+follows the season that is shown. New plantings do not take their date from
+this view: they use today, clamped to the season. A multi-day projection shows intersecting crops in
 planting order with neutral styling and occupation dates in the details. A
 one-day range uses the same projection as a specific date. The canvas projects
 the already loaded location plans, including individual placements.

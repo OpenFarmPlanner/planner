@@ -9,6 +9,8 @@ La vue graphique montre vos surfaces de culture sous forme de plan à l’échel
    - **Planification** : placer des plantes dans les planches et positionner les séries.
    - **Modifier les surfaces** : ajouter, déplacer et faire pivoter parcelles et planches et modifier leurs dimensions.
 
+Le bouton calendrier définit la **Date de référence des cultures**. Si aujourd’hui est dans la saison choisie, le graphique s’ouvre sur **Aujourd’hui**, sinon sur **Toute la saison**. Votre choix est conservé.
+
 ## Sélectionner
 
 - Cliquez sur une planche, une parcelle ou une plantation pour voir ses détails et ses tâches dans le panneau latéral. Sur téléphone, ils s’affichent dans un panneau en bas de l’écran.

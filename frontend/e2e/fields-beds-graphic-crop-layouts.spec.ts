@@ -3643,3 +3643,50 @@ test.describe('selection and the camera on a phone', () => {
     await expect.poll(() => graphicSelectionKeys(page)).toEqual([`field:${field.id}`]);
   });
 });
+
+for (const [when, offset] of [['future', 1], ['past', -1]] as const) {
+  test(`opens a ${when} season with its planned crops visible (#3329)`, async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithDeterministicProject(page, request, `graphic-default-date-${when}`, { loginAsAdmin: true });
+    // The only season of the project, so it is the selected one although it does not contain today.
+    const year = new Date().getFullYear() + offset;
+    const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+      start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+    });
+    const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Zukunftshof' });
+    const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+      name: 'Zukunftsparzelle', location: location.id, length_m: 6, width_m: 4,
+    });
+    const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name: 'Zukunftsbeet', field: field.id, length_m: 3, width_m: 1.2,
+    });
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name: 'Maimöhre', cultivation_type: 'direct_sowing', growth_duration_days: 40,
+      row_spacing_m: 0.25, distance_within_row_m: 0.04,
+    });
+    const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+      season: season.id, bed: bed.id, crop: crop.id, cultivation_type: 'direct_sowing',
+      planting_date: `${year}-05-01`, layout: { kind: 'area', x_m: 0, y_m: 0, width_m: 0.7, length_m: 1.8 },
+    });
+    await page.goto('/app/fields-beds');
+    await openPlanningDestination(page, 'graphic-planning');
+    await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+    await page.getByRole('option', { name: 'Zukunftshof', exact: true }).click();
+    await selectGraphicDisplay(page, 'Kulturen');
+
+    const date = page.getByTestId('graphical-crop-date');
+    await expect(date).toHaveAccessibleName('Stichtag für Kulturen · Ganze Saison');
+    await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBeGreaterThan(0);
+
+    // A day the user chooses stays, also after leaving Graphic and coming back.
+    await date.click();
+    const dialog = page.getByRole('dialog', { name: 'Stichtag für Kulturen' });
+    await dialog.getByRole('button', { name: 'Stichtag', exact: true }).click();
+    await dialog.getByLabel('Stichtag', { exact: true }).fill(`${year}-02-10`);
+    await page.keyboard.press('Escape');
+    await expect(date).toHaveAccessibleName(new RegExp(`10\\.0?2\\.${year}`));
+    await openPlanningDestination(page, 'planting-plans');
+    await page.goBack();
+    await expect(date).toHaveAccessibleName(new RegExp(`10\\.0?2\\.${year}`));
+  });
+}

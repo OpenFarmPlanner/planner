@@ -782,6 +782,10 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
           '& > button': { width: '100%' }, '& > button > span': { overflow: 'hidden', textOverflow: 'ellipsis' },
           ...(compactGraphicToolbar && {
             [`@container growing-areas-toolbar (min-width: ${hasLocationChoice ? 25 : 22}rem)`]: { width: 98 },
+            // "Entire season", the default outside the season (#3329), needs more than a date's width.
+            ...(workspaceDate.reference.kind === 'season' && {
+              '@container growing-areas-toolbar (min-width: 36rem)': { width: 'auto' },
+            }),
             ...(hasLocationChoice && {
               [GRAPHIC_PHONE_DATE_LABEL_QUERY]: {
                 // Leave enough room beside the mode buttons for a short site name and its pin.

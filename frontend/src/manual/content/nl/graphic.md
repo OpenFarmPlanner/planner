@@ -9,6 +9,8 @@ De grafische weergave toont je teeltoppervlakken als plattegrond op schaal, zoal
    - **Teeltplanning**: planten in bedden zetten en teelten positioneren.
    - **Oppervlakten bewerken**: percelen en bedden toevoegen, verplaatsen en draaien en hun afmetingen wijzigen.
 
+Met de kalenderknop kies je de **Peildatum voor gewassen**. Valt vandaag in het gekozen seizoen, dan opent de grafische weergave op **Vandaag**, anders op **Hele seizoen**. Je eigen keuze blijft behouden.
+
 ## Selecteren
 
 - Klik op een bed, perceel of beplanting om details en taken in de zijbalk te zien. Op een telefoon verschijnen ze in een paneel onderaan.
