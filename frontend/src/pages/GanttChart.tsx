@@ -82,6 +82,9 @@ import {
   getInitialTimelineReferenceDate,
   getPrimaryTouch,
   getReferenceDateFromScroll,
+  getReferencePositionFromScroll,
+  getStoredReferenceColumnOffset,
+  isWidthOnlyScroll,
   getStoredCalendarMode,
   getStoredGanttState,
   getStoredTimelineViewModeFromState,
@@ -246,6 +249,7 @@ function GanttChartPage() {
   const [ganttResizeBoundaryNode, setGanttResizeBoundaryNode] = useState<HTMLDivElement | null>(null);
   const hasRestoredTimelineRef = useRef(false);
   const latestReferenceDateRef = useRef<Date | null>(null);
+  const lastTimelineScrollLeftRef = useRef<number | null>(null);
   const outletContext = useOutletContext<RootLayoutOutletContext | null>();
   const activeSeasonId = outletContext?.activeSeason?.id;
   const waitingForSeason = outletContext?.activeSeasonLoaded === false && activeSeasonId === undefined;
@@ -594,7 +598,8 @@ function GanttChartPage() {
       timelineViewMode: nextViewMode,
       referenceDate: formatDateToAPI(currentReferenceDate ?? getInitialTimelineReferenceDate(storedGanttState, startDate, endDate)),
     });
-    hasRestoredTimelineRef.current = false;
+    // Choosing the current view restores nothing, so scrolling must stay stored.
+    hasRestoredTimelineRef.current = nextViewMode === timelineViewMode && hasRestoredTimelineRef.current;
     applyViewModeChange(nextViewMode);
   }, [activeGanttLeftColumnWidth, endDate, ganttStateStorageKey, startDate, storedGanttState, timelineViewMode, timelineViewModeStorageKey]);
 
@@ -674,8 +679,8 @@ function GanttChartPage() {
       referenceDate: formatDateToAPI(referenceDate),
     });
     latestReferenceDateRef.current = referenceDate;
-    hasRestoredTimelineRef.current = false;
-  }, [ganttStateStorageKey, getCurrentTimelineReferenceDate, timelineViewModeStorageKey]);
+    hasRestoredTimelineRef.current = nextViewMode === timelineViewMode && hasRestoredTimelineRef.current;
+  }, [ganttStateStorageKey, getCurrentTimelineReferenceDate, timelineViewMode, timelineViewModeStorageKey]);
 
   const toggleCalendarEditMode = useCallback((): void => {
     if (calendarMode !== 'occupancy') {
@@ -1433,22 +1438,22 @@ function GanttChartPage() {
           return;
         }
 
-        const referenceDate = getInitialTimelineReferenceDate(
-          getStoredGanttState(ganttStateStorageKey),
-          startDate,
-          endDate,
-        );
+        const storedState = getStoredGanttState(ganttStateStorageKey);
+        const referenceDate = getInitialTimelineReferenceDate(storedState, startDate, endDate);
+        const referenceColumnOffset = getStoredReferenceColumnOffset(storedState, timelineViewMode, startDate, endDate);
         const nextScrollLeft = getTimelineScrollLeftForDate(
           referenceDate,
           timelineViewMode,
           startDate,
           scrollContainer,
           activeGanttLeftColumnWidthRef.current,
+          referenceColumnOffset,
         );
         const previousScrollBehavior = scrollContainer.style.scrollBehavior;
         scrollContainer.style.scrollBehavior = 'auto';
         scrollContainer.scrollLeft = nextScrollLeft;
         scrollContainer.style.scrollBehavior = previousScrollBehavior;
+        lastTimelineScrollLeftRef.current = scrollContainer.scrollLeft;
 
         if (nextScrollLeft > 0 && scrollContainer.scrollLeft === 0 && attempt < 5) {
           attempt += 1;
@@ -1462,6 +1467,7 @@ function GanttChartPage() {
           calendarMode,
           timelineViewMode,
           referenceDate: formatDateToAPI(referenceDate),
+          referenceColumnOffset,
         });
       });
     };
@@ -1501,10 +1507,12 @@ function GanttChartPage() {
     }
 
     const handleTimelineScroll = (): void => {
-      if (!hasRestoredTimelineRef.current) {
+      const widthOnly = isWidthOnlyScroll(lastTimelineScrollLeftRef.current, scrollContainer);
+      lastTimelineScrollLeftRef.current = scrollContainer.scrollLeft;
+      if (!hasRestoredTimelineRef.current || widthOnly) {
         return;
       }
-      const referenceDate = getReferenceDateFromScroll(
+      const { referenceDate, referenceColumnOffset } = getReferencePositionFromScroll(
         scrollContainer.scrollLeft,
         scrollContainer.clientWidth,
         timelineViewMode,
@@ -1517,6 +1525,7 @@ function GanttChartPage() {
         calendarMode,
         timelineViewMode,
         referenceDate: formatDateToAPI(referenceDate),
+        referenceColumnOffset,
       });
     };
 
