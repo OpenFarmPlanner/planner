@@ -216,7 +216,7 @@ test('projects a direct orchard and an annual bed plan with exact individual cou
   await expect(panel).toHaveAccessibleName('Pflanzen hinzufügen');
   await expect(panel.getByTestId('planting-target')).toHaveText(/^Ziel: /);
   await continueIndividualPlacement(page, ITEM);
-  await panel.getByLabel('Pflanztermin').fill('2026-05-15');
+  await panel.getByLabel('Aussaattermin').fill('2026-05-15');
   await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toHaveText(ITEM);
 });
 

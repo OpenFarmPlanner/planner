@@ -55,7 +55,7 @@ async function openPlacement(page: Page, bed: { id: number }) {
   await page.getByRole('menu', { name: 'Bed A' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
   await continueIndividualPlacement(page, 'Inch Lettuce');
   const panel = individualPlantsPanel(page);
-  await panel.getByLabel('Pflanztermin').fill(`${year}-05-15`);
+  await panel.getByLabel('Aussaattermin').fill(`${year}-05-15`);
   return panel;
 }
 

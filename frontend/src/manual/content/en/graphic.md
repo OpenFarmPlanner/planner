@@ -9,6 +9,8 @@ The Graphic shows your growing areas as a plan to scale, the way they lie on the
    - **Planning**: place plants in beds and position planting plans.
    - **Edit areas**: add, move and rotate fields and beds and change their dimensions.
 
+The calendar button sets the **Crop reference date**. If today is inside the selected season, the Graphic opens on **Today**, otherwise on **Entire season**. A choice you make is kept.
+
 ## Select
 
 - Click a bed, field or planting to see its details and tasks in the sidebar. On a phone, they appear in a panel at the bottom.

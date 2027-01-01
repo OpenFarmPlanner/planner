@@ -37,6 +37,7 @@
   "tooltip": {
     "crop": "Gröda",
     "plantingDate": "Planteringsdatum",
+    "sowingDate": "Sådatum",
     "plannedStart": "Planerad start",
     "actualLater_one": "faktisk {{count}} dag senare",
     "actualLater_other": "faktisk {{count}} dagar senare",

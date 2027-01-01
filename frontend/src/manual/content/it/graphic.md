@@ -9,6 +9,8 @@ La vista grafica mostra le tue superfici coltivate come pianta in scala, così c
    - **Pianificazione**: collocare piante nelle aiuole e posizionare le serie.
    - **Modifica superfici**: aggiungere, spostare e ruotare appezzamenti e aiuole e cambiarne le dimensioni.
 
+Il pulsante del calendario imposta la **Data di riferimento delle colture**. Se oggi rientra nella stagione scelta, il grafico si apre su **Oggi**, altrimenti su **Intera stagione**. La tua scelta viene mantenuta.
+
 ## Selezionare
 
 - Fai clic su un’aiuola, un appezzamento o una piantagione per vederne dettagli e attività nel pannello laterale. Sullo smartphone compaiono in un pannello in basso.

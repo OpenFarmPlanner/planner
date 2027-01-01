@@ -68,13 +68,13 @@ test('fills and saves the same bed grid alongside area and individual plans', as
   await expect(panel(page).getByText('8 noch nicht positioniert', { exact: true })).toBeVisible();
   await expect(grid).toHaveCount(0);
   await panel(page).getByRole('button', { name: fillTitle, exact: true }).press('Enter');
-  await expect(grid).toHaveText('2 × 4 m · 8 Pflanzen');
+  await expect(grid).toHaveText('4 × 2 m · 8 Pflanzen');
   await testInfo.attach('bed-grid-fill', { body: await panel(page).screenshot(), contentType: 'image/png' });
   // Undo takes the whole fill back as one step; Redo restores it.
   await panel(page).getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(grid).toHaveCount(0);
   await panel(page).getByRole('button', { name: 'Wiederholen', exact: true }).click();
-  await expect(grid).toHaveText('2 × 4 m · 8 Pflanzen');
+  await expect(grid).toHaveText('4 × 2 m · 8 Pflanzen');
   const [response] = await Promise.all([
     page.waitForResponse(candidate => candidate.request().method() === 'POST'
       && new URL(candidate.url()).pathname === '/api/planting-plans/graphic-placement/'),

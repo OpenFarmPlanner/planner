@@ -541,7 +541,7 @@ test.describe('recurring harvest dates', () => {
       await bar.focus();
       const earlyHarvest = page.getByRole('tooltip').filter({ hasText: '11.3.2025' });
       // The bar starts at the recorded sowing; the planned start stays named (#2371).
-      await expect(earlyHarvest).toContainText(`${calendar.tooltip.plantingDate}: 10.3.2025`);
+      await expect(earlyHarvest).toContainText(`${calendar.tooltip.sowingDate}: 10.3.2025`);
       await expect(earlyHarvest).toContainText(`${calendar.tooltip.plannedStart}: 15.3.2025`);
       await expect(earlyHarvest).toContainText(calendar.tooltip.recordedPlantingEdit);
       await page.keyboard.press('Escape');

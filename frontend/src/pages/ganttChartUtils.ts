@@ -7,7 +7,7 @@ import type { Measurements } from '../utils/measurements';
 import { formatCropDisplayName, getCropDisplayName } from '../crops/cropDisplay';
 import { getCropDisplayColor } from '../crops/displayColor';
 import { getGanttPhaseColors } from '../utils/colorContrast';
-import { getPlanPropagationInfo, getPlanSowingSchedule } from './planSowingDate';
+import { getPlanPropagationInfo, getPlanSowingSchedule, isDirectSowingPlan } from './planSowingDate';
 import { hasEarlyRecordedOccupancy } from './plantingPlansUtils';
 import {
   hasRecordedFieldStart,
@@ -19,6 +19,8 @@ import { formatCalendarDate } from '../utils/dateFormat';
 export interface GanttTask extends Task {
   plantingPlanId?: number;
   originSeasonId?: number;
+  /** A direct sowing's start is a sowing date, not a planting date (#3356). */
+  directSowing?: boolean;
   originSeasonLabel?: string | null;
   earlyRecordedOccupancy?: boolean;
   cropName?: string;
@@ -155,7 +157,7 @@ interface SeedlingTooltipDetail {
 }
 
 export interface OccupancyTooltipDetail {
-  labelKey: 'plantingDate' | 'plannedStart' | 'clearingDate' | 'harvestDate' | 'firstHarvest' | 'lastHarvest' | 'actualHarvestEnd' | 'seasonalHarvest' | 'areaUsage' | 'notes';
+  labelKey: 'plantingDate' | 'sowingDate' | 'plannedStart' | 'clearingDate' | 'harvestDate' | 'firstHarvest' | 'lastHarvest' | 'actualHarvestEnd' | 'seasonalHarvest' | 'areaUsage' | 'notes';
   value: string;
   /** Days the actual start lies after the planned one (negative: before), for `plannedStart`. */
   deviationDays?: number;
@@ -525,7 +527,7 @@ export function buildOccupancyTooltipDetails(task: Pick<
   GanttTask,
   'id' | 'startDate' | 'endDate' | 'harvestStartDate' | 'harvestEndDate' | 'actualHarvestEndDate'
   | 'areaUsage' | 'notes' | 'readOnly' | 'plantingAnchor' | 'clearingDate' | 'phaseBands' | 'positionLocked'
-  | 'useCalendarDateScale' | 'marker'
+  | 'useCalendarDateScale' | 'marker' | 'directSowing'
 >, measurements: Measurements): OccupancyTooltipDetail[] {
   const phase = getOccupancyTaskPhase(task);
   const formatDate = (date: Date) => formatGanttDate(date, task.useCalendarDateScale || task.phaseBands ? 'UTC' : undefined);
@@ -551,7 +553,7 @@ export function buildOccupancyTooltipDetails(task: Pick<
 
   const details: Array<OccupancyTooltipDetail | null> = [
     !isHarvestTask
-      ? { labelKey: 'plantingDate', value: formatDate(shownPlantingDate) }
+      ? { labelKey: task.directSowing ? 'sowingDate' : 'plantingDate', value: formatDate(shownPlantingDate) }
       : null,
     // The bar follows a recorded start; the plan's own start stays readable (#2371).
     !isHarvestTask && task.marker
@@ -651,6 +653,7 @@ function buildPerennialOccupancyTask(
     useCalendarDateScale: true,
     percent: 100,
     plantingPlanId: plan.id,
+    directSowing: isDirectSowingPlan(plan),
     readOnly: plan.carried_over,
     ...operationalTaskExtras(plan, labels, parseIsoDate),
     positionLocked: Boolean(recurring?.planting_recorded) || hasRecordedFieldStart(plan),
@@ -696,6 +699,7 @@ function buildOccupancyTasks(
     const shared = {
       percent: 100,
       plantingPlanId: plan.id,
+      directSowing: isDirectSowingPlan(plan),
       linkGroupId: `plan-${plan.id}`,
       cropName: cropDisplayName || undefined,
       cropVariety: plan.crop_variety ?? undefined,

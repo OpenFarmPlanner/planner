@@ -226,11 +226,18 @@ test('previews optional beetroot rows and reuses a fitting previous plan without
   const directRows = direct.getByRole('checkbox', { name: 'Reihen festlegen' });
   const directProperties = direct.getByTestId('graphic-planting-properties');
   const plantsValue = direct.getByTestId('crop-layout-values').locator('[data-value-key="plants"] dd');
+  const selectionFacts = page.getByTestId('graphical-object-preview').getByText(/Aussaattermin/);
   const plants = async () => (await read()).plants_count;
   const step = async (name: 'Rückgängig' | 'Wiederholen', expected: number) => {
     await activateCanvasTool(page, name);
     await expect.poll(plants).toBe(expected);
   };
+  const isPlanList = (url: URL) => url.pathname === '/api/planting-plans/';
+  let heldReload: Promise<void> = Promise.resolve();
+  await page.route(isPlanList, async route => {
+    await heldReload;
+    await route.continue();
+  });
   for (const width of [1440, 375]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(graphicUrl);
@@ -241,9 +248,16 @@ test('previews optional beetroot rows and reuses a fitting previous plan without
     expect((await direct.getByTestId('crop-layout-values').boundingBox())!.y).toBeLessThan((await directRows.boundingBox())!.y);
     const offset = async () => (await directProperties.boundingBox())!.y - (await directRows.boundingBox())!.y;
     const before = await offset();
+    // The phase stays while the plans reload after the save, so the form below does not move (#3356).
+    let release = () => {};
+    heldReload = new Promise<void>(resolve => { release = resolve; });
+    const reload = page.waitForRequest(sent => sent.method() === 'GET' && isPlanList(new URL(sent.url())));
     await directRows.check();
     await expect.poll(plants).toBe(624);
+    await reload;
     await expect(plantsValue).toHaveText('624');
+    await expect(selectionFacts).toHaveText(`Geplantes Wachstum · Aussaattermin 1.7.${year}`);
+    release();
     expect(Math.abs(await offset() - before)).toBeLessThan(3);
     await page.screenshot({ path: info.outputPath(`specified-rows-${width}.png`), animations: 'disabled' });
     await direct.getByRole('button', { name: /Reiheneinstellungen übernehmen/ }).click();
