@@ -100,6 +100,7 @@ const renderKeyboardHook = (
   const runAfterRowVisible = vi.fn((_rowId: GridRowId, action: () => void) => action());
   const selectRow = vi.fn();
   const setEditCellValue = vi.fn().mockResolvedValue(true);
+  const editInputSelect = vi.fn();
   const setRowModesModel = vi.fn();
   const stopRowEditMode = vi.fn();
   const stopEditingRow = vi.fn();
@@ -113,6 +114,7 @@ const renderKeyboardHook = (
       const cell = document.createElement('div');
       const input = document.createElement('input');
       input.focus = editInputFocus;
+      input.select = editInputSelect;
       cell.append(input);
       return cell;
     },
@@ -165,6 +167,7 @@ const renderKeyboardHook = (
     api,
     discardRowEdit,
     editInputFocus,
+    editInputSelect,
     focusCell,
     notesOpen,
     openContextMenu,
@@ -229,10 +232,11 @@ describe('useHierarchyGridKeyboard', () => {
   it('starts edit mode from printable keys in view mode', async () => {
     const {
       result,
+      editInputFocus,
+      editInputSelect,
       focusCell,
       rememberRowSnapshot,
       selectRow,
-      setEditCellValue,
       setRowModesModel,
       setTreeActive,
     } = renderKeyboardHook();
@@ -243,38 +247,46 @@ describe('useHierarchyGridKeyboard', () => {
     });
 
     expect(event.defaultMuiPrevented).toBe(true);
-    expect(event.preventDefault).toHaveBeenCalled();
     expect(event.stopPropagation).toHaveBeenCalled();
+    // The browser types the key into the focused, selected editor.
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(editInputFocus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(editInputSelect).toHaveBeenCalled();
     expect(focusCell).toHaveBeenCalledWith('field-1', 'name');
     expect(rememberRowSnapshot).toHaveBeenCalledWith('field-1');
     expect(selectRow).toHaveBeenCalledWith('field-1');
     expect(setTreeActive).toHaveBeenCalledWith(true);
     expect(setRowModesModel).toHaveBeenCalledTimes(1);
-    await waitFor(() => {
-      expect(setEditCellValue).toHaveBeenCalledWith({ id: 'field-1', field: 'name', value: 'a' });
-    });
   });
 
-  it('keeps fast typed numeric keys together when starting edit mode', async () => {
-    const { result, setEditCellValue } = renderKeyboardHook();
+  it('leaves fast typed keys after the first one to the editor', () => {
+    const rowModesModel: GridRowModesModel = {};
+    const { result, rerender, editInputSelect, setEditCellValue } = renderKeyboardHook(rowModesModel);
+    const params = makeCellParams('field-1', 'length_m');
 
     act(() => {
-      result.current.handleCellKeyDown(makeCellParams('field-1', 'length_m'), makeKeyboardEvent('1'));
-      result.current.handleCellKeyDown(makeCellParams('field-1', 'length_m'), makeKeyboardEvent('2'));
-      result.current.handleCellKeyDown(makeCellParams('field-1', 'length_m'), makeKeyboardEvent('3'));
+      result.current.handleCellKeyDown(params, makeKeyboardEvent('1'));
     });
+    rowModesModel['field-1'] = { mode: GridRowModes.Edit };
+    rerender();
 
-    await waitFor(() => {
-      expect(setEditCellValue).toHaveBeenCalledWith({ id: 'field-1', field: 'length_m', value: '123' });
-    });
+    for (const key of ['2', ' ', 'Backspace', '3']) {
+      const event = makeKeyboardEvent(key, { target: document.createElement('input') } as Partial<KeyboardEventStub>);
+      act(() => {
+        result.current.handleCellKeyDown(params, event);
+      });
+      expect(event.preventDefault).not.toHaveBeenCalled();
+    }
+    expect(editInputSelect).toHaveBeenCalledTimes(1);
+    expect(setEditCellValue).not.toHaveBeenCalled();
   });
 
-  it('buffers the first numeric key when Tab leaves focus on a new-row cell container', async () => {
+  it('types the first numeric key into the editor when Tab leaves focus on a new-row cell container', async () => {
     const {
       result,
       editInputFocus,
+      editInputSelect,
       focusCell,
-      setEditCellValue,
       setRowModesModel,
     } = renderKeyboardHook(
       { [unsavedBedRow.id]: { mode: GridRowModes.Edit, fieldToFocus: 'name' } },
@@ -289,20 +301,16 @@ describe('useHierarchyGridKeyboard', () => {
     });
     expect(focusCell).toHaveBeenLastCalledWith(unsavedBedRow.id, 'length_m');
 
+    const firstKey = makeKeyboardEvent('1', { target: document.createElement('div') } as Partial<KeyboardEventStub>);
     act(() => {
       result.current.handleCellKeyDown(
         makeCellParams(unsavedBedRow.id, 'length_m', unsavedBedRow),
-        makeKeyboardEvent('1', { target: document.createElement('div') } as Partial<KeyboardEventStub>),
+        firstKey,
       );
     });
 
-    await waitFor(() => {
-      expect(setEditCellValue).toHaveBeenCalledWith({
-        id: unsavedBedRow.id,
-        field: 'length_m',
-        value: '1',
-      });
-    });
+    expect(firstKey.preventDefault).not.toHaveBeenCalled();
+    expect(editInputSelect).toHaveBeenCalledTimes(1);
     expect(setRowModesModel).toHaveBeenCalledTimes(1);
     expect(editInputFocus).toHaveBeenCalledWith({ preventScroll: true });
 
@@ -314,24 +322,20 @@ describe('useHierarchyGridKeyboard', () => {
     });
     expect(focusCell).toHaveBeenLastCalledWith(unsavedBedRow.id, 'width_m');
 
+    const secondKey = makeKeyboardEvent('2', { target: document.createElement('div') } as Partial<KeyboardEventStub>);
     act(() => {
       result.current.handleCellKeyDown(
         makeCellParams(unsavedBedRow.id, 'width_m', unsavedBedRow),
-        makeKeyboardEvent('2', { target: document.createElement('div') } as Partial<KeyboardEventStub>),
+        secondKey,
       );
     });
 
-    await waitFor(() => {
-      expect(setEditCellValue).toHaveBeenCalledWith({
-        id: unsavedBedRow.id,
-        field: 'width_m',
-        value: '2',
-      });
-    });
+    expect(secondKey.preventDefault).not.toHaveBeenCalled();
+    expect(editInputSelect).toHaveBeenCalledTimes(2);
   });
 
   it('keeps direct typing active after Shift+Tab returns to an editable new-row cell', async () => {
-    const { result, focusCell, setEditCellValue } = renderKeyboardHook(
+    const { result, editInputSelect, focusCell } = renderKeyboardHook(
       { [unsavedBedRow.id]: { mode: GridRowModes.Edit, fieldToFocus: 'width_m' } },
       [unsavedBedRow],
     );
@@ -344,24 +348,17 @@ describe('useHierarchyGridKeyboard', () => {
     });
     expect(focusCell).toHaveBeenLastCalledWith(unsavedBedRow.id, 'length_m');
 
+    const event = makeKeyboardEvent('3', { target: document.createElement('div') } as Partial<KeyboardEventStub>);
     act(() => {
-      result.current.handleCellKeyDown(
-        makeCellParams(unsavedBedRow.id, 'length_m', unsavedBedRow),
-        makeKeyboardEvent('3', { target: document.createElement('div') } as Partial<KeyboardEventStub>),
-      );
+      result.current.handleCellKeyDown(makeCellParams(unsavedBedRow.id, 'length_m', unsavedBedRow), event);
     });
 
-    await waitFor(() => {
-      expect(setEditCellValue).toHaveBeenCalledWith({
-        id: unsavedBedRow.id,
-        field: 'length_m',
-        value: '3',
-      });
-    });
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(editInputSelect).toHaveBeenCalled();
   });
 
   it('keeps direct typing active after clicking an editable cell in a new row', async () => {
-    const { result, selectRow, setEditCellValue } = renderKeyboardHook(
+    const { result, editInputSelect, selectRow } = renderKeyboardHook(
       { [unsavedBedRow.id]: { mode: GridRowModes.Edit, fieldToFocus: 'name' } },
       [unsavedBedRow],
     );
@@ -371,20 +368,13 @@ describe('useHierarchyGridKeyboard', () => {
     });
     expect(selectRow).toHaveBeenCalledWith(unsavedBedRow.id);
 
+    const event = makeKeyboardEvent('4', { target: document.createElement('div') } as Partial<KeyboardEventStub>);
     act(() => {
-      result.current.handleCellKeyDown(
-        makeCellParams(unsavedBedRow.id, 'width_m', unsavedBedRow),
-        makeKeyboardEvent('4', { target: document.createElement('div') } as Partial<KeyboardEventStub>),
-      );
+      result.current.handleCellKeyDown(makeCellParams(unsavedBedRow.id, 'width_m', unsavedBedRow), event);
     });
 
-    await waitFor(() => {
-      expect(setEditCellValue).toHaveBeenCalledWith({
-        id: unsavedBedRow.id,
-        field: 'width_m',
-        value: '4',
-      });
-    });
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(editInputSelect).toHaveBeenCalled();
   });
 
   it('does not replace values when printable keys come from an already focused editor input', () => {
