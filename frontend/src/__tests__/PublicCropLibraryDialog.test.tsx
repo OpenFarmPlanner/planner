@@ -1001,10 +1001,10 @@ describe('PublicCropLibraryDialog', () => {
     const searchInput = await screen.findByLabelText('Kulturen suchen');
 
     for (const [term, expectedLabel] of [
-      ['Möhre', 'Karotte'],
-      ['Blumenkohl', 'Karfiol'],
-      ['Rote Bete', 'Rote Rübe'],
-      ['Porree', 'Lauch'],
+      ['Möhre', 'Karotte, Synonym: Möhre'],
+      ['Blumenkohl', 'Karfiol, Synonym: Blumenkohl'],
+      ['Rote Bete', 'Rote Rübe, Synonym: Rote Bete'],
+      ['Porree', 'Lauch, Synonym: Porree'],
       ['Apiaceae', 'Karotte'],
       ['Doldenblütler', 'Karotte'],
       ['DAUCA', 'Karotte'],
@@ -1013,7 +1013,7 @@ describe('PublicCropLibraryDialog', () => {
       await user.clear(searchInput);
       await user.type(searchInput, term);
       expect(await screen.findByRole('option', { name: expectedLabel })).toBeInTheDocument();
-      if (expectedLabel === 'Karotte') {
+      if (expectedLabel.startsWith('Karotte')) {
         expect(screen.getByRole('option', { name: 'Karotte (Nantaise)' })).toBeInTheDocument();
       }
       expect(screen.queryByText('Keine öffentlichen Kulturen gefunden.')).not.toBeInTheDocument();

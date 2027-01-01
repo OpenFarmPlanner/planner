@@ -168,7 +168,8 @@ the visible crop name is not reported as a synonym hit.
   (`palette.searchHighlight`), also mid-word. Screen readers get the text in
   one piece from a visually hidden copy.
 - A synonym hit underlines the crop name with a dotted yellow line and shows a
-  small "Synonym: …" chip.
+  small "Synonym: …" chip. The planting plans and the crop library do this; the
+  library's rows use `search/SynonymHintedName.tsx`.
 - A notes hit gives the desktop notes icon a yellow background (the hover
   preview shows the note); on mobile, the card shows a line with the notes
   icon and the marked note excerpt.
@@ -189,6 +190,11 @@ both places:
   language) and the EPPO code.
 - A hit shows the whole crop with all its varieties.
 - Hits in the visible names are marked in the list; accents do not matter.
+- A crop row says which species name matched ([Synonyms](#synonyms), as in the
+  planting plans) when a term occurs neither in the crop name nor in one of its
+  variety names: "Möhre" shows "Synonym: Möhre" at Karotte, "Spinat" shows
+  nothing at Spinat. Family and EPPO hits get no hint. The hint is part of the
+  row's accessible name, and in a narrow row it wraps below the crop name.
 - **Kulturbibliothek öffnen** in the dialog hands the search text to the page
   (`?q=`), where it replaces the remembered search. Without a search text the
   page opens with its remembered state.

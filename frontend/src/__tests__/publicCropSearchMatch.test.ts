@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { PublicCrop } from '../api/types';
+import { buildCropHierarchy } from '../crops/cropHierarchy';
 import {
+  getPublicCropSynonymHints,
   normalizePublicCropSearchQuery,
   publicCropMatchesSearchQuery,
 } from '../crops/publicCropSearchMatch';
@@ -110,5 +112,25 @@ describe('publicCropMatchesSearchQuery', () => {
     expect(publicCropMatchesSearchQuery(carrotVariety, normalizePublicCropSearchQuery('Karotte Nantaise'))).toBe(true);
     expect(publicCropMatchesSearchQuery(carrotVariety, normalizePublicCropSearchQuery('Möhre Nantaise'))).toBe(true);
     expect(publicCropMatchesSearchQuery(carrotVariety, normalizePublicCropSearchQuery('Möhre Roma'))).toBe(false);
+  });
+});
+
+describe('getPublicCropSynonymHints', () => {
+  const carrot = makeCrop({ id: 1, crop_species: 7, crop_species_search_names: ['Karotte', 'Möhre', 'Daucus carota'] });
+  const nantaise = makeCrop({ ...carrot, id: 2, variety: 'Nantaise' });
+  const hints = (query: string): string[] => (
+    [...getPublicCropSynonymHints(buildCropHierarchy([carrot, nantaise]), query).values()]
+  );
+
+  it.each([
+    ['mohre', ['Möhre']],
+    ['daucus', ['Daucus carota']],
+    ['nantaise mohre', ['Möhre']],
+    ['karotte', []],
+    ['nantaise', []],
+    ['apiaceae', []],
+    ['', []],
+  ])('reports the species name behind "%s" (#3470)', (query, expected) => {
+    expect(hints(query)).toEqual(expected);
   });
 });
