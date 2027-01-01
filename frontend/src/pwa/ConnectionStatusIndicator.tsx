@@ -1,7 +1,7 @@
 import { Box } from '@mui/material';
 import WifiIcon from '@mui/icons-material/Wifi';
 import WifiOffIcon from '@mui/icons-material/WifiOff';
-import { AppTooltip } from '../components/AppTooltip';
+import { TapTooltip } from '../components/TapTooltip';
 import { useTranslation } from '../i18n';
 import { useOnlineStatus } from './useOnlineStatus';
 
@@ -43,7 +43,7 @@ export function ConnectionStatusIndicator({ size, hideWhenOnline = false }: Conn
   const Icon = isOnline ? WifiIcon : WifiOffIcon;
 
   return (
-    <AppTooltip title={label} enterTouchDelay={0}>
+    <TapTooltip title={label}>
       <Box
         role="status"
         aria-live="polite"
@@ -60,6 +60,6 @@ export function ConnectionStatusIndicator({ size, hideWhenOnline = false }: Conn
       >
         <Icon fontSize="small" />
       </Box>
-    </AppTooltip>
+    </TapTooltip>
   );
 }

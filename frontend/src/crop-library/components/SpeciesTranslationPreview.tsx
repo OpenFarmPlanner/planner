@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { Box, Chip, Stack, Typography } from '@mui/material';
 
 import type { CropSpecies, CropSpeciesTranslation } from '../../api/types';
-import { AppTooltip } from '../../components/AppTooltip';
+import { TapTooltip } from '../../components/TapTooltip';
 import {
   getSpeciesTranslation,
   REQUIRED_SPECIES_LANGUAGES,
@@ -50,10 +50,8 @@ export function SpeciesLanguageChips({ species }: { species: CropSpecies }): JSX
         const translation = getSpeciesTranslation(species, languageCode);
         const label = translation ? language : t('library.moderation.species.languageMissing', { language });
         return (
-          <AppTooltip
+          <TapTooltip
             key={languageCode}
-            enterTouchDelay={0}
-            leaveTouchDelay={4000}
             title={translation ? (
               <Box lang={languageCode}>
                 <Typography variant="caption" sx={{ display: 'block', fontWeight: 600 }}>{language}</Typography>
@@ -71,7 +69,7 @@ export function SpeciesLanguageChips({ species }: { species: CropSpecies }): JSX
               aria-label={label}
               sx={translation ? undefined : { opacity: 0.6, borderStyle: 'dashed' }}
             />
-          </AppTooltip>
+          </TapTooltip>
         );
       })}
     </Stack>

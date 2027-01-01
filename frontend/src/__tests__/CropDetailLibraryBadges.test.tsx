@@ -294,7 +294,7 @@ describe('CropDetail locally pinned fields', () => {
     renderDetail(pinnedCrop);
     const pin = screen.getByTestId('crop-detail-library-pin');
 
-    fireEvent.touchStart(pin);
+    fireEvent.pointerUp(pin, { pointerType: 'touch' });
     expect(await screen.findByRole('tooltip', {}, { timeout: 4000 }))
       .toHaveTextContent('Lokal fixiert. Bibliothek: 45.');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
