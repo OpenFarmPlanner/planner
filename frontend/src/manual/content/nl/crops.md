@@ -6,13 +6,15 @@ Onder **Mijn gewassen** houd je de gewassen bij die je teelt, met hun belangrijk
 2. Selecteer een gewas in de lijst om de details te bekijken en te bewerken.
 3. Voeg **rassen** toe aan een gewas. Wat je bij een ras niet invult, wordt van het gewas overgenomen.
 
+Het formulier toont eerst de waarden waarmee de planning rekent: naam, ras, teeltwijze, duur, afstanden, opbrengst en zaad. De rest volgt in onderdelen zoals **Meer gegevens** of **Kieming**. Een onderdeel blijft dichtgeklapt zolang het geen waarden bevat; de kleur die een gewas automatisch krijgt, telt daarbij niet.
+
 Het menu van het gewas biedt meer acties, zoals versies, exporteren of verwijderen.
 
 ## Seizoensperioden
 
 De perioden voor **opkweek**, **directe zaai** en **uitplanten** geven de gebruikelijke decaden of kalenderweken van het jaar aan. Ze dienen als planningshulp bij de teelten.
 
-- De perioden voor de **Oogst** staan als laatste in het formulier. Heeft het de tabbladen **Eenmalige teelt** en **Blijvende teelt**, dan staan ze op het tabblad **Eenmalige teelt**.
+- De perioden voor de **Oogst** staan in het formulier op het tabblad **Eenmalige teelt** als het de tabbladen **Eenmalige teelt** en **Blijvende teelt** heeft, en anders als laatste in het onderdeel **Seizoensperioden**.
 - Je kunt een periode beperken tot één teeltomgeving: vollegrond, foliekas of kas. Teelten op percelen met die omgeving gebruiken dan deze perioden, andere teelten de algemene.
 - De **groeiduur** telt de dagen tot het begin van de oogst: vanaf het zaaien in het bed bij directe zaai, vanaf de plantdatum bij uitplanten. Biedt een gewas beide teeltwijzen aan, dan heeft het formulier voor elk een eigen veld. Ook items in de gewassenbibliotheek hebben beide waarden.
 - De **oogstduur** telt de dagen van begin tot einde van de oogst van één teelt.

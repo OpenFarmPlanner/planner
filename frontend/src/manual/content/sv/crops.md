@@ -6,13 +6,15 @@ Under **Mina grödor** anger du vilka grödor du odlar, hur tätt de ska stå, h
 2. Välj en gröda i listan för att visa och redigera uppgifterna om den.
 3. Lägg till **sorter** för grödan. När du inte anger ett eget värde för en sort används grödans värde.
 
+Formuläret visar först de värden som planeringen räknar med: namn, sort, odlingsmetod, tider, avstånd, skörd och utsädesbehov. Resten följer i avsnitt som **Fler uppgifter** eller **Groning**. Ett avsnitt är stängt så länge det saknar värden; färgen som en gröda får automatiskt räknas inte.
+
 I grödans meny kan du bland annat visa tidigare versioner, exportera grödan eller ta bort den.
 
 ## Perioder under odlingssäsongen
 
 Perioderna för **förkultivering**, **direktsådd** och **utplantering** visar när på året du brukar utföra de här momenten. Du kan ange veckonummer eller dela in månaderna i tredjedelar. Perioderna ger vägledning när du gör odlingsplaner.
 
-- Tidsfönster för **Skörd** kommer sist i formuläret. Om formuläret har flikarna **Omgångsodling** och **Flerårig odling** finns de under **Omgångsodling**.
+- Tidsfönster för **Skörd** finns under **Omgångsodling** om formuläret har flikarna **Omgångsodling** och **Flerårig odling**, annars sist i avsnittet **Odlingsperioder under säsongen**.
 - Du kan begränsa en period till en viss odlingsmiljö, till exempel friland, plasttunnel eller växthus. Då används perioden i odlingsplaner för skiften med den miljön. I övriga fall används de allmänna perioderna.
 - **Tillväxttiden** är antalet dagar till skördestart: från sådden i bädden vid direktsådd, från planteringsdatumet vid utplantering. Om en gröda har båda odlingsmetoderna finns ett fält för varje i formuläret. Även poster i grödbiblioteket har båda värdena.
 - **Skördens längd** är antalet dagar från skördestart till skördeslut för en odlingsplan.

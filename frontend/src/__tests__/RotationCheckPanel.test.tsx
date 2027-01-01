@@ -105,7 +105,7 @@ describe('RotationCheckPanel', () => {
     )).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Anbaupause bei Brokkoli festlegen' })).toHaveAttribute(
       'href',
-      '/app/crops?cropId=12&action=edit',
+      '/app/crops?cropId=12&action=edit&focus=rotation_break_years',
     );
     expect(screen.getByText(
       'Gespeichert werden kann trotzdem. Akzeptierte Konflikte bleiben in der Tabelle als solche markiert.',
@@ -203,7 +203,7 @@ describe('RotationCheckPanel', () => {
     expect(screen.getByText('Für die Vorkultur Rhabarber (2025) ist keine Pflanzenfamilie hinterlegt.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Familie bei Rhabarber ergänzen' })).toHaveAttribute(
       'href',
-      '/app/crops?cropId=31&action=edit',
+      '/app/crops?cropId=31&action=edit&focus=crop_family',
     );
     expect(screen.getByRole('link', { name: /Brokkoli/ })).toBeInTheDocument();
   });

@@ -35,7 +35,7 @@ export function focusFirstInvalidField(
   return false;
 }
 
-const INVALID_CANDIDATE_SELECTOR = [
+export const INVALID_CANDIDATE_SELECTOR = [
   '[aria-invalid="true"]',
   '[data-entry-invalid="true"]',
   '.Mui-error input:not([type="hidden"]):not(:disabled)',

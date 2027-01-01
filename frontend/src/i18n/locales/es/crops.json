@@ -209,6 +209,7 @@
     "createSuppliers": "Crear proveedor",
     "supplierHomepage": "Sitio web del proveedor",
     "generalInfoSectionTitle": "Información general",
+    "moreDetailsSectionTitle": "Más información",
     "supplierDataSectionTitle": "Proveedores y tamaños de envase",
     "supplierDataSectionDescription": "Los siguientes datos solo se aplican al proveedor seleccionado de este cultivo.",
     "noSupplierDataRows": "Todavía no hay información del proveedor específica del cultivo.",

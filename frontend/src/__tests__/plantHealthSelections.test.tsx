@@ -283,7 +283,7 @@ it('offers an explicit general-culture edit link when inherited source data is u
   const close = vi.fn();
   render(<MemoryRouter><PlantHealthPublicationPanel crop={crop} disabled={false} drafts={[]} onChange={vi.fn()} onBusyChange={vi.fn()} onNavigate={close} /></MemoryRouter>);
   const link = screen.getByRole('link', { name: 'Übergeordnete Kultur bearbeiten' });
-  expect(link).toHaveAttribute('href', '/app/crops?cropId=24&action=edit');
+  expect(link).toHaveAttribute('href', '/app/crops?cropId=24&action=edit&focus=plant_health');
   expect(screen.queryByRole('button', { name: 'Zuordnung speichern' })).not.toBeInTheDocument();
   await userEvent.setup().click(link);
   expect(close).toHaveBeenCalledOnce();

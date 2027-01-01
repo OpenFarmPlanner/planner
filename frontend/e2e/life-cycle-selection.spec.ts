@@ -27,6 +27,7 @@ for (const viewport of [
     await lifeCycle.scrollIntoViewIfNeeded();
     expect(await dialog.evaluate(element => element.scrollWidth > element.clientWidth + 1)).toBe(false);
     await page.screenshot({ path: testInfo.outputPath(`biennial-life-cycle-${viewport.width}.png`), animations: 'disabled' });
+    await dialog.getByRole('button', { name: de.siteHealth.title, exact: true }).click();
     await dialog.getByRole('textbox', { name: de.plantHealth.notes, exact: true }).fill('Updated plant health notes');
     const save = dialog.getByRole('button', { name: 'Speichern', exact: true });
     const [saved] = await Promise.all([
@@ -117,6 +118,7 @@ test('public library edits preserve a legacy life cycle', async ({ page, request
   await expect(lifeCycle).toHaveText('Zweijährig');
   await lifeCycle.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('library-legacy-life-cycle.png'), animations: 'disabled' });
+  await dialog.getByRole('button', { name: de.siteHealth.title, exact: true }).click();
   await dialog.getByRole('textbox', { name: de.plantHealth.notes, exact: true }).fill('Updated library health notes');
   await dialog.getByRole('button', { name: 'Bibliothek aktualisieren', exact: true }).click();
   await expect(dialog).toBeHidden();

@@ -204,6 +204,7 @@
     "createSuppliers": "Lieferant anlegen",
     "supplierHomepage": "Lieferanten-Homepage",
     "generalInfoSectionTitle": "Allgemeine Informationen",
+    "moreDetailsSectionTitle": "Weitere Angaben",
     "supplierDataSectionTitle": "Lieferanten & Packungsgrößen",
     "supplierDataSectionDescription": "Die folgenden Angaben gelten nur für den ausgewählten Lieferanten dieser Kultur.",
     "noSupplierDataRows": "Noch keine kulturspezifischen Lieferanteninformationen vorhanden.",

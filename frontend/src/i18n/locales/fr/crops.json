@@ -209,6 +209,7 @@
     "createSuppliers": "Créer un fournisseur",
     "supplierHomepage": "Site web du fournisseur",
     "generalInfoSectionTitle": "Informations générales",
+    "moreDetailsSectionTitle": "Autres informations",
     "supplierDataSectionTitle": "Fournisseurs et conditionnements",
     "supplierDataSectionDescription": "Les informations suivantes s'appliquent uniquement au fournisseur sélectionné pour cette culture.",
     "noSupplierDataRows": "Aucune information fournisseur propre à la culture pour l'instant.",

@@ -17,6 +17,7 @@ import {
 } from './companions';
 import { usePlantFamilies } from './plantFamilies';
 import { useCropCompanions } from './useCropCompanions';
+import { CropFormSection } from './sections/CropFormSection';
 import { getCropDisplayName } from './cropDisplay';
 import LoadRetryButton from '../components/LoadRetryButton';
 
@@ -25,13 +26,15 @@ interface CropCompanionsSectionProps {
   crops: Crop[];
   onCropSelect?: (crop: Crop) => void;
   onEdit?: (crop: Crop) => void;
+  /** Renders the summary as a collapsible section of the crop form. */
+  inForm?: boolean;
 }
 
 /**
  * Shared project companion summary. Editing-capable callers open the same
  * Kultur editor from details or a crop/variety form; read-only empty lists hide.
  */
-export function CropCompanionsSection({ crop, crops, onCropSelect, onEdit }: CropCompanionsSectionProps) {
+export function CropCompanionsSection({ crop, crops, onCropSelect, onEdit, inForm = false }: CropCompanionsSectionProps) {
   const { t, i18n } = useTranslation(['crops', 'common']);
   const titleId = useId();
   const language = normalizeLanguageTag(i18n?.resolvedLanguage ?? i18n?.language) ?? 'de';
@@ -74,16 +77,15 @@ export function CropCompanionsSection({ crop, crops, onCropSelect, onEdit }: Cro
     return null;
   }
 
-  return (
-    <Box component="section" aria-labelledby={titleId} sx={{ mb: 3 }} data-testid="crop-companions-section">
-      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 1 }}>
-        <Typography id={titleId} variant="h6">{t('companions.title')}</Typography>
-        {editable && kultur ? <Button variant="outlined" startIcon={hasNeighbors ? <EditOutlinedIcon /> : <AddIcon />}
-          sx={{ ml: 'auto' }}
-          disabled={!loaded || failed} onClick={() => onEdit?.(kultur)}>
-          {t(hasNeighbors ? 'common:actions.edit' : 'companions.addNeighbors')}
-        </Button> : null}
-      </Stack>
+  const editButton = editable && kultur ? (
+    <Button variant="outlined" startIcon={hasNeighbors ? <EditOutlinedIcon /> : <AddIcon />}
+      sx={{ ml: 'auto', my: 0.5 }}
+      disabled={!loaded || failed} onClick={() => onEdit?.(kultur)}>
+      {t(hasNeighbors ? 'common:actions.edit' : 'companions.addNeighbors')}
+    </Button>
+  ) : null;
+  const summary = (
+    <>
       {failed ? <Alert severity="error" action={<LoadRetryButton onClick={() => void reload()} />}>{t('companions.loadError')}</Alert> : null}
       {kultur && isVariety ? (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
@@ -92,6 +94,26 @@ export function CropCompanionsSection({ crop, crops, onCropSelect, onEdit }: Cro
       ) : null}
       {items.length > 0 ? <CompanionKindColumns items={items} /> : null}
       {editable && loaded && !failed && items.length === 0 ? <Typography variant="body2" color="text.secondary">{t('companions.form.empty')}</Typography> : null}
+    </>
+  );
+
+  if (inForm) {
+    return (
+      <Box data-testid="crop-companions-section">
+        <CropFormSection title={t('companions.title')} hasContent={failed || items.length > 0} action={editButton}>
+          <Box>{summary}</Box>
+        </CropFormSection>
+      </Box>
+    );
+  }
+
+  return (
+    <Box component="section" aria-labelledby={titleId} sx={{ mb: 3 }} data-testid="crop-companions-section">
+      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 1 }}>
+        <Typography id={titleId} variant="h6">{t('companions.title')}</Typography>
+        {editButton}
+      </Stack>
+      {summary}
     </Box>
   );
 }

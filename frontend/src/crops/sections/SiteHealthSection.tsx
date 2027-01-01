@@ -1,4 +1,4 @@
-import { Box, Checkbox, Chip, FormControl, FormHelperText, InputLabel, ListItemText, MenuItem, TextField, Typography } from '@mui/material';
+import { Box, Checkbox, Chip, FormControl, FormHelperText, InputLabel, ListItemText, MenuItem, TextField } from '@mui/material';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import type { Crop } from '../../api/types';
@@ -51,7 +51,6 @@ export function SiteHealthSection({
   const pestsPin = getFieldPinProps?.('pests_diseases');
   return (
     <>
-      <Typography variant="h6" sx={{ mt: 1 }}>{t('siteHealth.title')}</Typography>
       <Box sx={formGridSx}>
         <FormControl sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('light_requirement'), lightPin?.fieldSx)}>
           <InputLabel id="crop-light-requirement-label">{lightLabel}</InputLabel>
@@ -84,7 +83,7 @@ export function SiteHealthSection({
           ) : null}
         </FormControl>
         {SITE_HEALTH_CHOICE_FIELDS.filter((field) => field !== 'light_requirement').map(choiceField)}
-        {plantHealthField ? <Box sx={formGridFullRowSx}>{plantHealthField}</Box> : null}
+        {plantHealthField ? <Box sx={formGridFullRowSx} data-demand-field="plant_health">{plantHealthField}</Box> : null}
         <TextField
           sx={mergeVarietyFieldSx(formGridFullRowSx, getFieldHighlightSx?.('pests_diseases'), pestsPin?.fieldSx)}
           label={t('plantHealth.notes')}

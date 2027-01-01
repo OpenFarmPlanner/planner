@@ -204,6 +204,7 @@
     "createSuppliers": "Leverancier maken",
     "supplierHomepage": "Website van leverancier",
     "generalInfoSectionTitle": "Algemene informatie",
+    "moreDetailsSectionTitle": "Meer gegevens",
     "supplierDataSectionTitle": "Leveranciers en verpakkingsgroottes",
     "supplierDataSectionDescription": "De volgende gegevens gelden alleen voor de gekozen leverancier van dit gewas.",
     "noSupplierDataRows": "Nog geen gewasspecifieke leveranciersinformatie.",

@@ -2,11 +2,31 @@ import { describe, it, expect, vi } from 'vitest';
 import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BasicInfoSection } from '../crops/sections/BasicInfoSection';
-import type { ComponentProps } from 'react';
+import { CropNamingFields } from '../crops/sections/CropNamingFields';
+import { CropRotationSection } from '../crops/sections/CropRotationFields';
+import type { ComponentProps, ReactNode } from 'react';
 import type { PlantFamily } from '../api/types';
 
-function Section(props: Omit<ComponentProps<typeof BasicInfoSection>, 'onRotationBreakChange'>) {
-  return <BasicInfoSection onRotationBreakChange={vi.fn()} {...props} />;
+// The sections open and close in CropFormSection, which has tests of its own.
+vi.mock('../crops/sections/CropFormSection', () => ({
+  CropFormSection: ({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) => (
+    <section><h6>{title}</h6>{action}{children}</section>
+  ),
+}));
+
+type SectionProps = ComponentProps<typeof BasicInfoSection>
+  & Pick<ComponentProps<typeof CropNamingFields>, 'tagOptions' | 'botanicalNameFallbackHint'>
+  & Pick<ComponentProps<typeof CropRotationSection>, 'speciesInvariantFieldsReadOnly'>;
+
+/** The identity, naming and crop-rotation fields, which the crop form places apart. */
+function Section(props: SectionProps) {
+  return (
+    <>
+      <BasicInfoSection {...props} />
+      <CropNamingFields {...props} />
+      <CropRotationSection {...props} onRotationBreakChange={vi.fn()} />
+    </>
+  );
 }
 
 const PLANT_FAMILIES: PlantFamily[] = [

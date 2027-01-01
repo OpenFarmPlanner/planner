@@ -6,13 +6,15 @@ Unter **Meine Kulturen** pflegst du die Kulturen, die du anbaust, mit ihren wich
 2. Wähle eine Kultur in der Liste, um ihre Details zu sehen und zu bearbeiten.
 3. Lege zu einer Kultur **Sorten** an. Was du bei einer Sorte nicht selbst einträgst, gilt wie bei der Kultur.
 
+Das Formular zeigt zuerst die Werte, mit denen die Planung rechnet: Name, Sorte, Anbauart, Dauern, Abstände, Ertrag und Saatgutbedarf. Alles Weitere steht darunter in Abschnitten wie **Weitere Angaben** oder **Keimung**. Ein Abschnitt ist zugeklappt, solange er keine Werte enthält; die automatisch vergebene Farbe einer Kultur zählt dabei nicht.
+
 Über das Menü einer Kultur erreichst du weitere Aktionen wie Versionen, Export oder Löschen.
 
 ## Saisonale Zeiträume
 
 Die Zeiträume für **Anzucht**, **Direktsaat** und **Pflanzung** geben die üblichen Monatsdrittel oder Kalenderwochen im Jahr an. Sie dienen als Planungshinweis in den Anbauplänen.
 
-- Zeiträume für die **Ernte** stehen im Formular darunter. Hat es die Tabs **Satzkultur** und **Dauerkultur**, stehen sie im Tab **Satzkultur**.
+- Zeiträume für die **Ernte** stehen im Formular im Tab **Satzkultur**, wenn es die Tabs **Satzkultur** und **Dauerkultur** hat, sonst als Letzte im Abschnitt **Saisonale Zeiträume**.
 - Einen Zeitraum kannst du auf eine Anbauumgebung beschränken: Freiland, Folientunnel oder Gewächshaus. Anbaupläne auf Parzellen mit dieser Anbauumgebung nutzen dann diese Zeiträume, sonst die allgemeinen.
 - Die **Wachstumsdauer** zählt bei Direktsaat die Tage von der Aussaat im Beet, bei Pflanzung die Tage vom Pflanztermin bis zum Erntebeginn. Bietet eine Kultur beide Anbauarten an, hat das Formular für jede ein eigenes Feld. Auch Einträge der Kulturbibliothek haben beide Werte.
 - Die **Erntedauer** zählt die Tage vom Erntebeginn bis zum Ernteende eines Anbauplans.

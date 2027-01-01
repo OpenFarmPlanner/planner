@@ -56,20 +56,21 @@ test.describe('crop create dialog responsive identity row', () => {
     await expect(checkbox).toBeDisabled();
   });
 
-  test('places name, variety and Latin name in one row of the three-column grid on desktop', async ({ page }) => {
+  test('places name and variety in one row and the Latin name under More details on desktop', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
     const dialog = await openCreateCropDialog(page);
 
     const nameBox = await fieldBox(dialog.getByLabel(/^Name/));
     const varietyBox = await fieldBox(dialog.getByLabel('Sorte (optional)'));
+    await dialog.getByRole('button', { name: 'Weitere Angaben', exact: true }).click();
     const botanicalBox = await fieldBox(dialog.getByLabel('Lateinischer Name'));
     const tagsBox = await fieldBox(dialog.getByRole('combobox', { name: 'Tags' }));
     const checkbox = dialog.getByRole('checkbox', { name: 'Werte auch als allgemeine Kulturwerte übernehmen' });
 
     expect(Math.abs(nameBox.y - varietyBox.y)).toBeLessThan(4);
-    expect(Math.abs(nameBox.y - botanicalBox.y)).toBeLessThan(4);
     expect(Math.abs(nameBox.width - varietyBox.width)).toBeLessThan(4);
-    expect(tagsBox.y).toBeGreaterThan(nameBox.y + nameBox.height);
+    expect(botanicalBox.y).toBeGreaterThan(nameBox.y + nameBox.height);
+    await expectOneRow([botanicalBox, tagsBox]);
     await expect(checkbox).toBeDisabled();
 
     await dialog.getByLabel('Sorte (optional)').fill('Nantaise');
@@ -286,7 +287,7 @@ test.describe('crop edit dialog compact layout', () => {
     await expect(dialog.getByRole('button', { name: /Speichern/ })).toBeInViewport();
   });
 
-  test('lays out name with Latin name and full rows of three fields on desktop', async ({ page }) => {
+  test('lays out full rows of three fields on desktop', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const dialog = await openEditCropDialog(page);
 
@@ -298,12 +299,10 @@ test.describe('crop edit dialog compact layout', () => {
     const nameBox = await fieldBox(dialog.getByLabel(/^Name/));
     const botanicalBox = await fieldBox(dialog.getByLabel('Lateinischer Name'));
     const tagsBox = await fieldBox(dialog.getByRole('combobox', { name: 'Tags' }));
-    await expectOneRow([nameBox, botanicalBox]);
-    expect(nameBox.width).toBeGreaterThan(botanicalBox.width);
-    expect(tagsBox.y).toBeGreaterThan(nameBox.y + nameBox.height);
-    // Tags span the same two columns as the name above them.
-    expect(Math.abs(tagsBox.x - nameBox.x)).toBeLessThan(2);
-    expect(Math.abs(tagsBox.width - nameBox.width)).toBeLessThan(2);
+    // The filled Latin name opens its section, where Tags take the other two columns.
+    expect(botanicalBox.y).toBeGreaterThan(nameBox.y + nameBox.height);
+    await expectOneRow([botanicalBox, tagsBox]);
+    expect(tagsBox.width).toBeGreaterThan(botanicalBox.width * 2 - 2);
     // Compact fields: the small MUI field height.
     expect(nameBox.height).toBeLessThan(48);
 
@@ -343,6 +342,7 @@ test.describe('crop form info buttons (#1342)', () => {
     const harvest = dialog.getByLabel('Erntedauer (Tage)', { exact: true });
     const harvestHelp = dialog.getByRole('button', { name: 'Info zu Erntedauer (Tage)', exact: true });
     const rotationHelp = dialog.getByRole('button', { name: 'Info zu Anbaupause (Jahre)', exact: true });
+    await dialog.getByRole('button', { name: 'Fruchtfolge-Eigenschaften', exact: true }).click();
 
     // Hovering or editing the field shows nothing; hovering the icon shows the help until the pointer leaves.
     await harvest.hover();
@@ -422,16 +422,17 @@ test('keeps every variety form row on the shared three-column grid', async ({ pa
   await expect(dialog).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
 
+  for (const name of ['Weitere Angaben', 'Keimung']) {
+    await dialog.getByRole('button', { name, exact: true }).click();
+  }
   const nameBox = await fieldBox(dialog.getByLabel(/^Name/));
-  const varietyBox = await fieldBox(dialog.getByLabel(/^Sorte/));
   const botanicalBox = await fieldBox(dialog.getByLabel('Lateinischer Name'));
   const seedTypeBox = await fieldBox(dialog.getByRole('combobox', { name: 'Saatguttyp' }));
   const tagsBox = await fieldBox(dialog.getByRole('combobox', { name: 'Tags' }));
-  await expectOneRow([seedTypeBox, tagsBox]);
-  expect(Math.abs(seedTypeBox.x - nameBox.x)).toBeLessThan(2);
-  expect(Math.abs(seedTypeBox.width - nameBox.width)).toBeLessThan(2);
-  expect(Math.abs(tagsBox.x - varietyBox.x)).toBeLessThan(2);
-  expect(Math.abs(tagsBox.x + tagsBox.width - (botanicalBox.x + botanicalBox.width))).toBeLessThan(2);
+  await expectOneRow([botanicalBox, seedTypeBox, tagsBox]);
+  for (const box of [seedTypeBox, tagsBox]) {
+    expect(Math.abs(box.width - botanicalBox.width)).toBeLessThan(2);
+  }
 
   // Rows with fewer than three fields keep the column width.
   const spacingBox = await fieldBox(dialog.getByLabel('Pflanzabstand (cm)'));
@@ -441,16 +442,15 @@ test('keeps every variety form row on the shared three-column grid', async ({ pa
     expect(Math.abs(box.width - nameBox.width)).toBeLessThan(2);
   }
 
-  // The sowing depth range is one field in the third column, on the line of
-  // the spacing fields and as high as they are; both inputs share its outline.
+  // The sowing depth range is one field of one column, as high as the spacing
+  // fields; both inputs share its outline.
   const rowSpacingBox = await fieldBox(dialog.getByLabel('Reihenabstand (cm)'));
   const depthBox = await fieldBox(dialog.getByLabel('Saattiefe von (cm)'));
   expect(await fieldBox(dialog.getByLabel('Saattiefe bis (cm)'))).toEqual(depthBox);
   await expect(dialog.getByRole('group', { name: 'Saattiefe (cm)' })).toBeVisible();
-  await expectOneRow([spacingBox, rowSpacingBox, depthBox]);
+  await expectOneRow([spacingBox, rowSpacingBox]);
   expect(Math.abs(depthBox.height - rowSpacingBox.height)).toBeLessThan(1);
-  expect(Math.abs(depthBox.x - botanicalBox.x)).toBeLessThan(2);
-  expect(Math.abs(depthBox.x + depthBox.width - (botanicalBox.x + botanicalBox.width))).toBeLessThan(2);
+  expect(Math.abs(depthBox.width - botanicalBox.width)).toBeLessThan(2);
 
   // The minimum temperature sits on the same line as the two range fields.
   await expectOneRow([
@@ -510,6 +510,7 @@ test.describe('crop form timing windows section', () => {
   test('wraps "Bis" below "Von" and keeps the row inside the dialog at 375px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     const dialog = await openEditCropDialog(page);
+    await dialog.getByRole('button', { name: 'Saisonale Zeiträume', exact: true }).click();
     const group = await addDirectSowingRow(dialog);
 
     const dialogBox = await inputBox(dialog);
@@ -528,6 +529,7 @@ test.describe('crop form timing windows section', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const dialog = await openEditCropDialog(page);
     await expect(dialog.getByRole('tabpanel').getByRole('group', { name: 'Erntefenster', exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Saisonale Zeiträume', exact: true }).click();
     const categories = ['Anzuchtfenster', 'Direktsaatfenster', 'Pflanzfenster']
       .map(name => dialog.getByRole('group', { name, exact: true }));
     const assertStacked = async () => {

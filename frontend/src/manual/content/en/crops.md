@@ -6,13 +6,15 @@ Under **My crops** you maintain the crops you grow with their key properties: sp
 2. Select a crop in the list to view and edit its details.
 3. Add **varieties** to a crop. Whatever you don't enter for a variety is taken from the crop.
 
+The form shows the values that planning works with first: name, variety, cultivation type, durations, spacing, yield and seed demand. Everything else follows in sections such as **More details** or **Germination**. A section is closed while it holds no values; the colour a crop gets automatically does not count.
+
 The crop's menu offers further actions such as versions, export or deleting.
 
 ## Seasonal time windows
 
 The time windows for **propagation**, **direct sowing** and **transplanting** give the usual thirds of a month or calendar weeks of the year. They serve as planning hints in the planting plans.
 
-- Time windows for the **Harvest** come last in the form. If it has the tabs **Single-cycle crop** and **Perennial planting**, they are in the **Single-cycle crop** tab.
+- Time windows for the **Harvest** are in the **Single-cycle crop** tab of the form if it has the tabs **Single-cycle crop** and **Perennial planting**, and otherwise come last in the **Seasonal time windows** section.
 - You can limit a time window to one cultivation environment: open field, polytunnel or greenhouse. Planting plans on fields with that environment then use these windows, otherwise the general ones.
 - The **growth duration** counts the days to the harvest start: from sowing in the bed for direct sowing, from the planting date for transplanting. If a crop offers both cultivation types, the form has a field for each. Crop library entries have both values too.
 - The **harvest duration** counts the days from harvest start to harvest end of one planting plan.

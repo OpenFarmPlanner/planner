@@ -291,5 +291,16 @@ export function getBedCapacityText(
   return '';
 }
 
-/** Link to a crop's edit view, where family and rotation break live. */
-export const getCropSettingsPath = (cropId: number): string => `/app/crops?cropId=${cropId}&action=edit`;
+/** The crop form field a finding asks the user to complete or change. */
+const SETTINGS_FIELD_BY_KIND: Partial<Record<RotationFinding['kind'], string>> = {
+  family_conflict: 'rotation_break_years',
+  no_break: 'rotation_break_years',
+  no_family: 'crop_family',
+  previous_no_family: 'crop_family',
+};
+
+/** Link to a crop's edit view, opened at the field the finding is about. */
+export const getCropSettingsPath = (cropId: number, kind: RotationFinding['kind']): string => {
+  const field = SETTINGS_FIELD_BY_KIND[kind];
+  return `/app/crops?cropId=${cropId}&action=edit${field ? `&focus=${field}` : ''}`;
+};

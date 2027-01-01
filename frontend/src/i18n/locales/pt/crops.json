@@ -207,6 +207,7 @@
     "createSuppliers": "Criar fornecedor",
     "supplierHomepage": "Página do fornecedor",
     "generalInfoSectionTitle": "Informações gerais",
+    "moreDetailsSectionTitle": "Mais informações",
     "supplierDataSectionTitle": "Fornecedores e tamanhos de embalagem",
     "supplierDataSectionDescription": "Os detalhes seguintes aplicam-se apenas ao fornecedor selecionado desta cultura.",
     "noSupplierDataRows": "Ainda não existem informações do fornecedor específicas da cultura.",

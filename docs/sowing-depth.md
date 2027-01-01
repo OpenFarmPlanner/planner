@@ -39,7 +39,7 @@ for a single depth.
 
 ## UI
 
-The crop form shows one range field "Saattiefe (cm)" with the inputs
+The crop form's "More details" section shows one range field "Saattiefe (cm)" with the inputs
 "Saattiefe von (cm)" and "Saattiefe bis (cm)" (`RangeField`, see
 [design-system.md](./design-system.md)); a minimum above the maximum shows an
 inline error below it. Crop and

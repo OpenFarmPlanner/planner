@@ -6,13 +6,15 @@ In **Le mie colture** gestisci le colture che produci con le loro proprietà pri
 2. Seleziona una coltura nell’elenco per vederne e modificarne i dettagli.
 3. Aggiungi **varietà** a una coltura. Ciò che non inserisci per una varietà viene preso dalla coltura.
 
+Il modulo mostra per primi i valori usati dalla pianificazione: nome, varietà, tipo di coltivazione, durate, distanze, resa e fabbisogno di sementi. Il resto segue in sezioni come **Altre informazioni** o **Germinazione**. Una sezione resta chiusa finché non contiene valori; il colore assegnato automaticamente a una coltura non conta.
+
 Il menu della coltura offre altre azioni, come versioni, esportazione o eliminazione.
 
 ## Periodi stagionali
 
 I periodi di **vivaio**, **semina diretta** e **trapianto** indicano le decadi del mese o le settimane abituali dell’anno. Servono da indicazione per la pianificazione delle serie.
 
-- I periodi di **Raccolta** sono gli ultimi nel modulo. Se ha le schede **Coltura a ciclo unico** e **Coltura permanente**, si trovano nella scheda **Coltura a ciclo unico**.
+- Nel modulo, i periodi di **Raccolta** si trovano nella scheda **Coltura a ciclo unico** se ha le schede **Coltura a ciclo unico** e **Coltura permanente**, altrimenti in fondo alla sezione **Periodi stagionali**.
 - Puoi limitare un periodo a un ambiente di coltivazione: pieno campo, tunnel o serra. Le serie sugli appezzamenti con quell’ambiente usano allora questi periodi, altrimenti quelli generali.
 - La **durata della coltura** conta i giorni fino all’inizio della raccolta: dalla semina nell’aiuola per la semina diretta, dalla data di trapianto per il trapianto. Se una coltura prevede entrambi i tipi di coltivazione, il modulo ha un campo per ciascuno. Anche le voci della biblioteca delle colture hanno entrambi i valori.
 - La **durata della raccolta** conta i giorni dall’inizio alla fine della raccolta di una serie.

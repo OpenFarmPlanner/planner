@@ -204,6 +204,7 @@
     "createSuppliers": "Create supplier",
     "supplierHomepage": "Supplier homepage",
     "generalInfoSectionTitle": "General information",
+    "moreDetailsSectionTitle": "More details",
     "supplierDataSectionTitle": "Suppliers & package sizes",
     "supplierDataSectionDescription": "The following details apply only to the selected supplier of this crop.",
     "noSupplierDataRows": "No crop-specific supplier information yet.",

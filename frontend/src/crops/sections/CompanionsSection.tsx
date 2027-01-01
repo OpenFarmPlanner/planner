@@ -86,7 +86,7 @@ export function CompanionsSection({ state, disabled = false, compact = false, hi
     if (state.loaded && !state.failed && rows.length === 0) {
       return (
         <Box data-testid="crop-companions-form-section" sx={{ mt: 1 }}>
-          <Typography variant="h6" sx={{ mb: 1 }}>{t('companions.title')}</Typography>
+          {!hideTitle ? <Typography variant="h6" sx={{ mb: 1 }}>{t('companions.title')}</Typography> : null}
           <Typography variant="body2" color="text.secondary">
             {t('companions.form.varietyReadOnlyEmpty', { name: state.kulturName })}
           </Typography>
@@ -95,7 +95,7 @@ export function CompanionsSection({ state, disabled = false, compact = false, hi
     }
     return (
       <Box data-testid="crop-companions-form-section" sx={{ mt: 1 }}>
-        <Typography variant="h6" sx={{ mb: 1 }}>{t('companions.title')}</Typography>
+        {!hideTitle ? <Typography variant="h6" sx={{ mb: 1 }}>{t('companions.title')}</Typography> : null}
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
           {t('companions.form.varietyReadOnly', { name: state.kulturName })}
         </Typography>

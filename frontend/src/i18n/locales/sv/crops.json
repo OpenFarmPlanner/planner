@@ -204,6 +204,7 @@
     "createSuppliers": "Skapa leverantör",
     "supplierHomepage": "Leverantörens webbplats",
     "generalInfoSectionTitle": "Allmän information",
+    "moreDetailsSectionTitle": "Fler uppgifter",
     "supplierDataSectionTitle": "Leverantörer och förpackningsstorlekar",
     "supplierDataSectionDescription": "Följande uppgifter gäller bara för den valda leverantören av grödan.",
     "noSupplierDataRows": "Det finns inga leverantörsuppgifter för den här grödan ännu.",

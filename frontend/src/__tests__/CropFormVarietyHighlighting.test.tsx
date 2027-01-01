@@ -7,6 +7,7 @@ import { buildCropSavePayload } from '../pages/cropsSaveUtils';
 import { buildPublicCropEditChanges } from '../crops/publicCropFormAdapter';
 import { testMeasurements } from './helpers/measurements';
 
+import { openCropFormSectionByTitle } from './helpers/cropFormSections';
 vi.mock('../i18n', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
@@ -489,12 +490,13 @@ describe('CropForm variety override highlighting', () => {
 describe('CropForm section order', () => {
   const SECTION_HEADINGS = [
     'form.generalInfoSectionTitle',
-    'form.sectionCropRotation',
     'form.sectionTiming',
-    'timingWindows.sectionTitle',
     'form.sectionPlanting',
     'form.sectionYield',
     'form.seedRateSectionTitle',
+    'form.moreDetailsSectionTitle',
+    'form.sectionCropRotation',
+    'timingWindows.sectionTitle',
     'germination.title',
     'siteHealth.title',
     'companions.title',
@@ -540,6 +542,7 @@ describe('CropForm section order', () => {
     );
 
     await waitFor(() => expect(screen.getByRole('combobox', { name: /^form\.name/ })).toHaveFocus());
+    openCropFormSectionByTitle('germination.title');
     const ordered = [
       screen.getByRole('heading', { name: 'form.sectionTiming' }),
       screen.getByRole('combobox', { name: 'form.cultivationType' }),
@@ -563,13 +566,12 @@ describe('CropForm section order', () => {
     ['crop', { ...SPECIES_CROP, life_cycle: 'annual' }, ''],
     ['variety', INHERITING_VARIETY_CROP, ''],
     ['variety', { ...INHERITING_VARIETY_CROP, life_cycle: 'perennial', estimated_canopy_diameter_m: '4.75' }, '4,75'],
-  ] as const)('shows the optional canopy in project %s spacing', (formKind, crop, expectedValue) => {
+  ] as const)('shows the optional canopy in the project %s form', (formKind, crop, expectedValue) => {
     const parent = { ...LINKED_SPECIES_CROP, estimated_canopy_diameter_m: '3.50' };
     render(<CropForm crop={crop} formKind={formKind} crops={[parent]} onSave={vi.fn()} onCancel={vi.fn()} />);
 
-    const spacing = within(screen.getByRole('group', { name: 'form.sectionPlanting' }));
-    expect(spacing.getByLabelText('form.rowSpacingCm')).toBeInTheDocument();
-    const canopy = spacing.getByRole('textbox', { name: 'form.canopyDiameter' });
+    openCropFormSectionByTitle('form.moreDetailsSectionTitle');
+    const canopy = screen.getByRole('textbox', { name: 'form.canopyDiameter' });
     expect(canopy).not.toBeRequired();
     expect(canopy).toHaveValue(expectedValue);
     if (formKind === 'variety') expect(canopy).toHaveAttribute('placeholder', '3,5');
@@ -578,8 +580,7 @@ describe('CropForm section order', () => {
 
   it('keeps the public library editor limited to its supported spacing fields', () => {
     render(<CropForm crop={SPECIES_CROP} variant="publicLibrary" onSave={vi.fn()} onCancel={vi.fn()} />);
-    const spacing = within(screen.getByRole('group', { name: 'form.sectionPlanting' }));
-    expect(spacing.getByLabelText('form.sowingDepthMaxCm')).toBeInTheDocument();
+    expect(screen.getByLabelText('form.sowingDepthMaxCm')).toBeInTheDocument();
     expect(screen.queryByLabelText('form.canopyDiameter')).not.toBeInTheDocument();
   });
 
@@ -707,5 +708,111 @@ describe('CropForm section order', () => {
 
     const apiPayload = buildCropSavePayload(saved);
     expect(apiPayload.cultivation_types).toEqual([]);
+  }, 20000);
+});
+
+describe('CropForm optional sections (#3327)', () => {
+  const toggle = (title: string): HTMLElement => screen.getByRole('button', { name: title });
+  const OPTIONAL_SECTIONS = [
+    'form.moreDetailsSectionTitle',
+    'form.sectionCropRotation',
+    'timingWindows.sectionTitle',
+    'germination.title',
+    'siteHealth.title',
+    'form.notes',
+  ];
+  const GERMINATING_CROP: Crop = {
+    id: 5,
+    name: 'Feldsalat',
+    germination_temperature_min_c: 5,
+  };
+
+  const renderForm = (crop?: Crop, props: Partial<Parameters<typeof CropForm>[0]> = {}) => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<CropForm crop={crop} onSave={onSave} onCancel={() => {}} {...props} />);
+    return onSave;
+  };
+
+  it('shows the planning values of a new crop and keeps the other sections closed', () => {
+    renderForm();
+
+    for (const label of [
+      'form.name',
+      'form.harvestDurationDays',
+      'form.distanceWithinRowCm',
+      'form.rowSpacingCm',
+      'form.expectedYield',
+    ]) {
+      expect(screen.getByLabelText(new RegExp(`^${label.replace('.', '\\.')}`))).toBeVisible();
+    }
+    for (const title of OPTIONAL_SECTIONS) {
+      expect(toggle(title)).toHaveAttribute('aria-expanded', 'false');
+    }
+    expect(screen.queryByRole('combobox', { name: 'form.cropFamily' })).not.toBeInTheDocument();
+  });
+
+  it('opens the section that holds values and no other', () => {
+    renderForm(GERMINATING_CROP);
+
+    expect(toggle('germination.title')).toHaveAttribute('aria-expanded', 'true');
+    for (const title of OPTIONAL_SECTIONS.filter((name) => name !== 'germination.title')) {
+      expect(toggle(title)).toHaveAttribute('aria-expanded', 'false');
+    }
+  });
+
+  it('opens a section for values a variety inherits from its crop', () => {
+    renderForm(INHERITING_VARIETY_CROP, { crops: [LINKED_SPECIES_CROP, INHERITING_VARIETY_CROP] });
+
+    expect(toggle('form.sectionCropRotation')).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle('germination.title')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('keeps the colour closed for a crop, whose colour is assigned automatically', () => {
+    renderForm({ ...SPECIES_CROP, display_color: '#336699' }, { formKind: 'crop' });
+
+    expect(toggle('form.displayColor')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('keeps a section open when its last value is deleted and lets the keyboard close it', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSave = renderForm(GERMINATING_CROP);
+    const section = toggle('germination.title');
+    const temperature = screen.getByDisplayValue('5');
+    // The dialog's initial focus would otherwise take the keyboard away later.
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /^form\.name/ })).toHaveFocus());
+
+    await user.clear(temperature);
+    expect(section).toHaveAttribute('aria-expanded', 'true');
+
+    section.focus();
+    await user.keyboard('{Enter}');
+    expect(section).toHaveAttribute('aria-expanded', 'false');
+    await user.keyboard(' ');
+    expect(section).toHaveAttribute('aria-expanded', 'true');
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('opens the section of a linked field and focuses it', async () => {
+    renderForm(GERMINATING_CROP, { demandFocus: 'crop_family' });
+
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'form.cropFamily' })).toHaveFocus());
+    expect(toggle('form.sectionCropRotation')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('opens a closed section holding an error on submit', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSave = renderForm({ ...SPECIES_CROP, rotation_break_years: 3 }, { formKind: 'crop' });
+    const section = toggle('form.sectionCropRotation');
+    const rotationBreak = screen.getByRole('textbox', { name: /^form\.rotationBreakYears/ });
+
+    await user.clear(rotationBreak);
+    await user.type(rotationBreak, '1.5');
+    await user.click(section);
+    expect(section).toHaveAttribute('aria-expanded', 'false');
+    await user.click(screen.getByRole('button', { name: /^form\.(save|create)/ }));
+
+    await waitFor(() => expect(rotationBreak).toHaveFocus());
+    expect(section).toHaveAttribute('aria-expanded', 'true');
+    expect(onSave).not.toHaveBeenCalled();
   }, 20000);
 });
