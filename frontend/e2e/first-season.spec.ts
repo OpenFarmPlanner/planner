@@ -11,7 +11,9 @@ test('chooses the first season year from planning, cancels, then retries from th
   await loginWithDeterministicProject(page, request, 'first-season-planning', { loginAsAdmin: true });
   const options = await optionsAt(page);
   expect(options).toMatchObject({ first_season: true, start_day: 1, start_month: 1 });
-  const defaultYear = options.due_period!.start_date.slice(0, 4);
+  // From October on, the dialog suggests the following January season (#3321).
+  const today = new Date();
+  const defaultYear = String(today.getFullYear() + (today.getMonth() >= 9 ? 1 : 0));
   await page.goto('/app/anbauplaene');
   const dialog = page.getByRole('dialog', { name: 'Erste Saison anlegen', exact: true });
   const year = dialog.getByRole('textbox', { name: 'Startjahr', exact: true });

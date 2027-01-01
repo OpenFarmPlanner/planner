@@ -124,9 +124,8 @@ function getSeasonCreateErrorMessage(
 export function SeasonCreateSuggestionDialog(props: SeasonCreateSuggestionDialogProps) {
   const { controller, open, onClose } = props;
   const options = controller.seasonCreationOptions;
-  if (options?.first_season && options.due_period) {
+  if (options?.first_season) {
     return open ? <FirstSeasonDialog
-      defaultYear={Number(options.due_period.start_date.slice(0, 4))}
       defaultMonth={options.start_month}
       existingDay={options.start_day}
       onClose={onClose}
