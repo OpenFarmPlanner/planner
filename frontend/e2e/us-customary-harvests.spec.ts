@@ -18,8 +18,8 @@ const post = <T extends Id = Id>(page: Page, path: string, data: Record<string, 
 );
 
 /** Three beds of 250 ft² with a plan of 50 ft² each, expected yield 1 lb/ft². */
-async function seedFarm(page: Page) {
-  const season = await post(page, '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+async function seedFarm(page: Page, year = 2026) {
+  const season = await post(page, '/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
   const location = await post(page, '/locations/', { name: 'Pound Farm' });
   const field = await post(page, '/fields/', { name: 'East Field', location: location.id });
   const crop = await post(page, '/crops/', {
@@ -33,7 +33,7 @@ async function seedFarm(page: Page) {
     beds.push(bed);
     plans.push(await post(page, '/planting-plans/', {
       crop: crop.id, bed: bed.id, season: season.id, cultivation_type: 'direct_sowing',
-      planting_date: '2026-05-01', area_usage_sqm: sqft(50),
+      planting_date: `${year}-05-01`, area_usage_sqm: sqft(50),
     }));
   }
   await selectProjectUnits(page, 'us_customary');
@@ -106,10 +106,14 @@ test('the yield overview shows lb and lb/ft²', async ({ page, request }) => {
 test('the calendar reports the capacity of a bed in ft² and accepts its free area', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'us-units-calendar', { loginAsAdmin: true });
-  const { crop, beds, season } = await seedFarm(page);
+  // Beds exist from today on, so the calendar knows their size only in a season that has not ended.
+  const year = new Date().getFullYear();
+  // The calendar opens at today: fix it so that both dragged bars are on screen.
+  await page.clock.setFixedTime(new Date(year, 6, 15, 12));
+  const { crop, beds, season } = await seedFarm(page, year);
   const later = await post(page, '/planting-plans/', {
     crop: crop.id, bed: beds[0].id, season: season.id, cultivation_type: 'direct_sowing',
-    planting_date: '2026-09-01', area_usage_sqm: sqft(225),
+    planting_date: `${year}-09-01`, area_usage_sqm: sqft(225),
   });
 
   await page.goto('/app/gantt-chart?view=field');
