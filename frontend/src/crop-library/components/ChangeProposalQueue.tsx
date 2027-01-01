@@ -52,6 +52,7 @@ import type {
   PublicCropProposalReview,
   PublicCropTypeNameSpecies,
 } from '../../api/types';
+import { useFocusAfterUpdate } from '../useFocusAfterUpdate';
 import { AuthContext } from '../../auth/authContextShared';
 import { AppTooltip } from '../../components/AppTooltip';
 import { ConfirmationDialog } from '../../components/feedback/ConfirmationDialog';
@@ -323,7 +324,9 @@ function ChangeProposalQueue({
   const [reviewing, setReviewing] = useState<PublicCropChangeProposal | null>(null);
   const [reviewNote, setReviewNote] = useState('');
   // The decision that did not reach the server; the dialog stays open with its input (#3510).
-  const [failedDecision, setFailedDecision] = useState<'approve' | 'reject' | null>(null);
+  const [failedDecision, setFailedDecision] = useState(false);
+  // The pressed button is disabled while the request runs, so its focus needs restoring.
+  const focusAfterDecision = useFocusAfterUpdate(busyAction !== null);
   const rejectButtonRef = useRef<HTMLButtonElement>(null);
   const approveButtonRef = useRef<HTMLButtonElement>(null);
   const [groupReview, setGroupReview] = useState<PublicCropProposalReview | null>(null);
@@ -481,7 +484,7 @@ function ChangeProposalQueue({
   const openReview = (proposal: PublicCropChangeProposal): void => {
     setReviewing(proposal);
     setReviewNote('');
-    setFailedDecision(null);
+    setFailedDecision(false);
     setGroupReview(null);
     setGroupReviewError(false);
     setDecisions({});
@@ -532,7 +535,7 @@ function ChangeProposalQueue({
     setTextLossDecision(null);
     textLossAfterWarningRef.current = null;
     setReviewNote('');
-    setFailedDecision(null);
+    setFailedDecision(false);
     setDecisions({});
     setProvenanceDrafts({});
     setReviewing(null);
@@ -601,7 +604,7 @@ function ChangeProposalQueue({
 
   const review = async (action: 'approve' | 'reject'): Promise<void> => {
     if (!reviewing) return;
-    setFailedDecision(null);
+    setFailedDecision(false);
     const done = await onReview(reviewing, action, reviewNote.trim(), {
       review: groupReview,
       groupDecisions: action === 'approve' && groupReview
@@ -613,7 +616,8 @@ function ChangeProposalQueue({
       aiSuggestionSubmittedAt: shownSuggestion?.submitted_at,
     });
     if (done === 'failed') {
-      setFailedDecision(action);
+      focusAfterDecision(() => (action === 'reject' ? rejectButtonRef : approveButtonRef).current);
+      setFailedDecision(true);
       return;
     }
     if (done === false) {
@@ -624,15 +628,6 @@ function ChangeProposalQueue({
     }
     finishCloseReview();
   };
-
-  // The pressed button was disabled while the request ran, so its focus is gone.
-  useEffect(() => {
-    if (!failedDecision || busyAction !== null) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && active.getAttribute('role') !== 'dialog'
-      && !active.matches(':disabled')) return;
-    (failedDecision === 'reject' ? rejectButtonRef : approveButtonRef).current?.focus();
-  }, [failedDecision, busyAction]);
 
   /**
    * Fills the form from the AI suggestion after rechecking it (#2751, #3164):

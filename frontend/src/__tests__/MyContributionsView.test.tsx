@@ -623,6 +623,44 @@ describe('MyContributionsView', () => {
     });
   });
 
+  describe('keyboard focus of the reply field (#3391)', () => {
+    const openReplyField = async () => {
+      const user = userEvent.setup();
+      renderView();
+      await user.click(await screen.findByTestId('contribution-open-102'));
+      const dialog = await screen.findByTestId('contribution-detail-dialog');
+      await user.click(await within(dialog).findByRole('button', { name: 'Antworten' }));
+      return { user, dialog };
+    };
+    const press = async (user: ReturnType<typeof userEvent.setup>, button: HTMLElement) => {
+      button.focus();
+      await user.keyboard('{Enter}');
+    };
+
+    it('returns to "Antworten" after canceling', async () => {
+      const { user, dialog } = await openReplyField();
+
+      await press(user, within(dialog).getByRole('button', { name: 'Abbrechen' }));
+
+      expect(within(dialog).getByRole('button', { name: 'Antworten' })).toHaveFocus();
+    });
+
+    it.each([
+      [true, 'Antworten'],
+      [false, 'Nachrichten'],
+    ])('returns to the section after sending (can reply: %s)', async (canReply, target) => {
+      apiMocks.sendContributionReply.mockResolvedValue({ data: messageThread({ can_reply: canReply }) });
+      const { user, dialog } = await openReplyField();
+      await user.type(within(dialog).getByRole('textbox', { name: 'Antwort an die Moderation' }), 'Quelle folgt.');
+
+      await press(user, within(dialog).getByTestId('contribution-message-send'));
+
+      await waitFor(() => expect(canReply
+        ? within(dialog).getByRole('button', { name: target })
+        : within(dialog).getByRole('heading', { name: target })).toHaveFocus());
+    });
+  });
+
   describe('an unsent reply (#3390)', () => {
     const writeReply = async (text = 'Mein Entwurf') => {
       const user = userEvent.setup();

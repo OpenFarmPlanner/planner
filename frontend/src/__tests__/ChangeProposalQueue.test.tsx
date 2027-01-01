@@ -1707,6 +1707,15 @@ describe('ChangeProposalQueue messages with the contributor (#2753)', () => {
     expect(onReview).not.toHaveBeenCalled();
     // The decision stays available while the question is open.
     expect(within(panel).getByRole('button', { name: 'Annehmen' })).toBeInTheDocument();
+    // The sent question took its button along; focus is back on the one that opened it (#3391).
+    const ask = within(panel).getByRole('button', { name: 'Rückfrage stellen' });
+    await waitFor(() => expect(ask).toHaveFocus());
+
+    await user.click(ask);
+    await user.click(within(panel).getByRole('textbox', { name: 'Rückfrage an die einreichende Person' }));
+    await user.tab();
+    await user.keyboard('{Enter}');
+    expect(within(panel).getByRole('button', { name: 'Rückfrage stellen' })).toHaveFocus();
   });
 
   it('marks the open question and the received reply on the queue rows', () => {
@@ -1783,6 +1792,7 @@ describe('ChangeProposalQueue messages with the contributor (#2753)', () => {
     await waitFor(() => expect(within(panel).queryByRole('button', { name: 'Als erledigt markieren' }))
       .not.toBeInTheDocument());
     expect(onMessagesChanged).toHaveBeenCalledWith(expect.objectContaining({ state: 'reply_handled' }));
+    await waitFor(() => expect(within(panel).getByRole('button', { name: 'Antworten' })).toHaveFocus());
   });
 
   it('opens a contribution requested from a reply notification', async () => {

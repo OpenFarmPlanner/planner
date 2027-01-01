@@ -1121,6 +1121,13 @@ meanwhile reloads the review; one already decided (`proposal_not_pending`, also
 the answer to a retry whose first response was lost) closes the dialog and
 reloads the queue.
 
+**Keyboard focus (#3391).** Where the focused control of these dialogs
+disappears, focus moves on: after deleting an internal note to the next own
+note's delete button, else the previous one, else the add button; after
+canceling or sending a question or reply, and after marking a reply as done, to
+the button that opens the field, else the section heading
+(`useFocusAfterUpdate.ts`). Focus the user has moved meanwhile stays.
+
 Discussion records and public revisions (`PublicCropRevision`) do not
 touch project-owned `Crop` rows. Editing or reverting a public entry changes
 only the shared public-library row; projects that already imported an entry

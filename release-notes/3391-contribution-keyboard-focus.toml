@@ -1,0 +1,27 @@
+id = "3391-contribution-keyboard-focus"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "In den Dialogen eines Bibliotheksbeitrags bleibt der Tastaturfokus beim Bereich, wenn du eine Notiz löschst oder ein Nachrichtenfeld schließt."
+
+[text.en]
+summary = "In the dialogs of a library contribution, keyboard focus now stays in place when you delete a note or close a message field."
+
+[text.fr]
+summary = "Dans les fenêtres d’une contribution, le focus clavier reste en place quand vous supprimez une note ou fermez un champ de message."
+
+[text.es]
+summary = "En los diálogos de una contribución, el foco del teclado se mantiene en su sitio al borrar una nota o cerrar un campo de mensaje."
+
+[text.it]
+summary = "Nelle finestre di un contributo, il focus della tastiera resta al suo posto quando elimini una nota o chiudi un campo messaggio."
+
+[text.pt]
+summary = "Nos diálogos de um contributo, o foco do teclado mantém-se no lugar ao eliminar uma nota ou fechar um campo de mensagem."
+
+[text.nl]
+summary = "In de vensters van een bijdrage blijft de toetsenbordfocus op zijn plek wanneer je een notitie verwijdert of een berichtveld sluit."
+
+[text.sv]
+summary = "I dialogerna för ett bidrag stannar tangentbordsfokus kvar på sin plats när du tar bort en anteckning eller stänger ett meddelandefält."
