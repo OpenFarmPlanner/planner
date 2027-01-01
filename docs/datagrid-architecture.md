@@ -515,7 +515,10 @@ helper with its own two columns.
   unchanged. `planting-plans/bedMetres.ts` resolves the width for open and saved
   rows by one rule, the server's `BedWidthIndex`: the width recorded on the
   planting date the row is saved with (`getPlantingDateToSave`), without a date
-  on the season's view date, and never a later width (#2362, #3228). The
+  on the season's view date, and never a later width (#2362, #3228). While a
+  date editor holds text that is no date, the last readable date stays in force
+  (#3376): the row's planting date, or, when that cell itself is unreadable, the
+  date its editor reported through `onUnreadable`. The
   unchanged saved bed and date use the plan's `bed_width_m`; any other
   combination reads the season bed list's `geometry.width_history`. Without a
   bed the project default bed width is an explicit assumption (≈). An assigned
@@ -775,7 +778,7 @@ MUI's stock edit cells didn't fit a few OpenFarmPlanner-specific needs:
   Up/Down arrows increment/decrement the active day/month/year segment
   (with correct month-length/rollover handling), Left/Right move between
   segments in the order of the text (`getDateTextSegments`: year first in
-  Swedish), plus a hidden native `<input type="date">` behind a calendar
+  Swedish), segment-wise typing (below), plus a hidden native `<input type="date">` behind a calendar
   icon as a picker fallback. An optional `hint` (the recommended period of a
   planned date, [timing windows](timing-windows.md#recommended-period-at-the-date))
   is shown by `DateEditHint.tsx` below the input while it has DOM focus. It is
@@ -789,6 +792,24 @@ MUI's stock edit cells didn't fit a few OpenFarmPlanner-specific needs:
   that `DateEditCell` imports; order and separator come from
   `utils/dateFormat.ts`. The parser takes day-month-year with `.`, `-` or `/`
   in every language, and year-month-day in a year-first language.
+- **Typing a date into `DateEditCell`** (#3376) follows the segments of the
+  notation, month first in English (US) and year first in Swedish. The rules
+  are pure functions in `data-grid/dateTyping.ts`:
+  - A segment is complete with all its digits, or when no further digit could
+    be valid (a day starting with 4–9, a month starting with 2–9). It is padded
+    to two digits and the next segment is selected; where the text ends, the
+    separator is written first, so an empty cell takes `02042026`.
+  - A typed `.`, `-` or `/` also moves on. Right after an automatic move it is
+    ignored once, and it does nothing on an empty or the last segment.
+  - A selection across segments (Ctrl+A) is replaced as a whole. Pasted text is
+    inserted as it is.
+  - The typed character is read from the text and caret the `input` event left
+    (`findTypedCharacter`), not from `keydown`: Android on-screen keyboards
+    report the key as `Unidentified`. Keep it that way.
+  - An ignored separator is stopped in the native `beforeinput`, because
+    rewriting the input's text costs it the browser's Ctrl+Z history (padding a
+    single digit still does). React's `onBeforeInput` is `textInput`; cancelling
+    that one moves the caret for on-screen keyboards.
 - **`SearchableSelectEditCell`** wraps an MUI Autocomplete for single-select
   columns with large option lists (crops, suppliers) that a plain
   `singleSelect` dropdown wouldn't make browsable; `columns.tsx` also
@@ -839,12 +860,12 @@ desktop, through one shared hook, `useSpreadsheetCellEditing.ts`:
   do not collect keys for later: a delayed write overwrites newer input, and
   custom editors with local text state never show it (#3504). The default is
   only prevented when the cell has no text field.
-- **Date and select cells do not start by typing**
-  (`acceptsTypedStartValue`): a single typed character is neither a date nor
-  an option. They open with double click, Enter or F2, and their editors
-  then take typed input themselves (segmented date entry, select typeahead).
-  A double click on an inline select also opens its dropdown, as the single
-  click did before.
+- **Select cells do not start by typing** (`acceptsTypedStartValue`): a single
+  typed character is no option. They open with double click, Enter or F2, and
+  their editors then take typed input themselves (typeahead). A double click on
+  an inline select also opens its dropdown, as the single click did before.
+- **Date cells start by typing a digit**, which is the first one of the new
+  date (#3376); other characters are not part of the starter.
 - **Clicking another cell while a row is edited** saves the row (MUI's
   `rowFocusOut`) and only selects the clicked cell. Clicking another cell of
   the *same* row keeps the row in edit mode and moves the editor there — this
