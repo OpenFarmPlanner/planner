@@ -41,6 +41,8 @@ from farm.services.public_crop_proposals import edit_proposal_base
 from farm.services.public_crops import ensure_public_crop_revision, update_public_crop_directly
 from notifications.models import Notification
 
+GROWTH_FIELD = 'growth_duration_pre_cultivation_days'
+
 User = get_user_model()
 
 API = '/openfarmplanner/api'
@@ -556,14 +558,14 @@ class PreparedEditTests(PreparedChangesTestCase):
         other = self._entry('Romana')
 
         self._patch(client, {'notes': 'First'})
-        self._patch(client, {'notes': 'Second', 'growth_duration_days': 60})
+        self._patch(client, {'notes': 'Second', 'growth_duration_pre_cultivation_days': 60})
         self._patch(client, {'notes': 'Other entry'}, entry=other)
 
         package = PublicCropChangePackage.objects.get()
         self.assertEqual(package.proposals.count(), 2)
         entry_change = package.proposals.get(public_crop=self.entry)
         self.assertEqual(
-            entry_change.proposed_data, {'notes': 'Second', 'growth_duration_days': 60},
+            entry_change.proposed_data, {'notes': 'Second', GROWTH_FIELD: 60},
         )
 
     def test_a_prepared_change_never_absorbs_an_ordinary_contribution(self) -> None:

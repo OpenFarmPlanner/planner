@@ -145,7 +145,7 @@ export default function ModerationSuggestionPanel({
               {groupDecisions.map((item) => (
                 <Typography component="li" variant="body2" key={item.group} sx={{ overflowWrap: 'anywhere' }}>
                   {t(`${PREFIX}.groupDecision.${item.decision}`, {
-                    group: groupLabel(groupsByKey.get(item.group)?.fields ?? [], t, measurements),
+                    group: groupLabel(groupsByKey.get(item.group)?.fields ?? [], t, measurements, review.growth_duration_types),
                   })}
                   {item.note ? (
                     <Box component="span" sx={{ display: 'block', whiteSpace: 'pre-wrap', color: 'text.secondary' }}>

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expectNoTooltip, tooltipOf } from './helpers/disabledActionTooltip';
-import type { PublicCropModeratorNote, PublicCropSyncFieldChange } from '../api/types';
+import type { CultivationType, PublicCropModeratorNote, PublicCropSyncFieldChange } from '../api/types';
 import { PublicCropSyncPanel } from '../crops/PublicCropSyncPanel';
 import { buildDefaultSyncChoices } from '../crops/publicCropSync';
 import { ThemeProvider, getContrastRatio } from '@mui/material/styles';
@@ -68,13 +68,13 @@ afterEach(() => {
 });
 
 const CHANGES: PublicCropSyncFieldChange[] = [
-  { field: 'growth_duration_days', local_value: 60, public_value: 50, pushable: true },
+  { field: 'growth_duration_pre_cultivation_days', local_value: 60, public_value: 50, pushable: true },
   { field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: true },
   { field: 'notes', local_value: 'Mein Text', public_value: '', pushable: true },
 ];
 
 const MIXED_REVIEW_CHANGES: PublicCropSyncFieldChange[] = [
-  { field: 'growth_duration_days', local_value: 60, public_value: null, pushable: true },
+  { field: 'growth_duration_pre_cultivation_days', local_value: 60, public_value: null, pushable: true },
   { field: 'germination_temperature_optimal', local_value: 30, public_value: 20, pushable: true, requires_review_for_push: true },
 ];
 
@@ -84,12 +84,14 @@ function Harness({
   requiresModeration = false,
   allowLocal = false,
   preferOwnValues = false,
+  cultivationTypes = ['pre_cultivation'],
 }: {
   changes?: PublicCropSyncFieldChange[] | null;
   moderatorNotes?: PublicCropModeratorNote[];
   requiresModeration?: boolean;
   allowLocal?: boolean;
   preferOwnValues?: boolean;
+  cultivationTypes?: CultivationType[];
 }) {
   const [choices, setChoices] = useState(() => buildDefaultSyncChoices(changes ?? [], { allowLocal, preferOwnValues }));
   return (
@@ -101,6 +103,7 @@ function Harness({
       requiresModeration={requiresModeration}
       allowLocal={allowLocal}
       preferOwnValues={preferOwnValues}
+      cropValues={{ cultivation_types: cultivationTypes }}
     />
   );
 }
@@ -133,13 +136,26 @@ describe('PublicCropSyncPanel', () => {
   it('shows both values per differing field and a live summary of the preselection', () => {
     render(<Harness />);
 
-    const row = screen.getByTestId('public-crop-sync-row-growth_duration_days');
+    const row = screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
     expect(within(row).getByText('Wachstumsdauer (Tage)')).toBeInTheDocument();
     expect(within(row).getByText('50')).toBeInTheDocument();
     expect(within(row).getByText('60')).toBeInTheDocument();
     expect(summary()).toHaveTextContent(
       '2 Werte werden in deine Kultur übernommen, davon ersetzen 2 deine eigenen Werte. 1 Wert wird in der Kulturbibliothek aktualisiert.',
     );
+  });
+
+  it('lists both growth durations of a crop with both cultivation types separately (#3500)', () => {
+    render(<Harness cultivationTypes={['pre_cultivation', 'direct_sowing']} changes={[
+      CHANGES[0], { field: 'growth_duration_direct_sowing_days', local_value: 66, public_value: 70, pushable: true },
+    ]} />);
+
+    for (const [field, label] of [
+      ['growth_duration_pre_cultivation_days', 'Pflanzung: Wachstumsdauer (Tage)'],
+      ['growth_duration_direct_sowing_days', 'Direktsaat: Wachstumsdauer (Tage)'],
+    ]) {
+      expect(within(screen.getByTestId(`public-crop-sync-row-${field}`)).getByText(label)).toBeInTheDocument();
+    }
   });
 
   it('wraps a plain value at word boundaries and hyphenates instead of splitting it mid-word (#2865)', () => {
@@ -155,7 +171,7 @@ describe('PublicCropSyncPanel', () => {
   it('updates the summary when a single choice changes', () => {
     render(<Harness />);
 
-    const row = screen.getByTestId('public-crop-sync-row-growth_duration_days');
+    const row = screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
     fireEvent.click(within(row).getByRole('radio', { name: 'Meinen Wert übernehmen' }));
 
     expect(summary()).toHaveTextContent(
@@ -166,7 +182,7 @@ describe('PublicCropSyncPanel', () => {
   it('selects a side by clicking its value and marks only that side as chosen', () => {
     render(<Harness />);
 
-    const row = screen.getByTestId('public-crop-sync-row-growth_duration_days');
+    const row = screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
     expect(within(row).getByRole('radiogroup', { name: 'Welcher Wert gilt für „Wachstumsdauer (Tage)“?' }))
       .toBeInTheDocument();
     expect(within(row).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).toBeChecked();
@@ -205,7 +221,7 @@ describe('PublicCropSyncPanel', () => {
     expect(summary()).toHaveTextContent('2 Werte werden geteilt, davon 1 zur Prüfung.');
     expect(screen.getByTestId('public-crop-sync-review-hint-germination_temperature_optimal'))
       .toHaveTextContent('wird zur Prüfung eingereicht');
-    expect(screen.queryByTestId('public-crop-sync-review-hint-growth_duration_days')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('public-crop-sync-review-hint-growth_duration_pre_cultivation_days')).not.toBeInTheDocument();
   });
 
   it('keeps the earlier wording while contributor trust is inactive (#2419)', () => {
@@ -219,7 +235,7 @@ describe('PublicCropSyncPanel', () => {
   it('shows the own unused entry hint when a changed field publishes directly (#2578)', () => {
     const ownUnusedChanges: PublicCropSyncFieldChange[] = [
       {
-        field: 'growth_duration_days',
+        field: 'growth_duration_pre_cultivation_days',
         local_value: 55,
         public_value: 45,
         pushable: true,
@@ -232,15 +248,15 @@ describe('PublicCropSyncPanel', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Alle meine Werte' }));
-    expect(screen.getByTestId('public-crop-sync-own-unused-hint-growth_duration_days'))
+    expect(screen.getByTestId('public-crop-sync-own-unused-hint-growth_duration_pre_cultivation_days'))
       .toHaveTextContent('direkt (eigener ungenutzter Eintrag)');
-    expect(screen.queryByTestId('public-crop-sync-review-hint-growth_duration_days')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('public-crop-sync-review-hint-growth_duration_pre_cultivation_days')).not.toBeInTheDocument();
     unmount();
 
     // Flag off hides the routing hint.
     render(<Harness changes={ownUnusedChanges} />);
     fireEvent.click(screen.getByRole('button', { name: 'Alle meine Werte' }));
-    expect(screen.queryByTestId('public-crop-sync-own-unused-hint-growth_duration_days')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('public-crop-sync-own-unused-hint-growth_duration_pre_cultivation_days')).not.toBeInTheDocument();
   });
 
   it('keeps a field that cannot be pushed on the library side', () => {
@@ -332,12 +348,12 @@ describe('PublicCropSyncPanel', () => {
 
   it('marks a value inherited from the private crop and leaves it with the library by default', () => {
     render(<Harness changes={[
-      { field: 'growth_duration_days', local_value: 60, public_value: null, pushable: true, local_inherited: true },
+      { field: 'growth_duration_pre_cultivation_days', local_value: 60, public_value: null, pushable: true, local_inherited: true },
       { field: 'harvest_duration_days', local_value: 20, public_value: null, pushable: true },
     ]} />);
 
-    const inheritedRow = screen.getByTestId('public-crop-sync-row-growth_duration_days');
-    expect(within(inheritedRow).getByTestId('public-crop-sync-inherited-hint-growth_duration_days'))
+    const inheritedRow = screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
+    expect(within(inheritedRow).getByTestId('public-crop-sync-inherited-hint-growth_duration_pre_cultivation_days'))
       .toHaveTextContent('von der Kultur übernommen');
     expect(within(inheritedRow).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).toBeChecked();
     const ownRow = screen.getByTestId('public-crop-sync-row-harvest_duration_days');
@@ -347,7 +363,7 @@ describe('PublicCropSyncPanel', () => {
 
   describe('with "Nur lokal"', () => {
     const PINNABLE_CHANGES: PublicCropSyncFieldChange[] = [
-      { field: 'growth_duration_days', local_value: 60, public_value: 50, pushable: true, pinnable: true },
+      { field: 'growth_duration_pre_cultivation_days', local_value: 60, public_value: 50, pushable: true, pinnable: true },
       {
         field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: true, pinned: true, pinnable: true,
       },
@@ -388,7 +404,7 @@ describe('PublicCropSyncPanel', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Alle teilen' }));
       expect(summary()).toHaveTextContent('3 Werte werden in der Kulturbibliothek aktualisiert.');
 
-      const row = screen.getByTestId('public-crop-sync-row-growth_duration_days');
+      const row = screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
       fireEvent.click(within(row).getByRole('radio', { name: 'Nur lokal behalten' }));
       fireEvent.click(within(screen.getByTestId('public-crop-sync-row-notes'))
         .getByRole('radio', { name: 'Aus Bibliothek übernehmen' }));
@@ -408,7 +424,7 @@ describe('PublicCropSyncPanel', () => {
 
   describe('without sharing (reviewing a newer library version)', () => {
     const REVIEW_CHANGES: PublicCropSyncFieldChange[] = [
-      { field: 'growth_duration_days', local_value: 60, public_value: 50, pushable: false, pinnable: true },
+      { field: 'growth_duration_pre_cultivation_days', local_value: 60, public_value: 50, pushable: false, pinnable: true },
       {
         field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: false, pinned: true, pinnable: true,
       },
@@ -419,7 +435,7 @@ describe('PublicCropSyncPanel', () => {
     ];
 
     function ReviewHarness({ summary: summaryOverride }: { summary?: string | null }) {
-      const [choices, setChoices] = useState({ growth_duration_days: 'library', harvest_duration_days: 'local', variety: 'library' } as const);
+      const [choices, setChoices] = useState({ growth_duration_pre_cultivation_days: 'library', harvest_duration_days: 'local', variety: 'library' } as const);
       return (
         <PublicCropSyncPanel
           changes={REVIEW_CHANGES}
@@ -447,14 +463,14 @@ describe('PublicCropSyncPanel', () => {
         expect(within(group).getAllByRole('radio')).toHaveLength(2);
         expect(within(group).queryByRole('radio', { name: 'Meinen Wert übernehmen' })).not.toBeInTheDocument();
       });
-      expect(screen.getByTestId('public-crop-sync-row-growth_duration_days')
+      expect(screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days')
         .querySelector('[data-choice="mine"]')).toBeNull();
     });
 
     it('uses two equal columns instead of three', () => {
       render(<ReviewHarness />);
 
-      const group = within(screen.getByTestId('public-crop-sync-row-growth_duration_days')).getByRole('radiogroup');
+      const group = within(screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days')).getByRole('radiogroup');
       expect(getComputedStyle(group).gridTemplateColumns).toBe('repeat(2, minmax(0px, 1fr))');
     });
 
@@ -464,7 +480,7 @@ describe('PublicCropSyncPanel', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Alle nur lokal' }));
       const checked = (field: string) => within(screen.getByTestId(`public-crop-sync-row-${field}`))
         .getAllByRole('radio').find((radio) => (radio as HTMLInputElement).checked)?.getAttribute('value');
-      expect(checked('growth_duration_days')).toBe('local');
+      expect(checked('growth_duration_pre_cultivation_days')).toBe('local');
       expect(checked('harvest_duration_days')).toBe('local');
       expect(checked('variety')).toBe('library');
 
@@ -501,7 +517,7 @@ describe('PublicCropSyncPanel', () => {
       const user = userEvent.setup();
       const changes: PublicCropSyncFieldChange[] = [
         { field: 'name', local_value: 'Mangold lokal', public_value: 'Mangold', pushable: false, pinnable: false, pin_blocked_reason: 'identity' },
-        ...['notes', 'crop_family', 'nutrient_demand', 'cultivation_types', 'cultivation_type', 'growth_duration_days',
+        ...['notes', 'crop_family', 'nutrient_demand', 'cultivation_types', 'cultivation_type', 'growth_duration_pre_cultivation_days',
           'expected_yield', 'row_spacing_m', 'thousand_kernel_weight_g'].map((field) => ({
           field, local_value: 'x', public_value: 'y', pushable: true, pinnable: true, pin_blocked_reason: null,
         })),
@@ -520,12 +536,12 @@ describe('PublicCropSyncPanel', () => {
       const user = userEvent.setup();
       const changes: PublicCropSyncFieldChange[] = [
         { field: 'nutrient_demand', local_value: 'high', public_value: 'low', pushable: true, pinnable: false, pin_blocked_reason: 'species_invariant' },
-        { field: 'growth_duration_days', local_value: 60, public_value: 50, pushable: true, pinnable: true, pin_blocked_reason: null },
+        { field: 'growth_duration_pre_cultivation_days', local_value: 60, public_value: 50, pushable: true, pinnable: true, pin_blocked_reason: null },
       ];
       render(<Harness changes={changes} allowLocal />);
 
-      expect(localRadio('growth_duration_days')).toBeEnabled();
-      await expectNoTooltip(user, localOption('growth_duration_days'));
+      expect(localRadio('growth_duration_pre_cultivation_days')).toBeEnabled();
+      await expectNoTooltip(user, localOption('growth_duration_pre_cultivation_days'));
       expect(localRadio('nutrient_demand')).toBeDisabled();
       expect(await tooltipOf(user, localOption('nutrient_demand'))).toHaveTextContent(SPECIES_TOOLTIP);
     });
@@ -551,7 +567,7 @@ describe('PublicCropSyncPanel', () => {
         push_blocked_reason: 'empty', pinnable: false, pin_blocked_reason: 'empty',
       },
       {
-        field: 'growth_duration_days', local_value: 60, public_value: 50, pushable: true,
+        field: 'growth_duration_pre_cultivation_days', local_value: 60, public_value: 50, pushable: true,
         push_blocked_reason: null, pinnable: true, pin_blocked_reason: null,
       },
     ];
@@ -628,7 +644,7 @@ describe('PublicCropSyncPanel', () => {
 
   describe('column colours', () => {
     const PINNABLE: PublicCropSyncFieldChange[] = [
-      { field: 'growth_duration_days', local_value: 60, public_value: 50, pushable: true, pinnable: true },
+      { field: 'growth_duration_pre_cultivation_days', local_value: 60, public_value: 50, pushable: true, pinnable: true },
       { field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: true, pinnable: true },
     ];
     const renderThemed = () => render(
@@ -658,7 +674,7 @@ describe('PublicCropSyncPanel', () => {
           .toHaveStyle({ color: syncColumnTextColor(appTheme, column) });
       });
 
-      const row = screen.getByTestId('public-crop-sync-row-growth_duration_days');
+      const row = screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
       const localRadio = within(row).getByRole('radio', { name: 'Nur lokal behalten' });
       fireEvent.click(localRadio);
       expect(localRadio.parentElement).toHaveStyle({ borderColor: appTheme.palette.libraryLocal.main });
@@ -692,7 +708,7 @@ describe('PublicCropSyncPanel', () => {
   describe('fallback notes language choice (#3069)', () => {
     const NOTES_CHANGES: PublicCropSyncFieldChange[] = [
       { field: 'notes', local_value: 'Eigene Notiz', public_value: 'English fallback', pushable: true, pinnable: true },
-      { field: 'growth_duration_days', local_value: 80, public_value: 75, pushable: true, pinnable: true },
+      { field: 'growth_duration_pre_cultivation_days', local_value: 80, public_value: 75, pushable: true, pinnable: true },
     ];
 
     function NotesLangHarness({
@@ -706,7 +722,7 @@ describe('PublicCropSyncPanel', () => {
       initialTarget?: string;
       changes?: PublicCropSyncFieldChange[];
     }) {
-      const [choices, setChoices] = useState<PublicCropSyncChoices>({ notes: initialChoice, growth_duration_days: 'library' });
+      const [choices, setChoices] = useState<PublicCropSyncChoices>({ notes: initialChoice, growth_duration_pre_cultivation_days: 'library' });
       const [targetLang, setTargetLang] = useState<string | undefined>(initialTarget);
       return (
         <PublicCropSyncPanel
@@ -809,7 +825,7 @@ describe('PublicCropSyncPanel', () => {
       const user = userEvent.setup();
       const changes: PublicCropSyncFieldChange[] = [
         {
-          field: 'growth_duration_days',
+          field: 'growth_duration_pre_cultivation_days',
           local_value: 60,
           public_value: 4000,
           pushable: true,
@@ -829,14 +845,14 @@ describe('PublicCropSyncPanel', () => {
       ];
       render(<Harness changes={changes} allowLocal />);
 
-      const blockedRow = screen.getByTestId('public-crop-sync-row-growth_duration_days');
+      const blockedRow = screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
       const libraryOption = blockedRow.querySelector('[data-choice="library"]') as HTMLElement;
       const libraryRadio = within(blockedRow).getByRole('radio', { name: 'Aus Bibliothek übernehmen' });
       expect(libraryRadio).toBeDisabled();
       expect(libraryRadio).not.toBeChecked();
       // Its tooltip wrapper is a flex box the option has to fill (#3236).
       expect(libraryOption).toHaveStyle({ flexGrow: '1' });
-      expect(screen.getByTestId('public-crop-sync-pull-blocked-hint-growth_duration_days'))
+      expect(screen.getByTestId('public-crop-sync-pull-blocked-hint-growth_duration_pre_cultivation_days'))
         .toHaveTextContent('Wird nicht übernommen: Der Wert in der Kulturbibliothek liegt außerhalb des erlaubten Bereichs.');
       expect(await tooltipOf(user, libraryOption))
         .toHaveTextContent('Wird nicht übernommen: Der Wert in der Kulturbibliothek liegt außerhalb des erlaubten Bereichs.');
@@ -853,7 +869,7 @@ describe('PublicCropSyncPanel', () => {
   describe('values a moderator did not accept (#3232)', () => {
     const NOT_ACCEPTED: PublicCropSyncFieldChange[] = [
       {
-        field: 'growth_duration_days', local_value: 60, public_value: 50, pushable: true, pinnable: true,
+        field: 'growth_duration_pre_cultivation_days', local_value: 60, public_value: 50, pushable: true, pinnable: true,
         not_accepted: true, moderator_note: 'Bitte eine Quelle angeben.',
       },
       {
@@ -867,13 +883,13 @@ describe('PublicCropSyncPanel', () => {
     it('marks the field, shows the moderator note there and preselects "Nur lokal"', () => {
       render(<Harness changes={NOT_ACCEPTED} allowLocal />);
 
-      expect(within(row('growth_duration_days')).getByText('Vorschlag nicht übernommen')).toBeInTheDocument();
-      expect(screen.getByTestId('public-crop-sync-moderator-note-growth_duration_days'))
+      expect(within(row('growth_duration_pre_cultivation_days')).getByText('Vorschlag nicht übernommen')).toBeInTheDocument();
+      expect(screen.getByTestId('public-crop-sync-moderator-note-growth_duration_pre_cultivation_days'))
         .toHaveTextContent('Rückmeldung der Moderation: Bitte eine Quelle angeben.');
       expect(within(row('harvest_duration_days')).getByText('Vorschlag nicht übernommen')).toBeInTheDocument();
       expect(screen.queryByTestId('public-crop-sync-moderator-note-harvest_duration_days')).not.toBeInTheDocument();
       expect(within(row('notes')).queryByText('Vorschlag nicht übernommen')).not.toBeInTheDocument();
-      for (const field of ['growth_duration_days', 'harvest_duration_days']) {
+      for (const field of ['growth_duration_pre_cultivation_days', 'harvest_duration_days']) {
         expect(within(row(field)).getByRole('radio', { name: 'Nur lokal behalten' })).toBeChecked();
       }
       expect(within(row('notes')).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).toBeChecked();
@@ -882,9 +898,9 @@ describe('PublicCropSyncPanel', () => {
     it('describes "Meine Kultur" as proposing again and submits only the chosen value', () => {
       render(<Harness changes={NOT_ACCEPTED.slice(0, 2)} allowLocal requiresModeration />);
 
-      fireEvent.click(within(row('growth_duration_days')).getByRole('radio', { name: 'Erneut vorschlagen' }));
+      fireEvent.click(within(row('growth_duration_pre_cultivation_days')).getByRole('radio', { name: 'Erneut vorschlagen' }));
 
-      expect(within(row('growth_duration_days')).getByText('Erneut vorschlagen')).toBeInTheDocument();
+      expect(within(row('growth_duration_pre_cultivation_days')).getByText('Erneut vorschlagen')).toBeInTheDocument();
       expect(summary()).toHaveTextContent('1 Wert wird zur Prüfung eingereicht, 1 Wert bleibt nur lokal.');
     });
 
@@ -895,7 +911,7 @@ describe('PublicCropSyncPanel', () => {
           moderatorNotes={[
             {
               note: 'Danke, die anderen Werte passen gut.',
-              fields: ['growth_duration_days', 'harvest_duration_days'],
+              fields: ['growth_duration_pre_cultivation_days', 'harvest_duration_days'],
             },
           ]}
           allowLocal
@@ -909,7 +925,7 @@ describe('PublicCropSyncPanel', () => {
       expect(generalBox).toHaveTextContent('Danke, die anderen Werte passen gut.');
       expect(screen.getAllByText('Danke, die anderen Werte passen gut.')).toHaveLength(1);
       expect(screen.queryByTestId('public-crop-sync-general-note-fields-0')).not.toBeInTheDocument();
-      expect(screen.getByTestId('public-crop-sync-moderator-note-growth_duration_days'))
+      expect(screen.getByTestId('public-crop-sync-moderator-note-growth_duration_pre_cultivation_days'))
         .toHaveTextContent('Rückmeldung der Moderation: Bitte eine Quelle angeben.');
       expect(screen.queryByTestId('public-crop-sync-moderator-note-harvest_duration_days')).not.toBeInTheDocument();
     });
@@ -933,13 +949,13 @@ describe('PublicCropSyncPanel', () => {
               not_accepted: true, moderator_note: '',
             },
             {
-              field: 'growth_duration_days', local_value: 60, public_value: 50, pushable: true, pinnable: true,
+              field: 'growth_duration_pre_cultivation_days', local_value: 60, public_value: 50, pushable: true, pinnable: true,
               not_accepted: true, moderator_note: '',
             },
           ]}
           moderatorNotes={[
             { note: 'Bitte Quelle für Abstände nennen.', fields: ['distance_within_row_m', 'row_spacing_m'] },
-            { note: 'Wachstumsdauer bitte nochmal prüfen.', fields: ['growth_duration_days'] },
+            { note: 'Wachstumsdauer bitte nochmal prüfen.', fields: ['growth_duration_pre_cultivation_days'] },
           ]}
           allowLocal
         />,
@@ -955,7 +971,7 @@ describe('PublicCropSyncPanel', () => {
         .toHaveTextContent('Wachstumsdauer bitte nochmal prüfen.');
       expect(screen.queryByTestId('public-crop-sync-moderator-note-distance_within_row_m')).not.toBeInTheDocument();
       expect(screen.queryByTestId('public-crop-sync-moderator-note-row_spacing_m')).not.toBeInTheDocument();
-      expect(screen.queryByTestId('public-crop-sync-moderator-note-growth_duration_days')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('public-crop-sync-moderator-note-growth_duration_pre_cultivation_days')).not.toBeInTheDocument();
     });
 
     it('wraps long unbroken general notes with overflow-wrap anywhere (#3361)', () => {
@@ -963,7 +979,7 @@ describe('PublicCropSyncPanel', () => {
       render(
         <Harness
           changes={NOT_ACCEPTED.slice(0, 2)}
-          moderatorNotes={[{ note: longNote, fields: ['growth_duration_days', 'harvest_duration_days'] }]}
+          moderatorNotes={[{ note: longNote, fields: ['growth_duration_pre_cultivation_days', 'harvest_duration_days'] }]}
           allowLocal
         />,
       );
@@ -974,7 +990,7 @@ describe('PublicCropSyncPanel', () => {
 
   describe('contributing on an already-linked crop (`preferOwnValues`, #3365)', () => {
     const CONTRIBUTE_CHANGES: PublicCropSyncFieldChange[] = [
-      { field: 'growth_duration_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
+      { field: 'growth_duration_pre_cultivation_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
       { field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: true, pinnable: true },
       {
         field: 'propagation_duration_days', local_value: null, public_value: 14,
@@ -987,7 +1003,7 @@ describe('PublicCropSyncPanel', () => {
     it('preselects own values for sharing or pinning, keeps empty values on library and warns when replacing own values (singular & plural)', () => {
       render(<Harness changes={CONTRIBUTE_CHANGES} allowLocal preferOwnValues />);
 
-      expect(within(row('growth_duration_days')).getByRole('radio', { name: 'Meinen Wert übernehmen' })).toBeChecked();
+      expect(within(row('growth_duration_pre_cultivation_days')).getByRole('radio', { name: 'Meinen Wert übernehmen' })).toBeChecked();
       expect(within(row('harvest_duration_days')).getByRole('radio', { name: 'Meinen Wert übernehmen' })).toBeChecked();
       expect(within(row('notes')).getByRole('radio', { name: 'Nur lokal behalten' })).toBeChecked();
       expect(within(row('propagation_duration_days')).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).toBeChecked();
@@ -1001,7 +1017,7 @@ describe('PublicCropSyncPanel', () => {
       expect(summary()).not.toHaveTextContent('davon ersetzt');
 
       // Choosing Bibliothek for 1 own value adds the singular warning.
-      fireEvent.click(within(row('growth_duration_days')).getByRole('radio', { name: 'Aus Bibliothek übernehmen' }));
+      fireEvent.click(within(row('growth_duration_pre_cultivation_days')).getByRole('radio', { name: 'Aus Bibliothek übernehmen' }));
       expect(summary()).toHaveTextContent(
         '2 Werte werden in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert. 1 Wert wird in der Kulturbibliothek aktualisiert. 1 Wert bleibt nur lokal.',
       );
@@ -1021,12 +1037,12 @@ describe('PublicCropSyncPanel', () => {
 
     it('shows the singular replaced-own warning for a single changed value in German and French', async () => {
       const single: PublicCropSyncFieldChange[] = [
-        { field: 'growth_duration_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
+        { field: 'growth_duration_pre_cultivation_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
       ];
       const { unmount } = render(<Harness changes={single} allowLocal preferOwnValues />);
       expect(summary()).toHaveTextContent('1 Wert wird in der Kulturbibliothek aktualisiert.');
 
-      fireEvent.click(within(row('growth_duration_days')).getByRole('radio', { name: 'Aus Bibliothek übernehmen' }));
+      fireEvent.click(within(row('growth_duration_pre_cultivation_days')).getByRole('radio', { name: 'Aus Bibliothek übernehmen' }));
       expect(summary()).toHaveTextContent(
         '1 Wert wird in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert.',
       );
@@ -1035,7 +1051,7 @@ describe('PublicCropSyncPanel', () => {
       try {
         await i18n.changeLanguage('fr');
         render(<Harness changes={single} allowLocal preferOwnValues />);
-        fireEvent.click(within(row('growth_duration_days')).getByRole('radio', { name: 'Utiliser la valeur de la bibliothèque' }));
+        fireEvent.click(within(row('growth_duration_pre_cultivation_days')).getByRole('radio', { name: 'Utiliser la valeur de la bibliothèque' }));
         expect(summary()).toHaveTextContent(
           '1 valeur sera reprise dans votre culture, dont 1 remplace votre propre valeur.',
         );
@@ -1165,7 +1181,7 @@ describe('PublicCropSyncPanel', () => {
 
   describe('replaced own values outside contributing (#3476)', () => {
     const LINK_CHANGES: PublicCropSyncFieldChange[] = [
-      { field: 'growth_duration_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
+      { field: 'growth_duration_pre_cultivation_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
       { field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: true, pinnable: true, local_inherited: true },
       {
         field: 'propagation_duration_days', local_value: null, public_value: 14,
@@ -1178,7 +1194,7 @@ describe('PublicCropSyncPanel', () => {
       ['Nur lokal', true, 'Nur lokal behalten'],
     ])('counts the preselected library values and drops the count on "%s"', (_, allowLocal, optionName) => {
       render(<Harness changes={LINK_CHANGES} allowLocal={allowLocal} />);
-      const row = screen.getByTestId('public-crop-sync-row-growth_duration_days');
+      const row = screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
       expect(within(row).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).toBeChecked();
       // The inherited and the empty value are taken over too, but replace nothing of the crop's own.
       expect(summary()).toHaveTextContent('3 Werte werden in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert.');

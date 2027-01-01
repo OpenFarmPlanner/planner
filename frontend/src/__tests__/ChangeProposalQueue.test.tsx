@@ -88,6 +88,7 @@ const groupReview = (
   inherits_from: null,
   identity_conflict: null,
   decisions: [],
+  growth_duration_types: ['pre_cultivation'],
   ...overrides,
 });
 
@@ -1504,7 +1505,7 @@ describe('ChangeProposalQueue risk-based routing (#2419)', () => {
           groups: [
             { group: 'germination_temperature_optimal', fields: ['germination_temperature_optimal'], route: 'review', reason: 'protected' },
             { group: 'notes', fields: ['notes'], route: 'review', reason: 'changes_existing_value' },
-            { group: 'growth_duration_days', fields: ['growth_duration_days'], route: 'live', reason: 'missing_value' },
+            { group: 'growth_duration_pre_cultivation_days', fields: ['growth_duration_pre_cultivation_days'], route: 'live', reason: 'missing_value' },
           ],
         },
       })],
@@ -1590,7 +1591,7 @@ describe('ChangeProposalQueue rejected view and reopen (#2603)', () => {
       reviewed_by_label: 'Alex',
       reviewed_at: '2026-12-14T10:00:00Z',
       review_note: 'Versehentlich abgelehnt',
-      proposed_data: { growth_duration_days: 55 },
+      proposed_data: { growth_duration_pre_cultivation_days: 55 },
     });
 
     const { rerender } = render(
@@ -3081,7 +3082,7 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
     const pending = proposal({
       id: 3360,
       public_crop_label: 'Karotte (Nantaise)',
-      proposed_data: { row_spacing_m: 0.4, distance_within_row_m: 0.35, growth_duration_days: 85 },
+      proposed_data: { row_spacing_m: 0.4, distance_within_row_m: 0.35, growth_duration_pre_cultivation_days: 85 },
     });
     const review = groupReview(pending, {
       groups: [
@@ -3103,13 +3104,13 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
           rejectable: true,
         },
         {
-          key: 'growth_duration_days',
-          fields: ['growth_duration_days'],
+          key: 'growth_duration_pre_cultivation_days',
+          fields: ['growth_duration_pre_cultivation_days'],
           status: 'apply',
-          base: { growth_duration_days: { value: 90, effective: 90, inherited_from: null } },
-          current: { growth_duration_days: { value: 90, effective: 90, inherited_from: null } },
-          proposed: { growth_duration_days: 85 },
-          changes: { growth_duration_days: 'changed' },
+          base: { growth_duration_pre_cultivation_days: { value: 90, effective: 90, inherited_from: null } },
+          current: { growth_duration_pre_cultivation_days: { value: 90, effective: 90, inherited_from: null } },
+          proposed: { growth_duration_pre_cultivation_days: 85 },
+          changes: { growth_duration_pre_cultivation_days: 'changed' },
           decidable: true,
           rejectable: true,
         },
@@ -3144,7 +3145,7 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
     expect(link).toHaveAttribute('href', '/app/public-library-moderation?contributionId=3100');
 
     expect(within(dialog).queryByTestId('proposal-field-earlier-declined-distance_within_row_m')).not.toBeInTheDocument();
-    expect(within(dialog).queryByTestId('proposal-field-earlier-declined-growth_duration_days')).not.toBeInTheDocument();
+    expect(within(dialog).queryByTestId('proposal-field-earlier-declined-growth_duration_pre_cultivation_days')).not.toBeInTheDocument();
   });
 
   it('shows the mark and link even when the earlier decision had no note', async () => {
@@ -3152,24 +3153,24 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
     const pending = proposal({
       id: 3361,
       public_crop_label: 'Karotte (Nantaise)',
-      proposed_data: { growth_duration_days: 85 },
+      proposed_data: { growth_duration_pre_cultivation_days: 85 },
     });
     const review = groupReview(pending, {
       groups: [
         {
-          key: 'growth_duration_days',
-          fields: ['growth_duration_days'],
+          key: 'growth_duration_pre_cultivation_days',
+          fields: ['growth_duration_pre_cultivation_days'],
           status: 'apply',
-          base: { growth_duration_days: { value: 90, effective: 90, inherited_from: null } },
-          current: { growth_duration_days: { value: 90, effective: 90, inherited_from: null } },
-          proposed: { growth_duration_days: 85 },
-          changes: { growth_duration_days: 'changed' },
+          base: { growth_duration_pre_cultivation_days: { value: 90, effective: 90, inherited_from: null } },
+          current: { growth_duration_pre_cultivation_days: { value: 90, effective: 90, inherited_from: null } },
+          proposed: { growth_duration_pre_cultivation_days: 85 },
+          changes: { growth_duration_pre_cultivation_days: 'changed' },
           decidable: true,
           rejectable: true,
         },
       ],
       earlier_declined_values: {
-        growth_duration_days: {
+        growth_duration_pre_cultivation_days: {
           proposal_id: 3101,
           reviewed_at: '2026-12-27T10:30:00Z',
           note: '',
@@ -3190,7 +3191,7 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Prüfen' }));
     const dialog = await screen.findByRole('dialog');
-    const notice = await within(dialog).findByTestId('proposal-field-earlier-declined-growth_duration_days');
+    const notice = await within(dialog).findByTestId('proposal-field-earlier-declined-growth_duration_pre_cultivation_days');
     expect(notice).toHaveTextContent('Schon einmal nicht übernommen · 27.12.2026');
     expect(within(notice).getByRole('link', { name: 'Früheren Beitrag öffnen' })).toHaveAttribute(
       'href',
@@ -3204,7 +3205,7 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
     const pending = proposal({
       id: 34321,
       public_crop_label: 'Karotte (Nantaise)',
-      proposed_data: { distance_within_row_m: 0.35, row_spacing_m: 0.4, growth_duration_days: 85 },
+      proposed_data: { distance_within_row_m: 0.35, row_spacing_m: 0.4, growth_duration_pre_cultivation_days: 85 },
     });
     const generalNote = 'Bitte prüfe alle drei Werte noch einmal mit einer Quelle.';
     const review = groupReview(pending, {
@@ -3227,13 +3228,13 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
           rejectable: true,
         },
         {
-          key: 'growth_duration_days',
-          fields: ['growth_duration_days'],
+          key: 'growth_duration_pre_cultivation_days',
+          fields: ['growth_duration_pre_cultivation_days'],
           status: 'apply',
-          base: { growth_duration_days: { value: 90, effective: 90, inherited_from: null } },
-          current: { growth_duration_days: { value: 90, effective: 90, inherited_from: null } },
-          proposed: { growth_duration_days: 85 },
-          changes: { growth_duration_days: 'changed' },
+          base: { growth_duration_pre_cultivation_days: { value: 90, effective: 90, inherited_from: null } },
+          current: { growth_duration_pre_cultivation_days: { value: 90, effective: 90, inherited_from: null } },
+          proposed: { growth_duration_pre_cultivation_days: 85 },
+          changes: { growth_duration_pre_cultivation_days: 'changed' },
           decidable: true,
           rejectable: true,
         },
@@ -3251,7 +3252,7 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
           note: '',
           general_note: generalNote,
         },
-        growth_duration_days: {
+        growth_duration_pre_cultivation_days: {
           proposal_id: 3200,
           reviewed_at: '2026-12-27T10:30:00Z',
           note: '',
@@ -3282,7 +3283,7 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
     expect(within(dialog).getAllByText(generalNote)).toHaveLength(1);
     expect(within(dialog).queryByTestId('proposal-earlier-general-note-fields-0')).not.toBeInTheDocument();
 
-    for (const field of ['distance_within_row_m', 'row_spacing_m', 'growth_duration_days']) {
+    for (const field of ['distance_within_row_m', 'row_spacing_m', 'growth_duration_pre_cultivation_days']) {
       const notice = within(dialog).getByTestId(`proposal-field-earlier-declined-${field}`);
       expect(notice).toHaveTextContent('Schon einmal nicht übernommen · 27.12.2026');
       expect(notice).not.toHaveTextContent(generalNote);
@@ -3383,7 +3384,7 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
     const pending = proposal({
       id: 34323,
       public_crop_label: 'Karotte (Nantaise)',
-      proposed_data: { distance_within_row_m: 0.35, row_spacing_m: 0.4, growth_duration_days: 85 },
+      proposed_data: { distance_within_row_m: 0.35, row_spacing_m: 0.4, growth_duration_pre_cultivation_days: 85 },
     });
     const review = groupReview(pending, {
       groups: [
@@ -3405,13 +3406,13 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
           rejectable: true,
         },
         {
-          key: 'growth_duration_days',
-          fields: ['growth_duration_days'],
+          key: 'growth_duration_pre_cultivation_days',
+          fields: ['growth_duration_pre_cultivation_days'],
           status: 'apply',
-          base: { growth_duration_days: { value: 90, effective: 90, inherited_from: null } },
-          current: { growth_duration_days: { value: 90, effective: 90, inherited_from: null } },
-          proposed: { growth_duration_days: 85 },
-          changes: { growth_duration_days: 'changed' },
+          base: { growth_duration_pre_cultivation_days: { value: 90, effective: 90, inherited_from: null } },
+          current: { growth_duration_pre_cultivation_days: { value: 90, effective: 90, inherited_from: null } },
+          proposed: { growth_duration_pre_cultivation_days: 85 },
+          changes: { growth_duration_pre_cultivation_days: 'changed' },
           decidable: true,
           rejectable: true,
         },
@@ -3429,7 +3430,7 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
           note: '',
           general_note: 'Bitte Quelle für Abstände nennen.',
         },
-        growth_duration_days: {
+        growth_duration_pre_cultivation_days: {
           proposal_id: 3211,
           reviewed_at: '2026-12-28T10:30:00Z',
           note: '',
@@ -3468,7 +3469,7 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
     const pending = proposal({
       id: 34324,
       public_crop_label: 'Karotte (Nantaise)',
-      proposed_data: { row_spacing_m: 0.4, growth_duration_days: 85 },
+      proposed_data: { row_spacing_m: 0.4, growth_duration_pre_cultivation_days: 85 },
     });
     const review = groupReview(pending, {
       groups: [
@@ -3484,13 +3485,13 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
           rejectable: true,
         },
         {
-          key: 'growth_duration_days',
-          fields: ['growth_duration_days'],
+          key: 'growth_duration_pre_cultivation_days',
+          fields: ['growth_duration_pre_cultivation_days'],
           status: 'apply',
-          base: { growth_duration_days: { value: 90, effective: 90, inherited_from: null } },
-          current: { growth_duration_days: { value: 90, effective: 90, inherited_from: null } },
-          proposed: { growth_duration_days: 85 },
-          changes: { growth_duration_days: 'changed' },
+          base: { growth_duration_pre_cultivation_days: { value: 90, effective: 90, inherited_from: null } },
+          current: { growth_duration_pre_cultivation_days: { value: 90, effective: 90, inherited_from: null } },
+          proposed: { growth_duration_pre_cultivation_days: 85 },
+          changes: { growth_duration_pre_cultivation_days: 'changed' },
           decidable: true,
           rejectable: true,
         },
@@ -3502,7 +3503,7 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
           note: '',
           general_note: longNote,
         },
-        growth_duration_days: {
+        growth_duration_pre_cultivation_days: {
           proposal_id: 3221,
           reviewed_at: '2026-12-28T10:30:00Z',
           note: '',
@@ -3535,18 +3536,18 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
     const pending = proposal({
       id: 34325,
       public_crop_label: 'Karotte (Nantaise)',
-      proposed_data: { growth_duration_days: 85 },
+      proposed_data: { growth_duration_pre_cultivation_days: 85 },
     });
     const review = groupReview(pending, {
       groups: [
         {
-          key: 'growth_duration_days',
-          fields: ['growth_duration_days'],
+          key: 'growth_duration_pre_cultivation_days',
+          fields: ['growth_duration_pre_cultivation_days'],
           status: 'apply',
-          base: { growth_duration_days: { value: 90, effective: 90, inherited_from: null } },
-          current: { growth_duration_days: { value: 90, effective: 90, inherited_from: null } },
-          proposed: { growth_duration_days: 85 },
-          changes: { growth_duration_days: 'changed' },
+          base: { growth_duration_pre_cultivation_days: { value: 90, effective: 90, inherited_from: null } },
+          current: { growth_duration_pre_cultivation_days: { value: 90, effective: 90, inherited_from: null } },
+          proposed: { growth_duration_pre_cultivation_days: 85 },
+          changes: { growth_duration_pre_cultivation_days: 'changed' },
           decidable: true,
           rejectable: true,
         },
@@ -3570,7 +3571,7 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
 
     await within(dialog).findByTestId('proposal-group');
     expect(within(dialog).queryByTestId('proposal-earlier-general-notes')).not.toBeInTheDocument();
-    expect(within(dialog).queryByTestId('proposal-field-earlier-declined-growth_duration_days')).not.toBeInTheDocument();
+    expect(within(dialog).queryByTestId('proposal-field-earlier-declined-growth_duration_pre_cultivation_days')).not.toBeInTheDocument();
   });
 });
 
@@ -3578,10 +3579,10 @@ describe('confirming before discarding unsaved review input (#3352)', () => {
   const twoGroupReview = (item: PublicCropChangeProposal): PublicCropProposalReview => groupReview(item, {
     groups: [
       group({
-        key: 'growth_duration_days',
-        current: { growth_duration_days: { value: 60, effective: 60, inherited_from: null } },
-        proposed: { growth_duration_days: 70 },
-        changes: { growth_duration_days: 'changed' },
+        key: 'growth_duration_pre_cultivation_days',
+        current: { growth_duration_pre_cultivation_days: { value: 60, effective: 60, inherited_from: null } },
+        proposed: { growth_duration_pre_cultivation_days: 70 },
+        changes: { growth_duration_pre_cultivation_days: 'changed' },
       }),
       group({
         key: 'harvest_duration_days',
@@ -3590,6 +3591,21 @@ describe('confirming before discarding unsaved review input (#3352)', () => {
         changes: { harvest_duration_days: 'changed' },
       }),
     ],
+  });
+
+  it('names the cultivation type of a growth duration only where both occur (#3500)', async () => {
+    const user = userEvent.setup();
+    const item = proposal();
+    renderQueue({
+      proposals: [item],
+      loadReview: () => Promise.resolve({
+        ...twoGroupReview(item), growth_duration_types: ['pre_cultivation', 'direct_sowing'],
+      }),
+    });
+
+    const panel = await openReview(user);
+    expect(within(panel).getByRole('region', { name: 'Pflanzung: Wachstumsdauer (Tage)' })).toBeVisible();
+    expect(within(panel).queryByRole('region', { name: 'Wachstumsdauer (Tage)' })).not.toBeInTheDocument();
   });
 
   const confirmDialog = () => screen.findByRole('dialog', { name: 'Änderungen verwerfen?' });

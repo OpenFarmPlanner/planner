@@ -330,7 +330,7 @@ class LibraryPlanningTypeImportTest(ProjectApiTestCase):
         imported.planning_type = SINGLE_CYCLE
         imported.save()
         PublicCrop.objects.filter(pk=chives.pk).update(
-            version=2, recommended_planning_type=PERENNIAL, growth_duration_days=40,
+            version=2, recommended_planning_type=PERENNIAL, growth_duration_pre_cultivation_days=40,
         )
         pulled = self.client.post(f'{CROPS}{imported.pk}/public-sync/', {
             'public_crop_id': chives.pk, 'pull_fields': ['growth_duration_days'],

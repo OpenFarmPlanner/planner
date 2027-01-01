@@ -14,7 +14,7 @@ const crop: PublicCrop = {
   status: 'published',
   name: 'Tomate',
   variety: 'Roma',
-  growth_duration_days: 70,
+  growth_duration_pre_cultivation_days: 70,
   harvest_duration_days: 28,
   version: 1,
 };
@@ -24,7 +24,7 @@ const lettuceCrop: PublicCrop = {
   status: 'published',
   name: 'Salat',
   variety: 'Maikönig',
-  growth_duration_days: 45,
+  growth_duration_pre_cultivation_days: 45,
   harvest_duration_days: 10,
   version: 1,
 };
@@ -34,7 +34,7 @@ const carrotCrop: PublicCrop = {
   status: 'published',
   name: 'Möhre',
   variety: 'Nantaise',
-  growth_duration_days: 90,
+  growth_duration_pre_cultivation_days: 90,
   harvest_duration_days: 21,
   version: 1,
 };
@@ -96,6 +96,16 @@ describe('PublicCropLibraryDialog', () => {
     });
     const delay = await screen.findByText('Jahre bis zur ersten Ernte:', { exact: true });
     expect(delay.parentElement).toHaveTextContent(/: 0$/);
+  });
+
+  it('lists the growth duration of each cultivation type the entry offers (#3500)', async () => {
+    renderDialog({
+      open: true, loading: false, error: null, importingId: null, initialSelectedId: crop.id,
+      crops: [{ ...crop, cultivation_types: ['pre_cultivation', 'direct_sowing'], growth_duration_direct_sowing_days: 84 }],
+      onClose: vi.fn(), onSearch: vi.fn(), onImport: vi.fn(),
+    });
+    expect((await screen.findByText('Pflanzung: Wachstumsdauer (Tage):')).parentElement).toHaveTextContent(/: 70$/);
+    expect(screen.getByText('Direktsaat: Wachstumsdauer (Tage):').parentElement).toHaveTextContent(/: 84$/);
   });
 
   it('selects only eligible visible cultures and retains hidden selections through filter changes', async () => {
