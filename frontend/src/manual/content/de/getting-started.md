@@ -10,12 +10,13 @@ Auf der Startseite kannst du die **Demo** ohne Registrierung starten. Du arbeite
 
 ## Die Checkliste „Projektstart“
 
-In einem neuen Projekt zeigt die **Übersicht** die Checkliste „Projektstart“. Sie führt dich durch die ersten vier Schritte:
+In einem neuen Projekt zeigt die **Übersicht** die Checkliste „Projektstart“. Sie führt dich durch die ersten fünf Schritte:
 
 1. **Parzelle hinzufügen**, siehe [Anbauflächen](manual:growing-areas).
 2. **Beet hinzufügen**.
 3. **Kultur hinzufügen**, siehe [Kulturen](manual:crops).
-4. **Anbauplan hinzufügen**, siehe [Anbaupläne](manual:planting-plans).
+4. **Saison anlegen**, siehe [Saisonen](manual:projects-and-seasons#saisonen).
+5. **Anbauplan hinzufügen**, siehe [Anbaupläne](manual:planting-plans).
 
 Danach zeigt die Übersicht die Aufgaben der aktiven Saison.
 

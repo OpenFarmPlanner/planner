@@ -135,6 +135,96 @@ describe('useOccupancyHierarchyFilter — filters', () => {
   });
 });
 
+const GANTT_STATE_KEY = (projectId: number) => `openfarmplanner:gantt:${projectId}:state`;
+const storedState = (projectId = 1): unknown => (
+  JSON.parse(window.localStorage.getItem(GANTT_STATE_KEY(projectId)) ?? 'null')
+);
+
+describe('useOccupancyHierarchyFilter — remembered "hide empty beds" choice', () => {
+  it('stores nothing until the user chooses', () => {
+    setup();
+
+    expect(storedState()).toBeNull();
+  });
+
+  it('remembers an unchecked box on the next visit', () => {
+    const first = setup();
+    act(() => first.result.current.setOnlyOccupiedBeds(false));
+    first.unmount();
+
+    expect(storedState()).toEqual({ onlyOccupiedBeds: false });
+    expect(setup().result.current.onlyOccupiedBeds).toBe(false);
+  });
+
+  it('returns to the default once the box is checked again', () => {
+    window.localStorage.setItem(GANTT_STATE_KEY(1), JSON.stringify({
+      onlyOccupiedBeds: false, showUtilization: true,
+    }));
+    const { result } = setup();
+
+    act(() => result.current.setOnlyOccupiedBeds(true));
+
+    expect(result.current.onlyOccupiedBeds).toBe(true);
+    expect(storedState()).toEqual({ showUtilization: true });
+  });
+
+  it('keeps separate choices per project', () => {
+    window.localStorage.setItem(GANTT_STATE_KEY(7), JSON.stringify({ onlyOccupiedBeds: false }));
+
+    expect(setup({ activeProjectId: 7 }).result.current.onlyOccupiedBeds).toBe(false);
+    expect(setup({ activeProjectId: 8 }).result.current.onlyOccupiedBeds).toBe(true);
+  });
+
+  it('shows every bed in a season without plans and leaves the stored state alone', () => {
+    const stored = JSON.stringify({ showUtilization: true });
+    window.localStorage.setItem(GANTT_STATE_KEY(1), stored);
+
+    const { result } = setup({ plantingPlans: [] });
+
+    expect(result.current.onlyOccupiedBeds).toBe(false);
+    expect(window.localStorage.getItem(GANTT_STATE_KEY(1))).toBe(stored);
+  });
+
+  it('shows every bed in a season without plans after the box was checked in another season', () => {
+    const planned: PlantingPlan[] = [{ id: 1, crop: 1, bed: 1, planting_date: '2026-03-01' }];
+    buildHierarchyMock.mockReturnValue([]);
+    const { result, rerender } = renderHook(
+      (props: { activeSeasonId: number; plantingPlans: PlantingPlan[] }) => useOccupancyHierarchyFilter({
+        ...EMPTY_DATA, activeProjectId: 1, ...props,
+      }),
+      { initialProps: { activeSeasonId: 1, plantingPlans: planned } },
+    );
+    act(() => result.current.setOnlyOccupiedBeds(false));
+    act(() => result.current.setOnlyOccupiedBeds(true));
+
+    rerender({ activeSeasonId: 2, plantingPlans: [] });
+    expect(result.current.onlyOccupiedBeds).toBe(false);
+
+    act(() => result.current.setOnlyOccupiedBeds(true));
+    expect(result.current.onlyOccupiedBeds).toBe(true);
+    rerender({ activeSeasonId: 3, plantingPlans: [] });
+    expect(result.current.onlyOccupiedBeds).toBe(false);
+  });
+
+  it.each(['{broken', JSON.stringify({ onlyOccupiedBeds: 'no' })])(
+    'falls back to the default for an unusable stored value %s',
+    (raw) => {
+      window.localStorage.setItem(GANTT_STATE_KEY(1), raw);
+
+      expect(setup().result.current.onlyOccupiedBeds).toBe(true);
+    },
+  );
+
+  it('does not turn a filter reset into a remembered choice', () => {
+    const { result } = setup();
+
+    act(() => result.current.resetOccupancyHierarchyFilters());
+
+    expect(result.current.onlyOccupiedBeds).toBe(false);
+    expect(storedState()).toBeNull();
+  });
+});
+
 describe('useOccupancyHierarchyFilter — field options', () => {
   it('offers no fields until a location is chosen', () => {
     // With every location shown, a flat field list would be ambiguous.
@@ -334,5 +424,88 @@ describe('useOccupancyHierarchyFilter — hierarchy nodes', () => {
     act(() => result.current.setOccupancyLocationFilter(1));
 
     expect(buildHierarchyMock.mock.calls.length).toBe(callsAfterMount);
+  });
+});
+
+describe('useOccupancyHierarchyFilter — expand state while filtering', () => {
+  const TREE: OccupancyHierarchyNode[] = [
+    node('location-1', 'location', { parentId: null, name: 'Hof', locationId: 1, tasks: [] }),
+    node('field-1', 'field', { parentId: 'location-1', name: 'Acker', locationId: 1, fieldId: 10, tasks: [] }),
+    node('bed-1', 'bed', { parentId: 'field-1', name: 'Beet 1', locationId: 1, fieldId: 10, tasks: [], occupiedBedCount: 1 }),
+    node('location-2', 'location', { parentId: null, name: 'Pacht', locationId: 2, tasks: [] }),
+    node('field-2', 'field', { parentId: 'location-2', name: 'Wiese', locationId: 2, fieldId: 20, tasks: [] }),
+    node('bed-2', 'bed', { parentId: 'field-2', name: 'Beet 2', locationId: 2, fieldId: 20, tasks: [], occupiedBedCount: 1 }),
+  ];
+  const STORAGE_KEY = `${EXPANDED_PREFIX}occupancyTree.1`;
+  const stored = (): string[] => JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null');
+
+  const setupFiltering = (persisted: string[], searchText = '') => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+    buildHierarchyMock.mockReturnValue(TREE);
+    const plantingPlans: PlantingPlan[] = [{ id: 1, crop: 1, bed: 1, planting_date: '2026-03-01' }];
+    return renderHook(
+      (props: { searchText: string; locations: Location[] }) => useOccupancyHierarchyFilter({
+        ...EMPTY_DATA, plantingPlans, activeProjectId: 1, ...props,
+      }),
+      { initialProps: { searchText, locations: [] as Location[] } },
+    );
+  };
+  const open = (ids: ReadonlySet<string | number>) => [...ids].sort();
+
+  it('opens the rows above the matches of a filter without storing them', () => {
+    const { result } = setupFiltering([]);
+
+    act(() => result.current.setOccupancyLocationFilter(1));
+
+    expect(open(result.current.expandedHierarchyIds)).toEqual(['field-1', 'location-1']);
+    expect(stored()).toEqual([]);
+
+    act(() => result.current.setOccupancyLocationFilter('all'));
+    expect(open(result.current.expandedHierarchyIds)).toEqual([]);
+  });
+
+  it('reveals a restored search without changing the stored rows', () => {
+    const { result } = setupFiltering(['location-2'], 'Beet 1');
+
+    expect(open(result.current.expandedHierarchyIds)).toEqual(['field-1', 'location-1', 'location-2']);
+    expect(stored()).toEqual(['location-2']);
+  });
+
+  it('keeps a row closed over a data reload and reopens it for a changed search', () => {
+    const { result, rerender } = setupFiltering([], 'Beet');
+
+    act(() => result.current.toggleHierarchyExpand('location-1'));
+    rerender({ searchText: 'Beet', locations: [{ id: 1, name: 'Hof' }] });
+    expect(result.current.expandedHierarchyIds.has('location-1')).toBe(false);
+
+    rerender({ searchText: 'Beet 1', locations: [] });
+    expect(result.current.expandedHierarchyIds.has('location-1')).toBe(true);
+  });
+
+  it('keeps what the user closed and leaves untouched rows as before', () => {
+    const { result, rerender } = setupFiltering(['location-1', 'field-1'], 'Beet');
+
+    act(() => result.current.toggleHierarchyExpand('field-1'));
+    rerender({ searchText: '', locations: [] });
+
+    expect(open(result.current.expandedHierarchyIds)).toEqual(['location-1']);
+  });
+
+  it('steps levels over the shown rows only, keeping hidden rows stored', () => {
+    const { result } = setupFiltering(['location-2', 'field-2']);
+    act(() => result.current.setOccupancyLocationFilter(1));
+
+    act(() => result.current.hierarchyLevelToggle.collapseOneLevel());
+    expect(result.current.expandedHierarchyIds.has('field-1')).toBe(false);
+    expect(result.current.expandedHierarchyIds.has('location-1')).toBe(true);
+
+    act(() => result.current.hierarchyLevelToggle.collapseOneLevel());
+    expect(result.current.expandedHierarchyIds.has('location-1')).toBe(false);
+    expect(result.current.hierarchyLevelToggle.canCollapse).toBe(false);
+
+    act(() => result.current.hierarchyLevelToggle.expandOneLevel());
+    expect(result.current.expandedHierarchyIds.has('location-1')).toBe(true);
+    act(() => result.current.setOccupancyLocationFilter('all'));
+    expect(open(result.current.expandedHierarchyIds)).toEqual(['field-2', 'location-1', 'location-2']);
   });
 });

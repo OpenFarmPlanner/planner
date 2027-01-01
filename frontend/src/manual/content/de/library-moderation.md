@@ -32,7 +32,7 @@ In den **Kontoeinstellungen** wählst du **Moderatorrolle abgeben** und bestäti
 2. **Einen Beitrag wählen:** Die Spalte **Art** zeigt, worum es geht: **Änderung** eines Eintrags, **Neuer Eintrag** oder **Kulturart-Korrektur**. Wähle **Prüfen**.
 3. **Werte vergleichen:** Die Werte sind in Gruppen zusammengefasst, die zusammengehören. **Aktuell** steht heute in der Bibliothek, **Vorschlag** will die einreichende Person. Oben stehen Hinweise, etwa **Zur Prüfung, weil:** oder **Mögliche Dubletten nach Namensähnlichkeit**.
 4. **Pro Gruppe entscheiden:** **Übernehmen** oder **Nicht übernehmen**. Bei Ablehnung einer Gruppe kannst du eine **Begründung (optional)** schreiben. Werte selbst ändern kannst du in diesem Dialog nicht.
-5. **Rückmeldung schreiben:** das Feld **Rückmeldung an die einreichende Person (optional)**.
+5. **Rückmeldung schreiben:** das Feld **Rückmeldung (optional)**.
 6. **Abschließen:** **Annehmen**, **Teilweise annehmen** (wenn du Gruppen nicht übernimmst) oder **Ablehnen**. Mit **Abbrechen** bleibt der Beitrag offen und du kommst später zurück.
 
 Zum Annehmen muss mindestens eine Gruppe übernommen werden. Bei einem neuen Eintrag werden Name und Zuordnung immer mit übernommen; stimmen sie nicht, lehne den ganzen Beitrag ab.
@@ -63,7 +63,7 @@ Du musst nicht alles sofort wissen. Nachfragen ist immer erlaubt, ein Beitrag l�
 
 Vergleiche mit dem, was du aus dem Anbau kennst, und mit dem aktuellen Wert. Achte auf die Einheit hinter der Zahl oder im Feldnamen.
 
-- Ein Kopfsalat mit 300 cm Abstand in der Reihe: vermutlich Millimeter statt Zentimeter.
+- Ein Kopfsalat mit 300 cm Pflanzabstand: vermutlich Millimeter statt Zentimeter.
 - Möhren mit einer Wachstumsdauer von 12 Tagen: vermutlich Wochen statt Tage.
 - Ein Ertrag, der für eine Pflanze viel zu hoch ist, stimmt vielleicht pro m²: Prüfe, worauf sich der Ertrag bezieht.
 

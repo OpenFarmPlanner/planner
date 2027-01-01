@@ -119,7 +119,11 @@ from farm.services.planning_type import (
     apply_legacy_planning_type,
     resolve_crop_planning_type,
 )
-from farm.services.public_crop_sync_state import LibrarySyncIndex, attach_library_sync_index
+from farm.services.public_crop_sync_state import (
+    LibrarySyncIndex,
+    attach_library_sync_index,
+    is_synced_library_note,
+)
 from farm.services.public_crops import (
     VALUES_NOT_ACCEPTED,
     LibraryPinnedFieldsError,
@@ -795,10 +799,13 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
         # Read the language stored on the crop itself (#3069); never derive it
         # from the library entry's original language, which mislabels user notes
         # and imported translations.
+        if not (obj.notes or '').strip() or 'notes' in get_library_pinned_fields(obj):
+            return None
+        # The marker stays set after a moderator accepted the change (#3389),
+        # so ask whether these are the notes the library holds for this crop.
         if (
-            not (obj.notes or '').strip()
-            or obj.is_modified_from_source
-            or 'notes' in get_library_pinned_fields(obj)
+            obj.is_modified_from_source
+            and not is_synced_library_note(self._with_library_indexes(obj))
         ):
             return None
         return obj.notes_language_code or None

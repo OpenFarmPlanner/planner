@@ -32,7 +32,7 @@ Välj **Avsäg dig moderatorrollen** i **Kontoinställningar** och bekräfta. Di
 2. **Välj ett bidrag:** kolumnen **Typ** visar vad det gäller: en **Ändring** av en post, en **Ny post** eller en **Korrigering av växtart**. Välj **Granska**.
 3. **Jämför värdena:** värden som hör ihop bildar en grupp. **Nuvarande** står i biblioteket i dag, **Föreslaget** är vad bidragsgivaren vill ha. Överst finns upplysningar som hjälper, till exempel **Orsak till köplacering:** eller **Möjliga dubbletter med liknande namn**.
 4. **Bestäm grupp för grupp:** **Tillämpa** eller **Tillämpa inte**. Tillämpar du inte en grupp kan du skriva en **Orsak (valfritt)**. Själva värdena kan du inte ändra i den här dialogrutan.
-5. **Skriv återkoppling:** fältet **Återkoppling till bidragsgivaren (valfritt)**.
+5. **Skriv återkoppling:** fältet **Återkoppling (valfritt)**.
 6. **Avsluta:** **Godkänn**, **Godkänn delvis** (om du inte tillämpar vissa grupper) eller **Avvisa**. **Avbryt** lämnar bidraget öppet till senare.
 
 För att godkänna måste minst en grupp tillämpas. I en ny post tas namn och växtart alltid med; stämmer de inte, avvisa hela bidraget.
@@ -63,7 +63,7 @@ Du behöver inte veta allt på en gång. Du får alltid fråga, och ett bidrag f
 
 Jämför med det du kan om odlingen och med det nuvarande värdet. Se vilken enhet som står efter talet eller i fältets namn.
 
-- Huvudsallat med 300 cm avstånd i raden: troligen millimeter i stället för centimeter.
+- Huvudsallat med 300 cm plantavstånd: troligen millimeter i stället för centimeter.
 - Morötter med en utvecklingstid på 12 dagar: troligen veckor i stället för dagar.
 - En skörd som är alldeles för stor för en planta kan stämma per m²: kontrollera vad den avser.
 

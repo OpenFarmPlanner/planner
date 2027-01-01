@@ -8,6 +8,7 @@ import type { GridRenderEditCellParams } from '@mui/x-data-grid';
 import {
   memo,
   useCallback,
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -28,6 +29,13 @@ import {
   toIsoDateString,
   type DateTextSegment,
 } from './dateEditCellUtils';
+import {
+  findTypedCharacter,
+  getDateSegmentIndex,
+  isDateSeparator,
+  typeDateCharacter,
+  type DateTextSelection,
+} from './dateTyping';
 import { getDateNotation, type DatePart } from '../../utils/dateFormat';
 import { useEditCellNavigation } from './EditCellNavigationContext';
 import { useEditCellTabNavigation } from './useEditCellTabNavigation';
@@ -63,6 +71,19 @@ const getSegmentAt = (segments: readonly DateTextSegment[], cursor: number | nul
   segments.filter((segment) => segment.start <= (cursor ?? 0)).at(-1) ?? segments[0]
 ).part;
 
+/** Input events that put typed characters into the field; paste and drop are not among them. */
+const TYPING_INPUT_TYPES = new Set(['insertText', 'insertCompositionText']);
+
+/** Scrolls a cut-off text to its segment: a programmatic selection does not do that by itself. */
+const scrollToSegment = (input: HTMLInputElement, index: number): void => {
+  input.scrollLeft = (input.scrollWidth - input.clientWidth) * (index / 2);
+};
+
+const isSameSelection = (left: DateTextSelection | null, right: DateTextSelection): boolean => (
+  left !== null && left.text === right.text
+  && left.selectionStart === right.selectionStart && left.selectionEnd === right.selectionEnd
+);
+
 /**
  * Optional inclusive bounds. When set, the native date picker is constrained
  * to the range so an out-of-range date can't be picked; typed/arrow-key input
@@ -78,6 +99,8 @@ export interface DateEditCellBoundsProps {
    * live-updates a coupled partner field never acts on incomplete input.
    */
   onCommitted?: (value: Date | null) => void;
+  /** Fired when a readable or empty date turns into text that is none, with that date. */
+  onUnreadable?: (previous: Date | null) => void;
   ariaLabel?: string;
   /** A short note about the date being edited, shown below the field and announced with it. */
   hint?: string;
@@ -102,6 +125,8 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
   const inputRef = useRef<HTMLInputElement | null>(null);
   const pickerInputRef = useRef<HTMLInputElement | null>(null);
   const isProgrammaticFocusRef = useRef(false);
+  // What the editor selected after a complete segment, until the user does something else.
+  const movedOnRef = useRef<DateTextSelection | null>(null);
   const formattedPropValue = formatEditableDate(params.value as Date | string | null, language);
   const rawPropText = typeof params.value === 'string' && !toGridDateValue(params.value, language)
     ? params.value
@@ -129,8 +154,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
     const index = segments.findIndex((item) => item.part === part);
     if (index < 0) return;
     input.setSelectionRange(segments[index].start, segments[index].end);
-    // A narrow cell cuts the text off, and a programmatic selection does not scroll into view by itself.
-    input.scrollLeft = (input.scrollWidth - input.clientWidth) * (index / (segments.length - 1));
+    scrollToSegment(input, index);
   }, [language]);
 
   const selectSegment = useCallback((segment: DatePart): void => {
@@ -139,8 +163,27 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
   }, [focusSegment]);
 
   const selectSegmentAtCursor = (input: HTMLInputElement): void => {
+    movedOnRef.current = null;
     selectSegment(getSegmentAt(getDateTextSegments(input.value, language), input.selectionStart));
   };
+
+  // A separator that is already done is stopped before it is typed: rewriting the text
+  // afterwards would cost the field its Ctrl+Z history. It has to be the native event:
+  // React's `onBeforeInput` is `textInput`, and stopping that one moves the caret.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return undefined;
+    const stopDoneSeparator = (event: InputEvent): void => {
+      const selection = {
+        text: input.value, selectionStart: input.selectionStart ?? 0, selectionEnd: input.selectionEnd ?? 0,
+      };
+      if (!isDateSeparator(event.data) || !isSameSelection(movedOnRef.current, selection)) return;
+      event.preventDefault();
+      movedOnRef.current = null;
+    };
+    input.addEventListener('beforeinput', stopDoneSeparator);
+    return () => input.removeEventListener('beforeinput', stopDoneSeparator);
+  }, []);
 
   useLayoutEffect(() => {
     if (!params.hasFocus) {
@@ -164,6 +207,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
 
   const { api, field, id, onCommitted, standalone } = params;
   const commitDate = useCallback(async (nextValue: Date | null): Promise<void> => {
+    movedOnRef.current = null;
     const nextText = formatEditableDate(nextValue, language);
     setText(nextText);
     if (standalone) {
@@ -174,8 +218,29 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
     onCommitted?.(nextValue);
   }, [api, field, id, language, onCommitted, standalone]);
 
+  /** Moves on from a complete segment while the date is typed; see `dateTyping.ts`. */
+  const applyTypedCharacter = (input: HTMLInputElement, inputType: string | undefined): void => {
+    const typed = inputType && TYPING_INPUT_TYPES.has(inputType)
+      ? findTypedCharacter(displayedText, input.value, input.selectionStart) : null;
+    // The keyboard of a phone may not let `beforeinput` stop a separator.
+    const justMovedOn = typed !== null && isSameSelection(movedOnRef.current, typed.replaced);
+    movedOnRef.current = null;
+    if (!typed) return;
+    const next = typeDateCharacter(typed.replaced, typed.character, language, justMovedOn);
+    if (next.movedOn) movedOnRef.current = next;
+    if (next.text === input.value && next.selectionStart === input.selectionStart
+      && next.selectionEnd === input.selectionEnd) return;
+    // Written to the input before the state, so that React leaves the selection alone.
+    if (input.value !== next.text) input.value = next.text;
+    input.setSelectionRange(next.selectionStart, next.selectionEnd);
+    scrollToSegment(input, getDateSegmentIndex(next.text, next.selectionStart));
+  };
+
   const handleTextChange = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
+    applyTypedCharacter(event.target, (event.nativeEvent as Partial<InputEvent>).inputType);
     const nextText = event.target.value;
+    // A separator that had already been applied leaves everything as it was.
+    if (nextText === displayedText) return;
     setText(nextText);
     if (params.standalone) {
       params.standalone.onChange(nextText);
@@ -200,6 +265,8 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
       });
       params.onCommitted?.(parsedDate);
     } else {
+      const previous = toGridDateValue(params.value, language);
+      if (previous || !params.value) params.onUnreadable?.(previous);
       await params.api.setEditCellValue({
         id: params.id,
         field: params.field,
@@ -234,6 +301,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
       return;
     }
 
+    movedOnRef.current = null;
     // The DataGrid also consumes arrow keys for cell navigation. While this input is editing,
     // stop propagation so section navigation and value changes stay inside the date editor.
     event.preventDefault();

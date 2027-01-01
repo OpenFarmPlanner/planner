@@ -1114,6 +1114,20 @@ for another entry or contribution, and ignores clicks beside it while a reply is
 unsent. A refused save or send keeps the field open with its text while writing
 is still allowed. Browser Back and reloading the page do not ask.
 
+**A failed decision (#3510).** When approving or rejecting fails with a network
+or server error, the review dialog stays open with the feedback and field
+decisions and shows the error itself, above its buttons. A contribution changed
+meanwhile reloads the review; one already decided (`proposal_not_pending`, also
+the answer to a retry whose first response was lost) closes the dialog and
+reloads the queue.
+
+**Keyboard focus (#3391).** Where the focused control of these dialogs
+disappears, focus moves on: after deleting an internal note to the next own
+note's delete button, else the previous one, else the add button; after
+canceling or sending a question or reply, and after marking a reply as done, to
+the button that opens the field, else the section heading
+(`useFocusAfterUpdate.ts`). Focus the user has moved meanwhile stays.
+
 Discussion records and public revisions (`PublicCropRevision`) do not
 touch project-owned `Crop` rows. Editing or reverting a public entry changes
 only the shared public-library row; projects that already imported an entry
@@ -1329,9 +1343,13 @@ are two separate suggestion sources
 wired up in `CropForm.tsx`/`BasicInfoSection.tsx`): the Name field
 suggests deduplicated public crop species names only (one option per
 `crop_species`, never a "Species · Variety" combination), and the variety
-fields only offer suggestions — fetched via
-`GET /api/public-crops/?crop_species=<id>` — once the typed name exactly
-matches one of those species suggestions; otherwise they stay free text.
+fields offer suggestions — fetched via
+`GET /api/public-crops/?crop_species=<id>` — for the species the draft is
+already linked to (Add variety, editing a variety), whatever name the crop
+carries, or else once the typed name exactly matches one of those species
+suggestions; otherwise they stay free text. For a linked species the entries
+load when the Sorte field is first focused, not when the dialog opens, and the
+open dialog requests each species once (#3520).
 Both suggestion sources filter out entries whose name or variety looks like
 manual-QA test data (`isLikelyTestPublicCropEntry`) — a display-only
 filter; no public-library rows are deleted for this.
@@ -2592,6 +2610,11 @@ but it is the one rename in this set that a stale client cannot detect.
 - `/app/crop-library` is the full authenticated library workspace for
   browsing, importing, discussing entries, editing public crop data directly,
   reviewing versions, and restoring older versions.
+- Library lists order species by the name shown in the UI language and varieties
+  by their name (`buildCropHierarchy(crops, language)`, #3318), not by the API's
+  order of the contributed names. Both surfaces load the whole catalogue before
+  sorting; a paged list would need the same order from the server. My crops
+  passes no language and keeps its load order.
 
 ## 7. Publishing Wizard quality gate
 
@@ -4083,6 +4106,12 @@ preselects missing varieties, and stages existing-culture decisions through
 original direct flow remains for cultures without varieties and for individual
 variety imports. The varieties-section action can complete an already linked
 culture without updating its parent.
+
+The dialog reads the import previews of all entries as soon as the list shows
+(unless more than 500 varieties can be imported), so its note about comparisons
+appears only when a selected entry needs one (#3332). The first submit uses that
+result; a retry reads them again. Once something was imported, the import
+dialog's leave button says **Close** instead of **Cancel**.
 
 The scoped `import-selection` action validates an explicit parent and at most
 500 varieties, then `public_crop_import_selection` reuses the ordinary import

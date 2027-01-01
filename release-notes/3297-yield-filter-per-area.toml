@@ -1,0 +1,28 @@
+id = "3297-yield-filter-per-area"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Der Ertragsfilter für Kulturen findet wieder passende Einträge und vergleicht nur Erträge pro Fläche, nicht pro Pflanze."
+
+[text.en]
+summary = "The crop yield filter finds matching entries again and compares only yields per area, not yields per plant."
+
+[text.fr]
+summary = "Le filtre de rendement trouve à nouveau les cultures et ne compare que les rendements par surface, pas par plante."
+
+[text.es]
+summary = "El filtro de rendimiento vuelve a encontrar cultivos y solo compara rendimientos por superficie, no por planta."
+
+[text.it]
+summary = "Il filtro per resa trova di nuovo le voci e confronta solo le rese per superficie, non quelle per pianta."
+
+[text.pt]
+summary = "O filtro de rendimento volta a encontrar culturas e só compara rendimentos por área, não por planta."
+
+[text.nl]
+summary = "Het opbrengstfilter vindt weer passende gewassen en vergelijkt alleen opbrengsten per oppervlakte, niet per plant."
+
+[text.sv]
+summary = "Skördefiltret hittar matchande grödor igen och jämför bara skörd per yta, inte per planta."

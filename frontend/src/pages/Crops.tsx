@@ -455,6 +455,8 @@ function Crops() {
     varietyImport, setVarietyImport, handleVarietyImportSuccess,
     importLink,
     setImportLink,
+    publicLibraryHasImported,
+    noteBatchImport,
     handleImportLinkSuccess,
     handleImportPublicCrop,
     handlePublishCurrentCrop,
@@ -1121,7 +1123,11 @@ function Crops() {
       <PublicCropLibraryDialog
         open={publicLibraryOpen}
         activeProjectId={activeProjectId}
-        onBatchComplete={async () => { await Promise.all([fetchCrops(), refreshPublicCrops()]); }}
+        onBatchComplete={async (result) => {
+          noteBatchImport(result);
+          await Promise.all([fetchCrops(), refreshPublicCrops()]);
+        }}
+        hasImported={publicLibraryHasImported}
         loading={publicLibraryLoading}
         error={publicLibraryError}
         crops={publicCrops}

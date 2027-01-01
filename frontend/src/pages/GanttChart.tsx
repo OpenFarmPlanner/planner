@@ -121,6 +121,7 @@ import { useGanttContextMenu } from './useGanttContextMenu';
 import { useGanttTaskActions } from './useGanttTaskActions';
 import { planIdFromTaskId, useCalendarMoveCapacity, withCalendarDragPreview } from './useCalendarMoveCapacity';
 import { useOccupancyHierarchyFilter } from './useOccupancyHierarchyFilter';
+import { useCalendarSearchText } from './useCalendarSearchText';
 import { getFirstMissingCultivationPlanRequirement, getTranslatedProjectSetupActions } from './requirementFlow';
 import {
   getSegmentedActionButtonSx,
@@ -203,12 +204,14 @@ function GanttChartPage() {
   const [plantingPlans, setPlantingPlans] = useState<PlantingPlan[]>([]);
   const [crops, setCrops] = useState<Crop[]>([]);
 
-  // Standort/Parzelle/Beet tree: filter + search state for the occupancy view
-  const [occupancySearchText, setOccupancySearchText] = useState('');
-
-  // Seedling (Anzucht) view: search-only, no hierarchy/location filters —
-  // it's a flat, crop-grouped list, not tied to a specific bed/field.
-  const [seedlingSearchText, setSeedlingSearchText] = useState('');
+  // Each view keeps its own search; the seedling (Anzucht) view has no other
+  // filters, it is a flat, crop-grouped list.
+  const {
+    occupancySearchText,
+    setOccupancySearchText,
+    seedlingSearchText,
+    setSeedlingSearchText,
+  } = useCalendarSearchText(activeProjectId);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -456,6 +459,8 @@ function GanttChartPage() {
     plantingPlans: occupancyPlans,
     crops,
     activeProjectId,
+    activeSeasonId,
+    searchText: occupancySearchText,
   });
 
   const occupancyFilters = {
@@ -846,7 +851,7 @@ function GanttChartPage() {
       setSeedlingSearchText('');
     }
     setMobileSearchOpen(false);
-  }, [calendarMode]);
+  }, [calendarMode, setOccupancySearchText, setSeedlingSearchText]);
 
   const occupancyTaskGroups = useMemo<GanttTaskGroup[]>(
     () => buildOccupancyTaskGroups({

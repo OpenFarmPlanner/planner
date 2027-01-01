@@ -1,0 +1,28 @@
+id = "3520-variety-suggestions-prefilled-name"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Beim Hinzufügen und Bearbeiten einer Sorte werden Sorten aus der Kulturbibliothek vorgeschlagen, ohne dass du erst den Kulturnamen ändern musst."
+
+[text.en]
+summary = "Adding or editing a variety now suggests crop library varieties without you having to edit the crop name first."
+
+[text.fr]
+summary = "À l’ajout ou à la modification d’une variété, les variétés de la bibliothèque sont proposées sans devoir d’abord modifier le nom de la culture."
+
+[text.es]
+summary = "Al añadir o editar una variedad se sugieren las variedades de la biblioteca sin tener que cambiar antes el nombre del cultivo."
+
+[text.it]
+summary = "Aggiungendo o modificando una varietà vengono suggerite le varietà della biblioteca senza dover prima cambiare il nome della coltura."
+
+[text.pt]
+summary = "Ao adicionar ou editar uma variedade, são sugeridas as variedades da biblioteca sem ter de alterar primeiro o nome da cultura."
+
+[text.nl]
+summary = "Bij het toevoegen of bewerken van een ras worden rassen uit de bibliotheek voorgesteld zonder dat je eerst de gewasnaam hoeft te wijzigen."
+
+[text.sv]
+summary = "När du lägger till eller redigerar en sort föreslås sorter från grödbiblioteket utan att du först behöver ändra grödans namn."

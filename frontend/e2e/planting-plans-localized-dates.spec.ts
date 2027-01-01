@@ -41,7 +41,8 @@ async function createLocalizedDateFixture(
   page: Page,
   request: APIRequestContext,
   scenario: string,
-  language: 'de' | 'nl' | 'fr' | 'en' | 'sv' | 'auto',
+  language: 'de' | 'nl' | 'fr' | 'en' | 'en-US' | 'sv' | 'auto',
+  year = 2026,
 ): Promise<LocalizedDateFixture> {
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
   await chooseLanguage(page, language);
@@ -63,7 +64,7 @@ async function createLocalizedDateFixture(
     return response.json() as Promise<T>;
   };
 
-  const season = await api<{ id: number }>('/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  const season = await api<{ id: number }>('/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
   const location = await api<{ id: number }>('/locations/', { name: `Localized-${language}-Farm` });
   const field = await api<{ id: number }>('/fields/', { name: `Localized-${language}-Field`, location: location.id });
   const bed = await api<{ id: number }>('/beds/', { name: `Localized-${language}-Bed`, field: field.id, area_sqm: 10 });
@@ -78,7 +79,7 @@ async function createLocalizedDateFixture(
     crop: crop.id,
     season: season.id,
     cultivation_type: 'direct_sowing',
-    planting_date: '2026-05-01',
+    planting_date: `${year}-05-01`,
     area_usage_sqm: 1,
   });
 
@@ -366,4 +367,101 @@ test.describe('planting plans localized dates (#3073)', () => {
     await expect(input).toBeVisible();
     expect(await headerWidth()).toBe(chosenWidth);
   });
+
+  // Day, month and year of the current year, so that the season of the fixture holds them.
+  const typedCases = [
+    {
+      language: 'de', add: 'Anbauplan hinzufügen', view: /^Terminansicht /, planned: 'Geplant',
+      invalid: 'Gib einen gültigen Aussaattermin ein.',
+      write: (d: string, m: string, y: number) => `${d}.${m}.${y}`,
+      keys: (d: string, m: string, y: number) => [`${d}.${m}.${y}`, `${d}${m}${y}`, `${d}-${m}-${y}`, `${d}/${m}/${y}`],
+      shown: (d: number, m: number, y: number) => `${d}.${m}.${y}`,
+    },
+    {
+      language: 'en-US', add: 'Add planting plan', view: /^Date view /, planned: 'Planned',
+      invalid: 'Enter a valid sowing date.',
+      write: (d: string, m: string, y: number) => `${m}/${d}/${y}`,
+      keys: (d: string, m: string, y: number) => [`${m}${d}${y}`, `${m}/${d}/${y}`],
+      shown: (d: number, m: number, y: number) => `${m}/${d}/${y}`,
+    },
+    {
+      language: 'sv', add: 'Lägg till odlingsplan', view: /^Datumvy /, planned: 'Planerade',
+      invalid: null,
+      write: (d: string, m: string, y: number) => `${y}-${m}-${d}`,
+      keys: (d: string, m: string, y: number) => [`${y}${m}${d}`, `${y}-${m}-${d}`],
+      shown: (d: number, m: number, y: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+    },
+  ] as const;
+
+  for (const typed of typedCases) {
+    test(`a date typed key by key fills day, month and year in ${typed.language} (#3376)`, async ({ page, request }, testInfo) => {
+      await page.setViewportSize({ width: 1400, height: 900 });
+      const year = new Date().getFullYear();
+      const fixture = await createLocalizedDateFixture(
+        page, request, `typed-dates-${typed.language}-${Date.now()}`, typed.language, year,
+      );
+      await page.goto('/app/planting-plans');
+      await page.getByRole('button', { name: typed.view }).click();
+      await page.getByRole('menuitemradio', { name: typed.planned, exact: true }).click();
+
+      const cell = page.locator(`[role="row"][data-id="${fixture.planId}"] [data-field="sowing_date"]`);
+      const input = cell.getByRole('textbox');
+      const saved = () => page.waitForResponse((res) =>
+        new URL(res.url()).pathname === `/api/planting-plans/${fixture.planId}/` && res.request().method() === 'PUT');
+
+      // Every way of typing it, after a double click, Enter and F2.
+      const openers = [() => cell.dblclick(), () => cell.press('Enter'), () => cell.press('F2')];
+      for (const [index, keys] of typed.keys('14', '06', year).entries()) {
+        await cell.click();
+        await openers[index % openers.length]();
+        await expect(input).toBeFocused();
+        await page.keyboard.type(keys);
+        await expect(input).toHaveValue(typed.write('14', '06', year));
+        await input.press('Escape');
+        await expect(input).toHaveCount(0);
+      }
+
+      await cell.dblclick();
+      await expect(input).toBeFocused();
+      await page.keyboard.type(typed.keys('14', '06', year)[0]);
+      const typedSave = saved();
+      await input.press('Enter');
+      expect((await typedSave).ok()).toBeTruthy();
+      await expect(cell).toHaveText(typed.shown(14, 6, year));
+      expect((await fixture.getPlan()).planting_date).toBe(`${year}-06-14`);
+
+      // Typing on a cell that is only selected replaces its date.
+      await cell.click();
+      await page.keyboard.type(typed.keys('15', '07', year)[0], { delay: 30 });
+      await expect(input).toHaveValue(typed.write('15', '07', year));
+      const replacedSave = saved();
+      await input.press('Enter');
+      expect((await replacedSave).ok()).toBeTruthy();
+      expect((await fixture.getPlan()).planting_date).toBe(`${year}-07-15`);
+
+      // An impossible date is still refused.
+      await cell.dblclick();
+      await expect(input).toBeFocused();
+      await page.keyboard.type(typed.keys('31', '02', year)[0]);
+      await expect(input).toHaveValue(typed.write('31', '02', year));
+      await input.press('Enter');
+      if (typed.invalid) await expect(page.getByText(typed.invalid)).toBeVisible();
+      await expect(input).toBeVisible();
+      expect((await fixture.getPlan()).planting_date).toBe(`${year}-07-15`);
+      await input.press('Escape');
+
+      // The empty date of a new row takes digits alone.
+      await page.getByRole('button', { name: typed.add, exact: true }).click();
+      const newRow = page.locator('.MuiDataGrid-row--editing');
+      await newRow.locator('[data-field="crop"]').getByRole('combobox').fill(`Localized-${typed.language}-Crop`);
+      await page.getByRole('option', { name: `Localized-${typed.language}-Crop`, exact: true }).click();
+      const newDate = newRow.locator('[data-field="sowing_date"]').getByRole('textbox');
+      await newRow.locator('[data-field="sowing_date"]').click();
+      await expect(newDate).toBeFocused();
+      await expect(newDate).toHaveValue('');
+      await page.keyboard.type(typed.keys('02', '04', year)[0]);
+      await expect(newDate).toHaveValue(typed.write('02', '04', year));
+      await page.screenshot({ path: testInfo.outputPath(`typed-date-new-row-${typed.language}.png`), animations: 'disabled' });
+    });
+  }
 });

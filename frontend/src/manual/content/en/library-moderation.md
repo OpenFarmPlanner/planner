@@ -32,7 +32,7 @@ In the **Account settings** choose **Give up moderator role** and confirm. Your 
 2. **Pick a contribution:** the **Type** column shows what it is: an **Edit** of an entry, a **New entry** or a **Crop species correction**. Choose **Review**.
 3. **Compare the values:** values that belong together form a group. **Current** is in the library today, **Proposed** is what the contributor wants. Notes at the top help, such as **Queued because:** or **Possible duplicates by name similarity**.
 4. **Decide per group:** **Apply** or **Don't apply**. When you turn a group down you can write a **Reason (optional)**. You cannot change the values themselves in this dialog.
-5. **Write feedback:** the field **Feedback for the contributor (optional)**.
+5. **Write feedback:** the field **Feedback (optional)**.
 6. **Finish:** **Approve**, **Approve partially** (if you do not apply some groups) or **Reject**. **Cancel** leaves the contribution open for later.
 
 To approve, at least one group must be applied. For a new entry, its name and crop species are always taken over; if they are wrong, reject the whole contribution.
@@ -63,7 +63,7 @@ You do not have to know everything at once. Asking back is always fine, and a co
 
 Compare with what you know from growing and with the current value. Watch the unit after the number or in the field name.
 
-- A head lettuce with 300 cm spacing within the row: probably millimetres instead of centimetres.
+- A head lettuce with 300 cm in-row spacing: probably millimetres instead of centimetres.
 - Carrots with a growth duration of 12 days: probably weeks instead of days.
 - A yield far too high for one plant may be right per m²: check what the yield refers to.
 

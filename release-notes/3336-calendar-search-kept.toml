@@ -1,0 +1,28 @@
+id = "3336-calendar-search-kept"
+category = "improved"
+highlight = false
+link = "/app/gantt-chart"
+
+[text.de]
+summary = "Der Anbaukalender behält deinen Suchtext, solange der Browser-Tab offen ist, auch nach einem Seitenwechsel oder Neuladen."
+
+[text.en]
+summary = "The crop calendar keeps your search text while the browser tab is open, also after visiting another page or reloading."
+
+[text.fr]
+summary = "Le calendrier de culture conserve votre recherche tant que l’onglet reste ouvert, même après un changement de page ou un rechargement."
+
+[text.es]
+summary = "El calendario de cultivos conserva su búsqueda mientras la pestaña siga abierta, incluso al cambiar de página o recargar."
+
+[text.it]
+summary = "Il calendario colturale conserva la tua ricerca finché la scheda resta aperta, anche dopo un cambio di pagina o un ricaricamento."
+
+[text.pt]
+summary = "O calendário de cultivo mantém a sua pesquisa enquanto o separador estiver aberto, mesmo depois de mudar de página ou recarregar."
+
+[text.nl]
+summary = "De teeltkalender bewaart je zoektekst zolang het tabblad open is, ook na een andere pagina of opnieuw laden."
+
+[text.sv]
+summary = "Odlingskalendern behåller din söktext så länge webbläsarfliken är öppen, även efter sidbyte eller omladdning."

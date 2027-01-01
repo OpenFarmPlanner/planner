@@ -635,7 +635,7 @@
       "orientation": "Direzione delle file",
       "length": "Nel senso della lunghezza",
       "width": "Nel senso della larghezza",
-      "plantSpacing": "Distanza tra le piante sulla fila ({{unit}})",
+      "plantSpacing": "Distanza sulla fila ({{unit}})",
       "rowSpacing": "Distanza tra le file ({{unit}})",
       "marginWidth": "Margine laterale ({{unit}})",
       "marginLength": "Margine alle estremità ({{unit}})",

@@ -24,6 +24,7 @@ import { useTranslation } from '../../i18n';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { formatDateTime } from '../../utils/dateFormat';
 import DiscardChangesConfirmation from './DiscardChangesConfirmation';
+import { useFocusAfterUpdate } from '../useFocusAfterUpdate';
 
 const DEFAULT_MAX_LENGTH = 2000;
 
@@ -73,7 +74,9 @@ export default function ContributionInternalNotes({
   const ownInputRef = useRef<HTMLTextAreaElement>(null);
   const fieldRef = inputRef ?? ownInputRef;
   const addButtonRef = useRef<HTMLButtonElement>(null);
-  const restoreFocusRef = useRef(false);
+  const deleteButtonRefs = useRef(new Map<number, HTMLButtonElement>());
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const focusAfterUpdate = useFocusAfterUpdate(disabled || saving);
   const hasUnsavedDraft = Boolean(payload?.can_write) && draft.trim() !== '';
 
   useEffect(() => {
@@ -85,7 +88,7 @@ export default function ContributionInternalNotes({
   }, [onDirtyChange]);
 
   const closeComposer = (): void => {
-    restoreFocusRef.current = true;
+    focusAfterUpdate(() => addButtonRef.current);
     setComposerOpen(false);
     setDraft('');
     setFieldError('');
@@ -100,13 +103,6 @@ export default function ContributionInternalNotes({
     fieldRef.current?.focus();
     setDiscardOpen(true);
   };
-
-  // Waits for the button to be enabled again: a disabled one cannot take focus.
-  useEffect(() => {
-    if (composerOpen || saving || !restoreFocusRef.current) return;
-    restoreFocusRef.current = false;
-    addButtonRef.current?.focus();
-  }, [composerOpen, saving]);
 
   useEffect(() => {
     let cancelled = false;
@@ -174,14 +170,26 @@ export default function ContributionInternalNotes({
     }
   };
 
+  /** The delete button of the note, otherwise what is left to do in the section. */
+  const focusNoteOrSection = (noteId: number | undefined): void => {
+    focusAfterUpdate(() => (noteId === undefined ? undefined : deleteButtonRefs.current.get(noteId))
+      ?? addButtonRef.current ?? fieldRef.current ?? headingRef.current);
+  };
+
   const confirmDelete = async (note: ContributionInternalNote): Promise<void> => {
+    const notes = payload?.notes ?? [];
+    const index = notes.findIndex((item) => item.id === note.id);
+    const neighbor = notes.slice(index + 1).find((item) => item.can_delete)
+      ?? notes.slice(0, index).reverse().find((item) => item.can_delete);
     setPendingDelete(null);
     setSaving(true);
     try {
       const { data } = await publicCropAPI.deleteContributionInternalNote(contributionId, note.id);
       applyPayload(data);
+      focusNoteOrSection(neighbor?.id);
       showGlobalSnackbar({ message: t('library.internalNotes.deleted'), severity: 'success' });
     } catch (error) {
+      focusNoteOrSection(note.id);
       handleError(error, 'library.internalNotes.deleteError');
     } finally {
       setSaving(false);
@@ -197,7 +205,7 @@ export default function ContributionInternalNotes({
         <Box>
           <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
             <LockOutlinedIcon fontSize="small" sx={{ color: 'text.secondary' }} aria-hidden="true" />
-            <Typography component="h3" variant="subtitle2" id={headingId}>
+            <Typography component="h3" variant="subtitle2" id={headingId} ref={headingRef} tabIndex={-1}>
               {t('library.internalNotes.heading')}
             </Typography>
           </Stack>
@@ -251,6 +259,10 @@ export default function ContributionInternalNotes({
                         <AppTooltip title={t('library.internalNotes.deleteLabel')}>
                           <Box component="span" sx={{ flexShrink: 0, mt: -0.5, mr: -0.5 }}>
                             <IconButton
+                              ref={(element) => {
+                                if (element) deleteButtonRefs.current.set(note.id, element);
+                                else deleteButtonRefs.current.delete(note.id);
+                              }}
                               size="small"
                               aria-label={t('library.internalNotes.deleteLabel')}
                               disabled={busy}

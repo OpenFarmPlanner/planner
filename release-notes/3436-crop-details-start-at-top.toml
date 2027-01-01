@@ -1,0 +1,28 @@
+id = "3436-crop-details-start-at-top"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Wählst du eine andere Kultur oder Sorte, beginnen die Details wieder ganz oben, auch in der Kulturbibliothek."
+
+[text.en]
+summary = "Selecting another crop or variety now shows its details from the top, in the crop library too."
+
+[text.fr]
+summary = "Quand vous choisissez une autre culture ou variété, ses détails s’affichent depuis le haut, aussi dans la bibliothèque."
+
+[text.es]
+summary = "Al seleccionar otro cultivo u otra variedad, sus detalles se muestran desde arriba, también en la biblioteca."
+
+[text.it]
+summary = "Selezionando un’altra coltura o varietà, i dettagli partono dall’inizio, anche nella biblioteca."
+
+[text.pt]
+summary = "Ao selecionar outra cultura ou variedade, os detalhes aparecem desde o início, também na biblioteca."
+
+[text.nl]
+summary = "Kies je een ander gewas of ras, dan beginnen de details weer bovenaan, ook in de bibliotheek."
+
+[text.sv]
+summary = "Väljer du en annan gröda eller sort visas detaljerna från början, även i grödbiblioteket."

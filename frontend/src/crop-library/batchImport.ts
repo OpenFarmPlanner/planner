@@ -7,6 +7,8 @@ import {
   type CropLinkCandidate,
 } from '../crops/importTargetPreselection';
 import { isCropSpeciesPending } from '../crops/cropSpeciesPending';
+import { getCropSpeciesLabel } from '../crops/cropHierarchy';
+import { createNameCollator } from '../components/hierarchy/utils/hierarchyUtils';
 import { buildSafeImportSyncChoices, isPullBlocked, splitSyncChoices } from '../crops/publicCropSync';
 import { isEmptyPublicValue } from './components/publicCropLibrary/formatters';
 import { loadImportEntryPreviews } from './importVarietyPreviews';
@@ -133,9 +135,18 @@ async function previewEntry(
   };
 }
 
+/** Crops by displayed name, their varieties (after the crop itself) by variety name. */
+function sortGroupsByDisplayedName(groups: PublicCrop[][], locale: string): void {
+  const collator = createNameCollator(locale);
+  for (const group of groups) {
+    group.splice(1, group.length - 1, ...group.slice(1).sort((a, b) => collator.compare(a.variety ?? '', b.variety ?? '')));
+  }
+  groups.sort(([a], [b]) => collator.compare(getCropSpeciesLabel(a), getCropSpeciesLabel(b)));
+}
+
 export async function loadBatchImportPreview(
   parents: PublicCrop[], includeVarieties: boolean, checkProject: () => void, onProgress: (count: number) => void,
-  measurements: Measurements,
+  measurements: Measurements, sortLocale?: string,
 ): Promise<BatchImportPreview> {
   checkProject();
   const { results } = await publicCropAPI.listAll();
@@ -160,6 +171,7 @@ export async function loadBatchImportPreview(
     }
     groups.push([parent, ...(parent.crop_species ? varieties.get(parent.crop_species) ?? [] : [])]);
   }
+  if (sortLocale) sortGroupsByDisplayedName(groups, sortLocale);
   const entries = groups.flat();
   if (groups.some(group => group.length > MAX_GROUP_ENTRIES) || entries.length > MAX_BATCH_ENTRIES) {
     throw new BatchImportLimitError();

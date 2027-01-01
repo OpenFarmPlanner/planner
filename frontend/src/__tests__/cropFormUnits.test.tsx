@@ -61,7 +61,7 @@ describe('crop form sections in US customary units', () => {
   it('keep 2.5 in and 1/8 in as typed, and restore the opened value', () => {
     renderSection(spacing, { row_spacing_cm: 25, sowing_depth_cm: 2, sowing_depth_max_cm: 3 });
     expect(field('Reihenabstand (in)')).toHaveValue('9,84');
-    type('Abstand in der Reihe (in)', '2,5');
+    type('Pflanzabstand (in)', '2,5');
     expect(current.distance_within_row_cm).toBe(6.35);
     type('Reihenabstand (in)', '10');
     expect(current.row_spacing_cm).toBe(25.4);
@@ -83,7 +83,7 @@ describe('crop form sections in US customary units', () => {
   it('keep whole centimetres in a metric project', () => {
     renderSection(spacing, { row_spacing_cm: 25 }, false);
     expect(field('Reihenabstand (cm)')).toHaveValue(25);
-    type('Abstand in der Reihe (cm)', '40');
+    type('Pflanzabstand (cm)', '40');
     expect(current.distance_within_row_cm).toBe(40);
     type('Saattiefe von (cm)', '1,5');
     expect(current.sowing_depth_cm).toBe(1.5);

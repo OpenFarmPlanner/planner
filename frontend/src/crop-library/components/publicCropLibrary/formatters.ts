@@ -605,6 +605,65 @@ export function formatPublicCropValueInFormUnits(
   return formatLocalizedNumber(isMeterField ? numeric * 100 : numeric, locale, '', { maximumFractionDigits });
 }
 
+/** A changed value; `language` marks the notes of one language version (#3442). */
+export type PublicCropDiffEntry = PublicCropFieldChange & { language?: string };
+
+const noteTexts = (value: unknown): Record<string, unknown> => (
+  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
+);
+
+const noteText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+/**
+ * Replaces the `translations` map of a diff by one notes entry per changed
+ * language. The original language's change is also listed as `notes`; that
+ * entry is dropped in favour of the one naming the language.
+ */
+export function splitNoteTranslationChanges(
+  changes: PublicCropFieldChange[],
+  originalLanguageCode?: unknown,
+): PublicCropDiffEntry[] {
+  const translations = changes.find((change) => change.field === 'translations');
+  if (!translations) return changes;
+  const before = noteTexts(translations.old_value);
+  const after = noteTexts(translations.new_value);
+  const entries: PublicCropDiffEntry[] = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .sort()
+    .filter((language) => noteText(before[language]) !== noteText(after[language]))
+    .map((language) => ({
+      field: 'notes', language, old_value: before[language] ?? '', new_value: after[language] ?? '',
+    }));
+  const notes = changes.find((change) => change.field === 'notes');
+  const original = notes && (
+    entries.find((entry) => entry.language === originalLanguageCode)
+    ?? entries.find((entry) => (
+      noteText(entry.old_value) === noteText(notes.old_value)
+      && noteText(entry.new_value) === noteText(notes.new_value)
+    ))
+  );
+  // Older entries can lack the original text in their translations.
+  if (notes && original && !noteText(original.old_value)) original.old_value = notes.old_value;
+  return changes.flatMap((change) => {
+    if (change === translations) return entries;
+    return change === notes && original ? [] : [change];
+  });
+}
+
+/** The form-unit field label, naming the language of a notes entry. */
+export function getPublicCropDiffLabel(
+  { field, language }: PublicCropDiffEntry,
+  label: string,
+  t: TFunction,
+  measurements: Measurements,
+): string {
+  if (field !== 'notes' || !language) return label;
+  const name = getLanguageDisplayName(language, measurements.locale);
+  // An unknown code comes back unchanged and is never shown.
+  return name.toLowerCase() === language.toLowerCase()
+    ? label
+    : t('library.publishWizard.comparison.fieldInLanguage', { label, language: name });
+}
+
 /**
  * One field's move from an old to a new value, e.g. "Anbaupause: 3 → 4".
  *
@@ -613,14 +672,16 @@ export function formatPublicCropValueInFormUnits(
  * the table's wording.
  */
 export function formatPublicCropFieldChange(
-  change: PublicCropFieldChange,
+  change: PublicCropDiffEntry,
   t: TFunction,
   measurements: Measurements,
   oldValues?: PublicCropValues,
   newValues?: PublicCropValues,
 ): string {
   return t('library.publishWizard.comparison.changeEntry', {
-    label: getPublicCropComparisonFieldLabel(change.field, t, measurements),
+    label: getPublicCropDiffLabel(
+      change, getPublicCropComparisonFieldLabel(change.field, t, measurements), t, measurements,
+    ),
     oldValue: formatPublicCropValue(change.field, change.old_value, t, measurements, oldValues),
     newValue: formatPublicCropValue(change.field, change.new_value, t, measurements, newValues),
   });
@@ -634,7 +695,7 @@ export function formatPublicCropFieldChanges(
 ): string {
   const oldValues = Object.fromEntries(changes.map((change) => [change.field, change.old_value]));
   const newValues = Object.fromEntries(changes.map((change) => [change.field, change.new_value]));
-  return changes
+  return splitNoteTranslationChanges(changes, oldValues.original_language_code)
     .filter((change) => !readsTheSame(
       change.field, change.old_value, change.new_value, measurements, oldValues, newValues,
     ))

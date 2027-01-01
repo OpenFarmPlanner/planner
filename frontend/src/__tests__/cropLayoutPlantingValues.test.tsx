@@ -141,7 +141,7 @@ describe('planting values of a crop layout draft (#2348, #2485)', () => {
     expect(values.querySelectorAll('[data-changed]')).toHaveLength(0);
 
     // Numeric edit previews live in the top summary without committing yet.
-    const inRow = screen.getByRole('textbox', { name: 'Abstand in der Reihe (m)' });
+    const inRow = screen.getByRole('textbox', { name: 'Pflanzabstand (m)' });
     fireEvent.change(inRow, { target: { value: '0,2' } });
     expect(values.querySelector('[data-value-key="plants"]')).toHaveTextContent('Geplante Pflanzen80 → 40');
     expect(values.querySelector('[data-value-key="plants"]')).toHaveAttribute('data-changed', 'true');
