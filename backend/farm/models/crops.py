@@ -1738,6 +1738,7 @@ class Crop(TimestampedModel):
             build_general_crop_index,
             inherits_from_general_crop,
         )
+        from farm.services.tasks import synchronize_recurring_harvest_tasks
 
         from .planning import PlantingPlan
 
@@ -1792,6 +1793,11 @@ class Crop(TimestampedModel):
                 ["harvest_date", "harvest_end_date", "updated_at"],
             )
             check_crop_layout_allocations(extended_allocations, self.project)
+            # Growing methods and species syncs reach plans without a timing change on a crop.
+            synchronize_recurring_harvest_tasks(
+                PlantingPlan.objects.filter(pk__in=[plan.pk for plan in plans_to_update]),
+                cancel_obsolete=True,
+            )
         if date_changes:
             self._record_recalculated_plan_dates(date_changes, snapshot_extras or {})
 

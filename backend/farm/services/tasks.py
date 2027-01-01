@@ -132,6 +132,23 @@ class _NewPlanTasks:
         self.revisions.clear()
 
 
+@dataclass
+class _TaskWrites:
+    """Task rows of many plans, written together so queries do not grow with the plans."""
+
+    creates: list[Task] = dataclass_field(default_factory=list)
+    create_revisions: list[tuple[Task, Project]] = dataclass_field(default_factory=list)
+    updates: dict[int, tuple[Task, list[str]]] = dataclass_field(default_factory=dict)
+
+    def add_update(self, task: Task, changed: list[str]) -> None:
+        _, fields = self.updates.setdefault(task.pk, (task, []))
+        fields.extend(field for field in changed if field not in fields)
+
+    def flush(self, projects: dict[int, Project]) -> None:
+        _flush_bulk_task_creates(self.creates, self.create_revisions)
+        _flush_bulk_task_updates(list(self.updates.values()), projects)
+
+
 @transaction.atomic
 def generate_plan_tasks(
     plan: PlantingPlan,
@@ -359,18 +376,73 @@ def _reconcile_harvest_tasks(
     return created
 
 
+def _load_one_time_harvest_tasks(
+    plans: list[PlantingPlan],
+) -> dict[tuple[int, str], dict[int, Task]]:
+    """The stored harvest tasks of ``plans`` by project and source key, in one query."""
+    tasks: dict[tuple[int, str], dict[int, Task]] = {}
+    if not plans:
+        return tasks
+    for task in Task.objects.select_for_update().filter(
+        project_id__in={plan.project_id for plan in plans},
+        source_key__in=[
+            f'plan:{plan.pk}:event:{event}'
+            for plan in plans for event in ('harvest_start', 'harvest_end')
+        ],
+    ):
+        key = (task.project_id, task.source_key)
+        tasks.setdefault(key, {})[task.occurrence_index] = task
+    return tasks
+
+
 def _reconcile_one_time_harvest(
     plan: PlantingPlan, crop_index: dict[int, Any], preserve_before: date,
+    stored_tasks: dict[tuple[int, str], dict[int, Task]], writes: _TaskWrites,
 ) -> None:
-    due = plan_event_dates(plan, crop_index).get('harvest_start')
-    if due is not None and due >= preserve_before:
-        _create_automatic_task(plan, 'harvest_start', due, plan.season_id, 0, crop_index)
-    for task in Task.objects.select_for_update().filter(
-        project_id=plan.project_id, occurrence_index__gt=0,
-        source_key=f'plan:{plan.pk}:event:harvest_start',
-    ):
-        if _can_reschedule_harvest(task, preserve_before):
-            _save_synchronized_task(task, {'suppressed_by_harvest_configuration': True})
+    events = plan_event_dates(plan, crop_index)
+    for event in ('harvest_start', 'harvest_end'):
+        stored = stored_tasks.get((plan.project_id, f'plan:{plan.pk}:event:{event}'), {})
+        due = events.get(event)
+        first = stored.get(0)
+        if first is None:
+            if event == 'harvest_start' and due is not None and due >= preserve_before:
+                _add_one_time_harvest_task(plan, due, stored, crop_index, writes)
+        elif due is None or first.deleted_at is not None:
+            continue
+        elif first.suppressed_by_harvest_configuration:
+            if (
+                event == 'harvest_start' and due >= preserve_before
+                and _editable_harvest_task(first)
+            ):
+                _save_synchronized_task(first, {
+                    'suppressed_by_harvest_configuration': False,
+                    'due_date': due, 'calculated_due_date': due,
+                    'season_id': plan.season_id, 'crop_id': plan.crop_id,
+                }, writes)
+        elif first.status in ('pending', 'in_progress'):
+            _save_synchronized_task(first, _automatic_due_changes(first, due), writes)
+    start_tasks = stored_tasks.get(
+        (plan.project_id, f'plan:{plan.pk}:event:harvest_start'), {},
+    )
+    for index, task in start_tasks.items():
+        if index > 0 and _can_reschedule_harvest(task, preserve_before):
+            _save_synchronized_task(task, {'suppressed_by_harvest_configuration': True}, writes)
+
+
+def _add_one_time_harvest_task(
+    plan: PlantingPlan, due: date, stored: dict[int, Task], crop_index: dict[int, Any],
+    writes: _TaskWrites,
+) -> None:
+    """Queue the missing harvest start unless protected yearly work already covers it."""
+    for index, task in stored.items():
+        if index > 0 and due in (task.due_date, task.calculated_due_date) and (
+            task.deleted_at is not None or task.due_date_overridden
+            or task.status in ('completed', 'cancelled')
+        ):
+            return
+    task = _new_automatic_task(plan, 'harvest_start', due, plan.season_id, 0, crop_index)
+    writes.creates.append(task)
+    writes.create_revisions.append((task, plan.project))
 
 
 def _load_recurring_sync_chunk_context(
@@ -425,7 +497,9 @@ def synchronize_recurring_harvest_tasks(
         Q(planting_date__isnull=False) | Q(operational_start_date__isnull=False),
         season__isnull=False, season__deleted_at__isnull=True, season__project_id=F('project_id'),
         crop__project_id=F('project_id'),
-    ).select_related('crop', 'growing_method').order_by('pk').select_for_update(of=('self',))
+    ).select_related(
+        'crop', 'growing_method', 'project',
+    ).order_by('pk').select_for_update(of=('self',))
 
     plan_ids_and_rows = list(plans)
     for offset in range(0, len(plan_ids_and_rows), 100):
@@ -433,11 +507,16 @@ def synchronize_recurring_harvest_tasks(
         templates_by_crop, stored_by_plan = _load_recurring_sync_chunk_context(
             chunk, indexes, seasons_by_project,
         )
-        pending_creates: list[Task] = []
-        pending_revisions: list[tuple[Task, Project]] = []
+        writes = _TaskWrites()
+        schedules = {
+            plan.pk: recurring_harvest_schedule(plan, indexes[plan.project_id]) for plan in chunk
+        }
+        harvest_tasks = _load_one_time_harvest_tasks(
+            [plan for plan in chunk if cancel_obsolete and schedules[plan.pk] is None],
+        )
         for plan in chunk:
             crop_index = indexes[plan.project_id]
-            schedule = recurring_harvest_schedule(plan, crop_index)
+            schedule = schedules[plan.pk]
             if schedule is not None:
                 _reconcile_harvest_tasks(
                     plan, schedule, preserve_before=preserve_before, new_season_id=new_season_id,
@@ -445,7 +524,9 @@ def synchronize_recurring_harvest_tasks(
                     fill_past_season_id=fill_past_season_id,
                 )
             elif cancel_obsolete:
-                _reconcile_one_time_harvest(plan, crop_index, preserve_before)
+                _reconcile_one_time_harvest(
+                    plan, crop_index, preserve_before, harvest_tasks, writes,
+                )
 
             plan_templates = templates_by_crop.get((plan.project_id, plan.crop_id), [])
             plan_tasks = stored_by_plan.get(plan.pk, [])
@@ -462,10 +543,11 @@ def synchronize_recurring_harvest_tasks(
                     new_season_id=new_season_id,
                     fill_past_occurrences=fill_past_occurrences,
                     fill_past_season_id=fill_past_season_id,
-                    pending_creates=pending_creates,
-                    pending_revisions=pending_revisions,
+                    pending_creates=writes.creates,
+                    pending_revisions=writes.create_revisions,
+                    writes=writes,
                 )
-        _flush_bulk_task_creates(pending_creates, pending_revisions)
+        writes.flush({plan.project_id: plan.project for plan in chunk})
 
 
 def generate_tasks_for_plans(plans: Iterable[PlantingPlan]) -> int:
@@ -535,13 +617,52 @@ def _collect_new_plan_tasks(
         _reconcile_harvest_tasks(plan, schedule, preserve_before=None)
 
 
-def _save_synchronized_task(task: Task, changes: dict[str, Any]) -> None:
+def _flush_bulk_task_updates(
+    updates: list[tuple[Task, list[str]]], projects: dict[int, Project],
+) -> None:
+    if not updates:
+        return
+    from farm.history import record_entity_revisions_bulk
+
+    now = timezone.now()
+    fields = {'updated_at'}
+    entries_by_project: dict[int, list[dict[str, Any]]] = {}
+    for task, changed in updates:
+        task.updated_at = now
+        fields.update(changed)
+        entries_by_project.setdefault(task.project_id, []).append(
+            _task_revision_entry(task, EntityRevision.ACTION_UPDATED, changed),
+        )
+    Task.objects.bulk_update([task for task, _ in updates], sorted(fields))
+    for project_id, entries in entries_by_project.items():
+        record_entity_revisions_bulk(project=projects[project_id], entries=entries)
+
+
+def _task_revision_entry(task: Task, action: str, changed_fields: list[str]) -> dict[str, Any]:
+    values = {field.attname: getattr(task, field.attname) for field in task._meta.concrete_fields}
+    values['_project_version_internal'] = True
+    return {
+        'entity_type': 'task',
+        'object_id': task.pk,
+        'action': action,
+        'snapshot': json.loads(json.dumps(values, cls=DjangoJSONEncoder)),
+        'display_name': task.title,
+        'changed_fields': changed_fields,
+    }
+
+
+def _save_synchronized_task(
+    task: Task, changes: dict[str, Any], writes: _TaskWrites | None = None,
+) -> None:
     """Record only actual changes, so repeated synchronization adds no history."""
     changed = [field for field, value in changes.items() if getattr(task, field) != value]
     if not changed:
         return
     for field in changed:
         setattr(task, field, changes[field])
+    if writes is not None:
+        writes.add_update(task, changed)
+        return
     task.save(update_fields=[*changed, 'updated_at'])
     _record_task_revision(
         task, task.project, action=EntityRevision.ACTION_UPDATED, changed_fields=changed,
@@ -553,13 +674,7 @@ def _record_task_revision(
 ) -> None:
     from farm.history import record_entity_revision
 
-    values = {field.attname: getattr(task, field.attname) for field in task._meta.concrete_fields}
-    values['_project_version_internal'] = True
-    record_entity_revision(
-        project=project, entity_type='task', object_id=task.pk, action=action,
-        snapshot=json.loads(json.dumps(values, cls=DjangoJSONEncoder)),
-        display_name=task.title, changed_fields=changed_fields,
-    )
+    record_entity_revision(project=project, **_task_revision_entry(task, action, changed_fields))
 
 
 @transaction.atomic
@@ -595,6 +710,13 @@ def synchronize_plan_tasks(
     _synchronize_automatic_tasks(plan, events, crop_index, schedule is not None)
 
 
+def _automatic_due_changes(task: Task, due: date) -> dict[str, Any]:
+    """The new baseline of an open event task; a date set by hand stays."""
+    if task.due_date_overridden:
+        return {'calculated_due_date': due}
+    return {'calculated_due_date': due, 'due_date': due}
+
+
 def _synchronize_automatic_tasks(
     plan: PlantingPlan, events: dict[str, date], crop_index: dict[int, Any], recurring: bool,
 ) -> None:
@@ -616,9 +738,7 @@ def _synchronize_automatic_tasks(
         if event in events:
             if event == 'sowing' and task.title in _automatic_event_titles(event):
                 changes['title'] = _automatic_event_title(plan, event, crop_index)
-            changes['calculated_due_date'] = events[event]
-            if not task.due_date_overridden:
-                changes['due_date'] = events[event]
+            changes.update(_automatic_due_changes(task, events[event]))
         elif not task.due_date_overridden:
             changes['status'] = 'cancelled'
             changes['calculated_due_date'] = None
@@ -898,19 +1018,8 @@ def _flush_bulk_task_creates(
     Task.objects.bulk_create(pending_creates)
     by_project: dict[int, tuple[Project, list[dict[str, Any]]]] = {}
     for task, project in pending_revisions:
-        values = {
-            field.attname: getattr(task, field.attname) for field in task._meta.concrete_fields
-        }
-        values['_project_version_internal'] = True
         _, entries = by_project.setdefault(project.pk, (project, []))
-        entries.append({
-            'entity_type': 'task',
-            'object_id': task.pk,
-            'action': EntityRevision.ACTION_CREATED,
-            'snapshot': json.loads(json.dumps(values, cls=DjangoJSONEncoder)),
-            'display_name': task.title,
-            'changed_fields': ['created'],
-        })
+        entries.append(_task_revision_entry(task, EntityRevision.ACTION_CREATED, ['created']))
     for project, entries in by_project.values():
         record_entity_revisions_bulk(project=project, entries=entries)
 
@@ -991,14 +1100,15 @@ def _is_hidden_season(task: Task) -> bool:
     return task.season is not None and task.season.deleted_at is not None
 
 
-def _cancel_task_if_open_visible(task: Task) -> None:
+def _cancel_task_if_open_visible(task: Task, writes: _TaskWrites | None = None) -> None:
     if _is_protected_template_task(task) or _is_hidden_season(task):
         return
-    _save_synchronized_task(task, {'status': 'cancelled', 'calculated_due_date': None})
+    _save_synchronized_task(task, {'status': 'cancelled', 'calculated_due_date': None}, writes)
 
 
 def _sync_template_task_dates(
     task: Task, plan: PlantingPlan, due: date, season_id: int, *, can_reschedule: bool,
+    writes: _TaskWrites | None = None,
 ) -> None:
     """Refresh an open or system-cancelled template task; keep manual overrides."""
     system_cancelled = _is_system_cancelled_template_task(task)
@@ -1015,7 +1125,7 @@ def _sync_template_task_dates(
             changes['status'] = 'pending'
     else:
         return
-    _save_synchronized_task(task, changes)
+    _save_synchronized_task(task, changes, writes)
 
 
 def _adopt_occurrence_index(
@@ -1102,6 +1212,7 @@ def _reconcile_yearly_template(
     fill_past_season_id: int | None,
     pending_creates: list[Task] | None,
     pending_revisions: list[tuple[Task, Project]] | None,
+    writes: _TaskWrites | None,
 ) -> None:
     expected = _yearly_template_dates(plan, template, events, schedule, seasons, crop_index)
     # Adopt non-yearly tasks (index < 1000) whose date matches an expected year.
@@ -1129,7 +1240,7 @@ def _reconcile_yearly_template(
                 fill_past_season_id=fill_past_season_id,
             )
             _sync_template_task_dates(
-                existing, plan, due, season_id, can_reschedule=can_reschedule,
+                existing, plan, due, season_id, can_reschedule=can_reschedule, writes=writes,
             )
 
     if not (sync_existing and new_season_id is None):
@@ -1148,7 +1259,7 @@ def _reconcile_yearly_template(
             or (leftover.due_date is not None and leftover.due_date >= preserve_before)
         )
         if can_cancel:
-            _cancel_task_if_open_visible(leftover)
+            _cancel_task_if_open_visible(leftover, writes)
 
 
 def _adopt_yearly_leftovers_for_non_yearly(
@@ -1240,6 +1351,7 @@ def _reconcile_non_yearly_template(
     preserve_before: date | None = None,
     create_floor: date = date.min,
     fill_past_season_id: int | None = None,
+    writes: _TaskWrites | None = None,
 ) -> None:
     uses_annual_window = template.reference_event in annual_harvest_events
     skip_past_annual = uses_annual_window and template.repeat_interval_days is None
@@ -1279,11 +1391,13 @@ def _reconcile_non_yearly_template(
                 create_floor=create_floor,
                 fill_past_season_id=fill_past_season_id,
             )
-            _sync_template_task_dates(existing, plan, due, season_id, can_reschedule=can_reschedule)
+            _sync_template_task_dates(
+                existing, plan, due, season_id, can_reschedule=can_reschedule, writes=writes,
+            )
 
     if sync_existing and new_season_id is None:
         for leftover in stored.values():
-            _cancel_task_if_open_visible(leftover)
+            _cancel_task_if_open_visible(leftover, writes)
 
 
 def _load_plan_template_state(
@@ -1315,13 +1429,14 @@ def _load_plan_template_state(
 
 def _cancel_orphan_template_tasks(
     tasks_by_template: dict[int, dict[int, Task]], active_ids: set[int],
+    writes: _TaskWrites | None,
 ) -> None:
     """Cancel open non-overridden tasks whose template was deleted or moved off this crop."""
     for orphan_template_id, orphan_map in tasks_by_template.items():
         if orphan_template_id in active_ids:
             continue
         for task in orphan_map.values():
-            _cancel_task_if_open_visible(task)
+            _cancel_task_if_open_visible(task, writes)
 
 
 def _reconcile_plan_templates(
@@ -1340,6 +1455,7 @@ def _reconcile_plan_templates(
     fill_past_season_id: int | None = None,
     pending_creates: list[Task] | None = None,
     pending_revisions: list[tuple[Task, Project]] | None = None,
+    writes: _TaskWrites | None = None,
 ) -> None:
     seasons, templates, tasks_by_template = _load_plan_template_state(
         plan, seasons, templates, stored_tasks,
@@ -1366,6 +1482,7 @@ def _reconcile_plan_templates(
                 fill_past_season_id=fill_past_season_id,
                 pending_creates=pending_creates,
                 pending_revisions=pending_revisions,
+                writes=writes,
             )
         else:
             _reconcile_non_yearly_template(
@@ -1377,10 +1494,11 @@ def _reconcile_plan_templates(
                 preserve_before=preserve_before,
                 create_floor=yearly_create_floor,
                 fill_past_season_id=fill_past_season_id,
+                writes=writes,
             )
 
     if sync_existing and new_season_id is None:
-        _cancel_orphan_template_tasks(tasks_by_template, active_ids)
+        _cancel_orphan_template_tasks(tasks_by_template, active_ids, writes)
 
 
 def generate_template_tasks(

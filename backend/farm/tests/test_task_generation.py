@@ -1,10 +1,21 @@
 """Generation of persisted tasks from known planting-plan dates."""
 
-from datetime import date
+from datetime import date, timedelta
 from unittest.mock import patch
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
 from crops.models import CropSpecies
-from farm.models import Crop, CropTaskTemplate, EntityRevision, PlantingPlan, Season, Task
+from farm.models import (
+    Crop,
+    CropGrowingMethod,
+    CropTaskTemplate,
+    EntityRevision,
+    PlantingPlan,
+    Season,
+    Task,
+)
 from farm.services.tasks import (
     generate_plan_tasks,
     generate_tasks_for_plans,
@@ -616,3 +627,172 @@ class BulkTaskGenerationTest(TaskTimingFixture):
         generate_tasks_in_bulk([plan, plan])
 
         self.assertEqual(Task.objects.filter(planting_plan=plan).count(), 3)
+
+
+class CropChangeTaskSynchronizationTest(ProjectApiTestCase):
+    """A crop change that moves the harvest moves the open harvest tasks of its plans (#3455)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.year = date.today().year + 1
+        self.season = Season.objects.create(
+            project=self.project,
+            start_date=date(self.year, 1, 1), end_date=date(self.year, 12, 31),
+        )
+        self.client.defaults['HTTP_X_SEASON_ID'] = str(self.season.pk)
+        self.general = Crop.objects.create(
+            project=self.project, name='Beet', cultivation_type='direct_sowing',
+            cultivation_types=['direct_sowing', 'pre_cultivation'],
+            growth_duration_direct_sowing_days=90, growth_duration_pre_cultivation_days=60,
+            harvest_duration_days=30,
+        )
+
+    def day(self, month: int, day: int) -> date:
+        return date(self.year, month, day)
+
+    def plan(self, crop: Crop | None = None, **values: object) -> PlantingPlan:
+        plan = PlantingPlan.objects.create(**{
+            'project': self.project, 'season': self.season, 'bed': self.bed,
+            'crop': crop or self.general, 'cultivation_type': 'direct_sowing',
+            'planting_date': self.day(4, 15), **values,
+        })
+        generate_plan_tasks(plan)
+        return plan
+
+    def patch_crop(self, crop: Crop, **values: object) -> None:
+        response = self.client.patch(
+            f'/openfarmplanner/api/crops/{crop.pk}/', values, format='json',
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+
+    def harvest_task(self, plan: PlantingPlan) -> Task:
+        return Task.objects.get(source_key=f'plan:{plan.pk}:event:harvest_start')
+
+    def due(self, plan: PlantingPlan) -> date | None:
+        return self.harvest_task(plan).due_date
+
+    def test_open_tasks_follow_the_growth_duration_of_their_type(self) -> None:
+        sown = self.plan()
+        planted = self.plan(cultivation_type='pre_cultivation')
+        started = self.plan()
+        completed = self.plan()
+        overridden = self.plan()
+        cancelled = self.plan()
+        fixed = self.plan(harvest_date=self.day(8, 1), harvest_date_is_explicit=True)
+        Task.objects.filter(pk=self.harvest_task(started).pk).update(status='in_progress')
+        Task.objects.filter(pk=self.harvest_task(completed).pk).update(status='completed')
+        Task.objects.filter(pk=self.harvest_task(cancelled).pk).update(status='cancelled')
+        Task.objects.filter(pk=self.harvest_task(overridden).pk).update(
+            due_date=self.day(9, 1), due_date_overridden=True,
+        )
+
+        self.patch_crop(self.general, growth_duration_direct_sowing_days=100)
+
+        for plan in (sown, started):
+            self.assertEqual(self.due(plan), self.day(7, 24))
+            self.assertEqual(self.harvest_task(plan).calculated_due_date, self.day(7, 24))
+        self.assertEqual(self.due(planted), self.day(6, 14))
+        self.assertEqual(self.due(completed), self.day(7, 14))
+        self.assertEqual(self.due(cancelled), self.day(7, 14))
+        self.assertEqual(self.due(overridden), self.day(9, 1))
+        self.assertEqual(self.harvest_task(overridden).calculated_due_date, self.day(7, 24))
+        self.assertEqual(self.due(fixed), self.day(8, 1))
+
+        self.patch_crop(self.general, growth_duration_pre_cultivation_days=70)
+
+        self.assertEqual(self.due(planted), self.day(6, 24))
+        self.assertEqual(self.due(sown), self.day(7, 24))
+
+    def test_variety_tasks_follow_its_general_crop_and_its_own_value(self) -> None:
+        variety = Crop.objects.create(
+            project=self.project, name='Beet', variety='Red', general_crop=self.general,
+        )
+        plan = self.plan(variety)
+
+        self.patch_crop(self.general, growth_duration_direct_sowing_days=100)
+        self.assertEqual(self.due(plan), self.day(7, 24))
+
+        self.patch_crop(variety, growth_duration_direct_sowing_days=80)
+        self.assertEqual(self.due(plan), self.day(7, 4))
+
+    def test_task_follows_the_default_cultivation_type(self) -> None:
+        plan = self.plan(cultivation_type='')
+
+        self.patch_crop(self.general, cultivation_type='pre_cultivation')
+
+        self.assertEqual(self.due(plan), self.day(6, 14))
+
+    def test_task_follows_the_duration_of_the_growing_method(self) -> None:
+        method = CropGrowingMethod.objects.create(
+            crop=self.general, name='Late', position=0, cultivation_type='direct_sowing',
+            growth_duration_days=95,
+        )
+        plan = self.plan(growing_method=method)
+
+        self.patch_crop(self.general, growing_methods=[{
+            'id': method.pk, 'name': 'Late', 'cultivation_type': 'direct_sowing',
+            'growth_duration_days': 100,
+        }])
+
+        self.assertEqual(self.due(plan), self.day(7, 24))
+
+    def test_own_harvest_templates_follow_too(self) -> None:
+        for event in ('harvest_start', 'harvest_end'):
+            CropTaskTemplate.objects.create(
+                project=self.project, crop=self.general, title=event,
+                reference_event=event, day_offset=2,
+            )
+        plan = self.plan()
+
+        self.patch_crop(self.general, growth_duration_direct_sowing_days=100)
+        self.patch_crop(self.general, harvest_duration_days=20)
+
+        dates = dict(Task.objects.filter(planting_plan=plan, origin='template')
+                     .values_list('title', 'due_date'))
+        self.assertEqual(
+            dates, {'harvest_start': self.day(7, 26), 'harvest_end': self.day(8, 15)},
+        )
+
+    def test_restoring_the_previous_crop_version_moves_the_task_back(self) -> None:
+        plan = self.plan()
+        before = EntityRevision.objects.filter(
+            entity_type='crop', object_id=self.general.pk,
+        ).latest('pk')
+        self.patch_crop(self.general, growth_duration_direct_sowing_days=100)
+        self.assertEqual(self.due(plan), self.day(7, 24))
+
+        response = self.client.post(
+            f'/openfarmplanner/api/crops/{self.general.pk}/restore/',
+            {'history_id': before.pk}, format='json',
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(self.due(plan), self.day(7, 14))
+
+    def test_queries_do_not_grow_with_the_number_of_plans(self) -> None:
+        CropTaskTemplate.objects.create(
+            project=self.project, crop=self.general, title='Check',
+            reference_event='harvest_start', day_offset=-3,
+        )
+        plans = [self.plan() for _ in range(2)]
+
+        def count(days: int) -> int:
+            crop = Crop.objects.get(pk=self.general.pk)
+            crop.growth_duration_direct_sowing_days = days
+            with CaptureQueriesContext(connection) as queries:
+                crop.save()
+            for plan in plans:
+                self.assertEqual(
+                    self.due(plan), self.day(4, 15) + timedelta(days=days),
+                )
+            return len(queries)
+
+        # The first save also probes connection features once.
+        count(95)
+        few = count(100)
+        plans += [self.plan() for _ in range(6)]
+
+        self.assertEqual(count(105), few)
+        self.assertEqual(
+            Task.objects.filter(origin='template', due_date=self.day(7, 26)).count(), 8,
+        )

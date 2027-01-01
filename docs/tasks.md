@@ -269,6 +269,23 @@ same per-occurrence identity policy. Schema migration 0131 adds the tombstone an
 changes the plan FK to SET_NULL; rollback loses tombstone suppression metadata
 and reinstates cascade deletion, so retained tasks should be reviewed before rollback.
 
+### Crop changes (#3455)
+
+A crop change that moves a plan's stored harvest dates synchronizes its harvest
+tasks too: either growth duration, the harvest duration, the default cultivation
+type, a growing method's durations, inherited values of the general crop, species
+syncs, library updates and restoring a crop version. Open automatic one-time
+harvest tasks follow the same rule as a plan change: the calculated baseline
+always moves, the effective date only without a manual override, past tasks
+included. Completed, cancelled and deleted tasks and fixed starts of harvest stay.
+If the harvest becomes unknown (duration cleared), the task keeps its last date;
+it is not cancelled, because a cancelled task never reopens. Template tasks follow
+their existing rules above. Rows of the one-time tasks and of templates are loaded
+and written per batch of 100 plans, so queries do not grow with each plan (plans
+with an annual harvest window are still reconciled one by one). Tasks that were
+already stale before this change are corrected by the next planning change of the
+plan or the next timing change of its crop.
+
 ## Supplier details (#898)
 
 Supplier-specific crop data is edited from its own crop-details section, outside
