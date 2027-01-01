@@ -37,6 +37,7 @@
   "tooltip": {
     "crop": "Cultura",
     "plantingDate": "Data de transplantação",
+    "sowingDate": "Data de sementeira",
     "plannedStart": "Início planeado",
     "actualLater_one": "real {{count}} dia depois",
     "actualLater_many": "real {{count}} dias depois",

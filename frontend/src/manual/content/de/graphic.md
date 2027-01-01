@@ -9,6 +9,8 @@ Die Grafik zeigt deine Anbauflächen als maßstäblichen Plan, so wie sie im Gel
    - **Anbauplanung**: Pflanzen in Beete setzen und Anbaupläne platzieren.
    - **Flächen bearbeiten**: Parzellen und Beete hinzufügen, verschieben, drehen und ihre Maße ändern.
 
+Mit dem Kalender-Knopf wählst du den **Stichtag für Kulturen**. Liegt heute in der gewählten Saison, öffnet die Grafik mit **Heute**, sonst mit **Ganze Saison**. Deine eigene Wahl bleibt erhalten.
+
 ## Auswählen
 
 - Klicke auf ein Beet, eine Parzelle oder eine Pflanzung, um Details und Aufgaben in der Seitenleiste zu sehen. Auf dem Handy erscheinen sie in einem Bereich am unteren Rand.

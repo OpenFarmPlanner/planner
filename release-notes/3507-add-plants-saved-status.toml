@@ -1,0 +1,27 @@
+id = "3507-add-plants-saved-status"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Das Formular „Pflanzen hinzufügen“ zeigt „Gespeichert“ erst, wenn darin wirklich eine Pflanzung gespeichert wurde."
+
+[text.en]
+summary = "The Add plants form shows “Saved” only once a planting has actually been saved in it."
+
+[text.fr]
+summary = "Le formulaire « Ajouter des plants » n’affiche « Enregistré » qu’après l’enregistrement d’une plantation dans ce formulaire."
+
+[text.es]
+summary = "El formulario «Añadir plantas» solo muestra «Guardado» cuando se ha guardado una plantación en él."
+
+[text.it]
+summary = "Il modulo «Aggiungi piante» mostra «Salvato» solo dopo che vi è stata salvata una piantagione."
+
+[text.pt]
+summary = "O formulário «Adicionar plantas» só mostra «Guardado» depois de nele ter sido guardada uma plantação."
+
+[text.nl]
+summary = "Het formulier Planten toevoegen toont pas ‘Opgeslagen’ als daarin echt een beplanting is opgeslagen."
+
+[text.sv]
+summary = "Formuläret ”Lägg till plantor” visar ”Sparat” först när en plantering faktiskt har sparats i det."

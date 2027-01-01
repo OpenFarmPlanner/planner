@@ -206,3 +206,14 @@ describe('German form of address', () => {
     expect(formalKeys).toEqual([]);
   });
 });
+
+describe('size of an area', () => {
+  it.each(SUPPORTED_LANGUAGES)('$code writes length before width (#3506)', ({ code }) => {
+    const directory = path.join(LOCALES_DIR, code);
+    const reversed = fs.readdirSync(directory).filter((file) => file.endsWith('.json'))
+      .flatMap((file) => [...flatten(JSON.parse(fs.readFileSync(path.join(directory, file), 'utf8')))])
+      .filter(([, text]) => /\{\{\s*width\s*\}\}\s*×\s*\{\{\s*length\s*\}\}/.test(String(text)))
+      .map(([key]) => key);
+    expect(reversed).toEqual([]);
+  });
+});

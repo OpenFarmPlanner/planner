@@ -1,0 +1,27 @@
+id = "3506-area-size-length-first"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Flächenmaße stehen jetzt überall als Länge × Breite, auch in der Grafik."
+
+[text.en]
+summary = "Area sizes now read length × width everywhere, including in the Graphic view."
+
+[text.fr]
+summary = "Les dimensions des surfaces s’affichent désormais partout en longueur × largeur, y compris dans le graphique."
+
+[text.es]
+summary = "Las medidas de las superficies se muestran ahora siempre como largo × ancho, también en el gráfico."
+
+[text.it]
+summary = "Le misure delle superfici ora indicano ovunque lunghezza × larghezza, anche nella vista grafica."
+
+[text.pt]
+summary = "As medidas das áreas aparecem agora sempre como comprimento × largura, também no gráfico."
+
+[text.nl]
+summary = "Afmetingen van oppervlakken staan nu overal als lengte × breedte, ook in de grafische weergave."
+
+[text.sv]
+summary = "Måtten på ytor visas nu överallt som längd × bredd, även i den grafiska vyn."

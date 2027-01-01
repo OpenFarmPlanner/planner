@@ -344,7 +344,7 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
       }}
     >
       <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', p: 3 }} onKeyDown={handleKeyDown}>
-        <Typography variant="h6" gutterBottom>{title}</Typography>
+        <Typography variant="h6" gutterBottom sx={{ overflowWrap: 'anywhere' }}>{title}</Typography>
         {saveError && <Alert severity="error" sx={{ mb: 1 }}>{saveError}</Alert>}
         {!readOnly && <Tabs value={activeTab} onChange={(_, newValue) => setActiveTab(newValue)} sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
           <Tab label={t('notesDrawer.tabs.edit')} value="edit" />
@@ -406,7 +406,10 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
             {uploading && <LinearProgress variant="determinate" value={uploadProgress} />}
             <ImageList cols={4} rowHeight={84}>
               {attachments.map((attachment) => (
-                <ImageListItem key={attachment.id}>
+                <ImageListItem key={attachment.id} sx={{
+                  // Fill the tile and crop evenly; a photo's own aspect ratio must not size the row.
+                  '& .MuiImageListItem-img': { height: '100%', minHeight: 0 },
+                }}>
                   <img src={attachment.image_url ?? attachment.image} alt={attachment.caption || t('notesDrawer.attachmentAlt')} loading="lazy" style={{ cursor: 'pointer' }} onClick={() => setSelectedImage(attachment.image_url ?? attachment.image)} />
                   {!readOnly && <IconButton size="small" aria-label={t('actions.delete')} sx={{ position: 'absolute', right: 2, top: 2, bgcolor: (theme) => alpha(theme.palette.common.black, 0.4), color: 'common.white' }} onClick={async () => {
                     await noteAttachmentAPI.delete(attachment.id);

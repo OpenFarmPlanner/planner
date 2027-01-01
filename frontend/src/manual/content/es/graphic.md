@@ -9,6 +9,8 @@ La vista gráfica muestra tus superficies de cultivo como plano a escala, tal co
    - **Planificación**: colocar plantas en los bancales y situar las series.
    - **Editar superficies**: añadir, mover y girar parcelas y bancales y cambiar sus medidas.
 
+El botón de calendario fija la **Fecha de referencia de los cultivos**. Si hoy está dentro de la temporada elegida, el gráfico se abre en **Hoy**; si no, en **Toda la temporada**. Tu elección se conserva.
+
 ## Seleccionar
 
 - Haz clic en un bancal, una parcela o una plantación para ver sus detalles y tareas en el panel lateral. En el móvil aparecen en un panel en la parte inferior.
