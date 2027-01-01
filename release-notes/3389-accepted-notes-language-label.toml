@@ -1,0 +1,28 @@
+id = "3389-accepted-notes-language-label"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Nach Annahme eines Beitrags zeigt deine Kultur wieder an, wenn die Notizen nur in einer anderen Sprache vorliegen."
+
+[text.en]
+summary = "After a contribution is accepted, your crop shows again when its notes are only available in another language."
+
+[text.fr]
+summary = "Après l’acceptation d’une contribution, la culture indique de nouveau si les notes n’existent que dans une autre langue."
+
+[text.es]
+summary = "Tras aceptarse una contribución, el cultivo vuelve a indicar si las notas solo están disponibles en otro idioma."
+
+[text.it]
+summary = "Dopo l’accettazione di un contributo, la coltura indica di nuovo se le note sono disponibili solo in un’altra lingua."
+
+[text.pt]
+summary = "Depois de um contributo ser aceite, a cultura volta a indicar quando as notas só estão disponíveis noutro idioma."
+
+[text.nl]
+summary = "Na acceptatie van een bijdrage toont je gewas weer wanneer de notities alleen in een andere taal beschikbaar zijn."
+
+[text.sv]
+summary = "När ett bidrag har godkänts visar grödan åter när anteckningarna bara finns på ett annat språk."

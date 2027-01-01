@@ -17,7 +17,11 @@ from farm.models import (
     PublicCropChangeProposal,
     PublicCropTranslation,
 )
-from farm.services.public_crop_proposals import approve_change_proposal, review_change_proposal
+from farm.services.public_crop_proposals import (
+    approve_change_proposal,
+    reject_change_proposal,
+    review_change_proposal,
+)
 from farm.services.public_crops import (
     restore_public_crop_version,
     sync_crop_with_public_entry,
@@ -376,6 +380,62 @@ class CropNotesLanguageFlowTest(ProjectApiTestCase):
         )
         imported.refresh_from_db()
         self.assertEqual(imported.notes_language_code, 'nl')
+        self.assertTrue(imported.is_modified_from_source)
+        self.assertEqual(self._label(imported), 'nl')
+
+        # Further unshared changes hide the label again; pinning keeps it hidden.
+        imported.notes = 'Nog niet gedeeld'
+        imported.save()
+        self.assertIsNone(self._label(imported))
+        imported.notes = 'Voorgestelde Nederlandse tekst'
+        imported.library_pinned_fields = ['notes']
+        imported.save()
+        self.assertIsNone(self._label(imported))
+
+    def _label(self, crop: Crop) -> str | None:
+        response = self.client.get(f'/openfarmplanner/api/crops/{crop.id}/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return response.data['description_language_code']
+
+    def _proposed_notes(self, text: str) -> tuple[PublicCrop, Crop, PublicCropChangeProposal]:
+        entry = self._german_only_entry()
+        imported = Crop.objects.get(pk=self._import(entry, 'nl')['id'])
+        imported.notes = text
+        imported.save()
+        self.assertIsNone(self._label(imported))
+        response = self._sync(imported, entry, language='nl', notes_language_code='nl')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        proposal = PublicCropChangeProposal.objects.get(pk=response.data['change_proposal']['id'])
+        return entry, imported, proposal
+
+    def test_notes_under_review_or_rejected_show_no_language(self) -> None:
+        _entry, imported, proposal = self._proposed_notes('Voorgestelde Nederlandse tekst')
+        self.assertIsNone(self._label(imported))
+
+        reject_change_proposal(
+            public_crop=proposal.public_crop,
+            proposal_id=proposal.id,
+            user=self.moderator,
+            expected_version=proposal.public_crop.version,
+            expected_proposal_updated_at=proposal.updated_at.isoformat(),
+            expected_proposal_revision=proposal.revision,
+        )
+        self.assertIsNone(self._label(imported))
+
+    def test_accepted_notes_without_a_known_language_show_no_label(self) -> None:
+        entry, imported, proposal = self._proposed_notes('Voorgestelde Nederlandse tekst')
+        approve_change_proposal(
+            public_crop=entry,
+            proposal_id=proposal.id,
+            user=self.moderator,
+            expected_version=entry.version,
+            expected_proposal_updated_at=proposal.updated_at.isoformat(),
+            expected_proposal_revision=proposal.revision,
+        )
+        self.assertEqual(self._label(imported), 'nl')
+
+        Crop.objects.filter(pk=imported.pk).update(notes_language_code='')
+        self.assertIsNone(self._label(imported))
 
     def test_restore_version_restores_exact_translations_per_language(self) -> None:
         entry = self._german_only_entry()
