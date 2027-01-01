@@ -1,12 +1,26 @@
 import { Box, Link, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
-import type { GeometryChangePreview, HarvestUnit } from '../../../api/types';
+import type { GeometryChangePreview, GeometryDependency, HarvestUnit } from '../../../api/types';
 import { harvestUnitKind, harvestUnitLabel } from '../../../harvests/harvestDisplay';
 import { useTranslation } from '../../../i18n';
 import { plantingPlanDependencyPath } from '../../../planting-plans/plantingPlanDetailRoutes';
 import { formatCalendarDate } from '../../../utils/dateFormat';
 import { useMeasurements } from '../../../hooks/useMeasurements';
 import { formatLocalizedNumber } from '../../../utils/numberLocalization';
+
+/** A planting plan's name, as a link that keeps the dialog open where the plan can be opened. */
+export function AffectedPlanLabel({ plan, label = plan.label, linked, onFollow }: {
+  plan: GeometryDependency & { label: string };
+  label?: string;
+  linked?: boolean;
+  onFollow?: () => void;
+}) {
+  if (!linked || plan.linkable === false || !Number.isSafeInteger(plan.id) || plan.id <= 0) return label;
+  return (
+    <Link component={RouterLink} to={plantingPlanDependencyPath(plan.id, plan.season?.id)}
+      target="_blank" rel="noopener noreferrer" onClick={onFollow} onAuxClick={onFollow}>{label}</Link>
+  );
+}
 
 export function AffectedPlanList({ plans, linked, locale, removal = false, deleting = false, onFollow }: {
   plans: GeometryChangePreview['affected_plans'];
@@ -32,10 +46,7 @@ export function AffectedPlanList({ plans, linked, locale, removal = false, delet
     const label = [plan.label, removal ? plan.season?.label : null, started, id].filter(Boolean).join(' · ');
     return (
       <Typography component="li" variant="body2" key={plan.id} sx={{ overflowWrap: 'anywhere' }}>
-        {linked && plan.linkable !== false && Number.isSafeInteger(plan.id) && plan.id > 0 ? (
-          <Link component={RouterLink} to={plantingPlanDependencyPath(plan.id, plan.season?.id)}
-            target="_blank" rel="noopener noreferrer" onClick={onFollow} onAuxClick={onFollow}>{label}</Link>
-        ) : label}
+        <AffectedPlanLabel plan={plan} label={label} linked={linked} onFollow={onFollow} />
         {plan.requires_move && !deleting && <span>{` · ${t('removal.moveFirst')}`}</span>}
         {deleting && Boolean(plan.facts?.length) && <Box component="ul" sx={{ pl: 2 }}>
           {plan.facts?.map((fact, index) => {

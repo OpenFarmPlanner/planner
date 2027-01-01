@@ -618,11 +618,11 @@ class AreaContainmentApiTest(ProjectApiTestCase):
         url = f'{self.fields_url}{self.field.id}/'
 
         shrunk = self.client.patch(url, {'length_m': 50, 'width_m': 50}, format='json')
-        dimensions_only = self.client.patch(url, {'length_m': 50}, format='json')
+        dimensions_only = self.client.patch(url, {'width_m': 50}, format='json')
         fitting = self.client.patch(url, {'length_m': 100, 'width_m': 80}, format='json')
 
         self.assertContainmentError(shrunk, 'bed_larger_than_parcel', '2500.0')
-        self.assertContainmentError(dimensions_only, 'bed_larger_than_parcel', '4000.0')
+        self.assertContainmentError(dimensions_only, 'bed_larger_than_parcel', '7000.0')
         self.assertEqual(fitting.status_code, status.HTTP_200_OK, fitting.data)
 
     def test_a_location_cannot_shrink_below_one_of_its_parcels(self):

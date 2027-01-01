@@ -501,7 +501,7 @@
       "geometry_request_changed": "Deze wijziging is al op een andere manier opgeslagen. Laad de pagina opnieuw.",
       "geometry_season_required": "Kies een seizoen voor de fysieke wijziging.",
       "geometry_undo_done": "Deze wijziging is al ongedaan gemaakt.",
-      "geometry_undo_changed": "De maten zijn daarna opnieuw gewijzigd en kunnen niet meer worden teruggezet.",
+      "geometry_undo_changed": "De maten of een teelt zijn daarna opnieuw gewijzigd en kunnen niet meer worden teruggezet.",
       "geometry_undo_blocked": "Bestaande teelten passen niet meer bij de eerdere maten.",
       "not_found": "Dit oppervlak bestaat niet meer."
     },
@@ -527,7 +527,35 @@
     "continuingCultivationPerennial": "{{plan}} loopt nog. Leg eerst de einddatum teelt vast.",
     "laterSeasonConflict": "Niet mogelijk in seizoen {{season}}: {{reason}}",
     "laterSeasonUsedByPlans": "Ook in seizoen {{season}} is al teelt vastgelegd of is de plantdatum bereikt. Maak eerst een later seizoen aan.",
-    "laterSeasonUsedByTasks": "Seizoen {{season}} heeft ook al gestarte of afgeronde taken. Maak eerst een later seizoen aan."
+    "laterSeasonUsedByTasks": "Seizoen {{season}} heeft ook al gestarte of afgeronde taken. Maak eerst een later seizoen aan.",
+    "beds": {
+      "pending_one": "{{formatted}} bed verandert mee: van {{from}} naar {{to}} {{unit}}.",
+      "pending_other": "{{formatted}} bedden veranderen mee: van {{from}} naar {{to}} {{unit}}.",
+      "pendingTo_one": "{{formatted}} bed wordt ook {{to}} {{unit}} lang.",
+      "pendingTo_other": "{{formatted}} bedden worden ook {{to}} {{unit}} lang.",
+      "saved_one": "{{formatted}} bed is ook van {{from}} naar {{to}} {{unit}} gewijzigd.",
+      "saved_other": "{{formatted}} bedden zijn ook van {{from}} naar {{to}} {{unit}} gewijzigd.",
+      "savedTo_one": "{{formatted}} bed is nu ook {{to}} {{unit}} lang.",
+      "savedTo_other": "{{formatted}} bedden zijn nu ook {{to}} {{unit}} lang.",
+      "resetDone_one": "{{formatted}} bed is weer {{length}} {{unit}} lang.",
+      "resetDone_other": "{{formatted}} bedden zijn weer {{length}} {{unit}} lang.",
+      "reset": "Bedden weer op {{length}} {{unit}} zetten",
+      "finding": "‘{{name}}’: {{reason}}"
+    },
+    "shortenPlans": {
+      "hint_one": "De teelt kan met het bed worden ingekort:",
+      "hint_other": "De teelten kunnen met het bed worden ingekort:",
+      "action_one": "Bed en teelt inkorten",
+      "action_other": "Bed en teelten inkorten",
+      "change": "{{from}} → {{to}}",
+      "area": "{{change}} {{unit}}",
+      "rowLength": "Rijlengte {{change}} {{unit}}",
+      "rowCount": "Rijen {{change}}",
+      "plantCount": "Planten {{change}}",
+      "parcelHint_one": "De teelt past niet meer en kan met het bed worden ingekort:",
+      "parcelHint_other": "De teelten passen niet meer en kunnen met de bedden worden ingekort:",
+      "parcelAction": "Alles samen inkorten"
+    }
   },
   "plantCounts": {
     "crop": "Gewas",

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { PlantingPlan } from '../src/api/types';
 import { apiRequest, individualPlantsPanel, openAddIndividualPlants, placementTool } from './utils';
 import {
-  alongLongerSide, at, drag, layoutToolbar, nestedHierarchy, openCustomRowTool, plansOf, screenRect, setUp, settledTarget,
+  alongLongerSide, at, drag, layoutToolbar, nestedHierarchy, openCustomRowTool, plansOf, screenRect, seasonYear, setUp, settledTarget,
 } from './graphic-planting-helpers';
 
 // Rows and areas are saved on release (#2670) and single plants as they are placed (#2716).
@@ -398,7 +398,7 @@ test('resumes drawing into a saved plan and says why it is unavailable where the
   await done(page).click();
 
   // Recorded work protects the plan: the action stays visible with its reason.
-  await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, { actual_sowing_date: '2026-05-10' });
+  await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, { actual_sowing_date: `${seasonYear}-01-01` });
   await page.reload();
   await selectPlan('-part-0');
   const more = page.getByRole('button', { name: 'Weitere Reihe zeichnen', exact: true });

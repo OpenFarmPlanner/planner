@@ -13,6 +13,12 @@ describe('explicit rows (shared fixture)', () => {
     expect(item.row_count * Number(item.row_length_m)).toBeCloseTo(Number(item.row_metres), 9);
   });
 
+  it.each(cases.rowsArea)('calculates $area_sqm m² for $row_count × $row_length_m m on $bed_length_m × $bed_width_m m like the backend (#3177)', (item) => {
+    expect(rowsAreaSqm(item.row_count, Number(item.row_length_m), Number(item.row_spacing_m), {
+      bedLengthM: Number(item.bed_length_m), bedWidthM: Number(item.bed_width_m), bedAreaSqm: Number(item.bed_area_sqm),
+    })).toBe(Number(item.area_sqm));
+  });
+
   it.each(cases.rowLengthForPlantCount)('computes row length for $plant_count plants in $row_count rows at $in_row_spacing_m m like the backend (#3407)', (item) => {
     expect(plantsInFullestRow(item.plant_count, item.row_count)).toBe(item.plants_in_fullest_row);
     const length = rowLengthForPlantCount(item.plant_count, item.row_count, Number(item.in_row_spacing_m));

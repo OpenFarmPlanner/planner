@@ -670,6 +670,7 @@
       "cropLayoutChange": "Grafisch plantpatroon gewijzigd",
       "graphicAreaMove": "Teeltgebieden verplaatst in de grafische weergave",
       "geometryChange": "Maten van {{name}} gewijzigd",
+      "bedsReset": "Bedden van {{name}} teruggezet naar eerdere lengte",
       "areaRetirement": "{{name}} verwijderd vanaf seizoen {{season}}",
       "areaRemoval": "{{name}} verwijderd",
       "areaRemovalMany_one": "{{formatted}} teeltoppervlak verwijderd",

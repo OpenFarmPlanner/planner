@@ -569,6 +569,29 @@ describe('processRowUpdate — field rows', () => {
     expect(harness.setError).toHaveBeenCalledWith('Fehler beim Erstellen der Parzelle');
   });
 
+  it('saves a shorter parcel whose beds fill it, in the table and in the sheet (#3358)', async () => {
+    const filled = {
+      fields: [field({ id: 1, length_m: 20, width_m: 6, area_sqm: 120 })],
+      beds: [1, 2].map(id => bed({ id, field: 1, length_m: 20, width_m: 3, area_sqm: 60 })),
+    };
+    const row = fieldRow({ length_m: 18, width_m: 6, area_sqm: 120 });
+    fieldUpdateMock.mockResolvedValue({ data: {
+      ...field({ id: 1, length_m: 18, width_m: 6, area_sqm: 108 }),
+      bed_lengths: { count: 2, previous_length_m: 20, length_m: 18, batch_id: 4 },
+    } });
+    for (const editor of ['table', 'sheet'] as const) {
+      fieldUpdateMock.mockClear();
+      const { result, harness, saveMobile } = setup(filled);
+      const save = editor === 'table' ? result.current.processRowUpdate : saveMobile;
+      let saved: HierarchyRow | undefined;
+      await act(async () => { saved = await save(row); });
+      expect(fieldUpdateMock).toHaveBeenCalledTimes(1);
+      expect(saved).toMatchObject({ length_m: 18, area_sqm: 108 });
+      expect(harness.fields[0]).toMatchObject({ length_m: 18 });
+      expect(harness.fields[0]).not.toHaveProperty('bed_lengths');
+    }
+  });
+
   it('shows the backend containment rule when a field would exceed its location', async () => {
     const { result, harness } = setup();
     fieldUpdateMock.mockRejectedValue(validationError({

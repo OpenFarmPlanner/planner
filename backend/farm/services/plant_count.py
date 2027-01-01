@@ -16,6 +16,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
+from typing import Literal
 
 from farm.measurements import LENGTH_PLACES, inch_spacing_area, trim_measurement
 from farm.models import PlantingPlan
@@ -32,6 +33,9 @@ PLANT_COUNT_METHOD_AREA = 'area'
 
 _MIN_IN_ROW_SPACING_M = Decimal('0.001')
 _ROW_TOLERANCE = Decimal('1e-9')
+_SPAN_TOLERANCE = Decimal('1e-8')
+
+RowDirection = Literal['along_length', 'across_width']
 
 
 @dataclass(frozen=True)
@@ -140,6 +144,61 @@ def in_row_spacing_for_plant_count(
     if spacing < _MIN_IN_ROW_SPACING_M:
         return None
     return trim_measurement(spacing, 3)
+
+
+@dataclass(frozen=True)
+class RowsBed:
+    """The measured bed that numeric rows stand on: sides in m, recorded area in m²."""
+
+    length_m: Decimal
+    width_m: Decimal
+    area_sqm: Decimal
+
+
+def infer_row_direction(
+    row_count: int, row_length_m: Decimal, row_spacing_m: Decimal, bed: RowsBed,
+) -> RowDirection:
+    """The bed side numeric rows run along: the only one they fit, else the likelier one."""
+    span = row_count * row_spacing_m
+    fits_along = (row_length_m <= bed.length_m + _SPAN_TOLERANCE
+                  and span <= bed.width_m + _SPAN_TOLERANCE)
+    fits_across = (row_length_m <= bed.width_m + _SPAN_TOLERANCE
+                   and span <= bed.length_m + _SPAN_TOLERANCE)
+    if fits_along != fits_across:
+        return 'along_length' if fits_along else 'across_width'
+    if row_length_m == bed.width_m != bed.length_m or bed.width_m > bed.length_m:
+        return 'across_width'
+    return 'along_length'
+
+
+def rows_span_m(
+    row_count: int, row_spacing_m: Decimal, bed: RowsBed, direction: RowDirection,
+) -> Decimal:
+    """The bed side numeric rows take up across their direction.
+
+    A strip beside the rows that is narrower than one row spacing belongs to them.
+    """
+    span = row_count * row_spacing_m
+    side = bed.width_m if direction == 'along_length' else bed.length_m
+    return side if side - span < row_spacing_m - _SPAN_TOLERANCE else span
+
+
+def rows_area_sqm(
+    row_count: int, row_length_m: Decimal, row_spacing_m: Decimal, bed: RowsBed,
+    direction: RowDirection | None = None,
+) -> Decimal:
+    """Occupied area in m² of numeric rows (#3177), never more than the recorded bed area.
+
+    Rounded to 0.01 m², or exact when both sides are measured in inches. The
+    frontend twin (``planting-plans/explicitRows.ts``) is pinned to this by
+    ``tests/fixtures/explicit_rows.json``.
+    """
+    direction = direction or infer_row_direction(row_count, row_length_m, row_spacing_m, bed)
+    span = rows_span_m(row_count, row_spacing_m, bed, direction)
+    area = inch_spacing_area(Decimal(1), float(span), float(row_length_m))
+    if area is None:
+        area = (span * row_length_m).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    return trim_measurement(min(area, bed.area_sqm), 2)
 
 
 def _row_plant_count(

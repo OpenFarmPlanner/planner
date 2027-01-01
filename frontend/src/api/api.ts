@@ -17,6 +17,7 @@ import type {
   BulkBedCreatePayload,
   AreaRemovalPreview,
   AreaRemovalReceipt,
+  BedLengthChange,
   GrowingAreaKind,
   GrowingAreaImportAreaInput,
   GrowingAreaImportPreviewResponse,
@@ -940,6 +941,11 @@ export const growingAreaGeometryAPI = {
     http.post<Record<string, unknown>>('/growing-area-geometry/confirm/', {
       token, request_id: requestId,
     }),
+  /** Gives the beds that followed a longer parcel their earlier length back (#3358). */
+  resetBeds: (batchId: number, requestId: string) =>
+    http.post<{ batch_id: number; bed_lengths: BedLengthChange }>('/growing-area-geometry/reset-beds/', {
+      batch_id: batchId, request_id: requestId,
+    }),
 };
 
 /** Checked removal of one or several growing areas of one kind (#1637). */
@@ -1338,7 +1344,7 @@ export const fieldAPI = {
   get: (id: number) => http.get<Field>(`/fields/${id}/`),
   create: (data: Field) => http.post<Field>('/fields/', withActiveProject(data)),
   update: (id: number, data: Field, options?: { graphicPositionEdit: boolean }) =>
-    http.put<Field>(`/fields/${id}/`, withActiveProject({
+    http.put<Field & { bed_lengths?: BedLengthChange & { batch_id: number } }>(`/fields/${id}/`, withActiveProject({
       ...data, ...(options?.graphicPositionEdit && { graphic_position_edit: true }),
     })),
   duplicate: (id: number, data: FieldDuplicatePayload) =>

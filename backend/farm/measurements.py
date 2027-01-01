@@ -12,6 +12,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
+from fractions import Fraction
 
 LENGTH_PLACES = 6
 AREA_PLACES = 10
@@ -86,6 +87,26 @@ def round_area(area_sqm: Decimal, metric_places: int) -> Decimal:
     if is_area_notation(area_sqm, metric_places):
         return trim_measurement(area_sqm, metric_places)
     return area_sqm.quantize(Decimal(1).scaleb(-metric_places))
+
+
+def area_at_most(area_sqm: Fraction, *, in_feet: bool) -> Decimal:
+    """The largest storable plan area up to ``area_sqm``: 0.01 m², or 0.01 ft² in feet.
+
+    An area that is already valid as it is stays exact, so parts of a bed still
+    add up to no more than the bed.
+    """
+    digits = Decimal(10) ** AREA_PLACES
+    stored = Decimal(math.floor(area_sqm * int(digits))) / digits
+    if is_area_notation(stored, 2):
+        return trim_measurement(stored, 2)
+    step = _HUNDREDTH_SQUARE_FOOT_M2 if in_feet else _CENTIMETRE
+    return trim_measurement(math.floor(area_sqm / Fraction(step)) * step, 2)
+
+
+def length_at_most(length_m: Fraction, *, in_feet: bool) -> Decimal:
+    """The largest whole millimetre, or 0.01 ft, up to ``length_m``."""
+    step = _HUNDREDTH_FOOT_M if in_feet else Decimal('0.001')
+    return trim_measurement(math.floor(length_m / Fraction(step)) * step, 3)
 
 
 def area_from_sides(length_m: float, width_m: float, metric_places: int) -> Decimal:

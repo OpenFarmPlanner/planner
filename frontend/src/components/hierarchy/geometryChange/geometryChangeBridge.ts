@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { AreaInUse, AreaRemovalGraphicLayout, AreaRemovalReceipt, GeometryPreviewRequired, GrowingAreaKind } from '../../../api/types';
+import type { BedLengthChange, AreaInUse, AreaRemovalGraphicLayout, AreaRemovalReceipt, GeometryPreviewRequired, GrowingAreaKind } from '../../../api/types';
 
 /**
  * Lets the HTTP client hand a `geometry_preview_required` conflict to the
@@ -105,6 +105,22 @@ export async function retireInsteadOfDelete(
     kind: request.kind, targets: [{ id: request.id, name: request.name }], season: request.season, onUndone,
   });
   return Boolean(receipt);
+}
+
+type BedLengthHandler = (beds: BedLengthChange, batchId: number) => void;
+
+let bedLengthHandler: BedLengthHandler | null = null;
+
+export function registerBedLengthHandler(handler: BedLengthHandler): () => void {
+  bedLengthHandler = handler;
+  return () => {
+    if (bedLengthHandler === handler) bedLengthHandler = null;
+  };
+}
+
+/** Reports the beds that the server changed in the same save as their parcel (#3358). */
+export function reportBedLengths(beds: BedLengthChange, batchId: number): void {
+  bedLengthHandler?.(beds, batchId);
 }
 
 /**

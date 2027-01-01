@@ -22,6 +22,8 @@ import {
   parseRowMeasurements,
 } from "./hierarchyAreaParsing";
 import { formatBedAreaOverflowValues } from "./dimensionCellState";
+import { bedAreaOverflow } from "./parcelBedAreas";
+import { saveParcel } from "../geometryChange/saveParcel";
 
 export type HierarchyRowSaveMode = "create" | "update";
 
@@ -204,15 +206,17 @@ async function saveFieldRow(
     throw new Error(t("validation.areaMustBePositive"));
   }
 
-  const sum = getBedAreaSum(beds, row.fieldId!);
-  if (fieldArea !== undefined && exceedsArea(sum, fieldArea)) {
+  const overflow = bedAreaOverflow(
+    beds, fields.find((field) => field.id === row.fieldId), row.fieldId!, measurements,
+  );
+  if (overflow) {
     throw new Error(
-      t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(sum, fieldArea, deps.measurements)),
+      t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(overflow.sum, overflow.limit, deps.measurements)),
     );
   }
 
   try {
-    const updated = await fieldAPI.update(row.fieldId!, {
+    const saved = await saveParcel(row.fieldId!, {
       name: row.name,
       location: row.locationId!,
       area_sqm: fieldArea,
@@ -220,23 +224,23 @@ async function saveFieldRow(
       width_m: parsedWidth,
       notes: row.notes,
     });
-    const updatedArea = normalizeAreaValue(parseAreaValue(updated.data.area_sqm));
+    const updatedArea = normalizeAreaValue(parseAreaValue(saved.area_sqm));
 
     setFields((prevFields) =>
       prevFields.map((f) =>
         f.id === row.fieldId
-          ? { ...f, ...updated.data, id: updated.data.id, area_sqm: updatedArea }
+          ? { ...f, ...saved, id: saved.id, area_sqm: updatedArea }
           : f,
       ),
     );
 
     return {
       ...row,
-      name: updated.data.name,
+      name: saved.name,
       area_sqm: updatedArea,
-      length_m: updated.data.length_m,
-      width_m: updated.data.width_m,
-      notes: updated.data.notes,
+      length_m: saved.length_m,
+      width_m: saved.width_m,
+      notes: saved.notes,
     };
   } catch (err) {
     const extractedError = extractApiErrorMessage(err, t, t("errors.save"));

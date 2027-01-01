@@ -687,6 +687,7 @@
       "cropLayoutChange": "Disposição gráfica da plantação alterada",
       "graphicAreaMove": "Áreas de cultivo movidas na vista gráfica",
       "geometryChange": "Medidas de {{name}} alteradas",
+      "bedsReset": "Canteiros de {{name}} repostos no comprimento anterior",
       "areaRetirement": "{{name}} retirada a partir da época {{season}}",
       "areaRemoval": "{{name}} removida",
       "areaRemovalMany_one": "{{formatted}} área de cultivo removida",

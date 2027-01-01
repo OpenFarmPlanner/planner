@@ -501,7 +501,7 @@
       "geometry_request_changed": "Ändringen har redan sparats med andra värden. Läs in sidan på nytt.",
       "geometry_season_required": "Välj från vilken säsong den fysiska ändringen ska gälla.",
       "geometry_undo_done": "Ändringen har redan ångrats.",
-      "geometry_undo_changed": "Måtten har ändrats igen och kan inte längre återställas.",
+      "geometry_undo_changed": "Måtten eller en odlingsplan har ändrats igen och kan inte längre återställas.",
       "geometry_undo_blocked": "De befintliga odlingsplanerna ryms inte längre inom de tidigare måtten.",
       "not_found": "Ytan finns inte längre."
     },
@@ -527,7 +527,35 @@
     "continuingCultivationPerennial": "{{plan}} pågår fortfarande. Registrera först röjningsdatum.",
     "laterSeasonConflict": "Inte möjligt under säsongen {{season}}: {{reason}}",
     "laterSeasonUsedByPlans": "Även i säsongen {{season}} har odling redan registrerats eller planteringsdatumet infallit. Skapa först en senare säsong.",
-    "laterSeasonUsedByTasks": "Även säsongen {{season}} har påbörjade eller slutförda uppgifter. Skapa först en senare säsong."
+    "laterSeasonUsedByTasks": "Även säsongen {{season}} har påbörjade eller slutförda uppgifter. Skapa först en senare säsong.",
+    "beds": {
+      "pending_one": "{{formatted}} bädd ändras också från {{from}} till {{to}} {{unit}}.",
+      "pending_other": "{{formatted}} bäddar ändras också från {{from}} till {{to}} {{unit}}.",
+      "pendingTo_one": "{{formatted}} bädd blir också {{to}} {{unit}} lång.",
+      "pendingTo_other": "{{formatted}} bäddar blir också {{to}} {{unit}} långa.",
+      "saved_one": "{{formatted}} bädd har också ändrats från {{from}} till {{to}} {{unit}}.",
+      "saved_other": "{{formatted}} bäddar har också ändrats från {{from}} till {{to}} {{unit}}.",
+      "savedTo_one": "{{formatted}} bädd är nu också {{to}} {{unit}} lång.",
+      "savedTo_other": "{{formatted}} bäddar är nu också {{to}} {{unit}} långa.",
+      "resetDone_one": "{{formatted}} bädd är {{length}} {{unit}} lång igen.",
+      "resetDone_other": "{{formatted}} bäddar är {{length}} {{unit}} långa igen.",
+      "reset": "Återställ bäddarna till {{length}} {{unit}}",
+      "finding": "”{{name}}”: {{reason}}"
+    },
+    "shortenPlans": {
+      "hint_one": "Odlingsplanen kan kortas tillsammans med bädden:",
+      "hint_other": "Odlingsplanerna kan kortas tillsammans med bädden:",
+      "action_one": "Korta bädd och odlingsplan",
+      "action_other": "Korta bädd och odlingsplaner",
+      "change": "{{from}} → {{to}}",
+      "area": "{{change}} {{unit}}",
+      "rowLength": "Radlängd {{change}} {{unit}}",
+      "rowCount": "Rader {{change}}",
+      "plantCount": "Plantor {{change}}",
+      "parcelHint_one": "Odlingsplanen ryms inte längre och kan kortas tillsammans med bädden:",
+      "parcelHint_other": "Odlingsplanerna ryms inte längre och kan kortas tillsammans med bäddarna:",
+      "parcelAction": "Korta allt tillsammans"
+    }
   },
   "plantCounts": {
     "crop": "Gröda",

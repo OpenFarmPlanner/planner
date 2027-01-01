@@ -290,6 +290,16 @@ test('a removed entry says which one it is and when it can be restored (#3474)',
   }
 });
 
+/** The whole element lies inside the viewport, give or take the pixel sub-pixel layout can cost. */
+async function expectInsideViewport(element: Locator): Promise<void> {
+  const box = (await element.boundingBox())!;
+  const viewport = element.page().viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(-1);
+  expect(box.y).toBeGreaterThanOrEqual(-1);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
+}
+
 test('the review button and the merge notice fit on phones in every app language (#3460, #3503)', async ({ page, browser, request }, testInfo) => {
   test.setTimeout(240_000);
   const LONGEST_ROW = 999_999;
@@ -365,7 +375,7 @@ test('the review button and the merge notice fit on phones in every app language
         await waitForPageStable(page);
         const action = row(id).getByRole('button', { name, exact: true });
         await action.scrollIntoViewIfNeeded();
-        await expect(action).toBeInViewport({ ratio: 1 });
+        await expectInsideViewport(action);
         expect(await frame.evaluate((element) => element.scrollWidth - element.clientWidth), `${code}: ${name}`).toBe(0);
       };
       await expectActionFits(open, text.review);
@@ -379,7 +389,7 @@ test('the review button and the merge notice fit on phones in every app language
       const boxes = async () => {
         await waitForPageStable(page);
         await merge.scrollIntoViewIfNeeded();
-        await expect(merge).toBeInViewport({ ratio: 1 });
+        await expectInsideViewport(merge);
         return Promise.all([notice, message, merge].map(async (part) => (await part.boundingBox())!));
       };
       for (const [width, height] of [[320, 700], [375, 800], [430, 900]] as const) {
