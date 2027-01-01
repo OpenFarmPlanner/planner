@@ -32,7 +32,7 @@ En **Ajustes de la cuenta** elige **Renunciar al rol de moderador** y confirma. 
 2. **Elige una contribución:** la columna **Tipo** indica de qué se trata: **Edición** de una ficha, **Ficha nueva** o **Corrección de la especie de cultivo**. Elige **Revisar**.
 3. **Compara los valores:** los valores que van juntos forman un grupo. **Actual** es lo que hay hoy en la biblioteca y **Propuesto** lo que quiere la persona. Arriba hay avisos útiles, como **En revisión porque:** o **Posibles duplicados por similitud de nombre**.
 4. **Decide por grupo:** **Aplicar** o **No aplicar**. Si no aplicas un grupo, puedes escribir un **Motivo (opcional)**. En este cuadro no se pueden cambiar los valores.
-5. **Escribe un comentario:** el campo **Comentarios para quien la envió (opcional)**.
+5. **Escribe un comentario:** el campo **Comentarios (opcional)**.
 6. **Termina:** **Aprobar**, **Aprobar en parte** (si no aplicas algún grupo) o **Rechazar**. **Cancelar** deja la contribución abierta para más tarde.
 
 Para aprobar hay que aplicar al menos un grupo. En una ficha nueva, el nombre y la especie de cultivo se toman siempre; si son erróneos, rechaza toda la contribución.

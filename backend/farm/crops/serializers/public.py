@@ -66,6 +66,7 @@ from farm.services.crop_inheritance import (
 from farm.services.crop_plant_health import canonical_public_plant_health
 from farm.services.crop_species_change_pointers import cached_species_change_pointer
 from farm.services.planning_type import PERENNIAL, apply_legacy_planning_type
+from farm.services.public_crop_proposal_dedupe import values_updated_at
 from farm.services.public_crop_proposals import proposal_base_status
 from farm.services.public_crop_sync_state import LibrarySyncIndex, attach_library_sync_index
 from farm.services.public_crops import (
@@ -1338,6 +1339,7 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     # A prepared crop species correction: target species and its name, the
     # variety it sets (absent: unchanged) and the note; ``None`` otherwise.
     species_correction = serializers.SerializerMethodField()
+    values_updated_at = serializers.SerializerMethodField()
 
     class Meta:
         model = PublicCropChangeProposal
@@ -1373,6 +1375,7 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             'routing',
             'package',
             'species_correction',
+            'values_updated_at',
             'created_at',
             'updated_at',
         ]
@@ -1402,6 +1405,10 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_values_updated_at(self, obj: PublicCropChangeProposal) -> str | None:
+        return values_updated_at(obj)
 
     def _localized_names(self, obj: PublicCropChangeProposal) -> tuple[str, str, str]:
         """``(species name, original name, original language)`` in the caller's language.

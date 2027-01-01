@@ -992,7 +992,8 @@ erDiagram
   deduplication (#2416) tracks `source_crop` (originating project crop for
   `new_publish` drafts), monotonic `revision` (incremented on every effective
   update to invalidate stale moderator reviews), `consolidation_events` (audit
-  trail of updates and merges), and a nullable `active_dedupe_key` guarded by
+  trail of updates and merges; the last `updated` or `merged` entry is the
+  serialized `values_updated_at` shown in both contribution dialogs, #3495), and a nullable `active_dedupe_key` guarded by
   a partial `UniqueConstraint` on pending rows
   (`unique_pending_crop_proposal_dedupe_key`) so at most one active edit per
   `(contributor, public_crop)` and one active new-publish draft per

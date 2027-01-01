@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import {
   apiRequest, expectNoHorizontalPageOverflow, fillLoginForm, invokeE2EAction, logInFixtureInvitee,
   loginWithDeterministicProject, resetE2EScenario, submitLoginFormAndAwaitApp, waitForPageStable,
@@ -14,6 +14,10 @@ import sv from '../src/i18n/locales/sv/crops.json' with { type: 'json' };
 
 const MODERATION_TEXTS = Object.fromEntries(
   Object.entries({ de, en, fr, es, it, pt, nl, sv }).map(([code, texts]) => [code, texts.library.moderation]),
+);
+
+const CONTRIBUTION_TEXTS = Object.fromEntries(
+  Object.entries({ de, en, fr, es, it, pt, nl, sv }).map(([code, texts]) => [code, texts.library.contributions]),
 );
 
 /** The whole row checkbox lies in its cell, uncovered and on the axis of "select all". */
@@ -414,6 +418,220 @@ test('the review button and the merge notice fit on phones in every app language
       await page.getByRole('button', { name: text.statusFilter.rejected }).click();
       await expectActionFits(rejected, text.reopen);
     }
+  } finally {
+    await memberContext.close();
+    await resetE2EScenario(request, scenario);
+  }
+});
+
+/** An open contribution of a new account that was updated once after its submission. */
+async function setUpUpdatedContribution(
+  page: Page, memberPage: Page, request: APIRequestContext, scenario: string,
+): Promise<number> {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await invokeE2EAction(request, 'reset', { scenario_id: scenario });
+  const fixture = await invokeE2EAction(request, 'setup', {
+    scenario_id: scenario, invitation_state: 'pending', library_moderator: true, invitee_new_trust: true,
+  }) as { inviteUrl: string; admin: { email: string; password: string }; invitee: { email: string; password: string } };
+  await page.goto('/login');
+  await fillLoginForm(page, fixture.admin);
+  await submitLoginFormAndAwaitApp(page, fixture.admin);
+  const species = (await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/crop-species/?page_size=1')).results[0];
+  await logInFixtureInvitee(memberPage, fixture);
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: species.name, variety: `Prüfdialog ${scenario}`, crop_species: species.id,
+    cultivation_types: ['direct_sowing'], growth_duration_days: 42, harvest_duration_days: 14,
+  });
+  const { public_crop: entry } = await apiRequest<{ public_crop: { id: number } }>(page, 'POST', `/crops/${crop.id}/publish-public/`, {
+    accepted_public_library_terms: true, crop_species_id: species.id, original_language_code: 'de',
+  });
+  const copy = await apiRequest<{ crop: { id: number } }>(memberPage, 'POST', `/public-crops/${entry.id}/import/`, { mode: 'new' });
+  // The second submission updates the open contribution.
+  for (const days of [58, 59]) {
+    await apiRequest(memberPage, 'PATCH', `/crops/${copy.crop.id}/`, { growth_duration_days: days });
+    await apiRequest(memberPage, 'POST', `/crops/${copy.crop.id}/public-sync/`, {
+      public_crop_id: entry.id, base_version: 1, pull_fields: [], push_fields: ['growth_duration_days'],
+      accepted_public_library_terms: true,
+    });
+  }
+
+  const pending = await apiRequest<{ results: { id: number; public_crop: number }[] }>(page, 'GET', '/public-crops/pending-change-proposals/');
+  return pending.results.find((row) => row.public_crop === entry.id)!.id;
+}
+
+test('the review dialog on a phone keeps its input after a failed decision, under a readable label, and both dialogs show the last update (#3510, #3494, #3495)', async ({ page, browser, request }, testInfo) => {
+  test.setTimeout(180_000);
+  const scenario = `moderation-review-dialog-${Date.now()}`;
+  const memberContext = await browser.newContext({ locale: 'de-DE' });
+  const memberPage = await memberContext.newPage();
+  try {
+    const proposalId = await setUpUpdatedContribution(page, memberPage, request, scenario);
+    const SIZES = [[375, 800], [800, 375], [768, 900], [1440, 900]] as const;
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    for (const [code, { contributions: text, reject }] of Object.entries(MODERATION_TEXTS)) {
+      const updatedLine = new RegExp(`^${CONTRIBUTION_TEXTS[code].updatedAt.replace('{{date}}', '\\d')}`);
+      await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: code });
+      await page.evaluate((choice) => {
+        localStorage.setItem('ui.language', choice);
+        localStorage.setItem('ui.language.pendingChoice', choice);
+      }, code);
+      await page.goto('/app/public-library-moderation');
+      // Other runs leave contributions in the shared queue.
+      await page.locator(`[data-decision-row="proposal:${proposalId}"]`)
+        .getByRole('button', { name: text.review, exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: text.dialogTitle });
+      await expect(dialog.getByText(updatedLine)).toBeVisible();
+      if (code === 'de' || code === 'fr') {
+        for (const [width, height] of SIZES) {
+          await page.setViewportSize({ width, height });
+          await waitForPageStable(page);
+          await dialog.getByText(updatedLine).scrollIntoViewIfNeeded();
+          await expectNoHorizontalPageOverflow(page);
+          await page.screenshot({ path: testInfo.outputPath(`review-updated-${code}-${width}x${height}.png`), animations: 'disabled' });
+        }
+        await page.setViewportSize({ width: 375, height: 800 });
+      }
+      const field = dialog.getByRole('textbox', { name: text.reviewNote });
+      const label = dialog.locator('label').filter({ hasText: text.reviewNote });
+      /** A cut-off MUI label is wider than its box. */
+      const expectWholeLabel = async (state: string) => {
+        await waitForPageStable(page);
+        expect(await label.evaluate((element) => element.scrollWidth - element.clientWidth), `${code}: ${state}`)
+          .toBeLessThanOrEqual(0);
+      };
+      await field.scrollIntoViewIfNeeded();
+      await expect(field).toHaveAccessibleDescription(new RegExp(`^${text.reviewNoteHint.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+      await expectWholeLabel('empty');
+      await page.screenshot({ path: testInfo.outputPath(`label-empty-${code}-375x800.png`), animations: 'disabled' });
+      await field.fill('Bitte Quelle nennen');
+      await field.focus();
+      await expectWholeLabel('focused');
+      await page.screenshot({ path: testInfo.outputPath(`label-focused-${code}-375x800.png`), animations: 'disabled' });
+
+      if (code !== 'de' && code !== 'fr') continue;
+      await page.route('**/change-proposals/*/reject/', (route) => route.abort('internetdisconnected'));
+      await dialog.getByRole('button', { name: reject, exact: true }).click();
+      const alert = dialog.getByRole('alert').filter({ hasText: /\S/ }).last();
+      for (const [width, height] of SIZES) {
+        await page.setViewportSize({ width, height });
+        await waitForPageStable(page);
+        await expect(alert).toBeInViewport();
+        await expect(dialog.getByRole('button', { name: reject, exact: true })).toBeInViewport();
+        await expectNoHorizontalPageOverflow(page);
+        await page.screenshot({ path: testInfo.outputPath(`error-${code}-${width}x${height}.png`), animations: 'disabled' });
+        await field.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: testInfo.outputPath(`error-field-${code}-${width}x${height}.png`), animations: 'disabled' });
+      }
+      await expect(field).toHaveValue('Bitte Quelle nennen');
+      await expect(dialog.getByRole('button', { name: reject, exact: true })).toBeFocused();
+      await page.setViewportSize({ width: 375, height: 800 });
+      await page.unroute('**/change-proposals/*/reject/');
+    }
+
+    for (const code of ['de', 'fr']) {
+      await apiRequest(memberPage, 'PUT', '/auth/account/language/', { ui_language: code });
+      await memberPage.evaluate((choice) => {
+        localStorage.setItem('ui.language', choice);
+        localStorage.setItem('ui.language.pendingChoice', choice);
+      }, code);
+      await memberPage.setViewportSize({ width: 375, height: 800 });
+      await memberPage.goto('/app/crop-library?view=contributions');
+      await memberPage.getByTestId(`contribution-open-${proposalId}`).click();
+      const detail = memberPage.getByTestId('contribution-detail-dialog');
+      const updated = detail.getByText(new RegExp(`^${CONTRIBUTION_TEXTS[code].updatedAt.replace('{{date}}', '\\d')}`));
+      for (const [width, height] of SIZES) {
+        await memberPage.setViewportSize({ width, height });
+        await waitForPageStable(memberPage);
+        await expect(updated).toBeVisible();
+        await expectNoHorizontalPageOverflow(memberPage);
+        await memberPage.screenshot({ path: testInfo.outputPath(`detail-updated-${code}-${width}x${height}.png`), animations: 'disabled' });
+      }
+    }
+  } finally {
+    await memberContext.close();
+    await resetE2EScenario(request, scenario);
+  }
+});
+
+test('the keyboard focus stays in place in the contribution dialogs (#3391)', async ({ page, browser, request }) => {
+  test.setTimeout(150_000);
+  const scenario = `moderation-focus-${Date.now()}`;
+  const memberContext = await browser.newContext({ locale: 'de-DE' });
+  const memberPage = await memberContext.newPage();
+  /** Keyboard only: reaching a control by focus and pressing Enter. */
+  const press = async (control: Locator) => {
+    await expect(control).toBeEnabled();
+    await control.focus();
+    await control.press('Enter');
+  };
+  try {
+    const proposalId = await setUpUpdatedContribution(page, memberPage, request, scenario);
+    await page.goto(`/app/public-library-moderation?contributionId=${proposalId}`);
+    const dialog = page.getByRole('dialog', { name: 'Beitrag prüfen' });
+    const addNote = dialog.getByRole('button', { name: 'Interne Notiz hinzufügen' });
+    for (const text of ['Erste Notiz', 'Zweite Notiz']) {
+      await press(addNote);
+      await dialog.getByTestId('contribution-internal-note-input').fill(text);
+      await press(dialog.getByTestId('contribution-internal-note-save'));
+      await expect(addNote).toBeFocused();
+    }
+
+    const trash = dialog.getByRole('button', { name: 'Interne Notiz löschen' });
+    const confirmation = page.getByRole('dialog', { name: 'Interne Notiz löschen?' });
+    await press(trash.first());
+    await expect(confirmation.getByRole('button', { name: 'Abbrechen' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(confirmation).toBeHidden();
+    await expect(trash.first()).toBeFocused();
+
+    for (const remaining of [1, 0]) {
+      await press(trash.first());
+      await expect(confirmation.getByRole('button', { name: 'Abbrechen' })).toBeFocused();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      await expect(trash).toHaveCount(remaining);
+      await expect(remaining ? trash.first() : addNote).toBeFocused();
+      if (remaining) {
+        await page.keyboard.press('Tab');
+        await expect(addNote).toBeFocused();
+      }
+    }
+
+    const ask = dialog.getByRole('button', { name: 'Rückfrage stellen' });
+    await press(ask);
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'Abbrechen' }).first()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(ask).toBeFocused();
+    await press(ask);
+    await page.keyboard.type('Welche Quelle?');
+    await press(dialog.getByTestId('contribution-message-send'));
+    await expect(ask).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    await memberPage.goto('/app/crop-library?view=contributions');
+    await memberPage.getByTestId(`contribution-open-${proposalId}`).click();
+    const detail = memberPage.getByTestId('contribution-detail-dialog');
+    const reply = detail.getByRole('button', { name: 'Antworten' });
+    await press(reply);
+    await memberPage.keyboard.press('Tab');
+    await memberPage.keyboard.press('Enter');
+    await expect(reply).toBeFocused();
+    await press(reply);
+    await memberPage.keyboard.type('Aus dem Katalog.');
+    await press(detail.getByTestId('contribution-message-send'));
+    await expect(detail.getByTestId('contribution-message')).toHaveCount(2);
+    await expect(reply).toBeFocused();
+    await memberPage.keyboard.press('Escape');
+    await expect(detail).toBeHidden();
+
+    // "Mark as done" removes itself; the button to answer takes over.
+    await page.goto(`/app/public-library-moderation?contributionId=${proposalId}`);
+    await press(dialog.getByTestId('contribution-message-mark-done'));
+    await expect(dialog.getByTestId('contribution-message-mark-done')).toHaveCount(0);
+    await expect(ask).toBeFocused();
   } finally {
     await memberContext.close();
     await resetE2EScenario(request, scenario);

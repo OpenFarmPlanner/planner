@@ -1567,8 +1567,8 @@
           "rejectedAt": "Avvisat"
         },
         "noFieldChanges": "Inga fältändringar ingår.",
-        "reviewNote": "Återkoppling till bidragsgivaren (valfritt)",
-        "reviewNoteHint": "Visas tillsammans med beslutet. Ange en kort motivering om du avvisar bidraget.",
+        "reviewNote": "Återkoppling (valfritt)",
+        "reviewNoteHint": "Visas för bidragsgivaren tillsammans med beslutet. Ange en kort motivering om du avvisar bidraget.",
         "approveSuccess": "Bidraget har godkänts och finns nu i biblioteket.",
         "rejectSuccess": "Bidraget har avvisats.",
         "undoReject": "Ångra",
@@ -2978,6 +2978,7 @@
       "detailTitle": "Uppgifter om bidraget",
       "detailLoadError": "Det gick inte att läsa in uppgifterna om bidraget.",
       "submittedAt": "Inskickat {{date}}",
+      "updatedAt": "Uppdaterat {{date}}",
       "submittedBy": "Inskickat av {{name}}",
       "reviewedAt": "Beslut fattat {{date}}",
       "reviewedAtBy": "Beslut fattat {{date}} av {{name}}",

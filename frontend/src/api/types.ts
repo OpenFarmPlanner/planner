@@ -1100,6 +1100,8 @@ export interface CropLibraryContribution {
 }
 
 export interface CropLibraryContributionDetail extends CropLibraryContribution {
+  /** Last change of the values after the submission (#3495); null if never changed. */
+  values_updated_at?: string | null;
   proposed_data: Partial<PublicCrop>;
   group_decisions: PublicCropProposalGroupDecision[];
   consolidation_events?: ProposalConsolidationEvent[];
@@ -1442,6 +1444,8 @@ export interface PublicCropChangeProposal {
   base_status?: PublicCropChangeProposalBaseStatus;
   revision?: number;
   consolidation_events?: ProposalConsolidationEvent[];
+  /** Last change of the values after the submission (#3495); null if never changed. */
+  values_updated_at?: string | null;
   status: PublicCropChangeProposalStatus;
   proposed_by_label?: string;
   /** Account id of the contributor; only for a moderator's own session, to open the trust controls. */
