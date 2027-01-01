@@ -99,8 +99,8 @@ export interface DateEditCellBoundsProps {
    * live-updates a coupled partner field never acts on incomplete input.
    */
   onCommitted?: (value: Date | null) => void;
-  /** Fired when a readable date turns into text that is none, with that date. */
-  onUnreadable?: (previous: Date) => void;
+  /** Fired when a readable or empty date turns into text that is none, with that date. */
+  onUnreadable?: (previous: Date | null) => void;
   ariaLabel?: string;
   /** A short note about the date being edited, shown below the field and announced with it. */
   hint?: string;
@@ -266,7 +266,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
       params.onCommitted?.(parsedDate);
     } else {
       const previous = toGridDateValue(params.value, language);
-      if (previous) params.onUnreadable?.(previous);
+      if (previous || !params.value) params.onUnreadable?.(previous);
       await params.api.setEditCellValue({
         id: params.id,
         field: params.field,
