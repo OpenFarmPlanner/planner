@@ -43,7 +43,7 @@ const FULL_ENTRY = {
 const OWN = {
   notes: 'Own note', crop_family: 'Brassicaceae', seed_type: 'conventional', nutrient_demand: 'low',
   cultivation_type: 'pre_cultivation', cultivation_types: ['pre_cultivation', 'direct_sowing'],
-  growth_duration_days: 30, harvest_duration_days: 7, annual_harvest_window: '09-10',
+  growth_duration_pre_cultivation_days: 30, growth_duration_direct_sowing_days: 40, harvest_duration_days: 7, annual_harvest_window: '09-10',
   first_harvest_delay_years: 0, propagation_duration_days: 3,
   germination_temperature_optimal_min_c: 0, germination_temperature_optimal_max_c: 11,
   germination_temperature_min_c: 0, germination_days_min: 1, germination_days_max: 2,
@@ -102,6 +102,8 @@ describe('applying a crop library entry to the crop form', () => {
 
     expect(filled).toMatchObject({
       ...library,
+      // The entry is direct-sown, so its duration leaves the one for transplanting alone (#3500).
+      growth_duration_pre_cultivation_days: 30, growth_duration_direct_sowing_days: 55,
       plant_health: { entries: [{ name: 'Own pest' }, official('02')] },
       specific_properties: { own: false, synthetic: 'library' },
       // The entry's methods are direct sowing only; its rates replace per method.
@@ -119,7 +121,7 @@ describe('applying a crop library entry to the crop form', () => {
     } as unknown as PublicCrop);
 
     expect(filled).toMatchObject({
-      germination_temperature_min_c: 0, growth_duration_days: 0, sowing_depth_cm: 0,
+      germination_temperature_min_c: 0, growth_duration_pre_cultivation_days: 0, sowing_depth_cm: 0,
       specific_properties: { own: false },
     });
   });
@@ -228,11 +230,11 @@ describe('applying a crop library entry to the crop form', () => {
   });
 
   it('takes back the previous pick before applying the next one', () => {
-    const form: Partial<Crop> = { crop_family: null, growth_duration_days: 30, specific_properties: {} };
+    const form: Partial<Crop> = { crop_family: null, growth_duration_direct_sowing_days: 30, specific_properties: {} };
     const first = pickEntry(form, FULL_ENTRY);
     const second = pickEntry(first.filled, { ...IDENTITY, id: 16 }, first.memory);
 
-    expect(second.filled).toMatchObject({ crop_family: null, growth_duration_days: 30, specific_properties: {} });
+    expect(second.filled).toMatchObject({ crop_family: null, growth_duration_direct_sowing_days: 30, specific_properties: {} });
     expect(second.filled.row_spacing_cm).toBeUndefined();
   });
 
@@ -255,13 +257,13 @@ describe('applying a crop library entry to the crop form', () => {
   it('keeps what the user changed after a pick', () => {
     const first = pickEntry({ germination_days_min: 1 }, FULL_ENTRY);
     const second = pickEntry(
-      { ...first.filled, growth_duration_days: 44, germination_days_max: 9 },
+      { ...first.filled, growth_duration_direct_sowing_days: 44, germination_days_max: 9 },
       IDENTITY,
       first.memory,
     );
 
     expect(second.filled).toMatchObject({
-      growth_duration_days: 44, germination_days_min: 1, germination_days_max: 9,
+      growth_duration_direct_sowing_days: 44, germination_days_min: 1, germination_days_max: 9,
     });
   });
 });

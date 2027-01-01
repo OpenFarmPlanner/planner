@@ -356,7 +356,7 @@ test('variety comparison sizes only the selected column and keeps overflow insid
   await page.goto(url);
   const table = page.getByTestId('varieties-comparison-table');
   const column = table.locator('th[data-field="variety"]');
-  const other = table.locator('th[data-field="growthDurationDays"]');
+  const other = table.locator('th[data-field="growthDurationPreCultivationDays"]');
   const label = table.getByText(variety, { exact: true });
   const fit = column.getByRole('button');
   await expect.poll(() => width(column)).toBe(240);
@@ -378,7 +378,7 @@ test('variety comparison sizes only the selected column and keeps overflow insid
       await expect.poll(() => other.evaluate(node => {
         const rect = node.getBoundingClientRect();
         return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.closest('th')?.getAttribute('data-field');
-      })).toBe('growthDurationDays');
+      })).toBe('growthDurationPreCultivationDays');
       await table.evaluate(node => { node.scrollLeft = 0; });
     }
     await expectNoHorizontalPageOverflow(page);

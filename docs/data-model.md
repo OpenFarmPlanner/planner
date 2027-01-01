@@ -463,6 +463,49 @@ erDiagram
   Kultur's methods; `PlantingPlan.growing_method` (nullable, `SET_NULL`) picks
   one. Project data only. See [growing-methods.md](./growing-methods.md).
 
+#### Growth durations per cultivation type (#3500)
+
+`Crop.growth_duration_pre_cultivation_days` (days from planting to the first
+harvest, also for bought-in plants) and `Crop.growth_duration_direct_sowing_days`
+(days from sowing in the bed) are the stored values. `growth_duration_days` is a
+Python property, not a column: the alias for the value of the crop's **default
+type**, which is the only type the crop offers, otherwise `cultivation_type`. A
+Sorte without own types uses its Kultur's. Rules: `farm/growth_durations.py`;
+which value a plan uses:
+[growing-methods.md](growing-methods.md#growth-duration-per-cultivation-type-3500).
+
+Two columns named after their type are the truth because a value then keeps its
+meaning when the default type changes, including under a Sorte that inherits its
+types from a Kultur. With a "default" and an "other" column, every such change
+would have to swap the values of all affected crops. A third stored column for
+the alias could go stale, and as a property the alias fails loudly in a queryset
+filter or update instead of addressing the wrong type. `PublicCrop` and
+`CropGrowingMethod` keep a real `growth_duration_days`: an entry has one duration
+so far, a method has one type.
+
+The alias stays readable and writable for the API, MCP clients, import files and
+history snapshots from before migration `0238`:
+
+- **Written** alone, it sets the default type's value, after the types of the
+  same request; the other value stays. Together with a contradicting value for
+  that type it is refused on `growth_duration_days`.
+- **Echoed unchanged** by a client that loaded the crop earlier, it is no edit
+  when the request also names a value per type, when the previous default type is
+  still offered, or when the new default type already has a value. Only a client
+  that replaces the one type by the other keeps its number for the new type too.
+- **Default type changed**: each value stays with its type, so the alias reads
+  the other value, or nothing when there is none.
+- **Two types, then one, then two**: the value of the deselected type stays
+  stored and comes back with it.
+- **Old snapshots and project versions**: the single value goes to the default
+  type of the snapshot (`upgrade_growth_duration_snapshot`), the other stays empty.
+
+Migration `0238` renames the old column and adds the second, `0239` moves the
+value of crops whose default type is direct sowing; they are separate because
+PostgreSQL does not mix data and schema changes on one table. No stored plan date
+is recalculated. Reversing keeps the default type's value, or the only one there
+is; where a crop has both, the other value is lost.
+
 ## 4. Planning and operations
 
 ```mermaid
@@ -1263,7 +1306,8 @@ of them is `farm/services/planning_type.py`.
   perennial as single-cycle and keeps any removal date they carry.
 
 In the interface (#2797), *Zeitplanung* in the crop and library forms shows
-*Anbauart* and *Anzuchtdauer* above two tabs: *Satzkultur* (*Wachstumsdauer*,
+*Anbauart* and *Anzuchtdauer* above two tabs: *Satzkultur* (*Wachstumsdauer*, in the project form one per
+cultivation type,
 *Erntedauer*, and in the project form the seasonal *Ernte* windows) and
 *Dauerkultur* (*Standzeit*, *Jahre bis zur ersten Ernte*, *Jährlicher
 Erntebeginn*, *Jährliches Ernteende*). Switching tabs is view-only and does not

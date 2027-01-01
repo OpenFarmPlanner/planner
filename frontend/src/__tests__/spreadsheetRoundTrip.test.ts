@@ -314,7 +314,8 @@ describe('crop spreadsheet export → import round trip', () => {
     nutrient_demand: 'high',
     cultivation_type: 'pre_cultivation',
     cultivation_types: ['pre_cultivation', 'direct_sowing'],
-    growth_duration_days: 72,
+    growth_duration_pre_cultivation_days: 72,
+    growth_duration_direct_sowing_days: 86,
     harvest_duration_days: 50,
     propagation_duration_days: 45,
     germination_temperature_optimal_min_c: 18,
@@ -623,9 +624,9 @@ describe('seasonal timing-window and duration columns (#2133)', () => {
   ];
   const KINDS = ['pre_cultivation', 'direct_sowing', 'planting', 'harvest'] as const;
   const WINDOW_KEYS = KINDS.map(kind => `${kind}_windows`);
-  const DURATION_KEYS = ['growth_duration_days', 'harvest_duration_days', 'propagation_duration_days'];
+  const DURATION_KEYS = ['growth_duration_pre_cultivation_days', 'growth_duration_direct_sowing_days', 'harvest_duration_days', 'propagation_duration_days'];
   const CROPS = [
-    { name: 'Kohl', growth_duration_days: 70, harvest_duration_days: 21, propagation_duration_days: 35, timing_windows: CROP_WINDOWS },
+    { name: 'Kohl', growth_duration_pre_cultivation_days: 70, growth_duration_direct_sowing_days: 84, harvest_duration_days: 21, propagation_duration_days: 35, timing_windows: CROP_WINDOWS },
     // A Sorte without own windows or durations: blank cells, so it keeps inheriting every kind.
     { name: 'Kohl', variety: 'Früh', timing_windows: [] },
     // A Sorte that overrides one kind and one duration only.
@@ -651,7 +652,7 @@ describe('seasonal timing-window and duration columns (#2133)', () => {
         .map(kind => [`${kind}_windows`, formatTimingWindows(windows.filter(window => window.kind === kind), exportT)])
         .filter(([, text]) => text));
       expect(pick(result.entries[0], [...WINDOW_KEYS, ...DURATION_KEYS])).toEqual({
-        ...cells(CROP_WINDOWS), growth_duration_days: 70, harvest_duration_days: 21, propagation_duration_days: 35,
+        ...cells(CROP_WINDOWS), growth_duration_pre_cultivation_days: 70, growth_duration_direct_sowing_days: 84, harvest_duration_days: 21, propagation_duration_days: 35,
       });
       expect(result.entries[1]).toMatchObject({ name: 'Kohl', variety: 'Früh' });
       expect(pick(result.entries[1], [...WINDOW_KEYS, ...DURATION_KEYS])).toEqual({});

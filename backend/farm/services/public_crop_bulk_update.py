@@ -20,6 +20,7 @@ from config.languages import DEFAULT_LANGUAGE_CODE
 from crops.plant_health_values import plant_health_identities
 from crops.specific_properties import crop_specific_property_errors
 from farm.germination import germination_errors
+from farm.growth_durations import GROWTH_DURATION_ALIAS
 from farm.history.import_operations import execute_import_request
 from farm.history.records import (
     _serialize_instance,
@@ -837,8 +838,10 @@ def _simulate_parent_safe_updates(
         return
     parent_copy = copy.copy(parent)
     remote = _copy_fields(public_crop)
-    for field in safe_fields:
-        _set_project_library_value(parent_copy, field, remote[field], index=simulated_index)
+    for field in sorted(safe_fields, key=GROWTH_DURATION_ALIAS.__eq__):
+        _set_project_library_value(
+            parent_copy, public_crop, field, remote[field], index=simulated_index,
+        )
     simulated_index.update_crop(parent_copy)
 
 

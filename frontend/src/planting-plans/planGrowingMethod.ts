@@ -1,4 +1,5 @@
 import type { Crop, CultivationType, EffectiveCropGrowingMethod, PlanCultivationType } from '../api/types';
+import { cropGrowthDuration } from '../crops/growthDurations';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
 
 /**
@@ -104,7 +105,7 @@ export function planCultivationOptions(
   ];
 }
 
-type PlanDurationField = 'growth_duration_days' | 'harvest_duration_days' | 'propagation_duration_days';
+type PlanDurationField = 'harvest_duration_days' | 'propagation_duration_days';
 
 /** A duration as the plan uses it: its method's, else the crop's effective one. */
 export function planCropDuration(
@@ -114,33 +115,33 @@ export function planCropDuration(
 }
 
 /**
- * The cultivation type the crop's growth duration belongs to (#3500), as
- * `growth_duration_cultivation_type`: the only one, else the default. An
- * inherited duration belongs to the type of `generalCrop`.
+ * The growth duration of a plan grown as `cultivationType` (#3500): its
+ * method's, else the crop's for that type, else the crop's for the other type.
  */
-function growthDurationCultivationType(crop: Crop, generalCrop: Crop | undefined): CultivationType | null {
-  const owner = (crop.inherited_fields?.includes('growth_duration_days') && generalCrop) || crop;
-  const types = getEffectiveCropValue(owner, 'cultivation_types') ?? [];
-  if (types.length === 1) return types[0];
-  const fallback = types.includes('pre_cultivation') ? 'pre_cultivation' : types[0];
-  return getEffectiveCropValue(owner, 'cultivation_type') || fallback || null;
+export function planGrowthDuration(
+  crop: Crop | null | undefined, value: PlanGrowingMethodValue,
+  cultivationType: PlanCultivationType | '' | null | undefined,
+): number | null | undefined {
+  return planGrowingMethod(crop, value)?.growth_duration_days ?? cropGrowthDuration(crop, cultivationType).days;
 }
 
 /**
- * The cultivation type for which the crop lacks the growth duration a plan
- * uses: its one duration belongs to the other type (#3500). Null when the
- * growing method supplies the duration, or nothing is missing or known.
+ * The cultivation type for which the crop lacks the growth duration while the
+ * plan uses the other type's (#3500). Null when the growing method supplies the
+ * duration, or nothing is missing or known.
  */
 export function cropGrowthDurationGap(
   crop: Crop | null | undefined, value: PlanGrowingMethodValue,
-  cultivationType: PlanCultivationType | '' | null | undefined, generalCrop: Crop | undefined,
+  cultivationType: PlanCultivationType | '' | null | undefined,
 ): CultivationType | null {
   if (!crop || !cultivationType) return null;
   if (typeof planGrowingMethod(crop, value)?.growth_duration_days === 'number') return null;
-  if (typeof getEffectiveCropValue(crop, 'growth_duration_days') !== 'number') return null;
-  const needed = cultivationType === PURCHASED_TRANSPLANT ? PRE_CULTIVATION : cultivationType;
-  const enteredFor = growthDurationCultivationType(crop, generalCrop);
-  return enteredFor && enteredFor !== needed ? needed : null;
+  // A crop without any cultivation type does not say what its duration is for.
+  if (!getEffectiveCropValue(crop, 'cultivation_types')?.length && !getEffectiveCropValue(crop, 'cultivation_type')) {
+    return null;
+  }
+  const { days, needed, meantFor } = cropGrowthDuration(crop, cultivationType);
+  return typeof days === 'number' && meantFor !== needed ? needed : null;
 }
 
 /** A spacing in cm as the plan uses it: its method's, else the crop's effective one. */

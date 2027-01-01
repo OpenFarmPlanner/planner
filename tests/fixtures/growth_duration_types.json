@@ -1,29 +1,75 @@
 {
-  "description": "Which cultivation type's growth duration a plan lacks while its harvest start uses the other type's (#3500). Shared by farm/tests/test_growth_duration_types.py and frontend/src/__tests__/growthDurationTypes.test.ts. `crop` is a variety when `general_crop` is set; `plan` overrides a planned planting date.",
+  "description": "Which growth duration a plan is calculated with (`days`, by the plan's cultivation type) and which type's duration it lacks while it uses the other type's (`expected`, #3500). Shared by farm/tests/test_growth_duration_types.py and frontend/src/__tests__/growthDurationTypes.test.ts. `crop` is a variety when `general_crop` is set; `plan` overrides a planned planting date.",
   "cases": [
     {
+      "name": "a duration for each type",
+      "crop": { "growth_duration_pre_cultivation_days": 52, "growth_duration_direct_sowing_days": 66, "cultivation_types": ["pre_cultivation", "direct_sowing"], "cultivation_type": "pre_cultivation" },
+      "days": { "direct_sowing": 66, "pre_cultivation": 52, "purchased_transplant": 52 },
+      "expected": { "direct_sowing": null, "pre_cultivation": null, "purchased_transplant": null }
+    },
+    {
+      "name": "only one of two durations",
+      "crop": { "growth_duration_pre_cultivation_days": 52, "cultivation_types": ["pre_cultivation", "direct_sowing"], "cultivation_type": "pre_cultivation" },
+      "days": { "direct_sowing": 52, "pre_cultivation": 52, "purchased_transplant": 52 },
+      "expected": { "direct_sowing": "direct_sowing", "pre_cultivation": null, "purchased_transplant": null }
+    },
+    {
+      "name": "a duration kept for a type the crop no longer offers",
+      "crop": { "growth_duration_pre_cultivation_days": 52, "growth_duration_direct_sowing_days": 66, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
+      "days": { "direct_sowing": 66, "pre_cultivation": 52, "purchased_transplant": 52 },
+      "expected": { "direct_sowing": null, "pre_cultivation": null, "purchased_transplant": null }
+    },
+    {
+      "name": "a variety without values uses the general crop's for the plan's type",
+      "general_crop": { "growth_duration_pre_cultivation_days": 52, "growth_duration_direct_sowing_days": 66, "cultivation_types": ["pre_cultivation", "direct_sowing"], "cultivation_type": "pre_cultivation" },
+      "crop": { "cultivation_types": [], "cultivation_type": "" },
+      "days": { "direct_sowing": 66, "pre_cultivation": 52, "purchased_transplant": 52 },
+      "expected": { "direct_sowing": null, "pre_cultivation": null, "purchased_transplant": null }
+    },
+    {
+      "name": "the general crop's duration for the plan's type comes before the variety's for the other",
+      "general_crop": { "growth_duration_pre_cultivation_days": 52, "growth_duration_direct_sowing_days": 66, "cultivation_types": ["pre_cultivation", "direct_sowing"], "cultivation_type": "pre_cultivation" },
+      "crop": { "growth_duration_pre_cultivation_days": 58, "cultivation_types": [], "cultivation_type": "" },
+      "days": { "direct_sowing": 66, "pre_cultivation": 58, "purchased_transplant": 58 },
+      "expected": { "direct_sowing": null, "pre_cultivation": null, "purchased_transplant": null }
+    },
+    {
+      "name": "the variety's duration for the other type comes before the general crop's",
+      "general_crop": { "growth_duration_pre_cultivation_days": 52, "cultivation_types": ["pre_cultivation", "direct_sowing"], "cultivation_type": "pre_cultivation" },
+      "crop": { "growth_duration_pre_cultivation_days": 58, "cultivation_types": [], "cultivation_type": "" },
+      "days": { "direct_sowing": 58, "pre_cultivation": 58, "purchased_transplant": 58 },
+      "expected": { "direct_sowing": "direct_sowing", "pre_cultivation": null, "purchased_transplant": null }
+    },
+    {
+      "name": "the general crop's duration for the other type is the last resort",
+      "general_crop": { "growth_duration_direct_sowing_days": 66, "cultivation_types": ["pre_cultivation", "direct_sowing"], "cultivation_type": "pre_cultivation" },
+      "crop": { "cultivation_types": [], "cultivation_type": "" },
+      "days": { "direct_sowing": 66, "pre_cultivation": 66, "purchased_transplant": 66 },
+      "expected": { "direct_sowing": null, "pre_cultivation": "pre_cultivation", "purchased_transplant": "pre_cultivation" }
+    },
+    {
       "name": "the duration belongs to the only cultivation type",
-      "crop": { "growth_duration_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
+      "crop": { "growth_duration_pre_cultivation_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
       "expected": { "direct_sowing": "direct_sowing", "pre_cultivation": null, "purchased_transplant": null, "": null }
     },
     {
       "name": "a direct-sown crop transplanted, also with bought-in plants",
-      "crop": { "growth_duration_days": 60, "cultivation_types": ["direct_sowing"], "cultivation_type": "direct_sowing" },
+      "crop": { "growth_duration_direct_sowing_days": 60, "cultivation_types": ["direct_sowing"], "cultivation_type": "direct_sowing" },
       "expected": { "direct_sowing": null, "pre_cultivation": "pre_cultivation", "purchased_transplant": "pre_cultivation", "": null }
     },
     {
       "name": "with both types the duration belongs to the default type",
-      "crop": { "growth_duration_days": 60, "cultivation_types": ["pre_cultivation", "direct_sowing"], "cultivation_type": "pre_cultivation" },
+      "crop": { "growth_duration_pre_cultivation_days": 60, "cultivation_types": ["pre_cultivation", "direct_sowing"], "cultivation_type": "pre_cultivation" },
       "expected": { "direct_sowing": "direct_sowing", "pre_cultivation": null, "purchased_transplant": null, "": null }
     },
     {
       "name": "the default type can be direct sowing",
-      "crop": { "growth_duration_days": 60, "cultivation_types": ["direct_sowing", "pre_cultivation"], "cultivation_type": "direct_sowing" },
+      "crop": { "growth_duration_direct_sowing_days": 60, "cultivation_types": ["direct_sowing", "pre_cultivation"], "cultivation_type": "direct_sowing" },
       "expected": { "direct_sowing": null, "pre_cultivation": "pre_cultivation", "purchased_transplant": "pre_cultivation" }
     },
     {
       "name": "a duration of zero days is a duration",
-      "crop": { "growth_duration_days": 0, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
+      "crop": { "growth_duration_pre_cultivation_days": 0, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
       "expected": { "direct_sowing": "direct_sowing" }
     },
     {
@@ -33,84 +79,85 @@
     },
     {
       "name": "the crop names no cultivation type",
-      "crop": { "growth_duration_days": 60, "cultivation_types": [], "cultivation_type": "" },
+      "crop": { "growth_duration_pre_cultivation_days": 60, "cultivation_types": [], "cultivation_type": "" },
       "expected": { "direct_sowing": null, "pre_cultivation": null }
     },
     {
       "name": "a variety inherits duration and type",
-      "general_crop": { "growth_duration_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
+      "general_crop": { "growth_duration_pre_cultivation_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
       "crop": { "cultivation_types": [], "cultivation_type": "" },
       "expected": { "direct_sowing": "direct_sowing", "pre_cultivation": null }
     },
     {
       "name": "an inherited duration belongs to the general crop's type, not the variety's",
-      "general_crop": { "growth_duration_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
+      "general_crop": { "growth_duration_pre_cultivation_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
       "crop": { "cultivation_types": ["direct_sowing"], "cultivation_type": "direct_sowing" },
       "expected": { "direct_sowing": "direct_sowing", "pre_cultivation": null }
     },
     {
-      "name": "a variety's own duration belongs to its own type",
-      "general_crop": { "growth_duration_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
-      "crop": { "growth_duration_days": 70, "cultivation_types": ["direct_sowing"], "cultivation_type": "direct_sowing" },
-      "expected": { "direct_sowing": null, "pre_cultivation": "pre_cultivation" }
+      "name": "a variety's own duration belongs to its own type, the general crop's to the other",
+      "general_crop": { "growth_duration_pre_cultivation_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
+      "crop": { "growth_duration_direct_sowing_days": 70, "cultivation_types": ["direct_sowing"], "cultivation_type": "direct_sowing" },
+      "days": { "direct_sowing": 70, "pre_cultivation": 60 },
+      "expected": { "direct_sowing": null, "pre_cultivation": null }
     },
     {
       "name": "a variety's own duration belongs to the inherited type without one of its own",
       "general_crop": { "cultivation_types": ["pre_cultivation", "direct_sowing"], "cultivation_type": "pre_cultivation" },
-      "crop": { "growth_duration_days": 70, "cultivation_types": [], "cultivation_type": "" },
+      "crop": { "growth_duration_pre_cultivation_days": 70, "cultivation_types": [], "cultivation_type": "" },
       "expected": { "direct_sowing": "direct_sowing", "pre_cultivation": null }
     },
     {
       "name": "the growing method supplies the duration",
-      "crop": { "growth_duration_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
+      "crop": { "growth_duration_pre_cultivation_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
       "method": { "cultivation_type": "direct_sowing", "growth_duration_days": 90 },
       "expected": { "direct_sowing": null }
     },
     {
       "name": "the growing method has no duration of its own",
-      "crop": { "growth_duration_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
+      "crop": { "growth_duration_pre_cultivation_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
       "method": { "cultivation_type": "direct_sowing", "growth_duration_days": null },
       "expected": { "direct_sowing": "direct_sowing" }
     },
     {
       "name": "a fixed harvest start",
-      "crop": { "growth_duration_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
+      "crop": { "growth_duration_pre_cultivation_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
       "plan": { "harvest_date": "2026-08-01", "harvest_date_is_explicit": true },
       "expected": { "direct_sowing": null }
     },
     {
       "name": "only the harvest end is fixed",
-      "crop": { "growth_duration_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
+      "crop": { "growth_duration_pre_cultivation_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
       "plan": { "harvest_end_date": "2026-08-31", "harvest_end_date_is_explicit": true },
       "expected": { "direct_sowing": "direct_sowing" }
     },
     {
       "name": "the harvest has started",
-      "crop": { "growth_duration_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
+      "crop": { "growth_duration_pre_cultivation_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
       "plan": { "actual_harvest_start_date": "2026-07-28" },
       "expected": { "direct_sowing": null }
     },
     {
       "name": "no planting date, nothing to calculate",
-      "crop": { "growth_duration_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
+      "crop": { "growth_duration_pre_cultivation_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
       "plan": { "planting_date": null },
       "expected": { "direct_sowing": null }
     },
     {
       "name": "the harvest follows from a recorded sowing",
-      "crop": { "growth_duration_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
+      "crop": { "growth_duration_pre_cultivation_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
       "plan": { "planting_date": null, "actual_sowing_date": "2026-05-04" },
       "expected": { "direct_sowing": "direct_sowing" }
     },
     {
       "name": "a perennial with yearly harvest months",
-      "crop": { "growth_duration_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation", "annual_harvest_window": "06-01/07-31" },
+      "crop": { "growth_duration_pre_cultivation_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation", "annual_harvest_window": "06-01/07-31" },
       "plan": { "planning_type": "perennial" },
       "expected": { "direct_sowing": null }
     },
     {
       "name": "a perennial without harvest months is calculated like any plan",
-      "crop": { "growth_duration_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
+      "crop": { "growth_duration_pre_cultivation_days": 60, "cultivation_types": ["pre_cultivation"], "cultivation_type": "pre_cultivation" },
       "plan": { "planning_type": "perennial" },
       "expected": { "direct_sowing": "direct_sowing" }
     }

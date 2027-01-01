@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Crop, PlanCultivationType, PlantingPlan } from '../api/types';
+import { GROWTH_DURATION_FIELDS } from '../crops/growthDurations';
 import {
   getHarvestDatesFromPlantingDate, getHarvestEndFromHarvestStart, getPlanPropagationInfo, getPlanSowingSchedule,
   getPlantingDateFromHarvestStart, getPlantingDateFromSowingDate,
@@ -187,6 +188,8 @@ describe('planning from the harvest start (#3212)', () => {
     const cultivationType = entry.cultivation_type as PlanCultivationType;
     const crop = {
       id: 1, name: 'Crop', ...entry.crop,
+      [GROWTH_DURATION_FIELDS[cultivationType === 'direct_sowing' ? 'direct_sowing' : 'pre_cultivation']]:
+        entry.crop.growth_duration_days,
       effective_growing_methods: entry.method ? [{ id: 7, name: 'Method', ...entry.method }] : [],
     } as unknown as Crop;
     const plan = { crop: 1, cultivation_type: cultivationType, growing_method: entry.method ? 7 : null };
@@ -205,7 +208,7 @@ describe('planning from the harvest start (#3212)', () => {
     const plan = { crop: 1, cultivation_type: 'direct_sowing' as const };
     expect(getPlantingDateFromHarvestStart('2026-08-10', plan, directCrop)).toBeNull();
     expect(getPlantingDateFromHarvestStart('2026-08-10', plan, undefined)).toBeNull();
-    expect(getPlantingDateFromHarvestStart('10.', plan, { ...directCrop, growth_duration_days: 60 })).toBeNull();
+    expect(getPlantingDateFromHarvestStart('10.', plan, { ...directCrop, growth_duration_direct_sowing_days: 60 })).toBeNull();
     expect(getHarvestDatesFromPlantingDate('2026-08-10', plan, directCrop))
       .toEqual({ harvest_date: null, harvest_end_date: null });
     expect(getHarvestEndFromHarvestStart('2026-08-10', plan, directCrop)).toBeNull();

@@ -754,9 +754,9 @@ describe("PlantingPlans save-time area validation", () => {
     apiMocks.cropList.mockResolvedValue({
       data: {
         results: [
-          { id: 2, name: "Ohne Zeitangaben", plants_per_m2: 10, growth_duration_days: null, harvest_duration_days: null },
-          { id: 3, name: "Nur Wachstumszeit", plants_per_m2: 10, growth_duration_days: 30, harvest_duration_days: null },
-          { id: 4, name: "Vollständige Zeitangaben", plants_per_m2: 10, growth_duration_days: 30, harvest_duration_days: 7 },
+          { id: 2, name: "Ohne Zeitangaben", plants_per_m2: 10, growth_duration_pre_cultivation_days: null, harvest_duration_days: null },
+          { id: 3, name: "Nur Wachstumszeit", plants_per_m2: 10, growth_duration_pre_cultivation_days: 30, harvest_duration_days: null },
+          { id: 4, name: "Vollständige Zeitangaben", plants_per_m2: 10, growth_duration_pre_cultivation_days: 30, harvest_duration_days: 7 },
         ],
       },
     });

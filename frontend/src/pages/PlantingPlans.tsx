@@ -1176,7 +1176,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
   const generateIndividualPositions = (
     parent: PlacementParent, crop: Crop, date: string, countValue: unknown,
-    growingMethod: PlanGrowingMethodValue,
+    growingMethod: PlanGrowingMethodValue, cultivationType: PlanCultivationType | '' | null | undefined,
   ) => {
     const bed = parent.kind === 'bed' ? bedById.get(parent.id) : undefined;
     const field = parent.kind === 'location' ? undefined : fieldById.get(parent.kind === 'bed' ? bed?.field ?? -1 : parent.id);
@@ -1190,7 +1190,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const count = text && (text.toLowerCase() === 'max' || isAutoAreaRequest(text, t('plantingPlans:placeholders.maxKeyword')))
       ? 'max' : toAreaNumericValue(countValue, numberLocale);
     return confirmGeneration({ parent, location: { ...location, id: location.id }, fields: fields.filter(field => field.location === location.id),
-      beds, crop, growingMethod, date, dimensions, count });
+      beds, crop, growingMethod, cultivationType, date, dimensions, count });
   };
 
   const saveRotationAcceptance = useCallback(async (id: number, accepted: boolean): Promise<void> => {
@@ -1423,7 +1423,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
   const getRowMissingGrowthDurationType = useCallback((row: PlantingPlanRow) => {
     const crop = cropById.get(row.crop ?? undefined);
-    return missingGrowthDurationType(row, crop, cropById.get(crop?.general_crop ?? undefined));
+    return missingGrowthDurationType(row, crop);
   }, [cropById]);
   /** The note on a harvest start calculated with the other cultivation type's growth duration (#3500). */
   const getGrowthDurationNote = useCallback((row: PlantingPlanRow): string | undefined => {
@@ -3582,6 +3582,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         const count = exactIndividualCount(mobileCreateForm.plants_count);
         const positions = wantsGeneration ? await generateIndividualPositions(
           parent, crop, date, mobileCreateForm.plants_count, mobileCreateForm.growing_method,
+          mobileCreateForm.cultivation_type,
         ) : [];
         if (positions === null) return;
         if (!wantsGeneration && count === null) {
@@ -4705,7 +4706,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               const effectiveDate = (plannedDate ?? actualDate)!;
               if (wantsGeneration) {
                 const generatedPositions = await generateIndividualPositions(
-                  parent!, crop!, effectiveDate, row.plants_count, row.growing_method,
+                  parent!, crop!, effectiveDate, row.plants_count, row.growing_method, row.cultivation_type,
                 );
                 return generatedPositions
                   ? { generatedPositions, planting_date: plannedDate ?? null }

@@ -214,7 +214,9 @@ class PlantingPlanApiTest(ProjectApiTestCase):
             project=self.project, season=self.season, crop=self.crop, bed=self.bed,
             planting_date=date(2024, 4, 1), area_usage_sqm=Decimal('5'),
         )
-        Crop.all_objects.filter(pk=self.crop.pk).update(growth_duration_days=3_000_000)
+        Crop.all_objects.filter(pk=self.crop.pk).update(
+            growth_duration_pre_cultivation_days=3_000_000,
+        )
         plan.refresh_from_db()
 
         self.assertEqual(plan.harvest_dates_from(date(2024, 4, 1)), (None, None))

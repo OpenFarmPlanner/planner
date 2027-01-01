@@ -14,6 +14,7 @@ Perioderna för **förkultivering**, **direktsådd** och **utplantering** visar 
 
 - Tidsfönster för **Skörd** kommer sist i formuläret. Om formuläret har flikarna **Omgångsodling** och **Flerårig odling** finns de under **Omgångsodling**.
 - Du kan begränsa en period till en viss odlingsmiljö, till exempel friland, plasttunnel eller växthus. Då används perioden i odlingsplaner för skiften med den miljön. I övriga fall används de allmänna perioderna.
+- **Tillväxttiden** är antalet dagar till skördestart: från sådden i bädden vid direktsådd, från planteringsdatumet vid utplantering. Om en gröda har båda odlingsmetoderna finns ett fält för varje i formuläret.
 - **Skördens längd** är antalet dagar från skördestart till skördeslut för en odlingsplan.
 
 ## Odlingssätt

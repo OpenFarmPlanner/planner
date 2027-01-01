@@ -30,7 +30,7 @@ vi.mock("../components/planting-plans/rotation/useRotationQueries", async (impor
 });
 
 const anzuchtCrop: Crop = {
-  id: 1, name: "Tomate", cultivation_types: ["pre_cultivation"], propagation_duration_days: 20, growth_duration_days: 60,
+  id: 1, name: "Tomate", cultivation_types: ["pre_cultivation"], propagation_duration_days: 20, growth_duration_pre_cultivation_days: 60,
 };
 const anzuchtCropWithoutDuration: Crop = { id: 2, name: "Mystery", cultivation_types: ["pre_cultivation"] };
 const directCrop: Crop = { id: 3, name: "Karotte", cultivation_types: ["direct_sowing"] };
@@ -52,7 +52,7 @@ const inheritingVariety: Crop = {
 /** Its one growth duration is for transplanting, the default type (#3500). */
 const lettuceCrop: Crop = {
   id: 6, name: "Salat", cultivation_type: "pre_cultivation", cultivation_types: ["pre_cultivation", "direct_sowing"],
-  growth_duration_days: 60,
+  growth_duration_pre_cultivation_days: 60,
   effective_growing_methods: [
     { ...methodFields, id: 61, name: "Gesät", cultivation_type: "direct_sowing", growth_duration_days: 75 },
   ],

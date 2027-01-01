@@ -35,6 +35,11 @@ from farm.common.validation_codes import coded, validate_nested_serializer
 from farm.crop_number_ranges import CROP_DURATION_FIELDS
 from farm.enum_normalization import normalize_seed_rate_unit
 from farm.germination import complete_germination_write
+from farm.growth_durations import (
+    GROWTH_DURATION_ALIAS,
+    GROWTH_DURATION_FIELDS,
+    growth_duration_type,
+)
 from farm.history.records import (
     _serialize_instance,
     internal_project_versions,
@@ -82,6 +87,7 @@ from farm.services.crop_inheritance import (
     build_inherited_crop_values,
     clear_crop_species_on_group_varieties,
     clear_species_invariant_overrides,
+    default_growth_duration_type,
     ensure_general_crop_for_variety,
     find_general_crop,
     find_general_crop_for_variety,
@@ -270,6 +276,16 @@ def serialized_siblings(serializer: serializers.BaseSerializer) -> list[Any]:
     return list(rows.all() if isinstance(rows, models.manager.BaseManager) else rows)
 
 
+class GrowthDurationAliasField(serializers.IntegerField):
+    """``Crop.growth_duration_days``, read with the request's general-crop index."""
+
+    def get_attribute(self, instance: Crop) -> int | None:
+        index = self.parent._general_crop_index(instance)
+        return getattr(
+            instance, GROWTH_DURATION_FIELDS[default_growth_duration_type(instance, index)],
+        )
+
+
 class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
     """Serializer for crop data with unit conversion and supplier helpers."""
     crop_display_name = serializers.SerializerMethodField(read_only=True)
@@ -393,6 +409,17 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
     )
 
     origin_type = serializers.CharField(read_only=True)
+    growth_duration_days = GrowthDurationAliasField(
+        required=False,
+        allow_null=True,
+        max_value=MAX_GROWING_METHOD_DAYS,
+        help_text=(
+            'Alias for the growth duration of the crop\'s only or default cultivation type '
+            '(the first of cultivation_types); a write leaves the other type\'s duration alone. '
+            'Prefer growth_duration_pre_cultivation_days (days from planting) and '
+            'growth_duration_direct_sowing_days (days from sowing).'
+        ),
+    )
     seed_rate_value = serializers.FloatField(
         required=False,
         allow_null=True,
@@ -1936,10 +1963,16 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
         """Normalize pre-cultivation seed rate units and legacy empty placeholders."""
         return _normalize_seed_rate_unit_value(value)
 
-    def validate_growth_duration_days(self, value):
+    def validate_growth_duration_days(self, value: int | None) -> int | None:
         if value is not None and value < 0:
             raise serializers.ValidationError('Growth duration must be non-negative.')
         return value
+
+    def validate_growth_duration_pre_cultivation_days(self, value: int | None) -> int | None:
+        return self.validate_growth_duration_days(value)
+
+    def validate_growth_duration_direct_sowing_days(self, value: int | None) -> int | None:
+        return self.validate_growth_duration_days(value)
 
     def validate_harvest_duration_days(self, value):
         if value is None:
@@ -1993,6 +2026,7 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
         self._validate_crop_species_selectable(attrs, errors)
         general_name_conflict = self._validate_name_and_duplicates(attrs, errors)
         cultivation_types = self._validate_cultivation_types(attrs, errors)
+        self._apply_growth_duration_alias(attrs, errors)
         self._validate_growing_methods(attrs, errors, cultivation_types)
         self._apply_seed_requirements_alias(attrs, errors, cultivation_types)
         self._validate_seed_rate_by_cultivation(attrs, errors, cultivation_types)
@@ -2465,6 +2499,42 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
             attrs['cultivation_types'] = normalized_types
             attrs['cultivation_type'] = normalized_types[0]
         return normalized_types
+
+    def _apply_growth_duration_alias(self, attrs: dict[str, Any], errors: dict) -> None:
+        """Write ``growth_duration_days`` to the duration of the default type (#3500).
+
+        A client that sends back every field it read must not undo another one: an
+        unchanged alias is no edit, and a changed one wins over the unchanged field.
+        """
+        if GROWTH_DURATION_ALIAS not in attrs:
+            return
+        value = attrs.pop(GROWTH_DURATION_ALIAS)
+        types, default = attrs.get('cultivation_types'), attrs.get('cultivation_type')
+        if not types and self._is_variety(attrs):
+            general = self._resolve_validation_general_crop(attrs)
+            types = general.cultivation_types if general is not None else None
+            default = general.cultivation_type if general is not None else None
+        field = GROWTH_DURATION_FIELDS[growth_duration_type(types, default)]
+        stored = self.instance
+        if stored is not None and value == stored.growth_duration_days:
+            previous_type = stored.default_growth_duration_type()
+            per_type_sent = not attrs.keys().isdisjoint(GROWTH_DURATION_FIELDS.values())
+            # A client that knows one duration replaces the cultivation type: it stays the
+            # crop's duration. It is never copied to a type offered beside the previous one.
+            if per_type_sent or previous_type in (types or ()) or (
+                getattr(stored, field) is not None
+            ):
+                return
+            attrs[field] = value
+            return
+        sent = attrs.get(field)
+        if sent is not None and sent != value and (
+            (stored is None and value is not None)
+            or (stored is not None and sent != getattr(stored, field))
+        ):
+            errors[GROWTH_DURATION_ALIAS] = f'{GROWTH_DURATION_ALIAS} conflicts with {field}.'
+        elif value is not None or stored is not None:
+            attrs[field] = value
 
     def _apply_seed_requirements_alias(
         self,
@@ -2943,6 +3013,8 @@ class CompactCropSerializer(CropSerializer):
             'cultivation_types',
             'effective_planning_type',
             'growth_duration_days',
+            'growth_duration_pre_cultivation_days',
+            'growth_duration_direct_sowing_days',
             'tags',
             'source_public_crop',
             'deleted_at',

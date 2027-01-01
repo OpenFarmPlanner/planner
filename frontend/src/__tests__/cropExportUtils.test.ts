@@ -19,7 +19,7 @@ describe('crop export mapping', () => {
       updated_at: '2024-01-02T00:00:00Z',
     },
     selected_seed_demand_supplier: 7,
-    growth_duration_days: 80,
+    growth_duration_pre_cultivation_days: 80,
     harvest_duration_days: 30,
     created_at: '2024-01-10T00:00:00Z',
     updated_at: '2024-02-10T00:00:00Z',
@@ -43,7 +43,7 @@ describe('crop export mapping', () => {
       name: 'Tomate',
       variety: 'Roma',
       supplierName: 'Bingenheimer',
-      growth_duration_days: 80,
+      growth_duration_pre_cultivation_days: 80,
       harvest_duration_days: 30,
     });
 

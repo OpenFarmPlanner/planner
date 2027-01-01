@@ -17,8 +17,17 @@ const TIMING_DURATION_FIELDS = [
 type DurationField = typeof TIMING_DURATION_FIELDS[number][0];
 type TimingField = DurationField | 'annual_harvest_window' | 'first_harvest_delay_years';
 
+export interface GrowthDurationDetail {
+  key: string;
+  labelKey: string;
+  days: number | null | undefined;
+  source?: ValueSource | null;
+  pin?: ReactNode;
+  endAdornment?: ReactNode;
+}
+
 export function CropTimingDetails({
-  cultivationTypes, cultivationSource, cultivationPin, cultivationEndAdornment, isPerennial, annualWindow, delay, value, source, pin, valueEndAdornment, locale, t, sx,
+  cultivationTypes, cultivationSource, cultivationPin, cultivationEndAdornment, isPerennial, annualWindow, delay, value, growthDurations, source, pin, valueEndAdornment, locale, t, sx,
 }: {
   cultivationTypes: CultivationType[];
   cultivationSource?: ValueSource | null;
@@ -28,6 +37,8 @@ export function CropTimingDetails({
   annualWindow?: string;
   delay?: number | null;
   value: (field: DurationField) => number | null | undefined;
+  /** A project crop's durations per cultivation type (#3500), instead of a library entry's single one. */
+  growthDurations?: GrowthDurationDetail[];
   source?: (field: TimingField) => ValueSource | null;
   pin?: (field: TimingField) => ReactNode;
   valueEndAdornment?: (field: TimingField, label: string) => ReactNode;
@@ -35,7 +46,12 @@ export function CropTimingDetails({
   t: (key: string) => string;
   sx?: SxProps<Theme>;
 }) {
-  const durations = isPerennial && annualWindow ? [PROPAGATION_DURATION_FIELD] : TIMING_DURATION_FIELDS;
+  const fields = isPerennial && annualWindow ? [PROPAGATION_DURATION_FIELD] : TIMING_DURATION_FIELDS;
+  const durations = fields.flatMap(([field, labelKey]): GrowthDurationDetail[] => (
+    field === 'growth_duration_days' && growthDurations
+      ? growthDurations
+      : [{ key: field, labelKey, days: value(field), source: source?.(field), pin: pin?.(field), endAdornment: valueEndAdornment?.(field, t(labelKey)) }]
+  ));
   const fieldValue = (content: ReactNode, origin?: ValueSource | null, marker?: ReactNode, endAdornment?: ReactNode) => (
     <ValueWithLibraryPin pin={marker} secondPin={endAdornment}>
       <Typography variant="body1" sx={origin === 'ownValue' ? varietySpecificValueHighlightSx : undefined}>{content}</Typography>
@@ -54,9 +70,9 @@ export function CropTimingDetails({
       <Typography variant="body2" color="text.secondary">{t('annualHarvest.delay')}</Typography>
       {fieldValue(`${formatNumber(delay, t, locale)} ${t('detail.units.years')}`, source?.('first_harvest_delay_years'), pin?.('first_harvest_delay_years'), valueEndAdornment?.('first_harvest_delay_years', t('annualHarvest.delay')))}
     </Box> : null}
-    {durations.filter(([field]) => hasDetailValue(value(field))).map(([field, label]) => <Box key={field}>
-      <Typography variant="body2" color="text.secondary">{t(label)}</Typography>
-      {fieldValue(`${formatNumber(value(field), t, locale)} ${t('detail.units.days')}`, source?.(field), pin?.(field), valueEndAdornment?.(field, t(label)))}
+    {durations.filter(({ days }) => hasDetailValue(days)).map((duration) => <Box key={duration.key}>
+      <Typography variant="body2" color="text.secondary">{t(duration.labelKey)}</Typography>
+      {fieldValue(`${formatNumber(duration.days, t, locale)} ${t('detail.units.days')}`, duration.source, duration.pin, duration.endAdornment)}
     </Box>)}
   </Box>;
 }

@@ -323,9 +323,39 @@ CROP_FIELD_SPECS: tuple[FieldSpec, ...] = (
         input_aliases={'harvest_method': None},
     ),
     FieldSpec(
+        name='growth_duration_pre_cultivation_days',
+        kind=KIND_INTEGER,
+        description=(
+            'Transplanting: days from planting out (not from sowing) to the first harvest. '
+            'Also used for bought-in plants.'
+        ),
+        example=75,
+        unit='days',
+        hard_min=0,
+        hard_max=1095,
+        warn_min=5,
+        warn_max=400,
+        input_aliases={'growth_duration_pre_cultivation_days': None},
+    ),
+    FieldSpec(
+        name='growth_duration_direct_sowing_days',
+        kind=KIND_INTEGER,
+        description='Direct sowing: days from sowing in the bed to the first harvest.',
+        example=90,
+        unit='days',
+        hard_min=0,
+        hard_max=1095,
+        warn_min=5,
+        warn_max=400,
+        input_aliases={'growth_duration_direct_sowing_days': None},
+    ),
+    FieldSpec(
         name='growth_duration_days',
         kind=KIND_INTEGER,
-        description='Days from planting or direct sowing to the first harvest.',
+        description=(
+            'Deprecated alias: the growth duration of the only or first cultivation type. '
+            'Use the field of the cultivation type instead; never send both for one type.'
+        ),
         example=75,
         unit='days',
         hard_min=0,

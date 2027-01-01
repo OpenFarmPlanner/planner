@@ -271,7 +271,8 @@ def _entry_for(key: str, species: CropSpecies, owner: User, entry_status: str) -
 def _apply_state(crop: Crop, entry: PublicCrop, state: str, owner: User, user: User) -> None:
     updates: dict[str, Any] = {
         'source_public_crop': entry, 'source_public_version': 1, 'rejected_public_version': None,
-        'growth_duration_days': BASE_DURATION_DAYS, 'harvest_duration_days': BASE_HARVEST_DAYS,
+        'growth_duration_pre_cultivation_days': BASE_DURATION_DAYS,
+        'harvest_duration_days': BASE_HARVEST_DAYS,
         'is_modified_from_source': False, 'library_pinned_fields': [],
     }
     if state.startswith('pinned_'):
@@ -287,7 +288,10 @@ def _apply_state(crop: Crop, entry: PublicCrop, state: str, owner: User, user: U
             version=2, harvest_duration_days=LIBRARY_HARVEST_DAYS,
         )
     if state in {'local_changes', 'proposal', 'baseline_withheld', 'pinned_local_changes'}:
-        updates.update(growth_duration_days=BASE_DURATION_DAYS + 7, is_modified_from_source=True)
+        updates.update(
+            growth_duration_pre_cultivation_days=BASE_DURATION_DAYS + 7,
+            is_modified_from_source=True,
+        )
     if state == 'baseline_withheld':
         updates['source_public_version'] = None
     if state == 'library_ahead_local_changes':
@@ -295,7 +299,10 @@ def _apply_state(crop: Crop, entry: PublicCrop, state: str, owner: User, user: U
         PublicCrop.objects.filter(pk=entry.pk).update(
             version=2, harvest_duration_days=LIBRARY_HARVEST_DAYS,
         )
-        updates.update(growth_duration_days=BASE_DURATION_DAYS + 7, is_modified_from_source=True)
+        updates.update(
+            growth_duration_pre_cultivation_days=BASE_DURATION_DAYS + 7,
+            is_modified_from_source=True,
+        )
     if state in {'library_ahead', 'library_ahead_rejected'}:
         PublicCrop.objects.filter(pk=entry.pk).update(
             version=2, growth_duration_days=LIBRARY_DURATION_DAYS,
@@ -325,7 +332,11 @@ def _apply_decided_contribution(
         PublicCrop.objects.filter(pk=entry.pk).update(
             version=2, growth_duration_days=CONTRIBUTED_VALUES['growth_duration_days'],
         )
-    Crop.objects.filter(pk=crop.pk).update(**CONTRIBUTED_VALUES, is_modified_from_source=True)
+    Crop.objects.filter(pk=crop.pk).update(
+        growth_duration_pre_cultivation_days=CONTRIBUTED_VALUES['growth_duration_days'],
+        harvest_duration_days=CONTRIBUTED_VALUES['harvest_duration_days'],
+        is_modified_from_source=True,
+    )
     PublicCropChangeProposal.objects.create(
         public_crop=entry, kind=PublicCropChangeProposal.KIND_EDIT, proposed_by=user,
         source_crop=crop, source_project=crop.project, summary='Matrix contribution',
@@ -422,7 +433,7 @@ def _pinned_sorte_cell(
     )
     Crop.objects.filter(pk=cell_crop.pk).update(
         source_public_crop=entry, source_public_version=1, rejected_public_version=None,
-        growth_duration_days=BASE_DURATION_DAYS, harvest_duration_days=None,
+        growth_duration_pre_cultivation_days=BASE_DURATION_DAYS, harvest_duration_days=None,
         is_modified_from_source=False, library_pinned_fields=[PINNED_FIELD],
     )
     cell_crop.refresh_from_db()

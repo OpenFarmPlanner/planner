@@ -135,6 +135,9 @@ For a plan, the first value found wins (`resolve_plan_crop_field()`):
 3. the Sorte's own value;
 4. the general Kultur's value.
 
+The growth duration also depends on the plan's cultivation type, see
+[below](#growth-duration-per-cultivation-type-3500).
+
 Everything that reads a crop duration or spacing for a plan goes through this
 resolver: harvest date calculation (`PlantingPlan._effective_crop_days`), the
 propagation start of hints, tasks and germination, plant counts (rows and the
@@ -157,24 +160,47 @@ A plan never keeps or reports a method its crop does not offer:
   ignore a method the crop does not offer, should a stored link still point to
   one.
 
+### Growth duration per cultivation type (#3500)
+
+A crop has one growth duration for transplanting, counted from the planting,
+and one for direct sowing, counted from the sowing in the bed. Neither is ever
+converted into the other, and harvest duration and spacing stay shared. Where
+they are stored and why, and what the alias `growth_duration_days` does, is in
+[data-model.md](data-model.md#growth-durations-per-cultivation-type-3500).
+
+A plan uses the duration of its cultivation type; bought-in plants use the one
+for transplanting. The first value found wins (owner decision 2026-12-31):
+
+1. an explicit value on the plan;
+2. the chosen method's value;
+3. the Sorte's value for the plan's type;
+4. the general Kultur's value for the plan's type;
+5. the Sorte's value for the other type, with the note below;
+6. the general Kultur's value for the other type, with the note.
+
+So the Kultur's value for the right type comes before the Sorte's for the other
+one. `resolve_growth_duration()` in `crop_inheritance.py` applies steps 3 to 6,
+`cropGrowthDuration()` in `frontend/src/crops/growthDurations.ts` is its twin. A
+plan without a cultivation type is calculated as the crop's default type.
+
+A duration also counts while the crop does not offer its type: it stays stored
+when a type is deselected, hidden in the form and the crop page, and shows again
+once the type is back.
+
 ### A growth duration meant for the other cultivation type (#3500)
 
-A crop stores one `growth_duration_days`. It belongs to the crop's only
-cultivation type or, when the crop offers both, to its default
-(`cultivation_type`, the first of `cultivation_types`). An inherited duration
-belongs to the type of the general Kultur, which owns the value, even when the
-Sorte names other types (`growth_duration_cultivation_type()` in
-`crop_inheritance.py`).
+`missing_growth_duration_type()`, next to the resolver, names the type whose
+duration is missing in steps 5 and 6: `direct_sowing`, or `pre_cultivation` for
+both kinds of transplanting. It only informs and changes no date. There is
+nothing to name when the method supplies the duration, the plan or the crop has
+no cultivation type, no crop duration or no start to count from, the harvest
+start is fixed or recorded, or a perennial follows its annual harvest window. A
+perennial without such a window, a carried-over plan and individual plants are
+calculated like any other plan and get the note.
 
-A plan of the other type is still calculated with that duration.
-`missing_growth_duration_type()`, next to the resolver, then names the type
-whose duration the crop lacks: `direct_sowing`, or `pre_cultivation` for both
-kinds of transplanting. It only informs and changes no date. There is nothing to
-name when the method supplies the duration, the plan has no cultivation type,
-no crop duration or no start to count from, the harvest start is fixed or
-recorded, or a perennial follows its annual harvest window. A perennial without
-such a window, a carried-over plan and individual plants are calculated like
-any other plan and get the note.
+Adding the missing duration to the crop recalculates the stored harvest dates of
+its plans like any other change to a duration, in the same undoable step, and
+the note disappears. Fixed harvest dates stay.
 
 - The plan detail endpoint returns it as `missing_growth_duration_type`, for
   the plan details, agents and MCP. The plan lists do not.

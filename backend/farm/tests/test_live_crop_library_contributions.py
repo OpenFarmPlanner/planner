@@ -114,6 +114,8 @@ class LiveContributionTestBase(APITestCase):
         existing = Crop.objects.filter(project=self.project, name='Spinat', variety=variety).first()
         if existing is not None:
             # One local crop per name and variety in a project: update it.
+            if 'growth_duration_days' in values:
+                values['growth_duration_direct_sowing_days'] = values.pop('growth_duration_days')
             Crop.objects.filter(pk=existing.pk).update(**values)
             existing.refresh_from_db()
             return existing
@@ -924,7 +926,7 @@ class ContributorTrustInactiveTests(LiveContributionTestBase):
         ensure_public_crop_revision(own_entry)
         Crop.objects.filter(pk=local.pk).update(
             source_public_crop=own_entry, source_public_version=own_entry.version,
-            growth_duration_days=135,
+            growth_duration_direct_sowing_days=135,
         )
         preview = client.get(
             f'{API}/crops/{local.id}/public-sync/', {'public_crop_id': own_entry.id},
@@ -1201,7 +1203,7 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
         client = self._client(self.ordinary)
 
         # Sync preview reports live routing with reason own_unused_entry.
-        Crop.objects.filter(pk=local.pk).update(growth_duration_days=130)
+        Crop.objects.filter(pk=local.pk).update(growth_duration_pre_cultivation_days=130)
         preview = client.get(
             f'{API}/crops/{local.id}/public-sync/', {'public_crop_id': entry.id},
         )
@@ -1356,7 +1358,7 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
             crop_species=entry.crop_species, source_public_crop=entry,
             source_public_version=entry.version,
         )
-        Crop.objects.filter(pk=local.pk).update(growth_duration_days=125)
+        Crop.objects.filter(pk=local.pk).update(growth_duration_pre_cultivation_days=125)
         still_live = self._sync_entry(
             self._client(self.ordinary), local, entry, ['growth_duration_days'],
         )
@@ -1367,7 +1369,7 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
             crop_species=entry.crop_species, source_public_crop=entry,
             source_public_version=entry.version,
         )
-        Crop.objects.filter(pk=local.pk).update(growth_duration_days=140)
+        Crop.objects.filter(pk=local.pk).update(growth_duration_pre_cultivation_days=140)
         linked_push = self._sync_entry(
             self._client(self.ordinary), local, entry, ['growth_duration_days'],
         )
@@ -1383,7 +1385,7 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
             public_crop=entry_rev, version=entry_rev.version + 1,
             action=PublicCropRevision.ACTION_UPDATED, snapshot={}, created_by=other_user,
         )
-        Crop.objects.filter(pk=local_rev.pk).update(growth_duration_days=140)
+        Crop.objects.filter(pk=local_rev.pk).update(growth_duration_pre_cultivation_days=140)
         rev_push = self._sync_entry(
             self._client(self.ordinary), local_rev, entry_rev, ['growth_duration_days'],
         )
@@ -1396,7 +1398,7 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
             status=PublicCropChangeProposal.STATUS_APPROVED, summary='Approved',
             proposed_data={'harvest_duration_days': 50}, proposed_by=other_user,
         )
-        Crop.objects.filter(pk=local_prop.pk).update(growth_duration_days=140)
+        Crop.objects.filter(pk=local_prop.pk).update(growth_duration_pre_cultivation_days=140)
         prop_push = self._sync_entry(
             self._client(self.ordinary), local_prop, entry_prop, ['growth_duration_days'],
         )
@@ -1407,7 +1409,7 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
         PublicCrop.objects.filter(pk=entry_prov.pk).update(
             field_provenance={'harvest_duration_days': {'status': 'reviewed', 'protected': False}},
         )
-        Crop.objects.filter(pk=local_prov.pk).update(growth_duration_days=140)
+        Crop.objects.filter(pk=local_prov.pk).update(growth_duration_pre_cultivation_days=140)
         prov_push = self._sync_entry(
             self._client(self.ordinary), local_prov, entry_prov, ['growth_duration_days'],
         )
@@ -1420,7 +1422,7 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
             name=entry_var.name, variety='OwnVar', status=PublicCrop.STATUS_PUBLISHED,
             crop_species=entry_var.crop_species, created_by=self.ordinary,
         )
-        Crop.objects.filter(pk=local_var.pk).update(growth_duration_days=126)
+        Crop.objects.filter(pk=local_var.pk).update(growth_duration_pre_cultivation_days=126)
         own_var_push = self._sync_entry(
             self._client(self.ordinary), local_var, entry_var, ['growth_duration_days'],
         )
@@ -1430,7 +1432,7 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
             name=entry_var.name, variety='OtherVar', status=PublicCrop.STATUS_PUBLISHED,
             crop_species=entry_var.crop_species, created_by=other_user,
         )
-        Crop.objects.filter(pk=local_var.pk).update(growth_duration_days=140)
+        Crop.objects.filter(pk=local_var.pk).update(growth_duration_pre_cultivation_days=140)
         other_var_push = self._sync_entry(
             self._client(self.ordinary), local_var, entry_var, ['growth_duration_days'],
         )
@@ -1440,7 +1442,7 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
         self,
     ) -> None:
         local, entry = self._publish_own_general(self.ordinary, 'restricted-own')
-        Crop.objects.filter(pk=local.pk).update(growth_duration_days=145)
+        Crop.objects.filter(pk=local.pk).update(growth_duration_pre_cultivation_days=145)
 
         # API token stays reviewed even on own unused entry (renewed publish-public).
         _token, raw = ProjectApiToken.create_token(

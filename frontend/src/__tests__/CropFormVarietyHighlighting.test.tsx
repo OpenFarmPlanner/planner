@@ -346,7 +346,7 @@ describe('CropForm variety override highlighting', () => {
       await saveAfterChangingGrowthDuration(onSave);
 
       const payload = buildCropSavePayload(onSave.mock.calls[0][0]);
-      expect(payload).toMatchObject({ growth_duration_days: 70, cultivation_type: '', cultivation_types: [] });
+      expect(payload).toMatchObject({ growth_duration_direct_sowing_days: 70, cultivation_type: '', cultivation_types: [] });
       expect(payload.sowing_calculation_safety_percent ?? null).toBeNull();
     });
 
@@ -376,20 +376,20 @@ describe('CropForm variety override highlighting', () => {
 
   describe('emptied durations (#3508)', () => {
     const DURATION_LABELS = {
-      growth_duration_days: 'form.growthDurationDays',
+      growth_duration_pre_cultivation_days: 'form.growthDurationDays',
       harvest_duration_days: 'form.harvestDurationDays',
       propagation_duration_days: 'form.propagationDurationDays',
     } as const;
     const DURATION_FIELDS = Object.keys(DURATION_LABELS) as (keyof typeof DURATION_LABELS)[];
     const GENERAL: Crop = {
       ...LINKED_SPECIES_CROP,
-      growth_duration_days: 40,
+      growth_duration_pre_cultivation_days: 40,
       harvest_duration_days: 40,
       propagation_duration_days: 20,
     };
     const VARIETY: Crop = {
       ...INHERITING_VARIETY_CROP,
-      growth_duration_days: 90,
+      growth_duration_pre_cultivation_days: 90,
       harvest_duration_days: 50,
       propagation_duration_days: 30,
     };
@@ -423,11 +423,11 @@ describe('CropForm variety override highlighting', () => {
       ['crop', GENERAL],
     ])('keeps the fields of a %s blank and saves them as not set', async (_name, crop) => {
       const payload = await emptyAndSave(crop, {
-        growth_duration_days: '', harvest_duration_days: '', propagation_duration_days: '',
+        growth_duration_pre_cultivation_days: '', harvest_duration_days: '', propagation_duration_days: '',
       });
 
       expect(payload).toMatchObject({
-        growth_duration_days: null, harvest_duration_days: null, propagation_duration_days: null,
+        growth_duration_pre_cultivation_days: null, harvest_duration_days: null, propagation_duration_days: null,
       });
     });
 
@@ -589,7 +589,7 @@ describe('CropForm section order', () => {
       ...SPECIES_CROP,
       cultivation_type: 'pre_cultivation',
       cultivation_types: ['pre_cultivation'],
-      growth_duration_days: 60,
+      growth_duration_pre_cultivation_days: 60,
       propagation_duration_days: 28,
     };
     render(<CropForm crop={crop} crops={[crop]} formKind="crop" onSave={onSave} onCancel={vi.fn()} />);
@@ -626,7 +626,7 @@ describe('CropForm section order', () => {
       nutrient_demand: 'medium',
       rotation_break_years: 3,
       row_spacing_cm: 35,
-      growth_duration_days: 50,
+      growth_duration_direct_sowing_days: 50,
       harvest_duration_days: 30,
       cultivation_types: ['direct_sowing'],
       cultivation_type: 'direct_sowing',
@@ -641,14 +641,14 @@ describe('CropForm section order', () => {
       nutrient_demand: '',
       rotation_break_years: null,
       row_spacing_cm: undefined,
-      growth_duration_days: undefined,
+      growth_duration_direct_sowing_days: undefined,
       harvest_duration_days: undefined,
       cultivation_types: [],
       inherited_fields: [
         'nutrient_demand',
         'rotation_break_years',
         'row_spacing_cm',
-        'growth_duration_days',
+        'growth_duration_direct_sowing_days',
         'harvest_duration_days',
         'cultivation_types',
       ],
@@ -657,7 +657,7 @@ describe('CropForm section order', () => {
         nutrient_demand: 'medium',
         rotation_break_years: 3,
         row_spacing_cm: 35,
-        growth_duration_days: 50,
+        growth_duration_direct_sowing_days: 50,
         harvest_duration_days: 30,
         cultivation_types: ['direct_sowing'],
       },
@@ -700,7 +700,7 @@ describe('CropForm section order', () => {
       nutrient_demand: '',
       rotation_break_years: null,
       row_spacing_cm: undefined,
-      growth_duration_days: undefined,
+      growth_duration_direct_sowing_days: null,
       harvest_duration_days: undefined,
       cultivation_types: [],
     });

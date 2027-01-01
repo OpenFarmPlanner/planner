@@ -14,6 +14,7 @@ I periodi di **vivaio**, **semina diretta** e **trapianto** indicano le decadi d
 
 - I periodi di **Raccolta** sono gli ultimi nel modulo. Se ha le schede **Coltura a ciclo unico** e **Coltura permanente**, si trovano nella scheda **Coltura a ciclo unico**.
 - Puoi limitare un periodo a un ambiente di coltivazione: pieno campo, tunnel o serra. Le serie sugli appezzamenti con quell’ambiente usano allora questi periodi, altrimenti quelli generali.
+- La **durata della coltura** conta i giorni fino all’inizio della raccolta: dalla semina nell’aiuola per la semina diretta, dalla data di trapianto per il trapianto. Se una coltura prevede entrambi i tipi di coltivazione, il modulo ha un campo per ciascuno.
 - La **durata della raccolta** conta i giorni dall’inizio alla fine della raccolta di una serie.
 
 ## Metodi di coltivazione

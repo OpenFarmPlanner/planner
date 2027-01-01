@@ -1,8 +1,8 @@
-import type { Bed, BedLayoutEntry, Crop, Field, PlantingPlan, StemCoordinates } from '../api/types';
+import type { Bed, BedLayoutEntry, Crop, Field, PlanCultivationType, PlantingPlan, StemCoordinates } from '../api/types';
 import { getBulkBedPreviewContext } from '../components/hierarchy/utils/bulkBedPreview';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
 import { effectiveCropPlanningType } from '../crops/planningType';
-import { planCropDuration, planCropSpacing, type PlanGrowingMethodValue } from '../planting-plans/planGrowingMethod';
+import { planCropDuration, planCropSpacing, planGrowthDuration, type PlanGrowingMethodValue } from '../planting-plans/planGrowingMethod';
 import { addUtcDays, formatIsoDate, parseIsoDate } from '../utils/isoDate';
 import { METRIC_GRID, type MetreGrid } from '../utils/metreGrid';
 import { parcelMeters, planPlacementParent, type PlacementParent } from './individualPlantGeometry';
@@ -116,6 +116,7 @@ function savedPeriod(plan: PlantingPlan): PlantingPeriod | null {
 
 export function individualPlacementPeriod(
   date: string, crop: Crop | undefined, existing?: PlantingPlan, growingMethod?: PlanGrowingMethodValue,
+  cultivationType?: PlanCultivationType | '' | null,
 ): PlantingPeriod | null {
   if (existing) return savedPeriod(existing);
   const start = parseIsoDate(date);
@@ -131,7 +132,7 @@ export function individualPlacementPeriod(
     }
   }
   // A chosen growing method's durations take precedence over the crop's (#2912).
-  const growth = Number(planCropDuration(crop, growingMethod, 'growth_duration_days') ?? 0);
+  const growth = Number(planGrowthDuration(crop, growingMethod, cultivationType) ?? 0);
   const harvest = Number(planCropDuration(crop, growingMethod, 'harvest_duration_days') ?? 0);
   return { start: date, end: formatIsoDate(addUtcDays(start, growth + harvest)) };
 }

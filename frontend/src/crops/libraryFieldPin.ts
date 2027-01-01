@@ -3,6 +3,7 @@ import { alpha } from '@mui/material/styles';
 import type { TFunction } from 'i18next';
 import type { Crop } from '../api/types';
 import type { Measurements } from '../utils/measurements';
+import { defaultGrowthDurationType, GROWTH_DURATION_FIELDS } from './growthDurations';
 import {
   formatPublicCropValue,
   getPublicCropFormUnitFieldLabel,
@@ -87,6 +88,10 @@ export function hasLibraryPinFormValue(formData: Partial<Crop>, field: LibraryPi
   if (field === 'plant_health') return Boolean(formData.plant_health?.entries.some(entry => entry.catalogue_identity));
   if (field === 'cultivation_types') {
     return Boolean(formData.cultivation_types?.length || formData.cultivation_type);
+  }
+  if (field === 'growth_duration_days') {
+    // The entry's one duration is that of the crop's default cultivation type (#3500).
+    return !isEmptyPublicValue(formData[GROWTH_DURATION_FIELDS[defaultGrowthDurationType(formData)]]);
   }
   return !isEmptyPublicValue(formData[field]);
 }

@@ -35,6 +35,7 @@ import { libraryPinSelectSx } from '../libraryFieldPin';
 import type { GetLibraryFieldPinProps } from '../libraryFieldPinProps';
 import { FieldInfoButton } from '../FieldInfoButton';
 import { buildFieldEndAdornment } from '../fieldEndAdornment';
+import { growthDurationInputs } from '../growthDurations';
 import { shouldShowPlanningTypeTabs, type InheritedLifecycleValues } from '../planningTypeTabs';
 import { PLANNING_TYPES, isPlanningType, type PlanningType } from '../siteHealth';
 
@@ -118,9 +119,13 @@ export function TimingSection({
     ? formData.cultivation_types
     : (formData.cultivation_type ? [formData.cultivation_type as CultivationType] : []);
   const isDirectSowingOnly = selectedCultivationTypes.length === 1 && selectedCultivationTypes[0] === 'direct_sowing';
+  const growthDurations = growthDurationInputs(formData, errors, isRecommendation);
+  // Only transplants are propagated, so their duration is the one to compare.
+  const plantingGrowthDuration = isRecommendation
+    ? formData.growth_duration_days : formData.growth_duration_pre_cultivation_days;
   const propagationTooLong = !effectivePerennial && !isDirectSowingOnly
-    && formData.propagation_duration_days != null && formData.growth_duration_days != null
-    && formData.propagation_duration_days > formData.growth_duration_days;
+    && formData.propagation_duration_days != null && plantingGrowthDuration != null
+    && formData.propagation_duration_days > plantingGrowthDuration;
   const cultivationTypePin = getFieldPinProps?.('cultivation_types');
   const growthDurationPin = getFieldPinProps?.('growth_duration_days');
   const harvestDurationPin = getFieldPinProps?.('harvest_duration_days');
@@ -148,26 +153,27 @@ export function TimingSection({
   const singleCycleFields = (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       <Box sx={formGridSx}>
-        <TextField
-          sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('growth_duration_days'), growthDurationPin?.fieldSx)}
-          type="number"
-          label={t('form.growthDurationDays')}
-          placeholder={t('form.growthDurationDaysPlaceholder')}
-          value={formData.growth_duration_days ?? ''}
-          onChange={e => onChange('growth_duration_days', e.target.value === '' ? null : parseInt(e.target.value, 10))}
-          error={Boolean(errors.growth_duration_days)}
-          helperText={errors.growth_duration_days}
-          slotProps={{
-            inputLabel: { shrink: true },
-            htmlInput: { min: 1, step: 1, inputMode: 'numeric' },
-            input: {
-              endAdornment: buildFieldEndAdornment(
-                infoButton('form.growthDurationDays', 'form.growthDurationDaysHelp'),
-                growthDurationPin,
-              ),
-            },
-          }}
-        />
+        {growthDurations.map(({ field, labelKey, helpKey, isLibraryValue }) => {
+          const pin = isLibraryValue ? growthDurationPin : undefined;
+          return (
+            <TextField
+              key={field}
+              sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.(field), pin?.fieldSx)}
+              type="number"
+              label={t(labelKey)}
+              placeholder={t('form.growthDurationDaysPlaceholder')}
+              value={formData[field] ?? ''}
+              onChange={e => onChange(field, e.target.value === '' ? null : parseInt(e.target.value, 10))}
+              error={Boolean(errors[field])}
+              helperText={errors[field]}
+              slotProps={{
+                inputLabel: { shrink: true },
+                htmlInput: { min: 1, step: 1, inputMode: 'numeric' },
+                input: { endAdornment: buildFieldEndAdornment(infoButton(labelKey, helpKey), pin) },
+              }}
+            />
+          );
+        })}
         <TextField
           sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('harvest_duration_days'), harvestDurationPin?.fieldSx)}
           type="number"

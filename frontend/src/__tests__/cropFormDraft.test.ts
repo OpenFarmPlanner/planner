@@ -47,14 +47,14 @@ describe('crop form draft calculations', () => {
   it('displays inherited variety values without changing stored overrides', () => {
     const crop: Crop = {
       name: 'Carrot', variety: 'Synthetic', general_crop: 3,
-      inherited_fields: ['growth_duration_days', 'row_spacing_cm'],
-      effective_values: { growth_duration_days: 80, row_spacing_cm: 30.6 },
-      growth_duration_days: null, row_spacing_cm: undefined,
+      inherited_fields: ['growth_duration_direct_sowing_days', 'row_spacing_cm'],
+      effective_values: { growth_duration_direct_sowing_days: 80, row_spacing_cm: 30.6 },
+      growth_duration_direct_sowing_days: null, row_spacing_cm: undefined,
     };
     expect(buildInitialFormData(crop, undefined, 'metric')).toMatchObject({
-      growth_duration_days: 80, row_spacing_cm: 31,
+      growth_duration_direct_sowing_days: 80, row_spacing_cm: 31,
     });
-    expect(crop.growth_duration_days).toBeNull();
+    expect(crop.growth_duration_direct_sowing_days).toBeNull();
     expect(crop.row_spacing_cm).toBeUndefined();
   });
 
@@ -138,6 +138,19 @@ describe('crop form draft calculations', () => {
     expect(entry.distance_within_row_m).toBe(0.126);
   });
 
+  it.each([
+    [['direct_sowing'], 'direct_sowing', { growth_duration_pre_cultivation_days: null, growth_duration_direct_sowing_days: 66 }],
+    [['pre_cultivation', 'direct_sowing'], 'pre_cultivation', { growth_duration_pre_cultivation_days: 66, growth_duration_direct_sowing_days: null }],
+    [[], '', { growth_duration_pre_cultivation_days: 66, growth_duration_direct_sowing_days: null }],
+  ])('puts the entry\'s one growth duration into its default cultivation type: %j (#3500)', (types, type, expected) => {
+    const entry = {
+      id: 16, version: 1, name: 'Spinach', variety: '', growth_duration_days: 66, cultivation_types: types, cultivation_type: type,
+    } as unknown as PublicCrop;
+    const draft = buildDraftFromPublicCrop(entry, 'metric');
+    expect(draft).toMatchObject(expected);
+    expect(draft).not.toHaveProperty('growth_duration_days');
+  });
+
   it('copies the localized preview description instead of the original-language notes', () => {
     const entry = {
       id: 22, version: 3, name: 'Tomate', variety: 'Moneymaker',
@@ -150,7 +163,7 @@ describe('crop form draft calculations', () => {
   it('preserves list-valued inheritance resets instead of sending empty strings', () => {
     expect(emptyInheritableValue('tags', ['old'])).toEqual([]);
     expect(emptyInheritableValue('notes', 'old')).toBe('');
-    expect(emptyInheritableValue('growth_duration_days', 42)).toBeUndefined();
+    expect(emptyInheritableValue('growth_duration_direct_sowing_days', 42)).toBeNull();
     expect(emptyInheritableValue('specific_properties', { synthetic: 1 })).toEqual({});
   });
 

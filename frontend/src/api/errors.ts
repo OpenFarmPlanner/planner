@@ -180,6 +180,8 @@ const canonicalFields: Record<string, string> = {
   seed_rate_pre_cultivation_value: 'crops:form.seedRatePreCultivationValue',
   seed_rate_pre_cultivation_unit: 'crops:form.seedRatePreCultivationUnit',
   growth_duration_days: 'crops:form.growthDurationDays',
+  growth_duration_pre_cultivation_days: 'crops:form.growthDurationPreCultivationDays',
+  growth_duration_direct_sowing_days: 'crops:form.growthDurationDirectSowingDays',
   harvest_duration_days: 'crops:form.harvestDurationDays',
   standing_time_years: 'crops:siteHealth.fields.standing_time_years',
   first_harvest_delay_years: 'crops:annualHarvest.delay',

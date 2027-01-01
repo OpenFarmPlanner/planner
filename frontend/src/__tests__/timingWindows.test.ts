@@ -152,18 +152,18 @@ describe('computedHarvestYearSegments', () => {
   it('shifts a Direktsaat window by the growth duration and adds the harvest duration', () => {
     // 1 Mar + 60 = 30 Apr; 31 Mar + 60 + 14 = 13 Jun.
     expectSegments(computedHarvestYearSegments([decade('direct_sowing', 3, 3)], {
-      growthDurationDays: 60, harvestDurationDays: 14, propagationDurationDays: null,
+      growthDurationDays: { direct_sowing: 60, pre_cultivation: 60 }, harvestDurationDays: 14, propagationDurationDays: null,
     }, YEAR), [[at('2026-04-30'), after('2026-06-13')]]);
   });
 
   it('shows only the harvest start without a harvest duration', () => {
     expectSegments(computedHarvestYearSegments([decade('planting', 5, 5)], {
-      growthDurationDays: 30, harvestDurationDays: null, propagationDurationDays: null,
+      growthDurationDays: { direct_sowing: 30, pre_cultivation: 30 }, harvestDurationDays: null, propagationDurationDays: null,
     }, YEAR), [[at('2026-05-31'), after('2026-06-30')]]);
   });
 
   it('uses Anzucht windows plus the propagation duration only without Pflanzung windows', () => {
-    const durations = { growthDurationDays: 60, harvestDurationDays: 0, propagationDurationDays: 30 };
+    const durations = { growthDurationDays: { direct_sowing: 60, pre_cultivation: 60 }, harvestDurationDays: 0, propagationDurationDays: 30 };
     // 1 Feb + 90 = 2 May; 28 Feb + 90 = 29 May.
     expectSegments(computedHarvestYearSegments([decade('pre_cultivation', 2, 2)], durations, YEAR), [[at('2026-05-02'), after('2026-05-29')]]);
     expectSegments(computedHarvestYearSegments([decade('pre_cultivation', 2, 2), decade('planting', 5, 5)], durations, YEAR), [[at('2026-06-30'), after('2026-07-30')]]);
@@ -171,14 +171,14 @@ describe('computedHarvestYearSegments', () => {
 
   it('has no lane without a growth duration', () => {
     expect(computedHarvestYearSegments([decade('direct_sowing', 3, 4)], {
-      growthDurationDays: null, harvestDurationDays: 14, propagationDurationDays: null,
+      growthDurationDays: { direct_sowing: null, pre_cultivation: null }, harvestDurationDays: 14, propagationDurationDays: null,
     }, YEAR)).toEqual([]);
   });
 
   it('shows a harvest reaching into this year from last autumn\'s sowing', () => {
     // Sown 1-31 Oct 2025, + 120 days = 29 Jan to 28 Feb 2026.
     const segments = computedHarvestYearSegments([decade('direct_sowing', 10, 10)], {
-      growthDurationDays: 120, harvestDurationDays: 0, propagationDurationDays: null,
+      growthDurationDays: { direct_sowing: 120, pre_cultivation: 120 }, harvestDurationDays: 0, propagationDurationDays: null,
     }, YEAR);
     expectSegments(segments.slice(0, 1), [[at('2026-01-29'), after('2026-02-28')]]);
   });

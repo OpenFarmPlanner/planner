@@ -33,6 +33,12 @@ from farm.germination import (
     germination_errors,
     sync_germination_requirements,
 )
+from farm.growth_durations import (
+    GROWTH_DURATION_ALIAS,
+    GROWTH_DURATION_FIELDS,
+    expand_growth_duration_alias,
+    growth_duration_type,
+)
 from farm.harvest_window import validate_annual_harvest_window
 from farm.measurements import LENGTH_PLACES
 from farm.seed_units import (
@@ -70,6 +76,18 @@ LEGACY_CROP_FAMILY_HELP_TEXT = (
 PLANT_FAMILY_REFERENCE_FIELDS = frozenset({'crop_family'})
 
 DISPLAY_COLOR_PATTERN = re.compile(r'^#[0-9A-Fa-f]{6}$')
+
+
+# What a plan's harvest dates are calculated with.
+HARVEST_TIMING_FIELDS = (*GROWTH_DURATION_FIELDS.values(), 'harvest_duration_days')
+
+
+def missing_harvest_timing_q(prefix: str = '') -> Q:
+    """Crops that leave at least one harvest timing value to their general Kultur."""
+    missing = Q()
+    for field in HARVEST_TIMING_FIELDS:
+        missing |= Q(**{f'{prefix}{field}__isnull': True})
+    return missing
 
 
 def crop_field_attname(field: str) -> str:
@@ -581,10 +599,15 @@ class Crop(TimestampedModel):
     )
     
     # Timing fields (in days).
-    growth_duration_days = models.IntegerField(
+    growth_duration_pre_cultivation_days = models.IntegerField(
         null=True,
         blank=True,
-        help_text="Growth duration in days (from planting to first harvest)"
+        help_text='Growth duration in days from planting (transplanting) to the first harvest.',
+    )
+    growth_duration_direct_sowing_days = models.IntegerField(
+        null=True,
+        blank=True,
+        help_text='Growth duration in days from direct sowing to the first harvest.',
     )
     harvest_duration_days = models.IntegerField(
         null=True,
@@ -826,6 +849,40 @@ class Crop(TimestampedModel):
         help_text="Display color for cultivation calendar (hex format: #RRGGBB)"
     )
     
+    @property
+    def growth_duration_days(self) -> int | None:
+        """Alias for the growth duration of the default cultivation type (#3500)."""
+        return getattr(self, GROWTH_DURATION_FIELDS[self.default_growth_duration_type()])
+
+    @growth_duration_days.setter
+    def growth_duration_days(self, value: int | None) -> None:
+        self._settle_growth_duration_alias()
+        written = self.default_growth_duration_type()
+        self._growth_duration_alias = (written, getattr(self, GROWTH_DURATION_FIELDS[written]))
+        setattr(self, GROWTH_DURATION_FIELDS[written], value)
+
+    def _settle_growth_duration_alias(self) -> None:
+        """Move a value set through the alias when the default type changed after it.
+
+        Generic copies assign fields in any order, so ``cultivation_types`` may follow.
+        """
+        pending = self.__dict__.pop('_growth_duration_alias', None)
+        if pending is None:
+            return
+        written, before = pending
+        actual = self.default_growth_duration_type()
+        if actual != written:
+            value = getattr(self, GROWTH_DURATION_FIELDS[written])
+            setattr(self, GROWTH_DURATION_FIELDS[written], before)
+            setattr(self, GROWTH_DURATION_FIELDS[actual], value)
+
+    def default_growth_duration_type(self) -> str:
+        """The type ``growth_duration_days`` names; a variety without types uses its Kultur's."""
+        owner = self
+        if not (self.cultivation_types or self.cultivation_type):
+            owner = self._general_crop_for_types() or self
+        return growth_duration_type(owner.cultivation_types, owner.cultivation_type)
+
     def clean(self) -> None:
         """Validate the crop; each helper below covers one field group."""
         super().clean()
@@ -879,26 +936,30 @@ class Crop(TimestampedModel):
             return list(self.cultivation_types)
         if self.cultivation_type:
             return [self.cultivation_type]
-        if self._is_variety() and self.project_id:
-            from farm.services.crop_inheritance import (
-                find_general_crop_for_variety,
-                get_general_crop,
-            )
-            from farm.utils import normalize_text
+        general = self._general_crop_for_types()
+        if general is None:
+            return []
+        if general.cultivation_types:
+            return list(general.cultivation_types)
+        return [general.cultivation_type] if general.cultivation_type else []
 
-            general = get_general_crop(self) if self.general_crop_id is not None else None
-            if general is None:
-                general = find_general_crop_for_variety(
-                    self.project_id,
-                    crop_species_id=self.crop_species_id,
-                    name_normalized=self.name_normalized or normalize_text(self.name) or '',
-                    exclude_pk=self.pk,
-                )
-            if general is not None:
-                if general.cultivation_types:
-                    return list(general.cultivation_types)
-                return [general.cultivation_type] if general.cultivation_type else []
-        return []
+    def _general_crop_for_types(self) -> "Crop | None":
+        """The general Kultur of a variety, also of one that is not linked or saved yet."""
+        if not (self._is_variety() and self.project_id):
+            return None
+        from farm.services.crop_inheritance import (
+            find_general_crop_for_variety,
+            get_general_crop,
+        )
+        from farm.utils import normalize_text
+
+        general = get_general_crop(self) if self.general_crop_id is not None else None
+        return general or find_general_crop_for_variety(
+            self.project_id,
+            crop_species_id=self.crop_species_id,
+            name_normalized=self.name_normalized or normalize_text(self.name) or '',
+            exclude_pk=self.pk,
+        )
 
     def _clean_cultivation_types(self, errors: dict[str, str]) -> None:
         """Normalize cultivation_types and keep cultivation_type consistent with it."""
@@ -929,7 +990,10 @@ class Crop(TimestampedModel):
 
     def _clean_non_negative_numbers(self, errors: dict[str, str]) -> None:
         non_negative_fields = (
-            ('growth_duration_days', 'Growth duration must be non-negative.'),
+            *(
+                (field, 'Growth duration must be non-negative.')
+                for field in GROWTH_DURATION_FIELDS.values()
+            ),
             ('harvest_duration_days', 'Harvest duration must be non-negative.'),
             ('propagation_duration_days', 'Propagation duration must be non-negative.'),
             ('expected_yield', 'Expected yield must be non-negative.'),
@@ -1267,6 +1331,9 @@ class Crop(TimestampedModel):
         recorded here.
         """
         self._ensure_project_capacity()
+        self._settle_growth_duration_alias()
+        if kwargs.get('update_fields') is not None:
+            kwargs['update_fields'] = expand_growth_duration_alias(kwargs['update_fields'])
         previous = None
         if self.pk:
             previous = self._stored_row()
@@ -1396,7 +1463,7 @@ class Crop(TimestampedModel):
                 lock_crop_project(self.project_id)
             return None, new_general
 
-        fields = self._RECORDED_BED_START_FIELDS | {'growth_duration_days', 'harvest_duration_days'}
+        fields = self._RECORDED_BED_START_FIELDS | set(HARVEST_TIMING_FIELDS)
         if update_fields is not None:
             names = set(update_fields)
             fields = {
@@ -1421,7 +1488,7 @@ class Crop(TimestampedModel):
         defaults = {
             'annual_harvest_window', 'first_harvest_delay_years',
             'cultivation_type', 'cultivation_types', 'crop_species_id', 'general_crop_id',
-            'variety_normalized', 'deleted_at', 'growth_duration_days', 'harvest_duration_days',
+            'variety_normalized', 'deleted_at', *HARVEST_TIMING_FIELDS,
         }
         if current['deleted_at'] is not None:
             return
@@ -1561,10 +1628,23 @@ class Crop(TimestampedModel):
             plant_health_identities(previous.get('plant_health'))
             != plant_health_identities(self.plant_health)
         )
-        if health_changed or any(
-            previous.get(field) != getattr(self, field) for field in tracked - {'plant_health'}
+        # The library holds the default type's duration only; the other one never diverges.
+        duration_changed = GROWTH_DURATION_ALIAS in tracked and (
+            self._stored_growth_duration(previous) != self.growth_duration_days
+        )
+        if health_changed or duration_changed or any(
+            previous.get(field) != getattr(self, field)
+            for field in tracked - {'plant_health', GROWTH_DURATION_ALIAS}
         ):
             self.is_modified_from_source = True
+
+    def _stored_growth_duration(self, row: dict[str, Any]) -> int | None:
+        types, default = row['cultivation_types'], row['cultivation_type']
+        belongs_to = (
+            growth_duration_type(types, default) if types or default
+            else self.default_growth_duration_type()
+        )
+        return row[GROWTH_DURATION_FIELDS[belongs_to]]
 
     @staticmethod
     def _compute_changed_fields(previous: dict[str, Any] | None, current: dict[str, Any]) -> list[str]:
@@ -1761,10 +1841,7 @@ class Crop(TimestampedModel):
             Q(crop__project_id=self.project_id, crop__variety_normalized__isnull=False)
             & ~Q(crop__variety_normalized='')
         )
-        missing_any_timing = (
-            Q(crop__growth_duration_days__isnull=True)
-            | Q(crop__harvest_duration_days__isnull=True)
-        )
+        missing_any_timing = missing_harvest_timing_q('crop__')
         affected = Q()
         if reconciled_variety_ids:
             affected |= Q(crop_id__in=list(reconciled_variety_ids)) & missing_any_timing
@@ -1772,8 +1849,7 @@ class Crop(TimestampedModel):
         if was_general != is_general or was_species != is_species:
             has_new_timing = (
                 previous is not None
-                or current.get('growth_duration_days') is not None
-                or current.get('harvest_duration_days') is not None
+                or any(current.get(field) is not None for field in HARVEST_TIMING_FIELDS)
             )
             linked = Q()
             if was_general or (is_general and has_new_timing):
@@ -1809,8 +1885,7 @@ class Crop(TimestampedModel):
         from .planning import PlantingPlan
 
         timing_changed_fields = [
-            field for field in ('growth_duration_days', 'harvest_duration_days')
-            if field in changed_fields
+            field for field in HARVEST_TIMING_FIELDS if field in changed_fields
         ]
         affected = self._inherited_timing_plans_q(
             previous, current, timing_changed_fields,
@@ -1819,14 +1894,18 @@ class Crop(TimestampedModel):
         inheritance_changed = (
             self._variety_inheritance_key(previous) != self._variety_inheritance_key(current)
         )
-        missing_own_timing = (
-            current.get('growth_duration_days') is None
-            or current.get('harvest_duration_days') is None
-        )
+        missing_own_timing = any(current.get(field) is None for field in HARVEST_TIMING_FIELDS)
         if previous is not None and (
             timing_changed_fields or (inheritance_changed and missing_own_timing)
         ):
             affected |= Q(crop_id=self.pk)
+        if previous is not None and not {
+            'cultivation_type', 'cultivation_types',
+        }.isdisjoint(changed_fields):
+            # A plan without a type counts with the crop's default one.
+            affected |= Q(cultivation_type='') & (
+                Q(crop_id=self.pk) | Q(crop__general_crop_id=self.pk)
+            )
 
         if not affected:
             return None

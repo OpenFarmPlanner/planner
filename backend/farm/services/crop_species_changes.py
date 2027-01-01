@@ -51,7 +51,7 @@ from farm.models import (
     format_crop_display_name,
 )
 from farm.services.crop_inheritance import (
-    CROP_INHERITABLE_FIELDS,
+    CROP_STORED_INHERITABLE_FIELDS,
     GeneralCropIdentityConflict,
     build_effective_crop_values,
     build_general_crop_index,
@@ -557,7 +557,7 @@ def _changed_effective_values(
             'old_value': json_safe(before.get(field)),
             'new_value': json_safe(after.get(field)),
         }
-        for field in CROP_INHERITABLE_FIELDS
+        for field in CROP_STORED_INHERITABLE_FIELDS
         if before.get(field) != after.get(field)
         # '' and None both mean "not set"; telling them apart would report a non-change.
         and not (is_unset_crop_value(before.get(field)) and is_unset_crop_value(after.get(field)))

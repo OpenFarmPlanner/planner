@@ -499,7 +499,13 @@ def _validated_rows(project: Project, state: ProjectState) -> dict[type, dict[in
             fields = {field.attname for field in model._meta.concrete_fields}
             row = {
                 key: value
-                for key, value in _with_legacy_snapshot_fields(model, snapshot).items()
+                for key, value in _with_legacy_snapshot_fields(
+                    model, snapshot,
+                    general_row=(
+                        state[label].get(str(snapshot.get("general_crop_id")))
+                        if model is Crop else None
+                    ),
+                ).items()
                 if key in fields
             }
             if model is Crop:

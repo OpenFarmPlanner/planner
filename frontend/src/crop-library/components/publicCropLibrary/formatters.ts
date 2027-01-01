@@ -312,6 +312,9 @@ const PUBLIC_CROP_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   seed_type: 'form.seedType',
   notes: 'library.page.fields.notes',
   growth_duration_days: 'library.page.fields.growthDurationDays',
+  // A crop's durations per cultivation type, in the form's link dialog and the species review (#3500).
+  growth_duration_pre_cultivation_days: 'form.growthDurationPreCultivationDays',
+  growth_duration_direct_sowing_days: 'form.growthDurationDirectSowingDays',
   harvest_duration_days: 'library.page.fields.harvestDurationDays',
   annual_harvest_window: 'annualHarvest.window',
   first_harvest_delay_years: 'annualHarvest.delay',
@@ -545,6 +548,8 @@ function formatCompanionsValue(items: PublicCropCompanion[], t: TFunction): stri
 /** Compared numeric fields; decimals arrive from the API as strings ("16.00"). */
 const NUMERIC_FIELDS = new Set([
   'growth_duration_days',
+  'growth_duration_pre_cultivation_days',
+  'growth_duration_direct_sowing_days',
   'harvest_duration_days',
   'first_harvest_delay_years',
   'propagation_duration_days',

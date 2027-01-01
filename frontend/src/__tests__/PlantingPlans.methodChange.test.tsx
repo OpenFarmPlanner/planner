@@ -109,12 +109,12 @@ const ONION = {
 /** No spacing, no durations: nothing can be calculated for it. */
 const BARE = { id: 3, name: "Ohne Angaben", cultivation_types: ["direct_sowing"] };
 const ASPARAGUS = {
-  id: 4, name: "Spargel", cultivation_types: ["pre_cultivation"], growth_duration_days: 60, harvest_duration_days: 30,
+  id: 4, name: "Spargel", cultivation_types: ["pre_cultivation"], growth_duration_pre_cultivation_days: 60, harvest_duration_days: 30,
   propagation_duration_days: 28, plants_per_m2: 4, effective_planning_type: "perennial",
 };
 
 /** Another single-cycle crop with a growth duration, so its harvest start can be entered. */
-const LEEK = { id: 5, name: "Lauch", cultivation_types: ["direct_sowing"], growth_duration_days: 100 };
+const LEEK = { id: 5, name: "Lauch", cultivation_types: ["direct_sowing"], growth_duration_direct_sowing_days: 100 };
 
 const PLAN = {
   id: 9, bed: 101, crop: 2, cultivation_type: "direct_sowing", growing_method: 7, planting_date: "2026-04-01",

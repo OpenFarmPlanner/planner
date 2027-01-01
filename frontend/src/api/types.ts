@@ -257,6 +257,12 @@ export interface Crop {
   tags?: string[];
   
   /** Null means not set; a variety then inherits the crop's value. */
+  growth_duration_pre_cultivation_days?: number | null;
+  growth_duration_direct_sowing_days?: number | null;
+  /**
+   * The API's alias for the default cultivation type's growth duration (#3500),
+   * and the only one a library entry has. Project code uses the two above.
+   */
   growth_duration_days?: number | null;
   harvest_duration_days?: number | null;
   /** One inclusive yearless interval as MM-DD/MM-DD, or blank. */
@@ -428,6 +434,8 @@ export type CropInheritableField =
   | 'cultivation_type'
   | 'cultivation_types'
   | 'growth_duration_days'
+  | 'growth_duration_pre_cultivation_days'
+  | 'growth_duration_direct_sowing_days'
   | 'harvest_duration_days'
   | 'annual_harvest_window'
   | 'first_harvest_delay_years'

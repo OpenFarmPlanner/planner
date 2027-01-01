@@ -14,6 +14,7 @@ Os períodos de **viveiro**, **sementeira direta** e **transplantação** indica
 
 - Os períodos de **Colheita** aparecem no fim no formulário. Se este tiver os separadores **Cultura de ciclo único** e **Cultura permanente**, estão no separador **Cultura de ciclo único**.
 - Um período pode ser limitado a um ambiente de cultivo: ar livre, túnel ou estufa. As séries em parcelas com esse ambiente usam então esses períodos; as restantes, os gerais.
+- A **duração da cultura** conta os dias até ao início da colheita: desde a sementeira no canteiro na sementeira direta, desde a data de transplantação na transplantação. Se uma cultura tiver os dois tipos de cultivo, o formulário tem um campo para cada um.
 - A **duração da colheita** conta os dias entre o início e o fim da colheita de uma série.
 
 ## Métodos de cultivo

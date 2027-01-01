@@ -748,7 +748,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         Crop.objects.filter(pk=self.crop.pk).update(
             life_cycle='perennial', planning_type='perennial',
             annual_harvest_window='06-01/07-15',
-            growth_duration_days=None,
+            growth_duration_pre_cultivation_days=None,
             harvest_duration_days=None,
             standing_time_years=None,
         )
@@ -776,7 +776,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         Crop.objects.filter(pk=self.crop.pk).update(
             life_cycle='perennial', planning_type='perennial',
             annual_harvest_window='',
-            growth_duration_days=None,
+            growth_duration_pre_cultivation_days=None,
             harvest_duration_days=None,
             standing_time_years=None,
         )
@@ -10735,7 +10735,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
 
     def test_a_crop_differing_only_in_pinned_fields_is_up_to_date(self):
         Crop.objects.filter(pk=self.kultur.pk).update(
-            growth_duration_days=75, is_modified_from_source=True,
+            growth_duration_pre_cultivation_days=75, is_modified_from_source=True,
         )
         self.kultur.refresh_from_db()
         # Unpinned, the difference is a local change to push (case 3/4).
@@ -11174,7 +11174,8 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
 
     def test_sync_pins_fields_in_the_same_transaction(self):
         Crop.objects.filter(pk=self.kultur.pk).update(
-            growth_duration_days=75, harvest_duration_days=45, is_modified_from_source=True,
+            growth_duration_pre_cultivation_days=75, harvest_duration_days=45,
+            is_modified_from_source=True,
         )
         self.kultur.refresh_from_db()
         version = self.entry.version
@@ -11235,7 +11236,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         self.assertEqual(self.kultur.library_pinned_fields, ['growth_duration_days'])
 
     def test_sync_rejects_a_field_both_pinned_and_pushed(self):
-        Crop.objects.filter(pk=self.kultur.pk).update(growth_duration_days=75)
+        Crop.objects.filter(pk=self.kultur.pk).update(growth_duration_pre_cultivation_days=75)
         self.kultur.refresh_from_db()
 
         response = self._sync(
@@ -11261,7 +11262,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
             nutrient_demand='high',
             cultivation_types=['direct_sowing', 'pre_cultivation'],
             cultivation_type='direct_sowing',
-            growth_duration_days=75,
+            growth_duration_pre_cultivation_days=75,
             harvest_duration_days=45,
             propagation_duration_days=20,
             harvest_method='per_sqm',
@@ -11361,7 +11362,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         )
         link_project_crop_to_public_reference(crop=sorte, public_crop=variety_entry, pull_fields=[])
         Crop.objects.filter(pk=sorte.pk).update(
-            growth_duration_days=70, nutrient_demand='high', notes='Sorte notes',
+            growth_duration_pre_cultivation_days=70, nutrient_demand='high', notes='Sorte notes',
         )
         sorte.refresh_from_db()
         variety_entry.refresh_from_db()
@@ -11567,7 +11568,9 @@ class AutomaticTrustContainmentApiTest(DRFAPITestCase):
         entry = crop.source_public_crop
         self.assertEqual(entry.status, PublicCrop.STATUS_PUBLISHED)
         self._revoke_automatic_promotion()
-        Crop.objects.filter(pk=crop.pk).update(notes='Overwriting note', growth_duration_days=999)
+        Crop.objects.filter(pk=crop.pk).update(
+            notes='Overwriting note', growth_duration_pre_cultivation_days=999,
+        )
         crop.refresh_from_db()
         return crop, entry
 

@@ -254,7 +254,9 @@ class PlantingPlanImportTests(APITestCase):
 
     def test_a_harvest_estimate_beyond_the_calendar_is_unknown_not_a_server_error(self) -> None:
         """An oversized stored duration leaves the estimate unset (#1252, L4)."""
-        Crop.all_objects.filter(pk=self.carrot.pk).update(growth_duration_days=3_000_000)
+        Crop.all_objects.filter(pk=self.carrot.pk).update(
+            growth_duration_pre_cultivation_days=3_000_000,
+        )
 
         item = self._preview_area(self.bed_a1, 5)
 

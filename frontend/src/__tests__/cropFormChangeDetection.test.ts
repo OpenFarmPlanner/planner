@@ -144,6 +144,8 @@ describe('hasEffectiveCropFormChanges', () => {
   describe('edits it must not miss', () => {
     it('a changed number', () => {
       expect(unchanged({ growth_duration_days: 30 }, { growth_duration_days: 31 })).toBe(true);
+      expect(unchanged({ growth_duration_pre_cultivation_days: 30 }, { growth_duration_pre_cultivation_days: 31 })).toBe(true);
+      expect(unchanged({ growth_duration_direct_sowing_days: 30 }, { growth_duration_direct_sowing_days: null })).toBe(true);
     });
 
     it('a cultivation type added', () => {

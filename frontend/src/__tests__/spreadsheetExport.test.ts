@@ -143,9 +143,9 @@ describe('exportCropsToSpreadsheet', () => {
   });
 
   it('keeps numbers as numbers so the spreadsheet can compute with them', async () => {
-    const text = await exportedCsv([crop({ growth_duration_days: 45 })]);
+    const text = await exportedCsv([crop({ growth_duration_pre_cultivation_days: 45 })]);
     const [header, row] = text.trim().split('\n');
-    const index = header.split(',').indexOf(getLocalizedCropColumns(t)[columnIndex('growth_duration_days')].header);
+    const index = header.split(',').indexOf(getLocalizedCropColumns(t)[columnIndex('growth_duration_pre_cultivation_days')].header);
 
     expect(index).toBeGreaterThanOrEqual(0);
     expect(row.split(',')[index]).toBe('45');

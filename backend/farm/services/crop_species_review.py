@@ -62,7 +62,7 @@ from farm.models import (
 from farm.models.crops import crop_model_kwargs
 from farm.services.crop_companions import is_kultur, link_free_text_companions
 from farm.services.crop_inheritance import (
-    CROP_INHERITABLE_FIELDS,
+    CROP_STORED_INHERITABLE_FIELDS,
     GeneralCropIdentityConflict,
     GeneralCropIndex,
     build_effective_crop_values,
@@ -342,7 +342,7 @@ def _value_changes(
             'old_value': json_safe(before.get(field)),
             'new_value': json_safe(after.get(field)),
         }
-        for field in CROP_INHERITABLE_FIELDS
+        for field in CROP_STORED_INHERITABLE_FIELDS
         if before.get(field) != after.get(field)
         and not (is_unset_crop_value(before.get(field)) and is_unset_crop_value(after.get(field)))
     ]

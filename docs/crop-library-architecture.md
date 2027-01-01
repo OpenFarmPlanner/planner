@@ -663,6 +663,18 @@ The public Crop Library follows an open-data model:
   value differs from the crop's *effective* one. A Sorte that inherits a field
   from its general Kultur, and whose library value equals that inherited
   value, keeps inheriting instead of gaining a frozen local override.
+- **Growth duration (#3500).** A project crop stores a growth duration per
+  cultivation type ([data-model.md](data-model.md#growth-durations-per-cultivation-type-3500)),
+  an entry still one `growth_duration_days`. Publishing sends the value of the
+  crop's default type. Against a linked entry, the value compared, pulled and
+  pushed is the one for the **entry's** default type, or for the crop's own
+  default type when the crop does not offer the entry's
+  (`_entry_growth_duration_field()` in `public_crops.py`). The crop's other value
+  is never a difference, never marks the crop as modified and is never
+  overwritten or cleared by an update. When a push also changes the entry's
+  cultivation types so that another type becomes its default, the duration of
+  that type goes along, unless it is pinned or empty. The pin keeps the name
+  `growth_duration_days`.
 - **Locally pinned fields ("Nur lokal").** A linked crop can keep single
   values locally on purpose — a growing or harvest duration, a yield or a
   spacing that differs because of climate or altitude — while every other
@@ -3505,7 +3517,7 @@ The columns use the following presentation owners:
 | Columns | Label / meaning |
 | --- | --- |
 | `name`, `variety`, `supplier_name`, `botanical_name`, `crop_family`, `seed_type`, `nutrient_demand`, `cultivation_types`, `tags` | Existing shared form labels; choices remain localized. |
-| `growth_duration_days`, `harvest_duration_days`, `propagation_duration_days` | Form/germination duration labels, in days (Wachstumsdauer, Erntedauer, Anzuchtdauer (Tage)); harvest is a duration, not a harvest window. |
+| `growth_duration_pre_cultivation_days`, `growth_duration_direct_sowing_days`, `harvest_duration_days`, `propagation_duration_days` | Form/germination duration labels, in days (Pflanzung: Wachstumsdauer, Direktsaat: Wachstumsdauer, Erntedauer, Anzuchtdauer (Tage)); harvest is a duration, not a harvest window. Import also reads the former single column **Wachstumsdauer (Tage)** (`growth_duration_days`) as the default cultivation type's value (#3500). |
 | `pre_cultivation_windows`, `direct_sowing_windows`, `planting_windows`, `harvest_windows` | Standalone timing-window names (Anzuchtfenster, …), shared with the editor's accessible labels. See the [localized labels](timing-windows.md#kinds-and-terms). |
 | Germination's five numeric endpoints, two requirement enums, four stratification endpoints and `germination_pretreatment` | Shared germination field labels, Celsius and whole days. |
 | `germination_temperature_optimal`, `germination_days`, `germination_types`, `germination_cold`, `germination_frost`, `germination_light`, `germination_dark` | Existing range/compatibility columns; examples agree with the canonical requirements. Explicit No demonstrates a valid negative flag without inventing a frost requirement. |

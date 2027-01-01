@@ -162,7 +162,7 @@ def _build_prospective_plan(
     crop = plan.target.crops_by_id.get(item.crop_id) if item.crop_id else None
     planning_type = item.effective_planning_type or PlantingPlan.PLANNING_TYPE_SINGLE_CYCLE
     est_start, est_end = _estimate_harvest_dates(
-        crop, parsed.planned_planting_date, plan.target, item.growing_method,
+        crop, cultivation, parsed.planned_planting_date, plan.target, item.growing_method,
     )
     h_start = (
         parsed.planned_harvest_start if parsed.planned_harvest_start is not None else est_start

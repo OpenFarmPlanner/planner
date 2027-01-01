@@ -432,7 +432,7 @@ class SpeciesChangePreviewTests(SpeciesChangeFixture):
 
         row = next(r for r in preview['entries'] if r['public_crop_id'] == self.bijella.pk)
         self.assertIn(
-            {'field': 'growth_duration_days', 'old_value': 60, 'new_value': 45},
+            {'field': 'growth_duration_pre_cultivation_days', 'old_value': 60, 'new_value': 45},
             row['source_crop']['changed_fields'],
         )
         # A value that is not set on either side is no change, whether it reads '' or None
@@ -675,7 +675,7 @@ class SpeciesChangeCommitTests(SpeciesChangeFixture):
     def relink_grazer(self) -> None:
         from farm.services.public_crops import relink_public_crop_species
 
-        Crop.objects.filter(pk=self.grazer_crop.pk).update(growth_duration_days=60)
+        Crop.objects.filter(pk=self.grazer_crop.pk).update(growth_duration_pre_cultivation_days=60)
         PublicCrop.objects.filter(pk=self.grazer.pk).update(growth_duration_days=60)
         self.grazer_crop.refresh_from_db()
         self.grazer.refresh_from_db()
@@ -703,7 +703,7 @@ class SpeciesChangeCommitTests(SpeciesChangeFixture):
             self.assertEqual(self.grazer_crop.crop_species_id, self.salat.pk)
 
     def prepare_republish(self) -> None:
-        Crop.objects.filter(pk=self.grazer_crop.pk).update(growth_duration_days=60)
+        Crop.objects.filter(pk=self.grazer_crop.pk).update(growth_duration_pre_cultivation_days=60)
         PublicCrop.objects.filter(pk=self.grazer.pk).update(growth_duration_days=60)
         self.grazer_crop.refresh_from_db()
         self.grazer.refresh_from_db()
@@ -790,7 +790,7 @@ class SpeciesChangeCommitTests(SpeciesChangeFixture):
 
         for variety, crop_species_id in (('Tokio', None), ('Kyoto', self.salat.pk)):
             crop = self.crop(self.farm, variety)
-            Crop.objects.filter(pk=crop.pk).update(growth_duration_days=60)
+            Crop.objects.filter(pk=crop.pk).update(growth_duration_pre_cultivation_days=60)
             crop.refresh_from_db()
 
             entry, _duplicates, outcome = publish_crop_to_public_library(
@@ -823,7 +823,7 @@ class SpeciesChangeCommitTests(SpeciesChangeFixture):
         runner = self.species('QaRunner', '')
         tokio = self.crop(self.farm, 'Tokio')
         Crop.objects.filter(pk__in=[self.general_crop.pk, tokio.pk]).update(crop_species=runner)
-        Crop.objects.filter(pk=tokio.pk).update(growth_duration_days=60)
+        Crop.objects.filter(pk=tokio.pk).update(growth_duration_pre_cultivation_days=60)
         tokio.refresh_from_db()
 
         check = build_publishing_check_result(

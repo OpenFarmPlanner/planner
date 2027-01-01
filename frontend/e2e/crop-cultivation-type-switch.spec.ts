@@ -18,12 +18,15 @@ async function switchToDirectSowingOnly(page: Page, crop: CropRow): Promise<void
   await expect(dialog).toBeVisible();
   const cultivation = dialog.getByRole('combobox', { name: 'Anbauart', exact: true });
   const propagation = dialog.getByLabel('Anzuchtdauer (Tage)', { exact: true });
+  // Each type has its own growth duration; the field names the type only while both are chosen (#3500).
   const growth = dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true });
+  const plantingGrowth = dialog.getByLabel('Pflanzung: Wachstumsdauer (Tage)', { exact: true });
+  const sowingGrowth = dialog.getByLabel('Direktsaat: Wachstumsdauer (Tage)', { exact: true });
   const harvest = dialog.getByLabel('Erntedauer (Tage)', { exact: true });
   const propagationHelp = dialog.getByRole('button', { name: 'Info zu Anzuchtdauer (Tage)', exact: true });
   const growthHelp = dialog.getByRole('button', { name: 'Info zu Wachstumsdauer (Tage)', exact: true });
   await propagation.fill('28');
-  await growth.fill('60');
+  await (crop.cultivation_types.length > 1 ? plantingGrowth : growth).fill('60');
   await harvest.fill('21');
 
   await cultivation.click();
@@ -34,6 +37,7 @@ async function switchToDirectSowingOnly(page: Page, crop: CropRow): Promise<void
   await page.keyboard.press('Escape');
   await expect(propagation).toBeDisabled();
   await expect(propagation).toHaveValue('28');
+  await growth.fill('75');
   await cultivation.focus();
   const singleCycleTab = dialog.getByRole('tab', { name: /Satzkultur/ });
   const tabOrder = (await singleCycleTab.count()) > 0
@@ -49,6 +53,8 @@ async function switchToDirectSowingOnly(page: Page, crop: CropRow): Promise<void
   await page.keyboard.press('Escape');
   await expect(propagation).toBeEnabled();
   await expect(propagation).toHaveValue('28');
+  await expect(plantingGrowth).toHaveValue('60');
+  await expect(sowingGrowth).toHaveValue('75');
   await cultivation.focus();
   await page.keyboard.press('Tab');
   await expect(propagation).toBeFocused();
@@ -64,7 +70,7 @@ async function switchToDirectSowingOnly(page: Page, crop: CropRow): Promise<void
   await page.goto(`/app/crops?cropId=${crop.id}&action=edit`);
   await expect(propagation).toBeDisabled();
   await expect(propagation).toHaveValue('28');
-  await expect(growth).toHaveValue('60');
+  await expect(growth).toHaveValue('75');
   await expect(harvest).toHaveValue('21');
 }
 

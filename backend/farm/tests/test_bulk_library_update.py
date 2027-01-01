@@ -527,7 +527,7 @@ class BulkLibraryUpdateTests(APITestCase):
         )
         # Variety inherits growth_duration_days from general crop (stored raw value is None).
         Crop.objects.filter(pk=variety.pk).update(
-            growth_duration_days=None, is_modified_from_source=False,
+            growth_duration_pre_cultivation_days=None, is_modified_from_source=False,
         )
         variety.refresh_from_db()
 

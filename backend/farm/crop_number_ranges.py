@@ -9,10 +9,13 @@ from collections.abc import Mapping
 from decimal import Decimal
 from typing import Any
 
+from farm.growth_durations import GROWTH_DURATION_ALIAS, GROWTH_DURATION_FIELDS
+
 # Ten years: longer durations are typing errors, and plan dates must stay in range.
 MAX_CROP_DURATION_DAYS = 3650
 CROP_DURATION_FIELDS = (
-    'growth_duration_days', 'harvest_duration_days', 'propagation_duration_days',
+    GROWTH_DURATION_ALIAS, *GROWTH_DURATION_FIELDS.values(),
+    'harvest_duration_days', 'propagation_duration_days',
 )
 NON_NEGATIVE_CROP_FIELDS = ('expected_yield', 'distance_within_row_m', 'row_spacing_m')
 CROP_NUMBER_RANGES: dict[str, dict[str, int]] = {

@@ -170,7 +170,8 @@ def timing_window_diff(existing_crop: Crop, import_data: dict) -> list[dict]:
 _COMPARABLE_FIELDS = [
     'name', 'variety', 'seed_type', 'notes', 'seed_supplier', 'botanical_name',
     'crop_family', 'nutrient_demand', 'cultivation_type', 'cultivation_types', 'tags',
-    'growth_duration_days', 'harvest_duration_days', 'propagation_duration_days',
+    'growth_duration_days', 'growth_duration_pre_cultivation_days',
+    'growth_duration_direct_sowing_days', 'harvest_duration_days', 'propagation_duration_days',
     'annual_harvest_window', 'first_harvest_delay_years',
     'germination_temperature_optimal_min_c', 'germination_temperature_optimal_max_c',
     'germination_temperature_min_c', 'germination_days_min', 'germination_days_max',

@@ -9,6 +9,7 @@ import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 
 import { cropAPI } from '../api/api';
 import type { Crop, CropGrowingMethod, EffectiveCropTimingWindow } from '../api/types';
+import { cropGrowthDuration } from './growthDurations';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { useTranslation } from '../i18n';
 import { CropDetailList, CropDetailRowMenu } from './CropDetailList';
@@ -80,7 +81,10 @@ function MethodSummary({ crop, method }: { crop: Crop; method: CropGrowingMethod
   const harvest = hasHarvestLane ? [] : computedHarvestYearSegments(
     kinds.flatMap(({ windows }) => windows),
     {
-      growthDurationDays: method.growth_duration_days ?? getEffectiveCropValue(crop, 'growth_duration_days'),
+      growthDurationDays: {
+        direct_sowing: method.growth_duration_days ?? cropGrowthDuration(crop, 'direct_sowing').days,
+        pre_cultivation: method.growth_duration_days ?? cropGrowthDuration(crop, 'pre_cultivation').days,
+      },
       harvestDurationDays: method.harvest_duration_days ?? getEffectiveCropValue(crop, 'harvest_duration_days'),
       propagationDurationDays: method.propagation_duration_days ?? getEffectiveCropValue(crop, 'propagation_duration_days'),
     },

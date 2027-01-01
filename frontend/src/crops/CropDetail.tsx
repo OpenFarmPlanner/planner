@@ -85,6 +85,9 @@ import { useExpandedState } from '../components/hierarchy/hooks/useExpandedState
 import { projectViewStateKey } from '../utils/viewStateStorage';
 import { usePreservedScrollPosition } from '../hooks/usePreservedScrollPosition';
 import { CropTimingDetails } from './CropTimingDetails';
+import {
+  cropGrowthDurationTypes, GROWTH_DURATION_FIELDS, growthDurationLabelKey, growthDurationType, offeredGrowthDurationTypes,
+} from './growthDurations';
 import { CropSeedDetails, type CropSeedRateRow, type ValueSource } from './CropSeedDetails';
 import { VarietyValueLegend } from './VarietyValueLegend';
 import { CropVarietiesOverview } from './CropVarietiesOverview';
@@ -378,12 +381,14 @@ const detailSectionGridSx = {
           ? cultivationValues.includes('direct_sowing') && cultivationValues.includes('pre_cultivation')
           : cultivationValues.includes(filters.selectedCultivationFilter as 'direct_sowing' | 'pre_cultivation'))
       );
-      const effectiveGrowthDays = getEffectiveCropValue(crop, 'growth_duration_days');
-      const growthValue = typeof effectiveGrowthDays === 'number' ? effectiveGrowthDays : null;
-      const growthMatches = (
-        (parsedGrowthDaysMin === null || (growthValue !== null && growthValue >= parsedGrowthDaysMin))
-        && (parsedGrowthDaysMax === null || (growthValue !== null && growthValue <= parsedGrowthDaysMax))
-      );
+      // With two cultivation types one of their durations has to be in range (#3500).
+      const growthMatches = (parsedGrowthDaysMin === null && parsedGrowthDaysMax === null)
+        || cropGrowthDurationTypes(crop).some((type) => {
+          const growthValue = getEffectiveCropValue(crop, GROWTH_DURATION_FIELDS[type]);
+          return typeof growthValue === 'number'
+            && (parsedGrowthDaysMin === null || growthValue >= parsedGrowthDaysMin)
+            && (parsedGrowthDaysMax === null || growthValue <= parsedGrowthDaysMax);
+        });
       const nutrientMatches = filters.selectedNutrientFilter.length === 0
         || getEffectiveCropValue(crop, 'nutrient_demand') === filters.selectedNutrientFilter;
       const yieldMatches = matchesYieldBounds(
@@ -712,6 +717,23 @@ const detailSectionGridSx = {
       )
       : null
   );
+
+  const cultivation = [
+    getCropValue('cultivation_types', selectedCrop?.cultivation_types),
+    getCropValue('cultivation_type', selectedCrop?.cultivation_type),
+  ] as const;
+  const growthDurationTypes = offeredGrowthDurationTypes(...cultivation);
+  const growthDurations = growthDurationTypes.map((type) => {
+    const field = GROWTH_DURATION_FIELDS[type];
+    return {
+      key: field,
+      labelKey: growthDurationLabelKey(type, growthDurationTypes),
+      days: getCropValue(field, selectedCrop?.[field]),
+      source: getCropValueSource(field),
+      // The library entry's one growth duration is that of the default cultivation type (#3500).
+      pin: type === growthDurationType(...cultivation) ? getLibraryPin('growth_duration_days') : null,
+    };
+  });
 
   const showVarietyValueLegend = Boolean(!isSpeciesView && selectedCrop?.variety && selectedSpeciesCrop);
 
@@ -1337,7 +1359,7 @@ const detailSectionGridSx = {
             {/* Timing Section */}
             {hasAnyDetailValue(
               activeCultivationTypes,
-              getCropValue('growth_duration_days', selectedCrop.growth_duration_days),
+              ...growthDurations.map(({ days }) => days),
               getCropValue('harvest_duration_days', selectedCrop.harvest_duration_days),
               getCropValue('propagation_duration_days', selectedCrop.propagation_duration_days),
               getCropValue('annual_harvest_window', selectedCrop.annual_harvest_window),
@@ -1353,8 +1375,8 @@ const detailSectionGridSx = {
                 isPerennial={planningType === 'perennial'}
                 annualWindow={getCropValue('annual_harvest_window', selectedCrop.annual_harvest_window)}
                 delay={getCropValue('first_harvest_delay_years', selectedCrop.first_harvest_delay_years)}
-                value={field => getCropValue(field, selectedCrop[field])} source={getCropValueSource}
-                pin={getLibraryPin} locale={locale} t={t} sx={detailSectionGridSx} />
+                value={field => getCropValue(field, selectedCrop[field])} growthDurations={growthDurations}
+                source={getCropValueSource} pin={getLibraryPin} locale={locale} t={t} sx={detailSectionGridSx} />
             </Box>
             ) : null}
 

@@ -324,7 +324,8 @@ country, so months copied from someone else's farm would mislead. See
   (`computedHarvestYearSegments` in `timingWindows.ts`),
   from the effective windows and durations (Sorte before Kultur): per
   Direktsaat or Pflanzung window, start + growth duration to end + growth
-  duration + harvest duration; Anzucht windows count, plus the propagation
+  duration + harvest duration, each with the
+  [growth duration of its type](growing-methods.md#growth-duration-per-cultivation-type-3500); Anzucht windows count, plus the propagation
   duration, only when the crop has no Pflanzung windows. Windows are resolved
   in the previous and the current year, so a harvest reaching into January
   from last autumn's sowing shows too. Without a growth duration there is no

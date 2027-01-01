@@ -14,6 +14,7 @@ from rest_framework.exceptions import APIException
 
 from crops.plant_families import coerce_plant_family_key
 from crops.specific_properties import crop_specific_property_errors
+from farm.growth_durations import GROWTH_DURATION_ALIAS, upgrade_growth_duration_snapshot
 from farm.models import (
     Crop,
     CropCompanion,
@@ -408,13 +409,33 @@ def _companion_species_as_text_if_unflagged(snapshot: dict) -> dict:
     return {**snapshot, 'companion_species_id': None, 'companion_text': species.name[:200]}
 
 
-def _with_legacy_snapshot_fields(model: type, snapshot: dict) -> dict:
-    """Apply historical field defaults without rewriting the stored snapshot."""
+def _current_general_crop_row(snapshot: dict) -> dict[str, Any] | None:
+    """The types of the general crop, for an old variety snapshot that names none itself."""
+    if (
+        snapshot.get(GROWTH_DURATION_ALIAS) is None or not snapshot.get('general_crop_id')
+        or snapshot.get('cultivation_types') or snapshot.get('cultivation_type')
+    ):
+        return None
+    return Crop.all_objects.filter(pk=snapshot['general_crop_id']).values(
+        'cultivation_types', 'cultivation_type',
+    ).first()
+
+
+def _with_legacy_snapshot_fields(
+    model: type, snapshot: dict, *, general_row: dict[str, Any] | None = None,
+) -> dict:
+    """Apply historical field defaults without rewriting the stored snapshot.
+
+    ``general_row`` is the general crop a variety belonged to, when the caller restores it too.
+    """
     if model is Crop:
         from farm.crop_light import normalize_crop_light
         from farm.germination import upgrade_germination_snapshot
 
         snapshot = upgrade_germination_snapshot(snapshot)
+        snapshot = upgrade_growth_duration_snapshot(
+            snapshot, general_row or _current_general_crop_row(snapshot),
+        )
         snapshot.setdefault('plant_health', None)
         snapshot.setdefault('specific_properties', {})
         snapshot.setdefault('first_harvest_delay_years', None)

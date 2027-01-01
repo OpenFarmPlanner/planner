@@ -703,7 +703,7 @@ class AcceptedValuesTest(NotAcceptedValuesCase):
         )
         self._approve_all_after(['growth_duration_days'])
 
-        Crop.objects.filter(pk=kultur.pk).update(growth_duration_days=95)
+        Crop.objects.filter(pk=kultur.pk).update(growth_duration_pre_cultivation_days=95)
 
         data = self._crop_data()
         self.assertIsNone(data['public_publish_blocked_reason'])

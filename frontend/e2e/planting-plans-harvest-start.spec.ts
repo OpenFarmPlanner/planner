@@ -372,7 +372,7 @@ test('emptied durations are saved as not set: the variety inherits and an empty 
     await expect(dialog).toBeVisible();
     return {
       dialog,
-      growth: dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true }),
+      growth: dialog.getByLabel('Pflanzung: Wachstumsdauer (Tage)', { exact: true }),
       harvest: dialog.getByLabel('Erntedauer (Tage)', { exact: true }),
       propagation: dialog.getByLabel('Anzuchtdauer (Tage)', { exact: true }),
     };
@@ -393,7 +393,7 @@ test('emptied durations are saved as not set: the variety inherits and an empty 
     await expect(field).toHaveValue('');
   }
   expect(await save(variety.dialog, varietyId)).toMatchObject({
-    propagation_duration_days: null, growth_duration_days: null, harvest_duration_days: null,
+    propagation_duration_days: null, growth_duration_pre_cultivation_days: null, harvest_duration_days: null,
   });
   expect(await dates()).toEqual(['2026-06-09', '2026-06-23']);
 
@@ -409,7 +409,7 @@ test('emptied durations are saved as not set: the variety inherits and an empty 
   await crop.growth.fill('');
   await crop.harvest.fill('');
   expect(await save(crop.dialog, fixture.cropId)).toMatchObject({
-    growth_duration_days: null, harvest_duration_days: null,
+    growth_duration_pre_cultivation_days: null, harvest_duration_days: null,
   });
   expect(await dates()).toEqual([null, null]);
   const emptied = await openEditor(fixture.cropId, 'Kultur bearbeiten');
@@ -422,7 +422,7 @@ test('emptied durations are saved as not set: the variety inherits and an empty 
 
 test.describe('a growth duration meant for the other cultivation type (#3500)', () => {
   const note = 'Der Erntebeginn ist mit der Wachstumsdauer für Pflanzung berechnet. In der Kultur fehlt die Wachstumsdauer für Direktsaat.';
-  /** The crop's one growth duration is for transplanting, its default; a method supplies one for direct sowing. */
+  /** The crop's only growth duration is for transplanting, its default; a method supplies one for direct sowing. */
   const createSalad = (fixture: HarvestFixture) => fixture.createCrop({
     name: 'Pflanzsalat', cultivation_type: 'pre_cultivation', cultivation_types: ['pre_cultivation', 'direct_sowing'],
     propagation_duration_days: 28, growth_duration_days: 60, harvest_duration_days: 14, plants_per_m2: 10,
@@ -467,6 +467,37 @@ test.describe('a growth duration meant for the other cultivation type (#3500)', 
     await page.goto(`/app/planting-plans/${planId}`);
     await expect(page.getByText('29.6.2026', { exact: true })).toBeVisible();
     await expect(page.getByText(note, { exact: true })).toHaveCount(0);
+  });
+
+  test('disappears once the crop has the missing one, and the harvest dates follow except fixed ones', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await createHarvestFixture(page, request, 'growth-duration-per-type');
+    const crop = await createSalad(fixture);
+    const sown = await fixture.createPlan({ crop, cultivation_type: 'direct_sowing' });
+    const fixed = await fixture.createPlan({
+      crop, cultivation_type: 'direct_sowing', planned_harvest_start_date: '2026-06-20',
+    });
+    const planted = await fixture.createPlan({ crop });
+    const harvestStart = (id: number) => cellOf(rowOf(page, id), 'harvest_date');
+    await page.goto('/app/planting-plans');
+    await expect(harvestStart(sown).getByTestId('cell-hint')).toHaveText('9.6.2026');
+
+    await page.goto(`/app/crops?cropId=${crop}&action=edit`);
+    const dialog = page.getByRole('dialog', { name: 'Kultur bearbeiten' });
+    await expect(dialog.getByLabel('Pflanzung: Wachstumsdauer (Tage)', { exact: true })).toHaveValue('60');
+    const sowing = dialog.getByLabel('Direktsaat: Wachstumsdauer (Tage)', { exact: true });
+    await expect(sowing).toHaveValue('');
+    await sowing.fill('75');
+    await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    const sections = page.getByTestId('crop-detail-sections');
+    await expect(sections.getByText('Direktsaat: Wachstumsdauer (Tage)', { exact: true })).toBeVisible();
+
+    await page.goto('/app/planting-plans');
+    await expect(harvestStart(sown)).toHaveText('24.6.2026');
+    await expect(harvestStart(sown).getByTestId('cell-hint')).toHaveCount(0);
+    await expect(harvestStart(fixed)).toContainText('20.6.2026');
+    await expect(harvestStart(planted)).toHaveText('9.6.2026');
   });
 
   test('is named on the card and follows the phone form', async ({ page, request }) => {

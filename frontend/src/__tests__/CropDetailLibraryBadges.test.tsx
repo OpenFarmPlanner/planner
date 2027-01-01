@@ -24,7 +24,7 @@ const localCrop: Crop = {
   origin_type: 'manual',
   crop_species: 3,
   is_modified_from_source: false,
-  growth_duration_days: 60,
+  growth_duration_pre_cultivation_days: 60,
   harvest_duration_days: 30,
 };
 
@@ -37,7 +37,7 @@ const importedInSync: Crop = {
   is_modified_from_source: false,
   public_update_available: false,
   public_publish_blocked_reason: 'no_local_changes',
-  growth_duration_days: 45,
+  growth_duration_pre_cultivation_days: 45,
   harvest_duration_days: 21,
 };
 
@@ -254,7 +254,7 @@ describe('CropDetail locally pinned fields', () => {
   const pinnedCrop: Crop = {
     ...importedInSync,
     id: 5,
-    growth_duration_days: 35,
+    growth_duration_pre_cultivation_days: 35,
     harvest_duration_days: 21,
     library_pinned_fields: ['growth_duration_days'],
     library_pinned_values: { growth_duration_days: 45 },

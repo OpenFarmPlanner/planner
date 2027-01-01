@@ -1,6 +1,7 @@
 import { Box, Typography } from '@mui/material';
 
 import type { Crop } from '../api/types';
+import { cropGrowthDuration } from './growthDurations';
 import { useTranslation } from '../i18n';
 import {
   computedHarvestYearSegments,
@@ -124,7 +125,10 @@ export function CropTimingWindowsDetail({ crop, isVarietyView }: CropTimingWindo
   const computedHarvest = hasHarvestLane ? [] : computedHarvestYearSegments(
     kinds.flatMap(({ windows }) => windows),
     {
-      growthDurationDays: getEffectiveCropValue(crop, 'growth_duration_days'),
+      growthDurationDays: {
+        direct_sowing: cropGrowthDuration(crop, 'direct_sowing').days,
+        pre_cultivation: cropGrowthDuration(crop, 'pre_cultivation').days,
+      },
       harvestDurationDays: getEffectiveCropValue(crop, 'harvest_duration_days'),
       propagationDurationDays: getEffectiveCropValue(crop, 'propagation_duration_days'),
     },

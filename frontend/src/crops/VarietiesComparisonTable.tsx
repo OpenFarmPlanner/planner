@@ -18,7 +18,9 @@ import { TruncatedTextWithTooltip } from '../components/TruncatedTextWithTooltip
 import { TableColumnDivider } from '../components/data-grid/TableColumnDivider';
 import { useGridColumnSizing } from '../components/data-grid/useGridColumnSizing';
 import type { ColumnMeasurement } from '../components/data-grid/gridContentWidths';
-import { CROP_COMPARISON_FIELDS, getComparisonCellValue, getVaryingComparisonFields } from './varietyComparisonFields';
+import {
+  CROP_COMPARISON_FIELDS, comparisonFieldLabelKey, getComparisonCellValue, getVaryingComparisonFields,
+} from './varietyComparisonFields';
 import { usePlantFamilies } from './plantFamilies';
 import { useMeasurements } from '../hooks/useMeasurements';
 
@@ -94,7 +96,7 @@ export function VarietiesComparisonTable({
       variety: { header: header(nameLabel), cell: row => ({ text: row.label }), defaultMax: 240 },
     };
     for (const field of CROP_COMPARISON_FIELDS) {
-      const label = t(field.labelKey);
+      const label = t(comparisonFieldLabelKey(field, varieties.map((variety) => variety.crop), cropCrop));
       definitions.push(makeColumn(field.id, label));
       measurements[field.id] = {
         header: header(label),
@@ -102,7 +104,7 @@ export function VarietiesComparisonTable({
       };
     }
     return { definitions, measurements };
-  }, [comparisonFormatContext, cropCrop, t, units]);
+  }, [comparisonFormatContext, cropCrop, t, units, varieties]);
   const sizing = useGridColumnSizing(
     definitions, publicLibrary ? 'publicCropVarieties' : 'cropVarieties',
     auth?.user?.id, publicLibrary ? null : auth?.activeProjectId,

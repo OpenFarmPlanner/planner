@@ -69,7 +69,7 @@ describe('locked-cell reason completeness', () => {
       name: 'Tomate',
       cultivation_types: ['pre_cultivation'],
       propagation_duration_days: 0,
-      growth_duration_days: 60,
+      growth_duration_pre_cultivation_days: 60,
       harvest_duration_days: 30,
     } as Crop;
 
@@ -231,7 +231,7 @@ describe('locked-cell reason completeness', () => {
       name: 'Tomate',
       cultivation_types: ['pre_cultivation'],
       propagation_duration_days: 0,
-      growth_duration_days: 60,
+      growth_duration_pre_cultivation_days: 60,
       harvest_duration_days: 30,
     } as Crop;
     const callPlan = (

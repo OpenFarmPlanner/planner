@@ -1,5 +1,6 @@
 import { invalidSpecificPropertyKeys } from './specificProperties';
 import { GERMINATION_NUMBER_FIELDS } from './germination';
+import { GROWTH_DURATION_FIELDS } from './growthDurations';
 /**
  * Validation logic for CropForm.
  *
@@ -272,10 +273,10 @@ export function validateCrop(
     }
   }
   // Optional numeric fields with explicit error keys
-  if (draft.growth_duration_days !== undefined && draft.growth_duration_days !== null && (typeof draft.growth_duration_days !== 'string' || draft.growth_duration_days !== '')) {
-    const numValue = toNumber(draft.growth_duration_days);
+  for (const field of ['growth_duration_days', ...Object.values(GROWTH_DURATION_FIELDS)] as const) {
+    const numValue = draft[field] == null ? null : toNumber(draft[field]);
     if (numValue !== null && numValue < 0) {
-      errors.growth_duration_days = t('form.growthDurationDaysError');
+      errors[field] = t('form.growthDurationDaysError');
     }
   }
   if (draft.harvest_duration_days !== undefined && draft.harvest_duration_days !== null && (typeof draft.harvest_duration_days !== 'string' || draft.harvest_duration_days !== '')) {

@@ -214,8 +214,10 @@ describe('localized canonical spreadsheet headers', () => {
       .map(key => header('de', key))).toEqual(['Anzuchtfenster', 'Direktsaatfenster', 'Pflanzfenster', 'Erntefenster']);
     expect(['pre_cultivation_windows', 'direct_sowing_windows', 'planting_windows', 'harvest_windows']
       .map(key => header('en', key))).toEqual(['Propagation window', 'Direct sowing window', 'Transplanting window', 'Harvest window']);
-    expect(['propagation_duration_days', 'growth_duration_days', 'harvest_duration_days']
-      .map(key => header('de', key))).toEqual(['Anzuchtdauer (Tage)', 'Wachstumsdauer (Tage)', 'Erntedauer (Tage)']);
+    expect(['propagation_duration_days', 'growth_duration_pre_cultivation_days', 'growth_duration_direct_sowing_days', 'harvest_duration_days']
+      .map(key => header('de', key))).toEqual([
+      'Anzuchtdauer (Tage)', 'Pflanzung: Wachstumsdauer (Tage)', 'Direktsaat: Wachstumsdauer (Tage)', 'Erntedauer (Tage)',
+    ]);
     for (const language of LANGUAGES) {
       const t = i18n.getFixedT(language, 'crops');
       // A window header is never a duration header, and the cultivation-method labels stay distinct.
@@ -233,6 +235,8 @@ describe('localized canonical spreadsheet headers', () => {
     ['Fenêtre de récolte', 'harvest_windows'],
     ['Finestra di raccolta', 'harvest_windows'],
     ['Wachstumszeit (Tage)', 'growth_duration_days'],
+    ['Wachstumsdauer (Tage)', 'growth_duration_days'],
+    ['Growth duration (days)', 'growth_duration_days'],
     ['Erntezeit (Tage)', 'harvest_duration_days'],
     ['Erntezeitraum', 'harvest_duration_days'],
   ])('still reads the prior header "%s" as %s', (header, key) => {

@@ -16,7 +16,7 @@ const BASE = crop({
   name: 'Tomate',
   crop_family: 'Nachtschatten',
   nutrient_demand: 'medium',
-  growth_duration_days: 90,
+  growth_duration_pre_cultivation_days: 90,
 });
 
 const renderTable = (varieties: { crop: Crop; label: string }[], cropCrop: Crop = BASE) => {
@@ -47,8 +47,8 @@ const rowFor = (label: string): HTMLElement =>
 describe('VarietiesComparisonTable', () => {
   describe('with several varieties', () => {
     const TWO = [
-      { crop: crop({ id: 1, growth_duration_days: 80 }), label: 'Matina' },
-      { crop: crop({ id: 2, growth_duration_days: 110 }), label: 'Berner Rose' },
+      { crop: crop({ id: 1, growth_duration_pre_cultivation_days: 80 }), label: 'Matina' },
+      { crop: crop({ id: 2, growth_duration_pre_cultivation_days: 110 }), label: 'Berner Rose' },
     ];
 
     it('lists one row per variety', () => {
@@ -81,8 +81,8 @@ describe('VarietiesComparisonTable', () => {
 
     it('offers no columns at all when the varieties agree on everything', () => {
       renderTable([
-        { crop: crop({ id: 1, growth_duration_days: 80 }), label: 'Matina' },
-        { crop: crop({ id: 2, growth_duration_days: 80 }), label: 'Zwilling' },
+        { crop: crop({ id: 1, growth_duration_pre_cultivation_days: 80 }), label: 'Matina' },
+        { crop: crop({ id: 2, growth_duration_pre_cultivation_days: 80 }), label: 'Zwilling' },
       ]);
 
       // Two varieties that differ in nothing: the name column alone, and no
@@ -98,8 +98,8 @@ describe('VarietiesComparisonTable', () => {
     it('shows a variety’s inherited value rather than a blank', () => {
       // Berner Rose sets no family of its own, so the crop's stands.
       renderTable([
-        { crop: crop({ id: 1, crop_family: 'Solanaceae', growth_duration_days: 80 }), label: 'Matina' },
-        { crop: crop({ id: 2, growth_duration_days: 80 }), label: 'Berner Rose' },
+        { crop: crop({ id: 1, crop_family: 'Solanaceae', growth_duration_pre_cultivation_days: 80 }), label: 'Matina' },
+        { crop: crop({ id: 2, growth_duration_pre_cultivation_days: 80 }), label: 'Berner Rose' },
       ]);
 
       expect(headerCells()).toContain('Pflanzenfamilie');
@@ -111,7 +111,7 @@ describe('VarietiesComparisonTable', () => {
     it('compares it against the general crop instead', () => {
       // There is no second variety to diff against, so the crop stands in as
       // one -- otherwise a lone variety would always show an empty table.
-      renderTable([{ crop: crop({ id: 1, growth_duration_days: 80 }), label: 'Matina' }]);
+      renderTable([{ crop: crop({ id: 1, growth_duration_pre_cultivation_days: 80 }), label: 'Matina' }]);
 
       expect(headerCells()).toEqual(['Sorte', 'Wachstumsdauer (Tage)']);
       expect(within(rowFor('Matina')).getByText('80 Tage')).toBeInTheDocument();
@@ -120,7 +120,7 @@ describe('VarietiesComparisonTable', () => {
     it('lists every field it departs from the crop on', () => {
       renderTable([
         {
-          crop: crop({ id: 1, growth_duration_days: 80, nutrient_demand: 'high' }),
+          crop: crop({ id: 1, growth_duration_pre_cultivation_days: 80, nutrient_demand: 'high' }),
           label: 'Matina',
         },
       ]);
@@ -149,7 +149,7 @@ describe('VarietiesComparisonTable', () => {
     });
 
     it('drops the notice as soon as something does differ', () => {
-      renderTable([{ crop: crop({ id: 1, growth_duration_days: 80 }), label: 'Matina' }]);
+      renderTable([{ crop: crop({ id: 1, growth_duration_pre_cultivation_days: 80 }), label: 'Matina' }]);
 
       expect(
         screen.queryByText('Keine Abweichungen von den allgemeinen Kulturdaten'),
@@ -158,13 +158,13 @@ describe('VarietiesComparisonTable', () => {
   });
 
   describe('opening a variety', () => {
-    const ONE = [{ crop: crop({ id: 7, growth_duration_days: 80 }), label: 'Matina' }];
+    const ONE = [{ crop: crop({ id: 7, growth_duration_pre_cultivation_days: 80 }), label: 'Matina' }];
 
     it('opens the variety whose row was clicked', async () => {
       const user = userEvent.setup();
       const { onSelect } = renderTable([
-        { crop: crop({ id: 7, growth_duration_days: 80 }), label: 'Matina' },
-        { crop: crop({ id: 8, growth_duration_days: 110 }), label: 'Berner Rose' },
+        { crop: crop({ id: 7, growth_duration_pre_cultivation_days: 80 }), label: 'Matina' },
+        { crop: crop({ id: 8, growth_duration_pre_cultivation_days: 110 }), label: 'Berner Rose' },
       ]);
 
       await user.click(rowFor('Berner Rose'));
@@ -204,7 +204,7 @@ describe('VarietiesComparisonTable', () => {
 
   describe('the name column', () => {
     it('stays put while the comparison scrolls sideways', () => {
-      renderTable([{ crop: crop({ id: 1, growth_duration_days: 80 }), label: 'Matina' }]);
+      renderTable([{ crop: crop({ id: 1, growth_duration_pre_cultivation_days: 80 }), label: 'Matina' }]);
 
       // The table grows a column per differing field and scrolls on a
       // phone; without a sticky name the rows lose their labels.
@@ -213,7 +213,7 @@ describe('VarietiesComparisonTable', () => {
     });
 
     it('sits above the scrolling cells rather than under them', () => {
-      renderTable([{ crop: crop({ id: 1, growth_duration_days: 80 }), label: 'Matina' }]);
+      renderTable([{ crop: crop({ id: 1, growth_duration_pre_cultivation_days: 80 }), label: 'Matina' }]);
 
       const nameCell = screen.getByText('Matina').closest('td') as HTMLElement;
       expect(nameCell).toHaveStyle({ zIndex: '2' });
