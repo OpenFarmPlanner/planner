@@ -29,6 +29,8 @@ It finds no farm records. See
 | Toolbar, filter popover/sheet, chips, empty state | `frontend/src/components/planting-plans/search/` |
 | Crop synonyms for search | `crop_species_search_names` on `GET /api/crops/` |
 | Backend crop search (`q` on `GET /api/crops/`, MCP `list_crops`) | `backend/farm/services/crop_search.py` |
+| Crop library match (import dialog and library page) | `frontend/src/crops/publicCropSearchMatch.ts` |
+| Backend crop library search (`q` on `GET /api/public-crops/`, MCP `list_public_crops`) | `backend/farm/services/public_crop_search.py`, `backend/crops/services.py` |
 | Tests | `frontend/src/__tests__/searchText.test.ts`, `plantingPlanSearch.test.ts`, `PlantingPlans.search.test.tsx`, `frontend/e2e/planting-plans-search.spec.ts` |
 
 ## Normalization
@@ -175,6 +177,33 @@ the visible crop name is not reported as a synonym hit.
   because the page sets the `sticky-app-bar` body class (see
   [design-system.md](./design-system.md#5-the-two-remaining-stylesheets)); by
   default the app-wide `overflow-x` clamp disables `position: sticky`.
+
+## Crop library
+
+The import dialog and the crop library page load the published entries and match
+them in the browser with the same code, so a search text gives the same hits in
+both places:
+
+- Searched texts of an entry: its name, the variety name, every name of its crop
+  species (see [Synonyms](#synonyms)), the plant family (botanical and in the UI
+  language) and the EPPO code.
+- A hit shows the whole crop with all its varieties.
+- Hits in the visible names are marked in the list; accents do not matter.
+- **Kulturbibliothek öffnen** in the dialog hands the search text to the page
+  (`?q=`), where it replaces the remembered search. Without a search text the
+  page opens with its remembered state.
+
+The server search (`q`) serves API and MCP clients and the name suggestions of
+the publishing flow. It returns the matching entries only, not their whole crop,
+and matches the union of:
+
+- the rules above over name, variety, trade names (all languages), species
+  names, plant family (all languages) and EPPO code, folded in Python because no
+  stored column and no database function folds accents on both PostgreSQL and
+  SQLite;
+- the older column lookup (`build_public_crop_search_query`), which also matches
+  any single word of an EPPO code and a few plural and regional forms, so nothing
+  a client found before is lost.
 
 ## Growing areas
 

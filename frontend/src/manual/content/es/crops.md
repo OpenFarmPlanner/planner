@@ -56,6 +56,7 @@ Cada repetición se crea como una tarea independiente en la temporada de su venc
 
 La biblioteca de cultivos contiene cultivos mantenidos por la comunidad que cualquier proyecto puede usar.
 
+- **Buscar**: el diálogo de importación y la biblioteca encuentran los mismos cultivos, también por otro nombre, familia botánica o código EPPO. Los acentos no importan («rube» encuentra «Rübe»). **Abrir la biblioteca de cultivos** se lleva el texto buscado.
 - **Importar**: llevar un cultivo a tu proyecto como copia propia. Una importación con variedades se guarda en conjunto: si algo falla, no se importa nada. Las variedades publicadas después no se añaden automáticamente.
 - **Tomar de la biblioteca**: cuando un cultivo importado cambia en la biblioteca, lo ves en tu cultivo y decides qué valores adoptas.
 - **Importar varios cultivos**: selecciona varios cultivos en la biblioteca y elige **Importar**. La vista previa muestra primero lo que requiere una decisión (**Revisar**), después los cultivos listos y los ya vinculados. Las variedades aparecen plegadas bajo su cultivo. **Para todos** fija la acción; en cada fila puedes elegir **Vincular**, **Importar una sola vez** u **Omitir**. **Elegir valores** determina qué valores se toman de la biblioteca y **Restablecer la preselección** lo deshace.

@@ -34,6 +34,7 @@ import { getPublicCropTitle } from '../../publicCropDisplay';
 import { useSearchExpandedGroups } from '../../../crops/useSearchExpandedGroups';
 import { getSearchMatchedHierarchyGroupRowIds } from '../../../crops/cropGroupSearch';
 import { normalizePublicCropSearchQuery } from '../../../crops/publicCropSearchMatch';
+import { tokenizeSearchQuery } from '../../../search/searchText';
 import { isBatchImportParent } from '../../batchImport';
 import { PublicCropBatchRow } from '../PublicCropBatchSelection';
 import type { PublicCropBatchSelection } from '../../hooks/usePublicCropBatchSelection';
@@ -86,6 +87,7 @@ export function PublicCropMobileSelectorDialog({
     collapse,
   } = useExpandedState('publicCropLibraryMobile');
   const normalizedSearchQuery = normalizePublicCropSearchQuery(query);
+  const searchTerms = tokenizeSearchQuery(normalizedSearchQuery);
   const hierarchyItems = useMemo(() => buildCropHierarchy(crops, language), [crops, language]);
 
   const selectedVarietyGroupRowIds = useMemo(() => {
@@ -231,11 +233,11 @@ export function PublicCropMobileSelectorDialog({
                   />
                   <ListItemText
                     primary={node.kind === 'species'
-                      ? <HighlightedText text={node.label} query={normalizedSearchQuery} />
+                      ? <HighlightedText text={node.label} query={searchTerms} />
                       : (
                         <HighlightedText
                           text={node.label || (crop ? getPublicCropTitle(crop, language, t('library.translation.missingName')) : '')}
-                          query={normalizedSearchQuery}
+                          query={searchTerms}
                         />
                       )}
                     slotProps={{

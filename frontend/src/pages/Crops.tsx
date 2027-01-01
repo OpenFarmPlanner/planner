@@ -449,7 +449,7 @@ function Crops() {
     publicLibraryInitialSelectedId,
     publicLibraryInitialQuery,
     publishingCropId,
-    fetchPublicCrops,
+    searchPublicLibrary,
     refreshPublicCrops,
     handleOpenPublicLibrary,
     varietyImport, setVarietyImport, handleVarietyImportSuccess,
@@ -1135,9 +1135,7 @@ function Crops() {
         initialSelectedId={publicLibraryInitialSelectedId}
         initialQuery={publicLibraryInitialQuery}
         onClose={() => { setPublicLibraryOpen(false); setVarietyImport(null); }}
-        onSearch={(query) => {
-          void fetchPublicCrops(query);
-        }}
+        onSearch={searchPublicLibrary}
         onImportVarieties={crop => setVarietyImport(crop)}
         stackedDialogOpen={Boolean(varietyImport || importLink)}
         onCloseStackedDialog={() => { setVarietyImport(null); setImportLink(null); }}

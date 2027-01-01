@@ -60,6 +60,7 @@ Varje tillfälle blir en egen uppgift i den säsong som omfattar förfallodatume
 
 Alla projekt kan använda grödorna i grödbiblioteket. Användarna hjälps åt att hålla uppgifterna aktuella.
 
+- **Sök**: importdialogen och grödbiblioteket hittar samma grödor, även via andra namn, växtfamilj eller EPPO-kod. Accenter spelar ingen roll (”rube” hittar ”Rübe”). **Öppna grödbiblioteket** tar med söktexten.
 - **Importera** en gröda för att få en egen kopia i projektet. En import med sorter sparas i ett svep: om något misslyckas importeras ingenting. Sorter som publiceras senare läggs inte till automatiskt.
 - **Hämta från biblioteket** visas när en importerad gröda har ändrats i biblioteket. Du väljer vilka värden du vill hämta.
 - **Importera flera grödor.** Markera flera grödor i grödbiblioteket och välj **Importera**. Förhandsgranskningen visar först vad som kräver ett beslut (**Beslut behövs**), sedan klara grödor och redan kopplade grödor. Sorter är hopfällda under sin gröda. **För alla** anger standardåtgärden; på varje rad kan du välja **Koppla**, **Importera en gång** eller **Hoppa över**. Med **Ändra värden** väljer du vilka värden som ska hämtas från biblioteket, och **Återställ till förval** ångrar det valet.

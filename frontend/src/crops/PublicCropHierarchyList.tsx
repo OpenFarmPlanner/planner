@@ -13,6 +13,7 @@ import { CropSpeciesPendingChip } from './CropSpeciesPendingChip';
 import { isCropSpeciesPending } from './cropSpeciesPending';
 import { getSearchMatchedHierarchyGroupRowIds } from './cropGroupSearch';
 import { normalizePublicCropSearchQuery } from './publicCropSearchMatch';
+import { tokenizeSearchQuery } from '../search/searchText';
 import { isBatchImportParent } from '../crop-library/batchImport';
 import { PublicCropBatchRow } from '../crop-library/components/PublicCropBatchSelection';
 import type { PublicCropBatchSelection } from '../crop-library/hooks/usePublicCropBatchSelection';
@@ -68,6 +69,7 @@ export function PublicCropHierarchyList({
   } = useExpandedState(storageKey);
 
   const normalizedSearchQuery = normalizePublicCropSearchQuery(searchQuery ?? '');
+  const searchTerms = tokenizeSearchQuery(normalizedSearchQuery);
   const cropHierarchyItems = useMemo(() => buildCropHierarchy(crops, language), [crops, language]);
 
   const selectedCrop = useMemo(
@@ -191,7 +193,7 @@ export function PublicCropHierarchyList({
             secondary={crop?.project_import_status ? t('library.linkExisting.alreadyLinked') : undefined}
             varietyCount={node.kind === 'species' ? node.varietyCount : undefined}
             showZeroVarietyCount={node.kind === 'species' && Boolean(normalizedSearchQuery)}
-            highlightQuery={normalizedSearchQuery}
+            highlightQuery={searchTerms.length ? searchTerms : undefined}
             endAdornment={showPendingMarker ? <CropSpeciesPendingChip iconOnly /> : undefined}
             isPendingSuggestion={showPendingMarker}
             onKeyboardActivate={() => {

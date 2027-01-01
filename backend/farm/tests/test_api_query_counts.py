@@ -858,6 +858,27 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             response = self.client.get(url)
         self.assertEqual(len(response.data['results']), ROW_COUNT * 2)
 
+    def test_public_crops_search_query_count_is_flat(self) -> None:
+        """The accented ``q`` is only found by the folded match, which reads the entries,
+        their species, family and trade names in a fixed number of queries."""
+        url = '/openfarmplanner/api/public-crops/?compact=true&q=públic'
+        with CaptureQueriesContext(connection) as baseline:
+            first = self.client.get(url)
+        self.assertEqual(len(first.data['results']), ROW_COUNT)
+
+        for index in range(ROW_COUNT):
+            entry = PublicCrop.objects.create(
+                name=f'Public crop {index}', variety=f'Search sibling {index}',
+                status=PublicCrop.STATUS_PUBLISHED, created_by=self.user,
+                crop_species=self.public_crops[index].crop_species,
+                crop_family_id=PLANT_FAMILY_KEYS[index],
+            )
+            PublicCropTradeName.objects.create(
+                public_crop=entry, language_code='fr', name=f'Autre {index}',
+            )
+
+        self.assert_list_query_count(url, len(baseline), ROW_COUNT * 2)
+
     def test_compact_planting_plans_list_query_count_is_flat(self) -> None:
         def add_rows() -> None:
             for index in range(ROW_COUNT):

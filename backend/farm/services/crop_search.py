@@ -11,7 +11,7 @@ from __future__ import annotations
 from django.db.models import QuerySet
 
 from farm.models import Crop
-from farm.utils import normalize_search_text
+from farm.utils import all_terms_found, normalize_search_text, search_query_terms
 
 
 def _search_texts(crop: Crop) -> list[str]:
@@ -23,11 +23,6 @@ def _search_texts(crop: Crop) -> list[str]:
     return [normalize_search_text(text) for text in texts]
 
 
-def _matches(crop: Crop, terms: list[str]) -> bool:
-    texts = _search_texts(crop)
-    return all(any(term in text for text in texts) for term in terms)
-
-
 def matching_crop_ids(queryset: QuerySet[Crop], query: str) -> list[int]:
     """Ids of the crops of ``queryset`` where every whitespace-separated term of ``query`` occurs.
 
@@ -35,7 +30,7 @@ def matching_crop_ids(queryset: QuerySet[Crop], query: str) -> list[int]:
     variety plus every name of the linked crop species in every language
     (canonical, scientific, translations, synonyms, regional names).
     """
-    terms = list(dict.fromkeys(normalize_search_text(query).split()))
+    terms = search_query_terms(query)
     candidates = (
         queryset
         .order_by()
@@ -44,4 +39,4 @@ def matching_crop_ids(queryset: QuerySet[Crop], query: str) -> list[int]:
         .only('id', 'name', 'variety', 'crop_species_id')
         .prefetch_related('crop_species__translations')
     )
-    return [crop.pk for crop in candidates if _matches(crop, terms)]
+    return [crop.pk for crop in candidates if all_terms_found(terms, _search_texts(crop))]

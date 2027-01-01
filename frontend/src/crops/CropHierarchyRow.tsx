@@ -32,10 +32,10 @@ interface CropHierarchyRowProps {
   expandTabIndex?: number;
   keyboardExpand?: boolean;
   /**
-   * Lower-cased needle whose occurrences are marked inside `primary`. Left
-   * unset, the row renders plain text.
+   * What to mark inside `primary` (see `HighlightedText`). Left unset, the row
+   * renders plain text.
    */
-  highlightQuery?: string;
+  highlightQuery?: string | readonly string[];
   ariaLabel?: string;
   onClick: () => void;
   onDoubleClick: (event: MouseEvent) => void;

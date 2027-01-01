@@ -6,6 +6,7 @@ supplier names) for consistent matching and deduplication in the database.
 
 import re
 import unicodedata
+from collections.abc import Iterable
 
 
 def normalize_text(value: str | None) -> str | None:
@@ -90,3 +91,13 @@ def normalize_search_text(value: str | None) -> str:
     for ligature, folded in _LIGATURE_FOLDS.items():
         compacted = compacted.replace(ligature, folded)
     return _COMBINING_MARKS.sub('', unicodedata.normalize('NFD', compacted))
+
+
+def search_query_terms(query: str | None) -> list[str]:
+    """The folded, distinct terms of a search text (``docs/search.md`` §Terms and AND)."""
+    return list(dict.fromkeys(normalize_search_text(query).split()))
+
+
+def all_terms_found(terms: Iterable[str], texts: Iterable[str]) -> bool:
+    """Whether every term occurs in one of the folded ``texts``."""
+    return all(any(term in text for text in texts) for term in terms)
