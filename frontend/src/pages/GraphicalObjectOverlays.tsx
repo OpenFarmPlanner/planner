@@ -488,9 +488,9 @@ export function GraphicalObjectOverlays({
     const label = task.planting_plan === null ? undefined : plantingLabels.get(task.planting_plan);
     return label && <Typography variant="caption" component="div" color="text.secondary">{plantingLabelText(label)}</Typography>;
   } : undefined;
-  const selectedCultivation = cropPreview?.entries.find(entry => entry.plan.id === cropLayout?.plan.id);
-  const layoutPhase = cropReference && selectedCultivation ? bedCropPhaseLabel(selectedCultivation, t)
-    : cropReference && cropLayout?.taskOnly ? t('graphical.display.outsideCropPeriod') : null;
+  // Read from the layout, which stays while its plans reload after a save: a phase that blinks moves the form (#3356).
+  const layoutPhase = cropReference && cropLayout?.taskOnly ? t('graphical.display.outsideCropPeriod')
+    : cropPreview && cropLayout ? bedCropPhaseLabel(cropLayout, t) : null;
   const cropDateDiffers = cropPreview && (cropPreview.reference.kind !== 'date'
     || cropPreview.reference.date !== formatDateToAPI(new Date()));
   const bedTaskDescription = (id: number) => {

@@ -178,7 +178,9 @@ export function plantingLabels(
 
 export const plantingLabelText = ({ name, planNumber }: PlantingLabel) => [name, planNumber].filter(Boolean).join(' · ');
 
-export function bedCropPhaseLabel(entry: BedCultivationEntry, t: (key: string) => string): string | null {
+export function bedCropPhaseLabel(
+  entry: { phase: CropPhase | null; recordedHarvest?: boolean }, t: (key: string) => string,
+): string | null {
   if (!entry.phase) return null;
   return t(entry.recordedHarvest ? 'graphical.display.recordedHarvest' : `graphical.display.phase.${entry.phase}`);
 }

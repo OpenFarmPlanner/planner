@@ -871,14 +871,21 @@ export default function GraphicalFields({
       result.set(key, projectBedCultivation(cultivations, cropReference, individualSeason)
         .flatMap(entry => {
           const plan = byId.get(entry.plan.id);
-          return plan ? [{ plan, phase: entry.phase, proposed: arrangements.has(plan.id) }] : [];
+          return plan ? [{
+            plan, phase: entry.phase, recordedHarvest: entry.recordedHarvest, proposed: arrangements.has(plan.id),
+          }] : [];
         }));
     }
     if (editedLayoutPlan) {
       const key = parentKey(editedLayoutPlan);
       const current = key ? result.get(key) ?? [] : [];
       if (key && !current.some(entry => entry.plan.id === editedLayoutPlan.id)) {
-        result.set(key, [...current, { plan: editedLayoutPlan, phase: null }]);
+        // A saved plan keeps its phase while the plans reload: text and colour must not blink (#3356).
+        const [shown] = hasPersistedPlanId(editedLayoutPlan)
+          ? projectBedCultivation([cultivationPlan(editedLayoutPlan)], cropReference, individualSeason) : [];
+        result.set(key, [...current, {
+          plan: editedLayoutPlan, phase: shown?.phase ?? null, recordedHarvest: shown?.recordedHarvest,
+        }]);
       }
     }
     if (taskPlans) {
