@@ -41,6 +41,7 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
   onRequestStarted: () => void;
 }) {
   const { t, i18n } = useTranslation(['crops', 'common']);
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const titleId = useId();
   const [parents, setParents] = useState(initialParents);
   const [includeVarieties, setIncludeVarieties] = useState(true);
@@ -81,7 +82,7 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
         throw new Error('Batch preview no longer belongs to the active project');
       }
     };
-    void loadBatchImportPreview(parents, includeVarieties, checkProject, setCheckingCount, measurements)
+    void loadBatchImportPreview(parents, includeVarieties, checkProject, setCheckingCount, measurements, language)
       .then(data => { if (!cancelled) { setPreview(data); setRefreshing(false); } })
       .catch(failure => {
         if (cancelled) return;
@@ -90,7 +91,7 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
           : failure instanceof BatchImportLimitError ? 'limit' : 'preview');
       });
     return () => { cancelled = true; };
-  }, [attempt, includeVarieties, measurements, parents, projectId]);
+  }, [attempt, includeVarieties, language, measurements, parents, projectId]);
 
   const title = (crop: PublicCrop) => getPublicCropTitle(crop, i18n.resolvedLanguage ?? i18n.language, t('library.translation.missingName'));
   const plan = preview && buildBatchImportPlan(preview, choices, defaultAction);

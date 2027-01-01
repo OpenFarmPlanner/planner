@@ -615,7 +615,7 @@
       "orientation": "Rijrichting",
       "length": "In de lengterichting",
       "width": "In de breedterichting",
-      "plantSpacing": "Plantafstand in de rij ({{unit}})",
+      "plantSpacing": "Plantafstand ({{unit}})",
       "rowSpacing": "Rijafstand ({{unit}})",
       "marginWidth": "Zijmarge ({{unit}})",
       "marginLength": "Marge aan de uiteinden ({{unit}})",

@@ -615,7 +615,7 @@
       "orientation": "Radriktning",
       "length": "På längden",
       "width": "På bredden",
-      "plantSpacing": "Plantavstånd i raden ({{unit}})",
+      "plantSpacing": "Plantavstånd ({{unit}})",
       "rowSpacing": "Radavstånd ({{unit}})",
       "marginWidth": "Sidomarginal ({{unit}})",
       "marginLength": "Ändmarginal ({{unit}})",

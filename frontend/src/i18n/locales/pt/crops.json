@@ -2889,7 +2889,7 @@
       "title": "Selecionar variedades",
       "parentIncluded": "A cultura geral está incluída nesta importação.",
       "parentLinked": "A cultura geral já está associada e permanece inalterada.",
-      "atomicHelp": "A seleção e as comparações só são guardadas após a confirmação da última comparação. Em caso de erro, nada é importado. As variedades publicadas posteriormente nunca são importadas automaticamente.",
+      "comparisonNote": "Primeiro compara entradas com culturas do seu projeto. Nada é guardado antes da última comparação.",
       "importParent": "Importar cultura",
       "importWithVarieties_one": "Importar cultura e {{count}} variedade",
       "importWithVarieties_other": "Importar cultura e {{count}} variedades",

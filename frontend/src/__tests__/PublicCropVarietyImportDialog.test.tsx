@@ -47,6 +47,22 @@ describe('selected library variety import', () => {
       decisions: [parent, ...varieties].map(decision), accepted_public_library_terms: false }));
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
+  it('shows no note about comparisons when none follows (#3332)', async () => {
+    setup();
+    await screen.findByRole('checkbox', { name: 'Rodelika' });
+    await waitFor(() => expect(preview).toHaveBeenCalledTimes(4));
+    await act(async () => {});
+    expect(screen.queryByText(t('library.varietyImport.comparisonNote'))).not.toBeInTheDocument();
+  });
+  it('announces a comparison as long as an entry that needs one is selected (#3332)', async () => {
+    preview.mockImplementation(async (id: number) => ({ data: { candidates: id === 4 ? [
+      { id: 99, name: 'Carrot', variety: 'Rodelika', species_match: true, source_public_crop: null },
+    ] : [] } }));
+    setup();
+    expect(await screen.findByText(t('library.varietyImport.comparisonNote'))).toBeVisible();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Rodelika' }));
+    expect(screen.queryByText(t('library.varietyImport.comparisonNote'))).not.toBeInTheDocument();
+  });
   it('supports a subset, indeterminate select-all and parent only', async () => {
     setup();
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Rodelika' }));

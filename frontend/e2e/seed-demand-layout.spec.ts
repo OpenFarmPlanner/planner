@@ -98,7 +98,7 @@ test.describe('seed demand layout', () => {
     await expect(carrot.getByRole('cell').nth(2)).toHaveText('+ Lieferant zuordnen');
     const pea = table.getByRole('row', { name: /^Erbse/ });
     await expect(pea.getByRole('cell').nth(1).getByRole('link')).toHaveText([
-      'Reihenabstand ergänzen', 'Abstand in der Reihe ergänzen',
+      'Reihenabstand ergänzen', 'Pflanzabstand ergänzen',
     ]);
     await expect(pea.getByRole('cell').nth(3).getByRole('link')).toHaveText('Packungsgröße ergänzen');
     await expect(table.getByRole('row', { name: /^Salat/ }).getByRole('cell').nth(1)).toContainText('Aussaatmenge fehlt');

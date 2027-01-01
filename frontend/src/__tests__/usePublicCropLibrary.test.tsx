@@ -364,6 +364,32 @@ describe('usePublicCropLibrary import', () => {
     expect(result.current.publicLibraryOpen).toBe(true);
   });
 
+  it('remembers an import until the dialog is opened again (#3332)', async () => {
+    importToProjectMock.mockReset();
+    importToProjectMock.mockResolvedValueOnce({ data: { crop: SELECTED_CROP, operation: 'updated' } });
+    importToProjectMock.mockRejectedValueOnce(new Error('network'));
+    const { result } = renderLibraryHook(vi.fn());
+    const entry = { id: 42, name: 'Tomate', variety: '', project_import_status: { crop_id: 1 } } as never;
+
+    await act(async () => { await result.current.handleOpenPublicLibrary(); });
+    expect(result.current.publicLibraryHasImported).toBe(false);
+    await act(async () => { await result.current.handleImportPublicCrop(entry); });
+    await act(async () => { await result.current.handleImportPublicCrop(entry); });
+    expect(result.current.publicLibraryHasImported).toBe(true);
+    await act(async () => { await result.current.handleOpenPublicLibrary(); });
+    expect(result.current.publicLibraryHasImported).toBe(false);
+  });
+
+  it('counts a batch import only if it changed something (#3332)', () => {
+    const { result } = renderLibraryHook(vi.fn());
+    act(() => result.current.noteBatchImport({ groups: [{ parent_id: 1, error_code: 'crop_species_retired' }] } as never));
+    expect(result.current.publicLibraryHasImported).toBe(false);
+    act(() => result.current.noteBatchImport(
+      { groups: [{ parent_id: 1, entries: [{ public_crop_id: 1, operation: 'created' }] }] } as never,
+    ));
+    expect(result.current.publicLibraryHasImported).toBe(true);
+  });
+
   it('shows the multiple-linked message instead of the local-edit message on multiple_linked_crops', async () => {
     importToProjectMock.mockReset();
     importToProjectMock.mockRejectedValue({

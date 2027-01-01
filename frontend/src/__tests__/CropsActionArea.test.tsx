@@ -648,10 +648,13 @@ describe('Crops action area', () => {
     renderCrops('/crops?library=true');
 
     const dialog = await screen.findByRole('dialog', { name: 'Aus Kulturbibliothek importieren' });
+    expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('option', { name: 'Salat' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Importieren und verknüpfen' }));
 
     await waitFor(() => expect(publicCropImportToProjectMock).toHaveBeenCalledWith(77, undefined, { linkToLibrary: true, baseVersion: 1, expectedProjectId: 42 }));
+    expect(await within(dialog).findByRole('button', { name: 'Schließen' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Abbrechen' })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Werte aus der Kulturbibliothek übernehmen' })).not.toBeInTheDocument();
     // Deliberately stays open so several crops can be imported from the
     // library in one sitting instead of reopening it each time - see
@@ -686,6 +689,7 @@ describe('Crops action area', () => {
     await waitFor(() => expect(publicCropImportToProjectMock).toHaveBeenCalledWith(77, undefined, { linkToLibrary: true, baseVersion: 1, expectedProjectId: 42 }));
     expect(screen.queryByRole('dialog', { name: 'Werte aus der Kulturbibliothek übernehmen' })).not.toBeInTheDocument();
     expect(await within(dialog).findByText('Die öffentliche Kultur konnte nicht importiert werden.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument();
     expect(await screen.findByRole('dialog', { name: 'Aus Kulturbibliothek importieren' })).toBeInTheDocument();
   });
 

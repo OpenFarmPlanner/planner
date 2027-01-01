@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Alert, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormHelperText, Stack, Typography } from '@mui/material';
 import { publicCropAPI } from '../../api/api';
+import { createNameCollator } from '../../components/hierarchy/utils/hierarchyUtils';
 import type { PublicCrop, PublicCropImportDecision, PublicCropSelectionImportResult } from '../../api/types';
 import { dataCeilingMessage, extractApiErrorCode } from '../../api/errors';
 import { useSubmitFieldErrors } from '../../hooks/useSubmitFieldErrors';
@@ -21,6 +22,7 @@ export function PublicCropVarietyImportDialog({ parent, onClose, onComplete, onW
   termsAlreadyAccepted?: boolean;
 }) {
   const { t, i18n } = useTranslation(['crops', 'common']);
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const [projectId] = useState(() => Number(localStorage.getItem('activeProjectId')));
   const [entries, setEntries] = useState<PublicCrop[] | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -41,7 +43,9 @@ export function PublicCropVarietyImportDialog({ parent, onClose, onComplete, onW
     if (!parent.crop_species) return;
     publicCropAPI.listAll({ crop_species: parent.crop_species }).then(({ results }) => {
       if (cancelled) return;
-      const varieties = results.filter(entry => Boolean(entry.variety?.trim()));
+      const collator = createNameCollator(language);
+      const varieties = results.filter(entry => Boolean(entry.variety?.trim()))
+        .sort((a, b) => collator.compare(a.variety ?? '', b.variety ?? ''));
       const currentParent = results.find(entry => entry.id === parent.id) ?? parent;
       if (!varieties.length) {
         emptyCallback.current(currentParent);
@@ -52,10 +56,27 @@ export function PublicCropVarietyImportDialog({ parent, onClose, onComplete, onW
       setSelected(new Set(varieties.filter(entry => !entry.project_import_status).map(entry => entry.id)));
     }).catch(() => { if (!cancelled) setError(t('library.loadError')); });
     return () => { cancelled = true; };
-  }, [parent, t]);
+  }, [language, parent, t]);
   const eligible = entries?.slice(1).filter(entry => !entry.project_import_status) ?? [];
   const parentLinked = Boolean(entries?.[0].project_import_status);
   const overLimit = selected.size > MAX_SELECTED_VARIETIES;
+  // Comparisons are looked up ahead of the submit, so the note about them only shows when one follows.
+  const [knownPreviews, setKnownPreviews] = useState<Map<number, CropLinkCandidate[]> | null>(null);
+  const pendingPreviews = useRef<Promise<Map<number, CropLinkCandidate[]> | null> | null>(null);
+  useEffect(() => {
+    // Above the import limit nothing is requested before the user narrows the selection and submits.
+    if (!entries || entries.filter(entry => !entry.project_import_status).length > MAX_SELECTED_VARIETIES + 1) return;
+    pendingPreviews.current = loadVarietyImportPreviews(entries, () => {
+      if (!mounted.current || Number(localStorage.getItem('activeProjectId')) !== projectId) {
+        throw new Error('Import selection closed');
+      }
+    }, () => undefined).then(previews => {
+      if (mounted.current) setKnownPreviews(previews);
+      return previews;
+    }).catch(() => null); // The submit loads them again and reports the failure.
+  }, [entries, projectId]);
+  const comparisonFollows = entries?.some((entry, index) => (index === 0 || selected.has(entry.id))
+    && Boolean(knownPreviews?.get(entry.id)?.length)) ?? false;
   // With a linked parent, at least one variety has to be imported.
   const fields = useSubmitFieldErrors({
     selection: overLimit
@@ -114,8 +135,11 @@ export function PublicCropVarietyImportDialog({ parent, onClose, onComplete, onW
     setBusy(true);
     setError('');
     setProgress(1);
+    // Used by one submit only, so a retry after a failure compares with the current project.
+    const pending = pendingPreviews.current;
+    pendingPreviews.current = null;
     try {
-      const previews = preparedPreviews ?? await loadVarietyImportPreviews(remaining, checkProject, setProgress);
+      const previews = preparedPreviews ?? await pending ?? await loadVarietyImportPreviews(remaining, checkProject, setProgress);
       await advance(remaining, decisions, consent, previews);
     }
     catch (failure) {
@@ -144,7 +168,6 @@ export function PublicCropVarietyImportDialog({ parent, onClose, onComplete, onW
       <Stack spacing={2}>
         <Typography variant="subtitle2">{getPublicCropTitle(parent, i18n.resolvedLanguage ?? i18n.language, t('library.translation.missingName'))}</Typography>
         <Typography>{t(parentLinked ? 'library.varietyImport.parentLinked' : 'library.varietyImport.parentIncluded')}</Typography>
-        <Typography variant="body2" color="text.secondary">{t('library.varietyImport.atomicHelp')}</Typography>
         {eligible.length > MAX_SELECTED_VARIETIES && !selectionError ? <Alert severity={overLimit ? 'warning' : 'info'}>
           {t('library.varietyImport.selectionLimit', { limit: MAX_SELECTED_VARIETIES })}
         </Alert> : null}
@@ -166,6 +189,7 @@ export function PublicCropVarietyImportDialog({ parent, onClose, onComplete, onW
                 onChange={(_, checked) => setSelected(current => { const next = new Set(current); if (checked) next.add(entry.id); else next.delete(entry.id); return next; })} />} />)}
           </Stack>
         </> : null}
+        {comparisonFollows ? <Typography variant="body2" color="text.secondary">{t('library.varietyImport.comparisonNote')}</Typography> : null}
         {busy ? <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }} role="status"><CircularProgress size={20} /><Typography>{t('library.varietyImport.reviewProgress', { current: progress, total: 1 + selected.size })}</Typography></Stack> : null}
         {error ? <Alert severity="error">{error}</Alert> : null}
       </Stack>

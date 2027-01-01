@@ -157,7 +157,8 @@
             "Dela dina grödor genom att välja ”Dela i biblioteket” på grödan eller använda symbolen bredvid grödan i listan. I grödbiblioteket hittar du andras grödor och kan importera dem till ditt projekt.",
             "Skördens längd är antalet dagar från skördestart till skördeslut för en odlingsplan. Perioderna under odlingssäsongen visar vilka månader eller kalenderveckor som är vanliga för olika moment.",
             "Du kan begränsa en period till en viss odlingsmiljö, till exempel friland, plasttunnel eller växthus. Då används perioden i odlingsplaner för skiften med den miljön. I övriga fall används de allmänna perioderna.",
-            "Under ”Odlingssätt” beskriver du olika sätt att odla en gröda, vart och ett med egna tider, avstånd och odlingsperioder. Sorter använder grödans odlingssätt."
+            "Under ”Odlingssätt” beskriver du olika sätt att odla en gröda, vart och ett med egna tider, avstånd och odlingsperioder. Sorter använder grödans odlingssätt.",
+            "En import med sorter sparas i ett svep: om något misslyckas importeras ingenting. Sorter som publiceras senare läggs inte till automatiskt."
           ]
         },
         {
@@ -239,7 +240,8 @@
           "points": [
             "Importera de grödor du behöver som egna kopior i det aktuella projektet.",
             "När en importerad gröda ändras i grödbiblioteket ser du det på din gröda och väljer vilka värden du vill hämta.",
-            "Du kan låsa egna värden lokalt. Då skrivs de inte över vid uppdateringar från grödbiblioteket."
+            "Du kan låsa egna värden lokalt. Då skrivs de inte över vid uppdateringar från grödbiblioteket.",
+            "En import med sorter sparas i ett svep: om något misslyckas importeras ingenting. Sorter som publiceras senare läggs inte till automatiskt."
           ]
         },
         {

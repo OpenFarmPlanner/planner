@@ -63,7 +63,7 @@ Du musst nicht alles sofort wissen. Nachfragen ist immer erlaubt, ein Beitrag l�
 
 Vergleiche mit dem, was du aus dem Anbau kennst, und mit dem aktuellen Wert. Achte auf die Einheit hinter der Zahl oder im Feldnamen.
 
-- Ein Kopfsalat mit 300 cm Abstand in der Reihe: vermutlich Millimeter statt Zentimeter.
+- Ein Kopfsalat mit 300 cm Pflanzabstand: vermutlich Millimeter statt Zentimeter.
 - Möhren mit einer Wachstumsdauer von 12 Tagen: vermutlich Wochen statt Tage.
 - Ein Ertrag, der für eine Pflanze viel zu hoch ist, stimmt vielleicht pro m²: Prüfe, worauf sich der Ertrag bezieht.
 

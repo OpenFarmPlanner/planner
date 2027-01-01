@@ -430,7 +430,7 @@ test('keeps every variety form row on the shared three-column grid', async ({ pa
   expect(Math.abs(tagsBox.x + tagsBox.width - (botanicalBox.x + botanicalBox.width))).toBeLessThan(2);
 
   // Rows with fewer than three fields keep the column width.
-  const spacingBox = await fieldBox(dialog.getByLabel('Abstand in der Reihe (cm)'));
+  const spacingBox = await fieldBox(dialog.getByLabel('Pflanzabstand (cm)'));
   const kernelWeightBox = await fieldBox(dialog.getByLabel(/^1000-Korn-Gewicht/));
   for (const box of [spacingBox, kernelWeightBox]) {
     expect(Math.abs(box.x - nameBox.x)).toBeLessThan(2);
