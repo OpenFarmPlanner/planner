@@ -31,6 +31,8 @@ const selectStyles = {
     whiteSpace: 'normal', overflowWrap: 'anywhere', textOverflow: 'clip',
   },
 };
+// First desktop row: fixed widths, so "Reset filters" appearing never resizes the controls before it.
+const primarySelectStyles = { ...selectStyles, flex: '0 1 13rem' };
 const sheetFieldStyles = {
   width: '100%',
   '& .MuiInputBase-root': { minHeight: 44 },
@@ -47,6 +49,9 @@ interface DerivedComparisonOptions {
   changeCrops: (next: YieldComparisonCropGroup[]) => void;
   fieldLabel: (field: YieldComparisonFilterOptions['fields'][number]) => string;
   bedLabel: (bed: YieldComparisonFilterOptions['beds'][number]) => string;
+  /** The season window is a timeframe display selector, not a data filter. */
+  activeDataFilterCount: number;
+  resetDataFilters: () => void;
 }
 
 function useDerivedComparisonOptions(
@@ -64,7 +69,23 @@ function useDerivedComparisonOptions(
       && group.cropIds.includes(filters.varietyId)) ? filters.varietyId : null;
     onChange({ ...filters, cropKeys: next.map(group => group.key), varietyId });
   };
-  return { fields, beds, varieties, changeCrops, fieldLabel, bedLabel };
+  const activeDataFilterCount = (filters.cropKeys.length > 0 ? 1 : 0)
+    + (filters.varietyId !== null ? 1 : 0)
+    + (filters.locationId !== null ? 1 : 0)
+    + (filters.fieldId !== null ? 1 : 0)
+    + (filters.bedId !== null ? 1 : 0);
+  const resetDataFilters = () => onChange({
+    ...filters,
+    cropKeys: [],
+    varietyId: null,
+    locationId: null,
+    fieldId: null,
+    bedId: null,
+  });
+  return {
+    fields, beds, varieties, changeCrops, fieldLabel, bedLabel,
+    activeDataFilterCount, resetDataFilters,
+  };
 }
 
 function YieldComparisonMobileFilterToolbar({
@@ -79,27 +100,14 @@ function YieldComparisonMobileFilterToolbar({
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheetId = useId();
   const cropInputId = useId();
-  const { fields, beds, varieties, changeCrops, fieldLabel, bedLabel } = derived;
+  const {
+    fields, beds, varieties, changeCrops, fieldLabel, bedLabel, activeDataFilterCount, resetDataFilters,
+  } = derived;
   const scopeName = (id: number | null) => id ?? 'all';
 
-  // Season window is a timeframe display selector, not a data filter.
-  const activeDataFilterCount = (filters.cropKeys.length > 0 ? 1 : 0)
-    + (filters.varietyId !== null ? 1 : 0)
-    + (filters.locationId !== null ? 1 : 0)
-    + (filters.fieldId !== null ? 1 : 0)
-    + (filters.bedId !== null ? 1 : 0);
   const filterButtonLabel = activeDataFilterCount > 0
     ? t('filters.filterButtonWithCount', { count: activeDataFilterCount })
     : t('filters.filterButton');
-
-  const resetDataFilters = () => onChange({
-    ...filters,
-    cropKeys: [],
-    varietyId: null,
-    locationId: null,
-    fieldId: null,
-    bedId: null,
-  });
 
   const activeChips: ActiveFilterChip[] = [];
   if (selected.length > 0) {
@@ -314,7 +322,9 @@ export function YieldComparisonFilterBar(props: Props) {
     return <YieldComparisonMobileFilterToolbar {...props} derived={derived} />;
   }
 
-  const { fields, beds, varieties, changeCrops, fieldLabel, bedLabel } = derived;
+  const {
+    fields, beds, varieties, changeCrops, fieldLabel, bedLabel, activeDataFilterCount, resetDataFilters,
+  } = derived;
   const scopeName = (id: number | null) => id ?? 'all';
 
   return <Stack spacing={1}>
@@ -334,17 +344,17 @@ export function YieldComparisonFilterBar(props: Props) {
           placeholder={selected.length === 0 ? t('filters.allCrops') : undefined}
           slotProps={{ ...params.slotProps, inputLabel: { ...params.slotProps.inputLabel, shrink: true } }} />}
         sx={{
-          flex: '2 1 13rem', maxWidth: { xs: '100%', sm: '24rem' }, minWidth: 0,
+          flex: '0 1 17rem', maxWidth: '100%', minWidth: 0,
           ...singleLineFilterAutocompleteSx,
         }}
       />
-      <TextField select size="small" sx={selectStyles} label={t('plantingPlans:columns.location')}
+      <TextField select size="small" sx={primarySelectStyles} label={t('plantingPlans:columns.location')}
         value={scopeName(filters.locationId)}
         onChange={event => onChange({ ...filters, locationId: readId(event.target.value), fieldId: null, bedId: null })}>
         <MenuItem value="all">{t('ganttChart:treeFilters.allLocations')}</MenuItem>
         {options.locations.map(location => <MenuItem key={location.id} value={location.id}>{location.name}</MenuItem>)}
       </TextField>
-      <TextField select size="small" sx={selectStyles} label={t('filters.seasonWindow')}
+      <TextField select size="small" sx={primarySelectStyles} label={t('filters.seasonWindow')}
         value={filters.seasonWindow}
         onChange={event => onChange({ ...filters, seasonWindow: event.target.value as YieldComparisonFilters['seasonWindow'] })}>
         <MenuItem value="3">{t('filters.lastThreeSeasons')}</MenuItem>
@@ -355,6 +365,9 @@ export function YieldComparisonFilterBar(props: Props) {
         variant={hasAdvancedFilters ? 'outlined' : 'text'} onClick={() => setAdvanced(value => !value)}>
         {t('filters.moreFilters')}
       </Button>
+      {activeDataFilterCount > 0 && (
+        <Button onClick={resetDataFilters}>{t('filters.resetFilters')}</Button>
+      )}
     </Stack>
     <Stack id={advancedId} direction="row" spacing={1} useFlexGap
       sx={{ display: advanced ? 'flex' : 'none', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -376,9 +389,6 @@ export function YieldComparisonFilterBar(props: Props) {
         <MenuItem value="all">{t('filters.allBeds')}</MenuItem>
         {beds.map(bed => <MenuItem key={bed.id} value={bed.id}>{bedLabel(bed)}</MenuItem>)}
       </TextField>
-      {hasAdvancedFilters && <Button onClick={() => onChange({
-        ...filters, varietyId: null, fieldId: null, bedId: null,
-      })}>{t('common:actions.reset')}</Button>}
     </Stack>
   </Stack>;
 }

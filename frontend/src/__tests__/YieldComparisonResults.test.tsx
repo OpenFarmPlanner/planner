@@ -265,6 +265,41 @@ describe('YieldComparisonFilterBar mobile sheet (#2215)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('clears all data filters from the desktop filter row and keeps the season window', async () => {
+    setCompactViewport(false);
+    const user = userEvent.setup();
+    const options: YieldComparisonFilterOptions = {
+      crops: [{ id: 2, culture: 'Tomate', name: 'Tomate (Roma)', crop_species: 10, culture_label: null, variety: 'Roma', search_names: ['Tomate'] }],
+      locations: [{ id: 10, name: 'Hofgarten' }],
+      fields: [{ id: 20, name: 'Feld A', location_id: 10 }],
+      beds: [{ id: 30, name: 'Beet 1', field_id: 20 }],
+    };
+    const groups = groupYieldComparisonCrops(options.crops, 'de');
+    let current = DEFAULT_YIELD_COMPARISON_FILTERS;
+
+    function Harness() {
+      const [filters, setFilters] = useState<YieldComparisonFilters>({
+        cropKeys: [groups[0].key], varietyId: 2, locationId: 10, fieldId: 20, bedId: 30, seasonWindow: '5',
+      });
+      current = filters;
+      return (
+        <YieldComparisonFilterBar options={options} groups={groups}
+          selected={groups.filter(group => filters.cropKeys.includes(group.key))}
+          filters={filters} onChange={setFilters} />
+      );
+    }
+
+    render(<Harness />);
+
+    // "More filters" starts open here and has no partial reset of its own any more.
+    expect(screen.queryByRole('button', { name: 'Zurücksetzen' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+
+    expect(current).toEqual({ ...DEFAULT_YIELD_COMPARISON_FILTERS, seasonWindow: '5' });
+    // The season window alone is not a filter to reset.
+    expect(screen.queryByRole('button', { name: 'Filter zurücksetzen' })).not.toBeInTheDocument();
+  });
+
   it('keeps comparison crop chips single-line with +N across focus and blur on desktop and mobile (#2953)', async () => {
     const user = userEvent.setup();
     const options: YieldComparisonFilterOptions = {

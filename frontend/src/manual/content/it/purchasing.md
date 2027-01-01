@@ -5,7 +5,7 @@ In **Approvvigionamento** vedi cosa devi acquistare per la stagione attiva. Tutt
 Il **fabbisogno di sementi** mostra quante sementi ti servono per la semina diretta e per le piantine autoprodotte.
 
 - La quantità deriva dalla dose di semina della coltura e dalla superficie pianificata. Per le serie a file, le dosi al metro usano la lunghezza di fila prevista.
-- Imposta un fornitore per coltura. La pagina propone combinazioni di confezioni adatte.
+- Imposta un fornitore per coltura. La pagina propone combinazioni di confezioni adatte. Se ce ne sono diversi, **Nessun fornitore** annulla la scelta.
 - La vista del vivaio del [calendario colturale](manual:planting-plans#calendario-colturale) mostra quando seminare.
 
 I trapianti di piantine acquistate non sono inclusi qui.

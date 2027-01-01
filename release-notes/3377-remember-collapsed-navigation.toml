@@ -1,0 +1,27 @@
+id = "3377-remember-collapsed-navigation"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Auf großen Bildschirmen bleibt die Navigation so ein- oder ausgeklappt, wie du sie zuletzt verlassen hast."
+
+[text.en]
+summary = "On large screens, the navigation now stays collapsed or expanded the way you last left it."
+
+[text.fr]
+summary = "Sur grand écran, la navigation reste désormais réduite ou déployée comme vous l’avez laissée."
+
+[text.es]
+summary = "En pantallas grandes, la navegación se mantiene ahora contraída o desplegada como la dejaste."
+
+[text.it]
+summary = "Sugli schermi grandi la navigazione ora resta compressa o espansa come l’hai lasciata."
+
+[text.pt]
+summary = "Em ecrãs grandes, a navegação mantém-se agora recolhida ou expandida como a deixou."
+
+[text.nl]
+summary = "Op grote schermen blijft de navigatie nu in- of uitgeklapt zoals je haar het laatst achterliet."
+
+[text.sv]
+summary = "På stora skärmar förblir navigeringen nu hopfälld eller utfälld så som du senast lämnade den."

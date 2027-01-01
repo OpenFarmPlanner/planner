@@ -49,28 +49,43 @@ describe('initial state', () => {
     expect(setup(true).result.current.collapsed).toBe(true);
   });
 
-  it('lets the breakpoint win over the stored preference on mount', () => {
-    // Both effects run on mount and the breakpoint one is declared second, so
-    // it lands last: the stored value is read and then immediately replaced.
-    //
-    // The consequence is that the preference is written but never restored —
-    // collapsing the sidebar and reloading does not bring it back collapsed.
-    // Pinned as the behaviour that ships, not as an endorsement of it; making
-    // storage win on mount is a product decision, not a test's to take.
+  it('restores the stored choice on a large screen', () => {
     localStorage.setItem(STORAGE_KEY, 'true');
-
-    expect(setup(false).result.current.collapsed).toBe(false);
+    expect(setup(false).result.current.collapsed).toBe(true);
   });
 
-  it('reads storage on mount, though nothing observable comes of it', () => {
-    // Deleting the reading effect outright leaves the whole suite green. Kept
-    // as evidence for the note above rather than as a guard on that effect.
-    const getItem = vi.spyOn(Storage.prototype, 'getItem');
+  it('starts collapsed on a narrower screen whatever is stored', () => {
+    localStorage.setItem(STORAGE_KEY, 'false');
+    expect(setup(true).result.current.collapsed).toBe(true);
+  });
 
-    setup(false);
+  it('is already right on the first render, so nothing opens and closes again', () => {
+    localStorage.setItem(STORAGE_KEY, 'true');
+    const rendered: boolean[] = [];
+    renderHook(() => {
+      const sidebar = useCollapsibleSidebar({
+        collapsedForBreakpoint: false,
+        expandButtonRef: { current: null },
+        collapseButtonRef: { current: null },
+      });
+      rendered.push(sidebar.collapsed);
+    });
 
-    expect(getItem).toHaveBeenCalledWith(STORAGE_KEY);
+    expect(new Set(rendered)).toEqual(new Set([true]));
+  });
+
+  it('works with the default when browser storage is blocked', () => {
+    const blocked = () => { throw new DOMException('blocked', 'SecurityError'); };
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
+
+    const { result } = setup(false);
+    expect(result.current.collapsed).toBe(false);
+    act(() => { result.current.toggle(); });
+    expect(result.current.collapsed).toBe(true);
+
     getItem.mockRestore();
+    setItem.mockRestore();
   });
 });
 
@@ -157,21 +172,44 @@ describe('crossing a breakpoint', () => {
     expect(result.current.collapsed).toBe(true);
   });
 
-  it('overrides the user toggle when the breakpoint actually changes', () => {
+  it('applies the large-screen choice again after changes on a narrow window', () => {
     const { result, rerender } = setup(false);
-
     act(() => { result.current.toggle(); });
-    act(() => { rerender({ collapsedForBreakpoint: false }); });
+
     act(() => { rerender({ collapsedForBreakpoint: true }); });
+    act(() => { result.current.toggle(); });
+    expect(result.current.collapsed).toBe(false);
+    act(() => { result.current.toggle(); });
+    act(() => { result.current.toggle(); });
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('true');
+
+    act(() => { rerender({ collapsedForBreakpoint: false }); });
+    expect(result.current.collapsed).toBe(true);
+  });
+
+  it('applies the stored choice when a narrow window grows', () => {
+    localStorage.setItem(STORAGE_KEY, 'false');
+    const { result, rerender } = setup(true);
+
     act(() => { rerender({ collapsedForBreakpoint: false }); });
 
     expect(result.current.collapsed).toBe(false);
+  });
+
+  it('does not store a click on the collapsed rail of a narrow screen', () => {
+    const { result } = setup(true);
+
+    act(() => { result.current.handleBackgroundClick(clickOn(mount('<div></div>'))); });
+
+    expect(result.current.collapsed).toBe(false);
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 });
 
 describe('handleBackgroundClick', () => {
   it('expands when the collapsed rail itself is clicked', () => {
-    const { result } = setup(true);
+    localStorage.setItem(STORAGE_KEY, 'true');
+    const { result } = setup(false);
     const rail = mount('<div id="rail"></div>');
 
     act(() => { result.current.handleBackgroundClick(clickOn(rail)); });

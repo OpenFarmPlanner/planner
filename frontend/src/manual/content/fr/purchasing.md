@@ -5,7 +5,7 @@ Sous **Approvisionnement**, vous voyez ce qu’il faut acheter pour la saison ac
 Le **besoin en semences** indique la quantité de semences nécessaire pour le semis direct et pour les plants autoproduits.
 
 - La quantité découle de la densité de semis de la culture et de la surface planifiée. Pour les séries en rangs, les doses par mètre utilisent la longueur de rang prévue.
-- Définissez un fournisseur par culture. La page propose des combinaisons de conditionnements adaptées.
+- Définissez un fournisseur par culture. La page propose des combinaisons de conditionnements adaptées. S’il y en a plusieurs, **Aucun fournisseur** annule votre choix.
 - La vue pépinière du [calendrier de culture](manual:planting-plans#calendrier-de-culture) indique quand semer.
 
 Les plantations de plants achetés n’y figurent pas.

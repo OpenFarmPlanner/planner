@@ -30,6 +30,7 @@ Med **Jämför säsonger** i avkastningsöversikten kan du se registrerade skör
 
 - Registrerade mängder redovisas efter skördedatum. Vikt, stycken och knippen redovisas var för sig.
 - Om du filtrerar på odlingsplats, skifte eller bädd räknas bara tilldelade mängder.
+- **Återställ filter** rensar gröda, sort, odlingsplats, skifte och bädd; de valda säsongerna ligger kvar.
 - Avkastningen per m² för varje gröda beräknas utifrån de tilldelade skördarna och ytorna i samma odlingsplaner.
 - Streckade staplar visar ofullständiga värden. Ett streck betyder att värdet saknas.
 

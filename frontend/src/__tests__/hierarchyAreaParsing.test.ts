@@ -1,5 +1,6 @@
 import {
   areaFromSides,
+  findInvalidDimension,
   normalizeAreaValue,
   parseAreaExpression,
   parseAreaValue,
@@ -183,5 +184,26 @@ describe('parseDimensionValue', () => {
     expect(parseDimensionValue('1\u202f000', 'fr-FR')).toBe(1000);
     expect(parseDimensionValue('1\u00a0000', 'sv-SE')).toBe(1000);
     expect(parseDimensionValue('1 000,5', 'pt-PT')).toBe(1000.5);
+  });
+});
+
+describe('findInvalidDimension (#3458)', () => {
+  it('allows empty, missing and non-negative values of a parcel or bed', () => {
+    expect(findInvalidDimension({ type: 'bed', length_m: '', width_m: 0 }, 'de')).toBeNull();
+    expect(findInvalidDimension({ type: 'field', width_m: '12,5' }, 'de')).toBeNull();
+  });
+
+  it('names the first unreadable or negative value, the preferred field first', () => {
+    const row = { type: 'bed' as const, length_m: '12abc', width_m: -5 };
+    expect(findInvalidDimension(row, 'de')).toEqual({ field: 'length_m', error: 'validation.lengthNotANumber' });
+    expect(findInvalidDimension(row, 'de', 'width_m')).toEqual({ field: 'width_m', error: 'validation.widthNonNegative' });
+    expect(findInvalidDimension(row, 'de', 'name')?.field).toBe('length_m');
+  });
+
+  it('requires a location value to be positive, as the phone form does', () => {
+    expect(findInvalidDimension({ type: 'location', length_m: 0 }, 'de'))
+      .toEqual({ field: 'length_m', error: 'validation.locationDimensionPositive' });
+    expect(findInvalidDimension({ type: 'location', width_m: 'abc' }, 'de'))
+      .toEqual({ field: 'width_m', error: 'validation.widthNotANumber' });
   });
 });
