@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { loginWithDeterministicProject } from './utils';
+import { expectNoHorizontalPageOverflow, loginWithDeterministicProject } from './utils';
 
 // Functional checks for the public landing page's sticky topbar (anchor nav,
 // mobile menu) and the closing call-to-action. Not a screenshot baseline -
@@ -216,10 +216,10 @@ async function offerInstallation(page: Page): Promise<void> {
   });
 }
 
-async function box(locator: Locator): Promise<{ top: number; bottom: number; height: number }> {
+async function box(locator: Locator): Promise<{ top: number; bottom: number; height: number; left: number }> {
   await expect(locator).toBeVisible();
   const rect = (await locator.boundingBox())!;
-  return { top: rect.y, bottom: rect.y + rect.height, height: rect.height };
+  return { top: rect.y, bottom: rect.y + rect.height, height: rect.height, left: rect.x };
 }
 
 async function expectStillHeroOnSignIn(page: Page, request: APIRequestContext, account: string, installable: boolean): Promise<void> {
@@ -262,6 +262,42 @@ async function expectStillHeroOnSignIn(page: Page, request: APIRequestContext, a
     expect(statusLine.top - lastAction.bottom, `gap above the status line at ${width}px`).toBeLessThanOrEqual(24);
   }
 }
+
+test('the language switcher stays put when the session check answers and on sign-out', async ({ page, request }, testInfo) => {
+  test.setTimeout(120_000);
+  await loginWithDeterministicProject(page, request, 'landing-topbar-still', { loginAsAdmin: true });
+  const header = page.getByRole('banner');
+  for (const [path, code, language] of [['/', 'de', 'Deutsch'], ['/fr', 'fr', 'Français'], ['/es', 'es', 'Español']] as const) {
+    // A stored choice; without one the German browser is sent back to `/`.
+    await page.evaluate((choice) => localStorage.setItem('ui.language', choice), code);
+    for (const [width, height] of [[375, 800], [768, 900], [1024, 900], [1440, 900], [800, 375]]) {
+      await page.setViewportSize({ width, height });
+      await page.unrouteAll({ behavior: 'wait' });
+      const release = await holdSessionCheck(page);
+      await page.goto(path);
+      const switcher = header.getByRole('button', { name: new RegExp(language) });
+      // The lazy page has replaced the prerendered markup once it asks for the session.
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await page.waitForLoadState('networkidle', { timeout: 2000 }).catch(() => undefined);
+      await page.evaluate(() => document.fonts.ready);
+      const before = await box(switcher);
+      release();
+      await expect(header.locator('a[href="/login"]')).not.toHaveAccessibleName(/^(Anmelden|Se connecter|Iniciar sesión)$/);
+      expect((await box(switcher)).left, `${path} at ${width}px`).toBeCloseTo(before.left, 0);
+      await expectNoHorizontalPageOverflow(page);
+      await page.screenshot({ path: testInfo.outputPath(`topbar-in-${language}-${width}.png`) });
+    }
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const switcher = header.getByRole('button', { name: /Español/ });
+  const before = await box(switcher);
+  await header.locator('button[aria-haspopup="menu"]').first().click();
+  await page.getByRole('menuitem').last().click();
+  await expect(header.locator('a[href="/login"]')).toHaveAccessibleName('Iniciar sesión');
+  expect((await box(switcher)).left).toBeCloseTo(before.left, 0);
+  await page.screenshot({ path: testInfo.outputPath('topbar-out-Español-1440.png') });
+});
 
 test.describe('signed-in hero', () => {
   test('has no gap or install button on desktop and moves nothing below it', async ({ page, request }) => {

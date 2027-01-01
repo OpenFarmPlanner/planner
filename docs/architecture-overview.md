@@ -1089,7 +1089,9 @@ a new one.
   forwards as above; "Sign out" is the regular `AuthContext.logout`. The
   switch must not move page content: the signed-in hero card drops the demo
   button and shrinks, and invisible height keepers outside the card hold the
-  hero section's height.
+  hero section's height. The topbar button is as wide as the longer of "Sign
+  in" and "Go to app" in both states, so no topbar control moves, and the
+  closing section swaps its demo title for one that fits "Go to app" (#3447).
 - **A stale request must not end a newer login.** Logging in rotates the
   session key and deletes the old session. Django's `SessionMiddleware`
   deletes the cookie on any response whose request's session came back
