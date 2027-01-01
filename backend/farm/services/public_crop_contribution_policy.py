@@ -29,6 +29,7 @@ from accounts.trust import (
     resolve_trust_level,
 )
 from crops.permissions import is_public_library_moderator
+from farm.growth_durations import GROWTH_DURATION_FIELDS
 from farm.services.crop_inheritance import is_unset_crop_value
 from farm.services.public_crop_values import same_snapshot_value
 
@@ -85,7 +86,7 @@ REASON_LEGACY_REVIEWED = 'moderated'
 ORDINARY_LOW_RISK_GROUPS = frozenset({
     'seed_type',
     'nutrient_demand',
-    'growth_duration_days',
+    *GROWTH_DURATION_FIELDS.values(),
     'harvest_duration_days',
     'germination_temperature_optimal',
     'germination_temperature_min_c',

@@ -35,6 +35,8 @@ from farm.tests.test_moderation_queue_api import (
 )
 from notifications.models import Notification
 
+GROWTH_FIELD = 'growth_duration_pre_cultivation_days'
+
 CONNECTIONS_URL = '/api/mcp/oauth/connections/'
 PENDING_URL = f'{PUBLIC_CROPS_URL}pending-change-proposals/'
 EVALUATION_URL = f'{PENDING_URL}ai-suggestion-evaluation/'
@@ -50,7 +52,7 @@ class SuggestionTestBase(ModerationQueueTestBase):
     def setUp(self) -> None:
         super().setUp()
         self.proposal = self._create_edit_proposal(
-            data={'notes': 'Sow in rows', 'growth_duration_days': 80},
+            data={'notes': 'Sow in rows', 'growth_duration_pre_cultivation_days': 80},
         )
 
     def _suggest_client(
@@ -602,7 +604,7 @@ class SuggestionValidationTests(SuggestionTestBase):
         for index in range(3):
             extra = self._create_edit_proposal(
                 entry=self.spinach_entry if index == 0 else None,
-                data={'notes': f'Extra {index}', 'growth_duration_days': 60 + index},
+                data={'notes': f'Extra {index}', GROWTH_FIELD: 60 + index},
             )
             if index == 0:
                 extra_keys = [

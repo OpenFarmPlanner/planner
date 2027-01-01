@@ -28,7 +28,7 @@ const CROP: Crop = {
   name: 'Lauchzwiebel',
   variety: 'Ishikura',
   crop_species: 12,
-  growth_duration_days: 70,
+  growth_duration_pre_cultivation_days: 70,
   harvest_duration_days: 30,
 };
 
@@ -155,13 +155,13 @@ describe('RepublishPublicCropDialog', () => {
     const varietyWithInherited: Crop = {
       ...CROP,
       crop_family: '',
-      growth_duration_days: undefined,
+      growth_duration_pre_cultivation_days: undefined,
       harvest_duration_days: undefined,
       seed_type: 'open_pollinated',
       notes: 'Milde Sorte',
       effective_values: {
         crop_family: 'Amaryllidaceae',
-        growth_duration_days: 70,
+        growth_duration_pre_cultivation_days: 70,
         harvest_duration_days: 30,
       },
     };

@@ -12,6 +12,7 @@ from accounts.consent import record_acceptance
 from accounts.models import DocumentConsent
 from accounts.trust import grant_established_trust
 from crops.models import CropSpecies
+from crops.permissions import grant_public_library_moderator_access
 from farm.history.project_restore import capture_project_state, record_project_checkpoint
 from farm.history.records import _serialize_instance
 from farm.models import (
@@ -20,13 +21,22 @@ from farm.models import (
     EntityRevision,
     PlantingPlan,
     PublicCrop,
+    PublicCropChangeProposal,
     Season,
 )
 from farm.services.crop_import.spreadsheet import compute_crop_diff
 from farm.services.growing_methods import missing_growth_duration_type, resolve_plan_crop_field
+from farm.services.public_crop_proposals import (
+    approve_change_proposal,
+    edit_proposal_base,
+    review_change_proposal,
+)
 from farm.services.public_crops import (
     ensure_public_crop_revision,
+    get_public_required_field_gaps,
+    has_pending_public_crop_update,
     public_crop_field_changes,
+    update_public_crop_directly,
 )
 from farm.tests.api_base import ProjectApiTestCase
 
@@ -34,6 +44,7 @@ FIXTURES = Path(__file__).resolve().parents[3] / 'tests' / 'fixtures'
 CASES = json.loads((FIXTURES / 'growth_duration_types.json').read_text(encoding='utf-8'))['cases']
 PLANS_URL = '/openfarmplanner/api/planting-plans/'
 CROPS_URL = '/openfarmplanner/api/crops/'
+PUBLIC_CROPS_URL = '/openfarmplanner/api/public-crops/'
 PLANTED_FIELD = 'growth_duration_pre_cultivation_days'
 SOWN_FIELD = 'growth_duration_direct_sowing_days'
 SOWN = {'cultivation_types': ['direct_sowing'], 'cultivation_type': 'direct_sowing'}
@@ -149,7 +160,7 @@ class GrowthDurationPerTypeCase(ProjectApiTestCase):
         self.assertEqual(response.status_code, 200, response.data)
         return response.data
 
-    def _durations(self, crop: Crop) -> tuple[int | None, int | None]:
+    def _durations(self, crop: Crop | PublicCrop) -> tuple[int | None, int | None]:
         crop.refresh_from_db()
         return crop.growth_duration_pre_cultivation_days, crop.growth_duration_direct_sowing_days
 
@@ -388,7 +399,7 @@ class GrowthDurationImportTest(GrowthDurationPerTypeCase):
 
 
 class GrowthDurationLibraryTest(GrowthDurationPerTypeCase):
-    """The library holds one duration, the one of the entry's default type."""
+    """A library entry holds both durations; each is compared, pulled and shared on its own."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -398,22 +409,30 @@ class GrowthDurationLibraryTest(GrowthDurationPerTypeCase):
             name='Chard', status=CropSpecies.STATUS_PUBLISHED,
         )
 
-    def _linked(
-        self, entry_types: dict[str, Any], crop_types: dict[str, Any], *,
-        planted: int | None, sown: int | None, shared: int,
-    ) -> tuple[Crop, PublicCrop]:
+    def _entry(self, types: dict[str, Any], planted: int | None, sown: int | None) -> PublicCrop:
         entry = PublicCrop.objects.create(
             name='Mangold', status=PublicCrop.STATUS_PUBLISHED, crop_species=self.species,
-            created_by=self.user, growth_duration_days=shared, harvest_duration_days=30,
-            **entry_types,
+            created_by=self.user, harvest_duration_days=30,
+            **types, **{PLANTED_FIELD: planted, SOWN_FIELD: sown},
         )
         ensure_public_crop_revision(entry)
-        crop = self._crop(
-            'Mangold', crop_species=self.species, source_public_crop=entry,
-            source_public_version=entry.version, harvest_duration_days=30,
-            **crop_types, **{PLANTED_FIELD: planted, SOWN_FIELD: sown},
-        )
-        return crop, entry
+        return entry
+
+    def _linked(
+        self, types: dict[str, Any], *,
+        crop: tuple[int | None, int | None], entry: tuple[int | None, int | None],
+        crop_types: dict[str, Any] | None = None,
+    ) -> tuple[Crop, PublicCrop]:
+        public_crop = self._entry(types, *entry)
+        return self._crop(
+            'Mangold', crop_species=self.species, source_public_crop=public_crop,
+            source_public_version=public_crop.version, harvest_duration_days=30,
+            **(crop_types or types), **{PLANTED_FIELD: crop[0], SOWN_FIELD: crop[1]},
+        ), public_crop
+
+    def _library_edit(self, entry: PublicCrop, **data: Any) -> None:
+        update_public_crop_directly(public_crop=entry, user=self.user, data=data)
+        entry.refresh_from_db()
 
     def _sync(self, crop: Crop, entry: PublicCrop, **fields: list[str]) -> None:
         entry.refresh_from_db()
@@ -423,81 +442,205 @@ class GrowthDurationLibraryTest(GrowthDurationPerTypeCase):
         }, format='json')
         self.assertEqual(response.status_code, 200, response.data)
 
-    def test_a_second_duration_is_no_difference(self) -> None:
-        crop, entry = self._linked(BOTH, BOTH, planted=52, sown=None, shared=52)
+    def _differences(self, crop: Crop, entry: PublicCrop) -> dict[str, tuple[Any, Any]]:
+        crop = Crop.objects.get(pk=crop.pk)
+        return {
+            field: (local, public)
+            for field, local, public in public_crop_field_changes(crop, entry)
+        }
 
+    def _has_update(self, crop: Crop) -> bool:
+        return has_pending_public_crop_update(Crop.objects.get(pk=crop.pk))
+
+    def test_importing_an_entry_brings_both(self) -> None:
+        entry = self._entry(BOTH, 52, 66)
+
+        response = self.client.post(
+            f'{PUBLIC_CROPS_URL}{entry.pk}/import/', {}, format='json',
+        )
+
+        self.assertIn(response.status_code, (200, 201), response.data)
+        crop = Crop.objects.get(source_public_crop=entry)
+        self.assertEqual(self._durations(crop), (52, 66))
+        self.assertEqual(self._differences(crop, entry), {})
+
+    def test_an_update_brings_both_and_names_them_separately(self) -> None:
+        crop, entry = self._linked(BOTH, crop=(52, 66), entry=(52, 66))
+        self._library_edit(entry, **{PLANTED_FIELD: 48, SOWN_FIELD: 70})
+
+        preview = self.client.get(f'{CROPS_URL}{crop.pk}/public-update/').data
+
+        self.assertEqual(
+            {row['field']: (row['local_value'], row['public_value']) for row in preview['changes']},
+            {PLANTED_FIELD: (52, 48), SOWN_FIELD: (66, 70)},
+        )
+        self._sync(crop, entry, pull_fields=[SOWN_FIELD])
+        self.assertEqual(self._durations(crop), (52, 70))
+        self.assertEqual(self._differences(crop, entry), {PLANTED_FIELD: (52, 48)})
+
+    def test_an_update_to_a_second_duration_is_offered(self) -> None:
+        crop, entry = self._linked(BOTH, crop=(52, None), entry=(52, None))
+        self._library_edit(entry, **{SOWN_FIELD: 66})
+
+        self.assertTrue(self._has_update(crop))
+        response = self.client.post(
+            f'{PUBLIC_CROPS_URL}{entry.pk}/import/', {'mode': 'update'}, format='json',
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(self._durations(crop), (52, 66))
+
+    def test_a_second_duration_of_the_project_is_shared_or_kept(self) -> None:
+        crop, entry = self._linked(BOTH, crop=(52, None), entry=(52, None))
         self._patch(crop, **{SOWN_FIELD: 66})
 
-        crop.refresh_from_db()
-        self.assertEqual(public_crop_field_changes(crop, entry), [])
-        self.assertFalse(crop.is_modified_from_source)
+        self.assertEqual(self._differences(crop, entry), {SOWN_FIELD: (66, None)})
+        self.assertFalse(self._has_update(crop))
 
-    def test_another_default_type_compares_the_entrys_type(self) -> None:
-        crop, entry = self._linked(BOTH, SOWN_FIRST, planted=52, sown=66, shared=52)
+        self._library_edit(entry, **{PLANTED_FIELD: 48})
+        preview = self.client.get(f'{CROPS_URL}{crop.pk}/public-update/').data
+        self.assertEqual([row['field'] for row in preview['changes']], [PLANTED_FIELD])
+        response = self.client.post(
+            f'{PUBLIC_CROPS_URL}{entry.pk}/import/', {'mode': 'update'}, format='json',
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(self._durations(crop), (48, 66))
 
-        fields = {field for field, _local, _public in public_crop_field_changes(crop, entry)}
+        self._sync(crop, entry, push_fields=[SOWN_FIELD])
+        entry.refresh_from_db()
+        self.assertEqual(self._durations(entry), (48, 66))
+        self.assertEqual(self._differences(crop, entry), {})
 
-        self.assertNotIn('growth_duration_days', fields)
+    def test_an_update_that_changes_the_type_brings_the_new_types_duration(self) -> None:
+        crop, entry = self._linked(TRANSPLANTED, crop=(52, None), entry=(52, None))
+        self._library_edit(entry, **SOWN, **{PLANTED_FIELD: None, SOWN_FIELD: 66})
 
-    def test_a_library_update_keeps_the_second_duration(self) -> None:
-        for number, types in enumerate((BOTH, SOWN_FIRST)):
+        self._sync(crop, entry, pull_fields=[
+            'cultivation_types', 'cultivation_type', PLANTED_FIELD, SOWN_FIELD,
+        ])
+
+        self.assertEqual(self._durations(crop), (None, 66))
+        self.assertEqual(self._differences(crop, entry), {})
+
+    def test_another_default_type_is_no_duration_difference(self) -> None:
+        crop, entry = self._linked(BOTH, crop_types=SOWN_FIRST, crop=(52, 66), entry=(52, 66))
+
+        self.assertEqual(set(self._differences(crop, entry)), {'cultivation_type'})
+
+    def test_an_old_client_decides_about_the_default_types_duration(self) -> None:
+        cases = ((BOTH, (48, 66), (52, 70)), (SOWN_FIRST, (52, 70), (48, 66)))
+        for types, pulled, pushed in cases:
             with self.subTest(default=types['cultivation_type']):
                 PublicCrop.objects.update(status=PublicCrop.STATUS_WITHDRAWN)
                 Crop.objects.filter(name='Mangold').delete()
-                crop, entry = self._linked(BOTH, types, planted=52, sown=66, shared=52)
-                PublicCrop.objects.filter(pk=entry.pk).update(
-                    version=2, growth_duration_days=48 + number,
-                )
+                crop, entry = self._linked(types, crop=(52, 66), entry=(48, 70))
 
                 self._sync(crop, entry, pull_fields=['growth_duration_days'])
+                self.assertEqual(self._durations(crop), pulled)
 
-                self.assertEqual(self._durations(crop), (48 + number, 66))
+                self._patch(crop, **{PLANTED_FIELD: 52, SOWN_FIELD: 66})
+                self._sync(crop, entry, push_fields=['growth_duration_days'])
+                self.assertEqual(self._durations(entry), pushed)
 
-    def test_an_update_that_changes_the_type_writes_the_new_types_duration(self) -> None:
-        crop, entry = self._linked(TRANSPLANTED, TRANSPLANTED, planted=52, sown=None, shared=52)
-        PublicCrop.objects.filter(pk=entry.pk).update(version=2, growth_duration_days=66, **SOWN)
+    def test_an_old_client_pins_edits_and_links_with_the_old_name(self) -> None:
+        crop, entry = self._linked(SOWN_FIRST, crop=(52, 66), entry=(52, 66))
+        self._patch(crop, growth_duration_days=70, library_pinned_fields=['growth_duration_days'])
+        crop.refresh_from_db()
+        self.assertEqual(crop.library_pinned_fields, [SOWN_FIELD])
+        self.assertEqual(self._differences(crop, entry), {})
 
-        self._sync(crop, entry, pull_fields=[
-            'growth_duration_days', 'cultivation_types', 'cultivation_type',
-        ])
-
-        self.assertEqual(self._durations(crop), (52, 66))
-        self.assertEqual(crop.growth_duration_days, 66)
-        entry.refresh_from_db()
-        self.assertEqual(public_crop_field_changes(crop, entry), [])
-
-    def test_sharing_sends_the_duration_the_entrys_type_needs(self) -> None:
-        crop, entry = self._linked(BOTH, SOWN_FIRST, planted=50, sown=66, shared=52)
-
-        self._sync(crop, entry, push_fields=['growth_duration_days'])
-        entry.refresh_from_db()
-        self.assertEqual(entry.growth_duration_days, 50)
-
-    def test_sharing_another_default_type_takes_its_duration_along(self) -> None:
-        crop, entry = self._linked(TRANSPLANTED, SOWN_FIRST, planted=52, sown=66, shared=52)
-
-        self._sync(crop, entry, push_fields=['cultivation_types', 'cultivation_type'])
-
-        entry.refresh_from_db()
-        proposal = entry.change_proposals.first()
-        shared = proposal.proposed_data if proposal else {
-            'cultivation_type': entry.cultivation_type,
-            'growth_duration_days': entry.growth_duration_days,
-        }
-        self.assertEqual(
-            (shared['cultivation_type'], shared['growth_duration_days']), ('direct_sowing', 66),
+        grant_public_library_moderator_access(self.user)
+        response = self.client.patch(
+            f'{PUBLIC_CROPS_URL}{entry.pk}/',
+            {'base_version': entry.version, 'growth_duration_days': 72}, format='json',
         )
+        self.assertEqual(response.status_code, 200, response.data)
+        entry.refresh_from_db()
+        self.assertEqual(self._durations(entry), (52, 72))
+        self.assertEqual(response.data['growth_duration_days'], 72)
 
-    def test_publishing_shares_the_default_types_duration(self) -> None:
+        Crop.objects.filter(pk=crop.pk).delete()
+        unlinked = self._crop('Chard', **SOWN_FIRST, **{SOWN_FIELD: 50})
+        response = self.client.post(f'{CROPS_URL}{unlinked.pk}/link-public-crop/', {
+            'public_crop_id': entry.pk, 'pull_fields': ['growth_duration_days'],
+        }, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(self._durations(unlinked), (None, 72))
+
+    def _publish(self, crop: Crop) -> Any:
+        return self.client.post(f'{CROPS_URL}{crop.pk}/publish-public/', {
+            'crop_species_id': self.species.pk, 'original_language_code': 'de',
+            'publish_as_general': True, 'accepted_public_library_terms': True,
+        }, format='json')
+
+    def test_publishing_shares_both(self) -> None:
         crop = self._crop(
             'Chard', crop_species=self.species, harvest_duration_days=30,
             **SOWN_FIRST, **{PLANTED_FIELD: 52, SOWN_FIELD: 66},
         )
-        published = self.client.post(f'{CROPS_URL}{crop.pk}/publish-public/', {
-            'crop_species_id': self.species.pk, 'original_language_code': 'de',
-            'publish_as_general': True, 'accepted_public_library_terms': True,
-        }, format='json')
-        self.assertIn(published.status_code, (200, 201), published.data)
+
+        self.assertIn(self._publish(crop).status_code, (200, 201))
+
         entry = PublicCrop.objects.get(crop_species=self.species)
-        self.assertEqual(entry.growth_duration_days, 66)
-        self.assertEqual(public_crop_field_changes(crop, entry), [])
+        self.assertEqual(self._durations(entry), (52, 66))
+        self.assertEqual(self._differences(crop, entry), {})
+
+    def test_publishing_requires_only_the_default_types_duration(self) -> None:
+        crop = self._crop(
+            'Chard', crop_species=self.species, harvest_duration_days=30,
+            **SOWN_FIRST, **{PLANTED_FIELD: 52},
+        )
+
+        self.assertEqual(self._publish(crop).status_code, 400)
+        self.assertEqual(
+            [gap.field for gap in get_public_required_field_gaps(crop, require_variety=False)],
+            ['growth_duration_days'],
+        )
+
+        self._patch(crop, **{PLANTED_FIELD: None, SOWN_FIELD: 66})
+        self.assertIn(self._publish(crop).status_code, (200, 201))
+        entry = PublicCrop.objects.get(crop_species=self.species)
+        self.assertEqual(self._durations(entry), (None, 66))
+
+    def test_a_proposal_carries_both_as_groups_of_their_own(self) -> None:
+        entry = self._entry(BOTH, 52, 66)
+        proposed = {PLANTED_FIELD: 48, SOWN_FIELD: 70}
+        proposal = PublicCropChangeProposal.objects.create(
+            public_crop=entry, kind=PublicCropChangeProposal.KIND_EDIT, proposed_by=self.user,
+            proposed_data=proposed, **edit_proposal_base(entry, proposed),
+        )
+        grant_public_library_moderator_access(self.user)
+
+        approve_change_proposal(
+            public_crop=entry, proposal_id=proposal.pk, user=self.user,
+            expected_version=entry.version,
+            expected_proposal_updated_at=proposal.updated_at.isoformat(),
+            group_decisions=[
+                {'group': PLANTED_FIELD, 'decision': 'reject', 'note': ''},
+                {'group': SOWN_FIELD, 'decision': 'accept', 'note': ''},
+            ],
+        )
+
+        entry.refresh_from_db()
+        self.assertEqual(self._durations(entry), (52, 70))
+
+    def test_a_review_names_the_types_whose_duration_the_entry_shows(self) -> None:
+        general = self._entry(TRANSPLANTED, 52, None)
+        variety = PublicCrop.objects.create(
+            name='Mangold', variety='Rhubarb', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.species, created_by=self.user,
+        )
+
+        def types(entry: PublicCrop, proposed: dict[str, Any]) -> list[str]:
+            proposal = PublicCropChangeProposal(
+                public_crop=entry, kind=PublicCropChangeProposal.KIND_EDIT, proposed_by=self.user,
+                proposed_data=proposed, **edit_proposal_base(entry, proposed),
+            )
+            proposal.save()
+            return review_change_proposal(proposal).as_dict()['growth_duration_types']
+
+        self.assertEqual(types(general, {PLANTED_FIELD: 48}), ['pre_cultivation'])
+        self.assertEqual(types(variety, {PLANTED_FIELD: 48}), ['pre_cultivation'])
+        self.assertEqual(
+            types(general, {**BOTH, SOWN_FIELD: 70}), ['pre_cultivation', 'direct_sowing'],
+        )

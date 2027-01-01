@@ -236,7 +236,7 @@ test('the library update dialog keeps a chosen value local and fits every viewpo
   await page.goto(`/app/crops?cropId=${crop.id}`);
   await waitForPageStable(page, /Kulturbibliothek/i);
   await pullButton.click();
-  await dialog.getByTestId('public-crop-sync-row-growth_duration_days').locator('[data-choice="local"]').click();
+  await dialog.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days').locator('[data-choice="local"]').click();
   await expect(summary).toContainText('1 Wert wird in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert. 1 Wert bleibt nur lokal.');
   await dialog.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(dialog).toBeHidden();
@@ -249,7 +249,7 @@ test('the library update dialog keeps a chosen value local and fits every viewpo
   }>(page, 'GET', `/crops/${crop.id}/`);
   expect(updated.growth_duration_days).toBe(40);
   expect(updated.notes).toContain('Bibliothekstext');
-  expect(updated.library_pinned_fields).toEqual(['growth_duration_days']);
+  expect(updated.library_pinned_fields).toEqual(['growth_duration_pre_cultivation_days']);
   expect(updated.public_update_available).toBe(false);
   await expect(pullButton).toBeHidden();
 });

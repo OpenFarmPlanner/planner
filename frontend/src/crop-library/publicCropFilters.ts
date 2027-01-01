@@ -4,6 +4,7 @@ import { getCropSpeciesKey } from '../crops/cropHierarchy';
 import { matchesPlantHealthFilter, normalizePlantHealthSelections } from '../crops/plantHealth';
 import type { Measurements } from '../utils/measurements';
 import { matchesYieldBounds } from '../crops/cropMeasurements';
+import { GROWTH_DURATION_FIELDS } from '../crops/growthDurations';
 
 export interface PublicCropFilterState {
   cropFamily: string;
@@ -89,11 +90,13 @@ export function matchesPublicCropFilters(crop: PublicCrop, filters: PublicCropFi
       : cultivationValues.includes(filters.cultivationType as 'direct_sowing' | 'pre_cultivation'))
   );
 
-  const growthValue = typeof crop.growth_duration_days === 'number' ? crop.growth_duration_days : null;
-  const growthMatches = (
-    (parsedGrowthDaysMin === null || (growthValue !== null && growthValue >= parsedGrowthDaysMin))
-    && (parsedGrowthDaysMax === null || (growthValue !== null && growthValue <= parsedGrowthDaysMax))
-  );
+  // Any duration the entry shows; with one cultivation type chosen, that type's.
+  const growthValues = (cultivationValues.length > 0 ? cultivationValues : (['pre_cultivation', 'direct_sowing'] as const))
+    .filter((type) => ['', 'both', type].includes(filters.cultivationType))
+    .map((type) => crop[GROWTH_DURATION_FIELDS[type]]);
+  const growthMatches = (parsedGrowthDaysMin === null && parsedGrowthDaysMax === null)
+    || growthValues.some((days) => typeof days === 'number'
+      && days >= (parsedGrowthDaysMin ?? days) && days <= (parsedGrowthDaysMax ?? days));
 
   const yieldMatches = matchesYieldBounds(
     crop.expected_yield, harvestMethods?.get(crop.id) ?? crop.harvest_method, filters, measurements,

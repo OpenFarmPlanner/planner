@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Crop, CultivationType, PlanCultivationType, PlantingPlan } from '../api/types';
-import { GROWTH_DURATION_FIELDS, growthDurationInputs, growthDurationType } from '../crops/growthDurations';
+import type { Crop, CultivationType, PlanCultivationType, PlantingPlan, PublicCrop } from '../api/types';
+import {
+  comparedGrowthDurationTypes, GROWTH_DURATION_FIELDS, growthDurationInputs, growthDurationType,
+  plainGrowthDurationLabelKey, publicCropGrowthDurationTypes,
+} from '../crops/growthDurations';
 import { getHarvestDatesFromPlantingDate, getPlantingDateFromHarvestStart } from '../pages/planSowingDate';
 import { planGrowthDuration } from '../planting-plans/planGrowingMethod';
 import { missingGrowthDurationType } from '../planting-plans/plantingPlanActualDates';
@@ -95,8 +98,8 @@ describe('planGrowthDuration (#3500)', () => {
 });
 
 describe('growthDurationInputs (#3500)', () => {
-  const fieldsOf = (draft: Partial<Crop>, errors = {}, isLibraryForm = false) => (
-    growthDurationInputs(draft, errors, isLibraryForm).map(({ field, labelKey }) => [field, labelKey])
+  const fieldsOf = (draft: Partial<Crop>, errors = {}) => (
+    growthDurationInputs(draft, errors).map(({ field, labelKey }) => [field, labelKey])
   );
 
   it('shows one field for one cultivation type and one per type for both', () => {
@@ -106,20 +109,43 @@ describe('growthDurationInputs (#3500)', () => {
       [PRE_CULTIVATION, 'form.growthDurationPreCultivationDays'],
       [DIRECT_SOWING, 'form.growthDurationDirectSowingDays'],
     ]);
-    expect(fieldsOf({ cultivation_types: ['direct_sowing', 'pre_cultivation'] }, {}, true))
-      .toEqual([['growth_duration_days', 'form.growthDurationDays']]);
   });
 
   it('keeps a field with an error reachable after its type was removed', () => {
     expect(fieldsOf({ cultivation_types: ['direct_sowing'] }, { [PRE_CULTIVATION]: 'invalid' })).toHaveLength(2);
   });
 
-  it('marks the default type as the one the library value belongs to', () => {
-    const inputs = growthDurationInputs({
-      cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing', 'pre_cultivation'],
-    }, {}, false);
-    expect(inputs.filter((input) => input.isLibraryValue).map((input) => input.field)).toEqual([DIRECT_SOWING]);
-    // The only type counts also where the stored default is another one.
+  it('takes the only type also where the stored default is another one', () => {
     expect(growthDurationType(['direct_sowing'], 'pre_cultivation')).toBe('direct_sowing');
+  });
+});
+
+describe('growth durations of a library entry (#3500)', () => {
+  const entry = (values: Partial<PublicCrop>): PublicCrop => ({
+    id: 1, status: 'published', name: 'Spinach', version: 1, ...values,
+  });
+
+  it.each([
+    ['its own types', { cultivation_types: ['direct_sowing'] }, { cultivation_types: ['pre_cultivation'] }, ['direct_sowing']],
+    ['its single type', { cultivation_type: 'direct_sowing' }, null, ['direct_sowing']],
+    ['the types of its general entry', { [PRE_CULTIVATION]: 50 }, { cultivation_types: ['pre_cultivation', 'direct_sowing'] },
+      ['pre_cultivation', 'direct_sowing']],
+    ['the type of its only duration', { [DIRECT_SOWING]: 66 }, {}, ['direct_sowing']],
+    ['planting when nothing names a type', {}, null, ['pre_cultivation']],
+  ] as [string, Partial<PublicCrop>, Partial<PublicCrop> | null, CultivationType[]][])(
+    'shows the durations of %s', (_name, own, general, expected) => {
+      expect(publicCropGrowthDurationTypes(entry(own), general && entry(general))).toEqual(expected);
+    },
+  );
+
+  it('names the type in a comparison only where the two sides offer both', () => {
+    const planted = { cultivation_types: ['pre_cultivation'] };
+    expect(comparedGrowthDurationTypes(planted, { cultivation_type: 'pre_cultivation' })).toEqual(['pre_cultivation']);
+    expect(comparedGrowthDurationTypes(planted, { cultivation_types: ['direct_sowing'] })).toHaveLength(2);
+    expect(comparedGrowthDurationTypes({}, {})).toEqual([]);
+    expect(plainGrowthDurationLabelKey(DIRECT_SOWING, ['direct_sowing'])).toBe('form.growthDurationDays');
+    expect(plainGrowthDurationLabelKey(DIRECT_SOWING, ['pre_cultivation', 'direct_sowing'])).toBeNull();
+    expect(plainGrowthDurationLabelKey(DIRECT_SOWING, [])).toBeNull();
+    expect(plainGrowthDurationLabelKey('notes', ['direct_sowing'])).toBeNull();
   });
 });

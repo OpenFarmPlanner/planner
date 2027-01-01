@@ -31,6 +31,7 @@ import type {
   PublicCropProvenanceSourceKind,
 } from '../../api/types';
 import { useTranslation } from '../../i18n';
+import { publicCropGrowthDurationTypes } from '../../crops/growthDurations';
 import { groupLabel } from '../changeProposalReview';
 import {
   CURATABLE_PROVENANCE_GROUPS,
@@ -264,7 +265,7 @@ function FieldProvenanceDialogBody({
                 >
                   {availableGroups.map((descriptor) => {
                     const entry = crop.field_provenance?.[descriptor.key];
-                    const label = groupLabel(descriptor.fields.map(String), t, measurements);
+                    const label = groupLabel(descriptor.fields.map(String), t, measurements, publicCropGrowthDurationTypes(crop, speciesCrop));
                     const suffix = entry?.protected ? ` (${t('library.provenance.protected')})` : '';
                     return (
                       <MenuItem key={descriptor.key} value={descriptor.key}>

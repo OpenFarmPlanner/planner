@@ -14,7 +14,7 @@ Les périodes de **pépinière**, de **semis direct** et de **plantation** indiq
 
 - Les périodes de **Récolte** viennent en dernier dans le formulaire. S’il comporte les onglets **Culture à cycle unique** et **Culture permanente**, elles se trouvent dans l’onglet **Culture à cycle unique**.
 - Vous pouvez limiter une période à un environnement de culture : plein champ, tunnel ou serre. Les séries sur les parcelles de cet environnement utilisent alors ces périodes, sinon les périodes générales.
-- La **durée de culture** compte les jours jusqu’au début de récolte : depuis le semis dans la planche pour un semis direct, depuis la date de plantation pour une plantation. Si une culture propose les deux modes de culture, le formulaire a un champ pour chacun.
+- La **durée de culture** compte les jours jusqu’au début de récolte : depuis le semis dans la planche pour un semis direct, depuis la date de plantation pour une plantation. Si une culture propose les deux modes de culture, le formulaire a un champ pour chacun. Les fiches de la bibliothèque de cultures ont aussi les deux valeurs.
 - La **durée de récolte** compte les jours entre le début et la fin de récolte d’une série.
 
 ## Méthodes de culture

@@ -207,7 +207,7 @@ describe('VersionCard', () => {
         rev: revision({
           changed_fields: [
             { field: 'variety', old_value: 'Nantaise', new_value: 'Rodelika' },
-            { field: 'growth_duration_days', old_value: 80, new_value: 95 },
+            { field: 'growth_duration_pre_cultivation_days', old_value: 80, new_value: 95 },
           ],
         }),
       });

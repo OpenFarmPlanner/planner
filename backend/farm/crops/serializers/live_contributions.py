@@ -21,7 +21,7 @@ from farm.crops.serializers.moderation_queue import (
 )
 from farm.models import PublicCropChangeProposal
 from farm.services import contributions, moderation_queue
-from farm.services.public_crop_proposals import proposed_fields
+from farm.services.public_crop_proposals import proposed_fields, shown_growth_duration_types
 
 
 class LiveContributionContributorSerializer(serializers.Serializer):
@@ -50,6 +50,7 @@ class LiveContributionSerializer(serializers.ModelSerializer):
     public_crop = serializers.SerializerMethodField()
     contributor = serializers.SerializerMethodField()
     changed_fields = serializers.SerializerMethodField()
+    growth_duration_types = serializers.SerializerMethodField()
     seen_by = serializers.SerializerMethodField()
     reverted_by = serializers.SerializerMethodField()
     paired_contribution = serializers.SerializerMethodField()
@@ -68,6 +69,7 @@ class LiveContributionSerializer(serializers.ModelSerializer):
             'public_crop',
             'contributor',
             'changed_fields',
+            'growth_duration_types',
             'proposed_provenance',
             'base_version',
             'live_version',
@@ -108,6 +110,10 @@ class LiveContributionSerializer(serializers.ModelSerializer):
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_changed_fields(self, obj: PublicCropChangeProposal) -> list[str]:
         return proposed_fields(obj.proposed_data or {})
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_growth_duration_types(self, obj: PublicCropChangeProposal) -> list[str]:
+        return list(shown_growth_duration_types(obj, obj.public_crop))
 
     @extend_schema_field(ModerationQueueReviewerSerializer(allow_null=True))
     def get_seen_by(self, obj: PublicCropChangeProposal) -> dict[str, str | None] | None:
