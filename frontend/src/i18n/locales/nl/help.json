@@ -71,7 +71,7 @@
   "pages": {
     "dashboard": {
       "title": "Hulp: Overzicht",
-      "intro": "De instellingschecklist leidt je door percelen, bedden, gewassen en teelten. Het taakoverzicht toont opgeslagen taken voor het actieve seizoen onder Te doen, Bezig en Voltooid. Filter op periode, gewas, perceel of verantwoordelijke. De kengetallen tellen onvoltooide taken. Op grote schermen kun je kaarten verslepen, op aanraakapparaten nadat je ze kort ingedrukt houdt. Het gewas en perceel op een kaart linken naar hun details. Via het kaartmenu kun je de status ook met het toetsenbord wijzigen. Kleine schermen tonen een compacte lijst."
+      "intro": "De instellingschecklist leidt je door percelen, bedden, gewassen, seizoen en teelten. Het taakoverzicht toont opgeslagen taken voor het actieve seizoen onder Te doen, Bezig en Voltooid. Filter op periode, gewas, perceel of verantwoordelijke. De kengetallen tellen onvoltooide taken. Op grote schermen kun je kaarten verslepen, op aanraakapparaten nadat je ze kort ingedrukt houdt. Het gewas en perceel op een kaart linken naar hun details. Via het kaartmenu kun je de status ook met het toetsenbord wijzigen. Kleine schermen tonen een compacte lijst."
     },
     "locations": {
       "title": "Hulp: Locaties",

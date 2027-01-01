@@ -17,7 +17,7 @@
   },
   "checklist": {
     "title": "Inicio del proyecto",
-    "intro": "OpenFarmPlanner te ayuda a estructurar la planificación de superficies, cultivos y ciclos de cultivo. Empieza por tu primera parcela.",
+    "intro": "OpenFarmPlanner te ayuda a estructurar la planificación de superficies, cultivos y ciclos de cultivo.",
     "field": "Añadir parcela",
     "bed": "Añadir bancal",
     "crop": "Añadir cultivo",

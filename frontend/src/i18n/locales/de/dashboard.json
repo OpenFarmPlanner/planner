@@ -17,7 +17,7 @@
   },
   "checklist": {
     "title": "Projektstart",
-    "intro": "OpenFarmPlanner unterstützt dich bei der strukturierten Planung von Flächen, Kulturen und Anbauzyklen. Beginne mit deiner ersten Parzelle.",
+    "intro": "OpenFarmPlanner unterstützt dich bei der strukturierten Planung von Flächen, Kulturen und Anbauzyklen.",
     "field": "Parzelle hinzufügen",
     "bed": "Beet hinzufügen",
     "crop": "Kultur hinzufügen",

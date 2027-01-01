@@ -17,7 +17,7 @@
   },
   "checklist": {
     "title": "Démarrage du projet",
-    "intro": "OpenFarmPlanner vous aide à structurer la planification de vos surfaces, de vos cultures et de vos cycles de culture. Commencez par votre première parcelle.",
+    "intro": "OpenFarmPlanner vous aide à structurer la planification de vos surfaces, de vos cultures et de vos cycles de culture.",
     "field": "Ajouter une parcelle",
     "bed": "Ajouter une planche",
     "crop": "Ajouter une culture",

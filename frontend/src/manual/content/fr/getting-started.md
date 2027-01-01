@@ -10,12 +10,13 @@ Sur la page d’accueil, vous pouvez lancer la **Démo** sans inscription. Vous 
 
 ## La liste « Démarrage du projet »
 
-Dans un nouveau projet, la **Vue d’ensemble** affiche la liste « Démarrage du projet ». Elle vous guide à travers les quatre premières étapes :
+Dans un nouveau projet, la **Vue d’ensemble** affiche la liste « Démarrage du projet ». Elle vous guide à travers les cinq premières étapes :
 
 1. **Ajouter une parcelle**, voir [Surfaces de culture](manual:growing-areas).
 2. **Ajouter une planche**.
 3. **Ajouter une culture**, voir [Cultures](manual:crops).
-4. **Ajouter une série**, voir [Plan de culture](manual:planting-plans).
+4. **Créer une saison**, voir [Saisons](manual:projects-and-seasons#saisons).
+5. **Ajouter une série**, voir [Plan de culture](manual:planting-plans).
 
 Ensuite, la Vue d’ensemble affiche les tâches de la saison active.
 

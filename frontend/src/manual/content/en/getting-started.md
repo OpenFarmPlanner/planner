@@ -10,12 +10,13 @@ On the home page you can start the **Demo** without registering. You work in a s
 
 ## The "Project start" checklist
 
-In a new project, the **Overview** shows the "Project start" checklist. It guides you through the first four steps:
+In a new project, the **Overview** shows the "Project start" checklist. It guides you through the first five steps:
 
 1. **Add field**, see [Growing areas](manual:growing-areas).
 2. **Add bed**.
 3. **Add crop**, see [Crops](manual:crops).
-4. **Add planting plan**, see [Planting plans](manual:planting-plans).
+4. **Create season**, see [Seasons](manual:projects-and-seasons#seasons).
+5. **Add planting plan**, see [Planting plans](manual:planting-plans).
 
 After that, the Overview shows the tasks of the active season.
 

@@ -96,8 +96,25 @@ test.describe('first-project onboarding', () => {
     await expect(page.getByRole('heading', { name: 'Projektstart', exact: true })).toBeVisible();
     await expect(page.locator('.project-switcher-label')).toHaveText(firstProjectName);
     expect(await page.evaluate(() => localStorage.getItem('activeProjectId'))).toBe(String(firstProject.id));
-    const locations = await apiRequest<PaginatedResponse<{ project: number; name: string }>>(page, 'GET', '/locations/');
+    const locations = await apiRequest<PaginatedResponse<{ id: number; project: number; name: string }>>(page, 'GET', '/locations/');
     expect(locations).toMatchObject({ count: 1, results: [{ project: firstProject.id, name: firstProjectName }] });
+
+    // The season is its own step ahead of the first planting plan (#3323).
+    const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+      location: locations.results[0].id, name: 'Nordacker',
+    });
+    await apiRequest(page, 'POST', '/beds/', { field: field.id, name: 'Beet 1', area_sqm: 12 });
+    await apiRequest(page, 'POST', '/crops/', { name: 'Testsalat' });
+    await page.reload();
+    await expect(page.getByRole('link', { name: 'Anbauplan hinzufügen' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Saison anlegen', exact: true }).click();
+    const seasonDialog = page.getByRole('dialog', { name: 'Erste Saison anlegen' });
+    await Promise.all([
+      page.waitForEvent('load'),
+      seasonDialog.getByRole('button', { name: 'Anlegen', exact: true }).click(),
+    ]);
+    await expect(page.getByRole('link', { name: 'Anbauplan hinzufügen' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Saison anlegen', exact: true })).toHaveCount(0);
 
     await page.goto('/app/project-selection');
     await expect(page.getByRole('heading', { name: 'Projekt wechseln', exact: true })).toBeVisible();

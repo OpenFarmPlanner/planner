@@ -1,0 +1,28 @@
+id = "3323-project-start-season"
+category = "improved"
+highlight = false
+link = "/app/dashboard"
+
+[text.de]
+summary = "Die Checkliste „Projektstart“ nennt nun auch die Saison: Vor dem ersten Anbauplan legst du sie direkt dort an."
+
+[text.en]
+summary = 'The "Project start" checklist now includes the season: you create it right there before adding your first planting plan.'
+
+[text.fr]
+summary = "La liste « Démarrage du projet » inclut désormais la saison : créez-la sur place avant d’ajouter votre première série."
+
+[text.es]
+summary = "La lista «Inicio del proyecto» incluye ahora la temporada: la creas allí mismo antes de añadir tu primera serie."
+
+[text.it]
+summary = "La lista «Avvio del progetto» ora include la stagione: la crei lì prima di aggiungere la prima serie."
+
+[text.pt]
+summary = "A lista «Início do projeto» passa a incluir a época: pode criá-la ali mesmo antes de adicionar a primeira série."
+
+[text.nl]
+summary = "De checklist ‘Projectstart’ bevat nu ook het seizoen: je maakt het daar aan voordat je je eerste teelt toevoegt."
+
+[text.sv]
+summary = "Checklistan ”Projektstart” tar nu upp säsongen: du skapar den där innan du lägger till din första odlingsplan."

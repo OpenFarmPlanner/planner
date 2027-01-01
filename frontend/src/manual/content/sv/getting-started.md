@@ -10,12 +10,13 @@ På startsidan kan du välja **Demo** utan att registrera dig. Du får arbeta i 
 
 ## Checklistan ”Projektstart”
 
-I ett nytt projekt visas checklistan ”Projektstart” under **Översikt**. Den hjälper dig med de fyra första stegen.
+I ett nytt projekt visas checklistan ”Projektstart” under **Översikt**. Den hjälper dig med de fem första stegen.
 
 1. **Lägg till skifte**. Se [Odlingsytor](manual:growing-areas).
 2. **Lägg till bädd**.
 3. **Lägg till gröda**. Se [Grödor](manual:crops).
-4. **Lägg till odlingsplan**. Se [Odlingsplaner](manual:planting-plans).
+4. **Skapa säsong**. Se [Säsonger](manual:projects-and-seasons#sasonger).
+5. **Lägg till odlingsplan**. Se [Odlingsplaner](manual:planting-plans).
 
 Därefter visar översikten uppgifterna för den aktiva säsongen.
 

@@ -17,7 +17,7 @@
   },
   "checklist": {
     "title": "Início do projeto",
-    "intro": "O OpenFarmPlanner ajuda a organizar o planeamento de áreas, culturas e ciclos de cultivo. Comece pela primeira parcela.",
+    "intro": "O OpenFarmPlanner ajuda a organizar o planeamento de áreas, culturas e ciclos de cultivo.",
     "field": "Adicionar parcela",
     "bed": "Adicionar canteiro",
     "crop": "Adicionar cultura",
