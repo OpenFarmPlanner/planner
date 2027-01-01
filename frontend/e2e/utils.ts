@@ -399,11 +399,9 @@ export async function fillLoginForm(page: Page, credentials: LoginCredentials): 
 // different causes produce the identical symptom (form still on screen, URL
 // still /login), which is why they are retried the same way:
 //
-//  - The invite flow reaches /login through InvitationAcceptPage's
-//    client-side `navigate()`, fired from an effect that can run again and
-//    re-render the form after the fields were filled. The typed values are
-//    then gone and the submit posts empty credentials, which only produces an
-//    error alert. Passing `credentials` lets each attempt re-assert the
+//  - The form can be re-rendered after the fields were filled. The typed values
+//    are then gone and the submit posts empty credentials, which only produces
+//    an error alert. Passing `credentials` lets each attempt re-assert the
 //    fields, which is the only way to recover from that one.
 //  - A login POST can fail transiently under CI load (a throttled burst, a
 //    backend hiccup), leaving the same error alert.
@@ -450,6 +448,14 @@ export async function submitLoginFormAndAwaitApp(
   }
 }
 
+/** Opens an invitation link signed out and takes its way to the login form. */
+export async function openInvitationLogin(page: Page, inviteUrl: string): Promise<void> {
+  await page.goto(inviteUrl);
+  // By target: the server's pre-rendered start page, visible until the app has loaded, has sign-in links of its own.
+  await page.locator('a[href^="/login?next="]').click();
+  await expect(page).toHaveURL(/\/login\?next=/);
+}
+
 export async function loginWithDeterministicProject(
   page: Page,
   request: APIRequestContext,
@@ -491,7 +497,11 @@ export async function loginWithDeterministicProject(
   };
 
   const loginUser = options.loginAsAdmin ? fixture.admin : fixture.invitee;
-  await page.goto(options.loginAsAdmin ? '/login' : fixture.inviteUrl);
+  if (options.loginAsAdmin) {
+    await page.goto('/login');
+  } else {
+    await openInvitationLogin(page, fixture.inviteUrl);
+  }
   await fillLoginForm(page, loginUser);
   await submitLoginFormAndAwaitApp(page, loginUser);
   return fixture;
@@ -502,7 +512,7 @@ export async function logInFixtureInvitee(
   page: Page,
   fixture: { inviteUrl: string; invitee: { email: string; password: string } },
 ): Promise<void> {
-  await page.goto(fixture.inviteUrl);
+  await openInvitationLogin(page, fixture.inviteUrl);
   await fillLoginForm(page, fixture.invitee);
   await submitLoginFormAndAwaitApp(page, fixture.invitee);
 }

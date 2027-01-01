@@ -51,34 +51,27 @@ describe("InvitationAcceptPage", () => {
     window.localStorage.clear();
   });
 
-  it("redirects anonymous users to login with a next parameter and stores token fallback", async () => {
+  it("offers anonymous users to sign in or create an account and keeps the invitation", async () => {
     getInvitationStatusMock.mockResolvedValueOnce({
-      data: { code: "pending", requires_auth: true },
+      data: { code: "pending", requires_auth: true, project_name: "Projekt Nord", email_masked: "j***@example.org" },
     });
 
     render(
       <MemoryRouter initialEntries={["/invite/accept?token=abc123"]}>
         <Routes>
           <Route path="/invite/accept" element={<InvitationAcceptPage />} />
-          <Route path="/login" element={<LocationEcho />} />
         </Routes>
       </MemoryRouter>,
     );
 
-    await waitFor(() => {
-      expect(
-        screen.getByText("/login?next=%2Finvite%2Faccept%3Ftoken%3Dabc123"),
-      ).toBeInTheDocument();
-    });
-    expect(window.localStorage.getItem("ofp.invitationAcceptToken")).toBe(
-      "abc123",
-    );
-    expect(window.localStorage.getItem("ofp.invitationAcceptNext")).toBe(
-      "/invite/accept?token=abc123",
-    );
+    const next = "next=%2Finvite%2Faccept%3Ftoken%3Dabc123";
+    expect(await screen.findByRole("link", { name: "Anmelden" })).toHaveAttribute("href", `/login?${next}`);
+    expect(screen.getByRole("link", { name: "Konto erstellen" })).toHaveAttribute("href", `/register?${next}`);
+    expect(screen.getByText(/Projekt Nord.*j\*\*\*@example\.org/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Zur App" })).not.toBeInTheDocument();
+    expect(window.localStorage.getItem("ofp.invitationAcceptToken")).toBe("abc123");
+    expect(window.localStorage.getItem("ofp.invitationAcceptNext")).toBe("/invite/accept?token=abc123");
   });
-
-
 
   it("shows an error for an anonymous already used invitation instead of redirecting to login", async () => {
     getInvitationStatusMock.mockResolvedValueOnce({
