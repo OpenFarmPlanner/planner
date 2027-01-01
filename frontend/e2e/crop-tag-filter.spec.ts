@@ -143,10 +143,10 @@ test('minimum and maximum filter labels are shown in full in every language', as
       if (width < 600) await page.getByRole('button', { name: text.selectCrop, exact: true }).click();
       await page.getByRole('button', { name: text.filters.openAdvanced, exact: true }).click();
       const popover = page.locator('#crop-filters-popover');
-      const labels = popover.locator('label', { hasText: /./ })
-        .filter({ hasText: new RegExp([text.filters.growthDaysMin, text.filters.growthDaysMax,
-          text.filters.yieldMin.replace('{{area}}', 'm²'), text.filters.yieldMax.replace('{{area}}', 'm²')]
-          .map(label => label.replace(/[.]/g, '\\.')).join('|')) });
+      const labels = [text.filters.growthDaysMin, text.filters.growthDaysMax,
+        text.filters.yieldMin.replace('{{area}}', 'm²'), text.filters.yieldMax.replace('{{area}}', 'm²')]
+        .map(label => popover.locator('label', { hasText: label }))
+        .reduce((all, label) => all.or(label));
       await expect(labels).toHaveCount(4);
       expect(await labels.evaluateAll(nodes => nodes.filter(node => node.scrollWidth > node.clientWidth)
         .map(node => node.textContent)), `${language} at ${width}px`).toEqual([]);
