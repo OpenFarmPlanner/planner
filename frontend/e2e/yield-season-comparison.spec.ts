@@ -536,6 +536,34 @@ test('combines searchable crop groups and preserves season and site filters when
   await page.getByRole('option', { name: 'Standort ohne Anbau', exact: true }).click();
   await expect(chart.getByText('Für diese Auswahl sind keine Erntemengen oder Prognosen verfügbar.')).toBeVisible();
   await expect(chart.getByRole('button')).toHaveCount(0);
+
+  // "Reset filters" clears the data filters, keeps the season window and moves no earlier control.
+  const reset = page.getByRole('button', { name: 'Filter zurücksetzen', exact: true });
+  const controls = [
+    page.getByRole('combobox', { name: 'Standort' }),
+    page.getByRole('combobox', { name: 'Saisonen' }),
+    page.getByRole('button', { name: 'Weitere Filter' }),
+  ];
+  const positions = () => Promise.all(controls.map(control => control.boundingBox()));
+  for (const width of [768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(reset).toBeVisible();
+    // The navigation animates to its width for this breakpoint; measure once it has arrived.
+    if (width >= 900) {
+      await expect.poll(async () => (await page.locator('aside').first().boundingBox())?.width)
+        .toBe(width >= 1200 ? 240 : 64);
+    }
+    await expectNoHorizontalPageOverflow(page);
+    const filtered = await positions();
+    await page.screenshot({ path: test.info().outputPath(`yield-comparison-reset-${width}.png`) });
+    await reset.click();
+    await expect(reset).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Saisonen' })).toHaveText('Letzte 5 Saisonen');
+    await expect(page.getByRole('table', { name: 'Alle Kulturen' })).toBeVisible();
+    expect(await positions()).toEqual(filtered);
+    await page.getByRole('combobox', { name: 'Standort' }).click();
+    await page.getByRole('option', { name: 'Hofgarten', exact: true }).click();
+  }
 });
 
 test.describe('touch comparison', () => {

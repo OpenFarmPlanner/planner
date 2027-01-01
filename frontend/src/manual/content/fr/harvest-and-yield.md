@@ -30,6 +30,7 @@ Vous pouvez aussi saisir les dates réelles de récolte d’une série dans le [
 
 - Les quantités saisies suivent la date de récolte. Les quantités pesées, les pièces et les bottes restent séparées.
 - Avec un filtre de site, de parcelle ou de planche, seules les quantités affectées comptent.
+- **Réinitialiser les filtres** efface culture, variété, site, parcelle et planche ; les saisons choisies restent.
 - Le rendement par m² par culture utilise les récoltes affectées et les surfaces des mêmes séries.
 - Les barres hachurées signalent des valeurs partielles, un tiret une valeur manquante.
 
