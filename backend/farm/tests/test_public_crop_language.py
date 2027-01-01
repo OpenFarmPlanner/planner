@@ -1401,7 +1401,7 @@ class LocalizedCropLibraryNotificationsTest(ProjectApiTestCase):
                 kind=PublicCropChangeProposal.KIND_EDIT,
                 status=PublicCropChangeProposal.STATUS_PENDING,
                 summary=f'Edit {idx}',
-                proposed_data={'growth_duration_days': 60 + idx},
+                proposed_data={'growth_duration_pre_cultivation_days': 60 + idx},
                 proposed_by=self.user,
             )
             create_notification(

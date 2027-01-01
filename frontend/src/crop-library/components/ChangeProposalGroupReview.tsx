@@ -20,6 +20,7 @@ import {
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import type { TFunction } from 'i18next';
 import type {
+  CultivationType,
   PublicCropChangeProposalStatus,
   PublicCropEarlierDeclinedDecision,
   PublicCropFieldProvenanceStatus,
@@ -372,6 +373,7 @@ function GroupDecisionCard({
   proposalStatus,
   readOnly = false,
   isNewEntry,
+  growthDurationTypes,
   disabled,
   onChange,
   onProvenanceChange,
@@ -384,6 +386,7 @@ function GroupDecisionCard({
   proposalStatus?: PublicCropChangeProposalStatus;
   readOnly?: boolean;
   isNewEntry: boolean;
+  growthDurationTypes?: readonly CultivationType[];
   disabled: boolean;
   onChange?: (decision: GroupDecisionDraft) => void;
   onProvenanceChange?: (draft: GroupProvenanceDraft | null) => void;
@@ -392,7 +395,7 @@ function GroupDecisionCard({
   const measurements = useMeasurements();
   const headingId = useId();
   const fields = proposedGroupFields(group);
-  const label = groupLabel(fields, t, measurements);
+  const label = groupLabel(fields, t, measurements, growthDurationTypes);
   const value = decision?.decision ?? 'accept';
   const singleField = fields.length === 1 ? fields[0] : null;
   const readOnlyDecision = readOnly ? resolveReadOnlyDecision(recordedDecision, proposalStatus) : null;
@@ -692,14 +695,16 @@ function GroupDecisionCard({
   );
 }
 
-function NoOpGroups({ groups, t }: { groups: PublicCropProposalGroupReview[]; t: Translate }) {
+function NoOpGroups({ groups, growthDurationTypes, t }: {
+  groups: PublicCropProposalGroupReview[]; growthDurationTypes?: readonly CultivationType[]; t: Translate;
+}) {
   const measurements = useMeasurements();
   return (
     <Stack spacing={0.5} data-testid="proposal-no-op-groups">
       {groups.map((group) => (
         <Typography key={group.key} variant="body2" color="text.secondary">
           {t('library.moderation.contributions.groups.noOpGroup', {
-            group: groupLabel(proposedGroupFields(group), t, measurements),
+            group: groupLabel(proposedGroupFields(group), t, measurements, growthDurationTypes),
             status: t(`library.moderation.contributions.groups.status.${group.status}`),
           })}
         </Typography>
@@ -714,7 +719,7 @@ function InheritedValues({ review, t }: { review: PublicCropProposalReview; t: T
     <Box component="dl" sx={VALUE_GRID_SX} data-testid="proposal-inherited-values">
       {Object.entries(review.inherited).map(([field, state]) => (
         <Box key={field} sx={{ display: 'contents' }}>
-          <Typography component="dt" variant="body2">{getCropFieldLabel(field, t, measurements)}</Typography>
+          <Typography component="dt" variant="body2">{getCropFieldLabel(field, t, measurements, review.growth_duration_types)}</Typography>
           <Typography component="dd" variant="body2">
             {formatHistoryChangeValue(state.effective, field, t, measurements, effectiveValues(review.inherited))}
           </Typography>
@@ -798,7 +803,7 @@ export default function ChangeProposalGroupReview({
           notes={earlierGeneralNotes}
           markedCount={earlierDeclinedCount}
           heading={t('library.moderation.contributions.groups.earlierDeclined.generalNoteLabel')}
-          formatFieldLabel={(field) => getCropFieldLabel(field, t, measurements)}
+          formatFieldLabel={(field) => getCropFieldLabel(field, t, measurements, review.growth_duration_types)}
           containerTestId="proposal-earlier-general-notes"
           entryTestIdPrefix="proposal-earlier-general-note"
         />
@@ -814,6 +819,7 @@ export default function ChangeProposalGroupReview({
           proposalStatus={proposalStatus}
           readOnly={readOnly}
           isNewEntry={isNewEntry}
+          growthDurationTypes={review.growth_duration_types}
           disabled={disabled}
           onChange={onDecisionChange ? (decision) => onDecisionChange(group.key, decision) : undefined}
           onProvenanceChange={onProvenanceChange ? (draft) => onProvenanceChange(group.key, draft) : undefined}
@@ -826,7 +832,7 @@ export default function ChangeProposalGroupReview({
               ? t('library.moderation.contributions.groups.hideNoOps')
               : t('library.moderation.contributions.groups.showNoOps', { number: noOps.length })}
           </Button>
-          {showNoOps ? <NoOpGroups groups={noOps} t={t} /> : null}
+          {showNoOps ? <NoOpGroups groups={noOps} growthDurationTypes={review.growth_duration_types} t={t} /> : null}
         </Box>
       ) : null}
       {inheritedCount > 0 ? (

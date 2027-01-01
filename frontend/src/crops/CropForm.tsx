@@ -18,6 +18,7 @@ import { SpecificPropertiesSection } from './sections/SpecificPropertiesSection'
 import { GerminationSection } from './sections/GerminationSection';
 import { LifeCycleFields } from './sections/LifeCycleFields';
 import { effectiveCropPlanningType } from './planningType';
+import { cropGrowthDurationTypes } from './growthDurations';
 import { isPlanningType, type PlanningType } from './siteHealth';
 import { SiteHealthSection } from './sections/SiteHealthSection';
 import { PlantHealthField } from './sections/PlantHealthField';
@@ -2173,7 +2174,7 @@ export function CropForm({
                 onChoicesChange={(choices) => setLibraryLinkConflict((prev) => (prev ? { ...prev, choices } : prev))}
                 requiresModeration={false}
                 keepMineLocally
-                cropValues={{ ...formData }}
+                cropValues={{ ...formData, cultivation_types: cropGrowthDurationTypes(formData) }}
               />
             </Box>
           ) : null}

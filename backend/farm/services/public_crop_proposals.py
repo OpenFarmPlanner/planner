@@ -44,7 +44,7 @@ import hashlib
 import json
 import secrets
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 from datetime import timedelta
 from typing import Any
@@ -59,6 +59,7 @@ from crops.models import CropSpecies
 from crops.plant_families import coerce_plant_family_key
 from crops.services import REJECTION_UNDO_ACCEPTED_SECONDS, REJECTION_UNDO_WINDOW_SECONDS
 from farm.crop_light import normalize_crop_light
+from farm.growth_durations import GROWTH_DURATION_FIELDS, offered_growth_durations
 from farm.history.records import _serialize_instance
 from farm.models import (
     Crop,
@@ -312,6 +313,9 @@ class ProposalReview:
     package: int | None = None
     # A prepared crop species correction: the species and names before and after.
     species_correction: dict[str, Any] | None = None
+    # The types whose growth duration the entry or the proposal shows (#3500),
+    # so a label names the type only where both occur. Empty while unknown.
+    growth_duration_types: tuple[str, ...] = ()
 
     @property
     def bulk_blocker(self) -> str | None:
@@ -374,6 +378,7 @@ class ProposalReview:
             'contributor_note': self.contributor_note,
             'package': self.package,
             'species_correction': self.species_correction,
+            'growth_duration_types': list(self.growth_duration_types),
         }
 
 
@@ -658,6 +663,25 @@ def _field_change(field: str, state: Mapping[str, Any], value: Any, fallback: An
     return CHANGE_CHANGED
 
 
+def shown_growth_duration_types(
+    proposal: PublicCropChangeProposal, public_crop: PublicCrop,
+    species_entry: PublicCrop | None = None,
+) -> tuple[str, ...]:
+    """The growth duration types the entry shows before or after the proposal."""
+    owner = next(
+        (entry for entry in (public_crop, species_entry)
+         if entry and (entry.cultivation_types or entry.cultivation_type)),
+        None,
+    )
+    shown = offered_growth_durations(
+        owner.cultivation_types, owner.cultivation_type,
+    ) if owner else set()
+    proposed = (proposal.proposed_data or {}).get('cultivation_types')
+    if isinstance(proposed, list) and proposed:
+        shown |= offered_growth_durations(proposed, None)
+    return tuple(item for item in GROWTH_DURATION_FIELDS if item in shown)
+
+
 def _review(
     proposal: PublicCropChangeProposal,
     public_crop: PublicCrop,
@@ -665,6 +689,7 @@ def _review(
     status: str,
     groups: tuple[FieldGroupReview, ...] = (),
     errors: Any = None,
+    species_entry: PublicCrop | None = None,
     **details: Any,
 ) -> ProposalReview:
     return ProposalReview(
@@ -684,6 +709,7 @@ def _review(
         errors=errors,
         decisions=list(proposal.group_decisions or []),
         package=proposal.package_id,
+        growth_duration_types=shown_growth_duration_types(proposal, public_crop, species_entry),
         **details,
     )
 
@@ -800,6 +826,7 @@ def _review_new_publish(
         'inherited': inherited,
         'inherits_from': _entry_reference(species_entry, language_code),
         'identity_conflict': _entry_reference(identity_conflict, language_code),
+        'species_entry': species_entry,
     }
     parent_id = proposal.proposed_data.get('_batch_public_parent_id')
     if parent_id and not PublicCrop.objects.filter(
@@ -841,7 +868,7 @@ def _review_restore(proposal: PublicCropChangeProposal, public_crop: PublicCrop)
     )
     return _review(
         proposal, public_crop, status=REVIEW_APPROVABLE if unchanged else REVIEW_CONFLICT,
-        groups=groups,
+        groups=groups, species_entry=species_entry,
     )
 
 
@@ -949,7 +976,7 @@ def _review_edit(
         status = REVIEW_APPROVABLE
     review = _review(
         proposal, public_crop, status=status, groups=tuple(groups),
-        inherits_from=_entry_reference(species_entry, language_code),
+        inherits_from=_entry_reference(species_entry, language_code), species_entry=species_entry,
     )
     return review, to_apply
 
@@ -1118,8 +1145,6 @@ def review_change_proposal(
     parent_context: VarietyParentReviewContext | None = None,
 ) -> ProposalReview:
     """Read-only group-level review of ``proposal`` against the current library."""
-    from dataclasses import replace
-
     public_crop = proposal.public_crop
     if proposal.status != PublicCropChangeProposal.STATUS_PENDING:
         return _review(proposal, public_crop, status=REVIEW_NOT_PENDING)
@@ -1244,6 +1269,7 @@ def _decided_new_publish_diff(
         groups=tuple(groups),
         inherited=inherited,
         inherits_from=_entry_reference(species_entry),
+        species_entry=species_entry,
     )
 
 
@@ -1305,6 +1331,7 @@ def _decided_edit_diff(
         status=REVIEW_NOT_PENDING,
         groups=tuple(groups),
         inherits_from=_entry_reference(species_entry),
+        species_entry=species_entry,
     )
 
 
@@ -1321,8 +1348,7 @@ def build_contribution_diff(proposal: PublicCropChangeProposal) -> ProposalRevie
             species_correction=_species_correction_details(proposal, public_crop),
         )
     if public_crop_proposed_restore_version(proposal) is not None:
-        restore = _review_restore(proposal, public_crop)
-        return _review(proposal, public_crop, status=REVIEW_NOT_PENDING, groups=restore.groups)
+        return replace(_review_restore(proposal, public_crop), status=REVIEW_NOT_PENDING)
     return _decided_edit_diff(proposal, public_crop)
 
 
@@ -2087,7 +2113,7 @@ def approve_change_proposal(
 
     review_note = clean_review_note(review_note)
     validated_provenance = (
-        validate_moderator_provenance_updates(group_provenance)
+        validate_moderator_provenance_updates(group_provenance, public_crop)
         if group_provenance is not None else None
     )
     proposal = _approve_locked(

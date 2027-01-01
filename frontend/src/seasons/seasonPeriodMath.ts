@@ -92,6 +92,16 @@ export function computeFirstSeasonPeriod(year: number, month: number): SeasonPer
   return { start_date: firstDay(year), end_date: addDaysIso(firstDay(year + 1), -1) };
 }
 
+/** Within this many last months of a season, the first-season dialog suggests the next one (#3321). */
+const SUGGEST_NEXT_SEASON_MONTHS = 3;
+
+/** Start year of the season to suggest on `today`, for seasons beginning on the 1st of `month`. */
+export function suggestFirstSeasonYear(today: Date, month: number): number {
+  const monthsElapsed = (today.getMonth() + 1 - month + 12) % 12;
+  const currentStartYear = today.getFullYear() - (today.getMonth() + 1 < month ? 1 : 0);
+  return 12 - monthsElapsed <= SUGGEST_NEXT_SEASON_MONTHS ? currentStartYear + 1 : currentStartYear;
+}
+
 /**
  * Classify the join between `previousEnd` and `nextStart` (both ISO dates).
  * Returns `null` when seamless.

@@ -813,8 +813,10 @@ DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 pdm run python manage.py seed_seaso
 
 In a new project, choose **Create season** from Planting Plans, the Crop Calendar,
 or the season menu. Choose the year in which the season starts and its annual
-start month. The default year is the period containing today when the saved
-month starts on its first day. The dialog previews the inclusive period and
+start month. The suggested year (`suggestFirstSeasonYear` in
+`seasonPeriodMath.ts`, from the browser's date) is the season containing today,
+or the following one within that season's last three months (#3321). It follows
+a changed start month until the user types a year. The dialog previews the inclusive period and
 computed label. October 2026, for example, runs from 1 October 2026 through
 30 September 2027 and is labelled **26/27**. Confirmation creates and activates
 the selected season.

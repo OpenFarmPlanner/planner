@@ -9,6 +9,7 @@ import {
   normalizeSeedRateUnit,
 } from './enumNormalization';
 import { buildInitialFormData } from './cropFormDraft';
+import { publicCropGrowthDurationTypes } from './growthDurations';
 import { buildSeedRateByCultivation } from './seedRatePayload';
 import {
   centimetersToMeters, metersToCentimeters, metersToRoundedCentimeters, type UnitSystem,
@@ -44,12 +45,9 @@ const directSeedRate = (
   return {};
 };
 
-const resolveCultivationTypes = (crop: PublicCrop): CultivationType[] => {
-  if (crop.cultivation_types?.length) {
-    return crop.cultivation_types;
-  }
-  return crop.cultivation_type ? [crop.cultivation_type] : ['pre_cultivation'];
-};
+const resolveCultivationTypes = (crop: PublicCrop, general?: PublicCrop | null): CultivationType[] => (
+  crop.cultivation_types?.length ? crop.cultivation_types : publicCropGrowthDurationTypes(crop, general)
+);
 
 const isCultivationType = (value: unknown): value is CultivationType => (
   value === 'pre_cultivation' || value === 'direct_sowing'
@@ -63,8 +61,11 @@ const resolveDraftCultivationTypes = (draft: Crop): CultivationType[] => {
   return isCultivationType(normalized) ? [normalized] : ['pre_cultivation'];
 };
 
-export function publicCropToCropFormData(crop: PublicCrop, system: UnitSystem): Crop {
-  const cultivationTypes = resolveCultivationTypes(crop);
+/** `general` names the cultivation types of a variety that has none of its own. */
+export function publicCropToCropFormData(
+  crop: PublicCrop, system: UnitSystem, general?: PublicCrop | null,
+): Crop {
+  const cultivationTypes = resolveCultivationTypes(crop, general);
   const directRate = directSeedRate(crop, 'direct_sowing');
   const preCultivationRate = directSeedRate(crop, 'pre_cultivation');
   const originalLanguageCode = normalizeLanguageTag(crop.original_language_code) ?? '';
@@ -84,7 +85,8 @@ export function publicCropToCropFormData(crop: PublicCrop, system: UnitSystem): 
     nutrient_demand: crop.nutrient_demand ?? '',
     cultivation_type: crop.cultivation_type || cultivationTypes[0] || 'pre_cultivation',
     cultivation_types: cultivationTypes,
-    growth_duration_days: crop.growth_duration_days ?? undefined,
+    growth_duration_pre_cultivation_days: crop.growth_duration_pre_cultivation_days ?? null,
+    growth_duration_direct_sowing_days: crop.growth_duration_direct_sowing_days ?? null,
     harvest_duration_days: crop.harvest_duration_days ?? undefined,
     annual_harvest_window: crop.annual_harvest_window ?? '',
     first_harvest_delay_years: crop.first_harvest_delay_years ?? null,
@@ -183,7 +185,8 @@ export function buildPublicCropUpdatePayload(
     nutrient_demand: normalizeNutrientDemand(draft.nutrient_demand),
     cultivation_type: normalizeCultivationType(draft.cultivation_type),
     cultivation_types: cultivationTypes,
-    growth_duration_days: draft.growth_duration_days ?? null,
+    growth_duration_pre_cultivation_days: draft.growth_duration_pre_cultivation_days ?? null,
+    growth_duration_direct_sowing_days: draft.growth_duration_direct_sowing_days ?? null,
     harvest_duration_days: draft.harvest_duration_days ?? null,
     annual_harvest_window: draft.annual_harvest_window ?? '',
     first_harvest_delay_years: draft.first_harvest_delay_years ?? null,

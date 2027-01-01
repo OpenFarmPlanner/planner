@@ -18,6 +18,7 @@ import UndoOutlinedIcon from '@mui/icons-material/UndoOutlined';
 import { publicCropAPI } from '../../api/api';
 import { extractApiErrorCode } from '../../api/errors';
 import type {
+  CultivationType,
   LiveContribution,
   LiveContributionRevertGroup,
   LiveContributionRevertPreview,
@@ -141,7 +142,9 @@ export default function LiveContributionRevertDialog({
                 </Alert>
               ) : null}
               {preview.groups.map((group) => (
-                <RevertGroupCard key={group.group} group={group} />
+                <RevertGroupCard
+                  key={group.group} group={group} growthDurationTypes={contribution.growth_duration_types}
+                />
               ))}
             </>
           ) : null}
@@ -165,7 +168,9 @@ export default function LiveContributionRevertDialog({
   );
 }
 
-function RevertGroupCard({ group }: { group: LiveContributionRevertGroup }) {
+function RevertGroupCard({ group, growthDurationTypes }: {
+  group: LiveContributionRevertGroup; growthDurationTypes?: readonly CultivationType[];
+}) {
   const { t } = useTranslation('crops');
   const measurements = useMeasurements();
   const prefix = 'library.moderation.live.revertDialog';
@@ -176,7 +181,7 @@ function RevertGroupCard({ group }: { group: LiveContributionRevertGroup }) {
     >
       <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
         <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
-          {group.fields.map((field) => getCropFieldLabel(field, t, measurements)).join(' / ')}
+          {group.fields.map((field) => getCropFieldLabel(field, t, measurements, growthDurationTypes)).join(' / ')}
         </Typography>
         <Chip size="small" color={GROUP_STATUS_COLOR[group.status]} label={t(`${prefix}.groupStatus.${group.status}`)} />
       </Stack>

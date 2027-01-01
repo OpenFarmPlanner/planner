@@ -7,6 +7,7 @@ import type {
   PublicCropProvenanceSourceKind,
   PublishInlineFieldUpdates,
 } from '../api/types';
+import { defaultGrowthDurationType, GROWTH_DURATION_FIELDS } from '../crops/growthDurations';
 import { isEmptyPublicValue } from './components/publicCropLibrary/formatters';
 import {
   CURATABLE_PROVENANCE_GROUPS,
@@ -226,7 +227,14 @@ export function contributedGroupsForCrop(
   },
 ): ContributedProvenanceGroup[] {
   if (!crop) return [];
-  const updates = (inlineUpdates ?? {}) as Record<string, unknown>;
+  // The publishing check asks for one duration, the default cultivation type's (#3500).
+  const { growth_duration_days: growthDuration, ...otherUpdates } = inlineUpdates ?? {};
+  const updates: Record<string, unknown> = {
+    ...otherUpdates,
+    ...(growthDuration !== undefined && {
+      [GROWTH_DURATION_FIELDS[defaultGrowthDurationType(crop)]]: growthDuration,
+    }),
+  };
   if (options?.backendGroupKeys !== undefined) {
     const groupKeys = new Set<string>(options.backendGroupKeys);
     for (const [field, value] of Object.entries(updates)) {

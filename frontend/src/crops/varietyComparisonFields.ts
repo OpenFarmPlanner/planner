@@ -137,17 +137,6 @@ export const CROP_COMPARISON_FIELDS: CropComparisonField[] = [
     labelKey: 'form.propagationDurationDays',
     format: (crop, t, measurements) => `${formatNumber(crop.propagation_duration_days ?? null, t, measurements.locale)} ${t('detail.units.days')}`,
   },
-  {
-    // Library entries have one growth duration; a project crop's is an alias of a value below.
-    id: 'growthDurationDays',
-    keys: ['growth_duration_days'],
-    labelKey: 'form.growthDurationDays',
-    format: (crop, t, measurements) => `${formatNumber(crop.growth_duration_days ?? null, t, measurements.locale)} ${t('detail.units.days')}`,
-    resolveEffectiveValues: (variety, cropCrop) => ({
-      growth_duration_days: GROWTH_DURATION_FIELDS.pre_cultivation in variety
-        ? undefined : getEffectiveValue(variety, cropCrop, 'growth_duration_days') as Crop['growth_duration_days'],
-    }),
-  },
   growthDurationField('growthDurationPreCultivationDays', 'pre_cultivation'),
   growthDurationField('growthDurationDirectSowingDays', 'direct_sowing'),
   {

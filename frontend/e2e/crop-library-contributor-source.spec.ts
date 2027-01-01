@@ -101,9 +101,9 @@ test('a source entered while publishing is stored live and the dialog fits every
     const published = await apiRequest<CropRow>(page, 'GET', `/crops/${crop.id}/`);
     expect(published.source_public_crop).not.toBeNull();
     const entry = await apiRequest<PublicEntry>(page, 'GET', `/public-crops/${published.source_public_crop}/`);
-    expect(entry.field_provenance.growth_duration_days?.sources[0]).toMatchObject({ kind: 'community', title: '', url: '' });
+    expect(entry.field_provenance.growth_duration_pre_cultivation_days?.sources[0]).toMatchObject({ kind: 'community', title: '', url: '' });
     expect(entry.field_provenance.harvest_duration_days?.sources[0]).toMatchObject({ kind: 'seed_supplier' });
-    expect(entry.field_provenance.growth_duration_days?.status).toBe('community');
+    expect(entry.field_provenance.growth_duration_pre_cultivation_days?.status).toBe('community');
   } finally {
     await resetE2EScenario(request, scenario);
   }

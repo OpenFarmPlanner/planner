@@ -2,6 +2,7 @@ import { formatSpecificProperties, type SpecificProperties } from '../../../crop
 import { SITE_HEALTH_CHOICES, formatSiteHealthValue, type SiteHealthField } from '../../../crops/siteHealth';
 import type { TFunction } from 'i18next';
 import type {
+  CultivationType,
   PublicCropCompanion,
   PublicCrop,
   PublicCropDiscussionComment,
@@ -12,6 +13,7 @@ import { stripCitationMarkers } from '../../../components/data-grid/markdown';
 import { getPublicCropTitle } from '../../publicCropDisplay';
 import { formatPlantHealthValue, formatSeedRateByCultivation } from '../../../pages/cropsHistoryUtils';
 import { getNutrientDemandLabel } from '../../../crops/nutrientDemand';
+import { plainGrowthDurationLabelKey } from '../../../crops/growthDurations';
 import { getSeedTypeLabel } from '../../../crops/seedType';
 import { readWithLegacyKey } from '../../../compat/legacyCropNames';
 import {
@@ -311,8 +313,8 @@ const PUBLIC_CROP_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   variety: 'library.page.fields.variety',
   seed_type: 'form.seedType',
   notes: 'library.page.fields.notes',
-  growth_duration_days: 'library.page.fields.growthDurationDays',
-  // A crop's durations per cultivation type, in the form's link dialog and the species review (#3500).
+  // The one duration of an entry before #3500, in stored notifications.
+  growth_duration_days: 'form.growthDurationDays',
   growth_duration_pre_cultivation_days: 'form.growthDurationPreCultivationDays',
   growth_duration_direct_sowing_days: 'form.growthDurationDirectSowingDays',
   harvest_duration_days: 'library.page.fields.harvestDurationDays',
@@ -360,7 +362,6 @@ const COMPARISON_NAMESPACE_FIELDS: ReadonlySet<string> = new Set([
   'distance_within_row_cm',
   'distance_within_row_m',
   'expected_yield',
-  'growth_duration_days',
   'harvest_duration_days',
   'harvest_method',
   'name',
@@ -416,9 +417,14 @@ const normalizeComparisonValue = (value: unknown): unknown => {
 /**
  * Label for one changed public-crop field, shared by every diff surface. A
  * spacing in metres is named in metres in a metric project only; US customary
- * units always read in inches.
+ * units always read in inches. `types` are the cultivation types the surface is
+ * about, if it knows them: a growth duration names its type only where both occur.
  */
-export function getPublicCropComparisonFieldLabel(field: string, t: TFunction, measurements: Measurements): string {
+export function getPublicCropComparisonFieldLabel(
+  field: string, t: TFunction, measurements: Measurements, types?: readonly CultivationType[],
+): string {
+  const plainDurationKey = plainGrowthDurationLabelKey(field, types);
+  if (plainDurationKey) return t(plainDurationKey);
   const kind = cropFieldKind(field);
   const unit = kind ? measurements.unit(
     isSpacingInMeters(field) && measurements.system === 'metric' ? 'length' : kind,
@@ -547,7 +553,6 @@ function formatCompanionsValue(items: PublicCropCompanion[], t: TFunction): stri
 
 /** Compared numeric fields; decimals arrive from the API as strings ("16.00"). */
 const NUMERIC_FIELDS = new Set([
-  'growth_duration_days',
   'growth_duration_pre_cultivation_days',
   'growth_duration_direct_sowing_days',
   'harvest_duration_days',
@@ -573,9 +578,11 @@ const NUMERIC_FIELDS = new Set([
 ]);
 
 /** {@link getPublicCropComparisonFieldLabel} with the crop form's units (distances in cm). */
-export function getPublicCropFormUnitFieldLabel(field: string, t: TFunction, measurements: Measurements): string {
+export function getPublicCropFormUnitFieldLabel(
+  field: string, t: TFunction, measurements: Measurements, types?: readonly CultivationType[],
+): string {
   return getPublicCropComparisonFieldLabel(
-    isSpacingInMeters(field) ? field.replace(/_m$/, '_cm') : field, t, measurements,
+    isSpacingInMeters(field) ? field.replace(/_m$/, '_cm') : field, t, measurements, types,
   );
 }
 

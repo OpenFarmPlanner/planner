@@ -1,0 +1,27 @@
+id = "3321-first-season-suggestion"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "In den letzten drei Monaten einer Saison schlägt „Erste Saison anlegen“ jetzt die folgende Saison vor."
+
+[text.en]
+summary = "In the last three months of a season, “Create first season” now suggests the following season."
+
+[text.fr]
+summary = "Pendant les trois derniers mois d’une saison, « Créer la première saison » propose désormais la suivante."
+
+[text.es]
+summary = "En los tres últimos meses de una temporada, «Crear la primera temporada» ahora propone la siguiente."
+
+[text.it]
+summary = "Negli ultimi tre mesi di una stagione, «Crea la prima stagione» ora propone la stagione successiva."
+
+[text.pt]
+summary = "Nos últimos três meses de uma época, «Criar a primeira época» sugere agora a época seguinte."
+
+[text.nl]
+summary = "In de laatste drie maanden van een seizoen stelt ‘Eerste seizoen aanmaken’ nu het volgende voor."
+
+[text.sv]
+summary = "Under en säsongs sista tre månader föreslår ”Skapa första säsongen” nu nästa säsong."

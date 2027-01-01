@@ -41,6 +41,8 @@ from farm.services.public_crops import (
     set_public_crop_note_translation,
 )
 
+GROWTH_FIELD = 'growth_duration_pre_cultivation_days'
+
 User = get_user_model()
 
 MY_LIST_URL = '/openfarmplanner/api/public-crops/my-contributions/'
@@ -387,7 +389,7 @@ class CropLibraryContributionsApiTests(APITestCase):
             public_crop=self.published_tomato,
             proposed_by=self.member_a,
             source_project=self.project_a,
-            data={'growth_duration_days': 85, 'notes': 'Updated tomato notes'},
+            data={'growth_duration_pre_cultivation_days': 85, 'notes': 'Updated tomato notes'},
         )
         public_crop_proposals.approve_change_proposal(
             public_crop=self.published_tomato,
@@ -398,7 +400,7 @@ class CropLibraryContributionsApiTests(APITestCase):
             expected_proposal_updated_at=proposal.updated_at.isoformat(),
             group_decisions=[
                 {'group': 'notes', 'decision': 'accept', 'note': ''},
-                {'group': 'growth_duration_days', 'decision': 'reject', 'note': 'Keep 75 days'},
+                {'group': GROWTH_FIELD, 'decision': 'reject', 'note': 'Keep 75 days'},
             ],
         )
 
@@ -413,14 +415,14 @@ class CropLibraryContributionsApiTests(APITestCase):
         # Diff groups survive decision and show base vs proposed!
         groups_by_key = {group['key']: group for group in res.data['review']['groups']}
         self.assertIn('notes', groups_by_key)
-        self.assertIn('growth_duration_days', groups_by_key)
+        self.assertIn('growth_duration_pre_cultivation_days', groups_by_key)
         self.assertEqual(groups_by_key['notes']['base']['notes']['value'], 'Original tomato note')
         self.assertEqual(groups_by_key['notes']['proposed']['notes'], 'Updated tomato notes')
         self.assertEqual(
-            groups_by_key['growth_duration_days']['base']['growth_duration_days']['value'], 75,
+            groups_by_key[GROWTH_FIELD]['base'][GROWTH_FIELD]['value'], 75,
         )
         self.assertEqual(
-            groups_by_key['growth_duration_days']['proposed']['growth_duration_days'], 85,
+            groups_by_key[GROWTH_FIELD]['proposed'][GROWTH_FIELD], 85,
         )
         self.assertEqual(len(res.data['group_decisions']), 2)
         self.assertEqual(len(res.data['moderator_comments']), 2)
@@ -553,7 +555,7 @@ class CropLibraryContributionsApiTests(APITestCase):
             group_decisions=[
                 {'group': 'variety', 'decision': 'accept', 'note': ''},
                 {'group': 'notes', 'decision': 'accept', 'note': ''},
-                {'group': 'growth_duration_days', 'decision': 'reject', 'note': 'Unverified'},
+                {'group': GROWTH_FIELD, 'decision': 'reject', 'note': 'Unverified'},
             ],
         )
 
@@ -565,9 +567,9 @@ class CropLibraryContributionsApiTests(APITestCase):
         self.assertNotIn('_rejected_new_entry_values', res.data['proposed_data'])
         # Yet the diff group still shows the submitted value (88) for the rejected group!
         groups_by_key = {group['key']: group for group in res.data['review']['groups']}
-        self.assertIn('growth_duration_days', groups_by_key)
+        self.assertIn('growth_duration_pre_cultivation_days', groups_by_key)
         self.assertEqual(
-            groups_by_key['growth_duration_days']['proposed']['growth_duration_days'],
+            groups_by_key[GROWTH_FIELD]['proposed'][GROWTH_FIELD],
             88,
         )
 
