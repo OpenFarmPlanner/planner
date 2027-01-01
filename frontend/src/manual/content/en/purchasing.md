@@ -5,7 +5,7 @@ Under **Purchasing** you see what you need to buy for the active season. All qua
 **Seed demand** shows how much seed you need for direct sowing and for transplants you raise yourself.
 
 - The quantity follows from the crop's sowing rate and the planned area. For plans with rows, per-metre rates use the planned row length.
-- Set a supplier per crop. The page suggests suitable package combinations.
+- Set a supplier per crop. The page suggests suitable package combinations. With several to choose from, **No supplier** clears your choice.
 - The propagation view of the [planting calendar](manual:planting-plans#planting-calendar) shows when to sow.
 
 Transplants with bought-in plants are not included here.

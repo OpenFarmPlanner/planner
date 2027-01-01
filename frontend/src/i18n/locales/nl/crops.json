@@ -468,6 +468,7 @@
       }
     },
     "selectSupplier": "Leverancier kiezen",
+    "clearSupplier": "Geen leverancier",
     "createSupplierAction": "Leverancier maken",
     "noSupplierData": "Geen leveranciersgegevens beschikbaar",
     "noSupplierAvailable": "Geen leveranciersgegevens vastgelegd",

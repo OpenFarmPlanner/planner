@@ -271,3 +271,37 @@ test('keeps the Beta label on the Graphic row in the phone drawer, portrait and 
     await expect(drawer).toBeHidden();
   }
 });
+
+test('keeps the collapsed choice of a large screen across a reload and a season switch', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'main-navigation-collapsed', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  for (const [offset, label] of [[0, 'Saison A'], [1, 'Saison B']] as const) {
+    await apiRequest(page, 'POST', '/seasons/', {
+      start_date: `${year + offset}-01-01`, end_date: `${year + offset}-12-31`, custom_label: label,
+    });
+  }
+  await page.goto('/app/dashboard');
+  const collapse = page.getByRole('button', { name: de.globalMenu.collapseSidebar });
+  const expand = page.getByRole('button', { name: de.globalMenu.expandSidebar });
+
+  await collapse.click();
+  await page.reload();
+  await expect(expand).toBeVisible();
+  await page.getByRole('button', { name: de.seasonSwitcher.ariaLabel }).click();
+  await page.getByRole('menuitem', { name: /Saison B/ }).click();
+  await expect(page.getByRole('button', { name: de.seasonSwitcher.ariaLabel })).toContainText('Saison B');
+  await expect(expand).toBeVisible();
+
+  // Changes on a narrower window are not stored.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expand.click();
+  await expect(collapse).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(expand).toBeVisible();
+
+  await page.keyboard.press('Control+b');
+  await expect(collapse).toBeVisible();
+  await page.reload();
+  await expect(collapse).toBeVisible();
+});

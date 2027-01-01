@@ -5,7 +5,7 @@ Em **Aprovisionamento** vê o que precisa de comprar para a época ativa. Todas 
 As **necessidades de sementes** mostram quanta semente é necessária para a sementeira direta e para o viveiro próprio.
 
 - A quantidade resulta da densidade de sementeira da cultura e da área planeada. Nos planos com linhas, as densidades por metro usam o comprimento de linhas planeado.
-- Defina um fornecedor por cultura. A página sugere combinações de embalagens adequadas.
+- Defina um fornecedor por cultura. A página sugere combinações de embalagens adequadas. Havendo vários, **Sem fornecedor** anula a escolha.
 - A vista de viveiro do [calendário de cultivo](manual:planting-plans#calendario-de-cultivo) mostra quando semear.
 
 A transplantação com plantas compradas não entra aqui.

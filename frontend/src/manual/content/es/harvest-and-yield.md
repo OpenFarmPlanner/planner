@@ -30,6 +30,7 @@ También puedes registrar las fechas reales de cosecha de una serie en la [tabla
 
 - Las cantidades registradas siguen la fecha de cosecha. Las cantidades pesadas, las piezas y los manojos se mantienen separados.
 - Con un filtro de ubicación, parcela o bancal, solo cuentan las cantidades asignadas.
+- **Restablecer filtros** quita cultivo, variedad, ubicación, parcela y bancal; las temporadas elegidas se mantienen.
 - El rendimiento por m² de cada cultivo usa las cosechas asignadas y las superficies de las mismas series.
 - Las barras rayadas marcan valores parciales; un guion, un valor que falta.
 

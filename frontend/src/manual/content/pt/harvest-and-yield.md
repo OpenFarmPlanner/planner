@@ -30,6 +30,7 @@ As datas reais de colheita de uma série também podem ser registadas na [tabela
 
 - As quantidades registadas seguem a data de colheita. Quantidades pesadas, unidades e molhos ficam separados.
 - Com um filtro de exploração, parcela ou canteiro, contam apenas as quantidades atribuídas.
+- **Repor filtros** limpa cultura, variedade, exploração, parcela e canteiro; as épocas escolhidas mantêm-se.
 - O rendimento por m² por cultura usa as colheitas atribuídas e as áreas das mesmas séries.
 - As barras tracejadas assinalam valores parciais e um traço um valor em falta.
 

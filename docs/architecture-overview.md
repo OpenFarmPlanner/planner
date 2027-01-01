@@ -200,6 +200,8 @@ the calendar's unchecked "Hide empty beds": the default hides rows and the
 remembered choice shows more (see
 [occupancy tree](occupancy-tree-hierarchy.md#default-expansion)). Browser-wide UI chrome such as
 the public crop library tree and the Graphic sidebar is stored once per browser.
+So is the collapsed state of the main navigation, which applies only from the
+`lg` breakpoint: narrower screens start collapsed and never overwrite it.
 The selected Graphic location is remembered in `localStorage` under
 `graphicalLocation.<projectId>` and per-location schematic rotations under
 `graphicalRotation.<projectId>`; pixel-based camera viewports remain in
