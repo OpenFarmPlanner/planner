@@ -803,7 +803,10 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
             return None
         # The marker stays set after a moderator accepted the change (#3389),
         # so ask whether these are the notes the library holds for this crop.
-        if obj.is_modified_from_source and not is_synced_library_note(self._with_library_indexes(obj)):
+        if (
+            obj.is_modified_from_source
+            and not is_synced_library_note(self._with_library_indexes(obj))
+        ):
             return None
         return obj.notes_language_code or None
 
