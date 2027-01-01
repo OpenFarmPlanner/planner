@@ -84,7 +84,7 @@ L’affectation d’une planche vérifie la rotation des cultures. Si la même f
 
 ## Notes et photos
 
-L’icône de notes d’une ligne conserve observations, photos et pièces jointes directement sur la série.
+L’icône de notes d’une ligne conserve observations, photos et pièces jointes directement sur la série. Si vous supprimez une photo, **Annuler la dernière action** dans le message la rétablit aussitôt.
 
 ## Enregistrer directement récoltes et pertes
 

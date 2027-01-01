@@ -3,13 +3,17 @@
 from datetime import date
 from unittest.mock import patch
 
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework import status
+from rest_framework.response import Response
 from rest_framework.test import APITestCase as DRFAPITestCase
 
 from farm.models import (
     Bed,
     Crop,
+    EntityRevision,
     Field,
     Location,
     NoteAttachment,
@@ -252,6 +256,125 @@ class NoteAttachmentApiTest(DRFAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
 
+class NoteAttachmentRestoreApiTest(DRFAPITestCase):
+    """Undo of a single photo deletion (#3450)."""
+
+    def setUp(self) -> None:
+        self.user = User.objects.create_user(
+            username='photoundo', email='photoundo@example.com',
+            password='testpass', is_active=True,
+        )
+        self.project = Project.objects.create(name='Photo Undo', slug='photo-undo')
+        ProjectMembership.objects.create(user=self.user, project=self.project, role='admin')
+        self.client.force_authenticate(user=self.user)
+        self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
+        location = Location.objects.create(name='Undo Location', project=self.project)
+        field = Field.objects.create(name='Undo Field', location=location, project=self.project)
+        bed = Bed.objects.create(name='Undo Bed', field=field, project=self.project)
+        crop = Crop.objects.create(
+            name='Undo Crop', growth_duration_days=7, harvest_duration_days=2,
+            project=self.project,
+        )
+        self.plan = PlantingPlan.objects.create(
+            crop=crop, bed=bed, planting_date=date(date.today().year, 3, 1), project=self.project,
+        )
+        self.addCleanup(self._delete_files)
+
+    def _delete_files(self) -> None:
+        for name in getattr(self, 'files', []):
+            default_storage.delete(name)
+
+    def _photo(self, caption: str) -> NoteAttachment:
+        attachment = NoteAttachment(
+            planting_plan=self.plan, project=self.project, caption=caption,
+            created_by=self.user,
+        )
+        attachment.image.save('photo.webp', ContentFile(b'image'), save=False)
+        attachment.save()
+        self.files = [*getattr(self, 'files', []), attachment.image.name]
+        return attachment
+
+    def _delete(self, attachment_id: int) -> None:
+        response = self.client.delete(f'/openfarmplanner/api/attachments/{attachment_id}/')
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+    def _restore(self, attachment_id: int, **headers: str) -> Response:
+        return self.client.post(
+            f'/openfarmplanner/api/attachments/{attachment_id}/restore/', **headers,
+        )
+
+    def _listed(self) -> list[dict]:
+        response = self.client.get(f'/openfarmplanner/api/notes/{self.plan.id}/attachments/')
+        return [dict(item) for item in response.data]
+
+    def test_restore_brings_back_the_same_photo_in_place_once(self) -> None:
+        self._photo('first')
+        middle = self._photo('middle')
+        self._photo('last')
+        before = self._listed()
+        self._delete(middle.pk)
+
+        response = self._restore(middle.pk)
+        again = self._restore(middle.pk)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(again.status_code, status.HTTP_200_OK)
+        after = self._listed()
+        self.assertEqual([item['id'] for item in after], [item['id'] for item in before])
+        self.assertEqual(
+            [(item['caption'], item['image']) for item in after],
+            [(item['caption'], item['image']) for item in before],
+        )
+        self.assertEqual(after[1]['created_by'], self.user.pk)
+        actions = list(
+            EntityRevision.objects
+            .filter(project=self.project, entity_type='note_attachment', object_id=middle.pk)
+            .order_by('created_at', 'id')
+            .values_list('action', flat=True)
+        )
+        self.assertEqual(
+            actions[-2:], [EntityRevision.ACTION_DELETED, EntityRevision.ACTION_RESTORED],
+        )
+
+    def test_restore_is_refused_for_other_projects_and_unknown_photos(self) -> None:
+        photo = self._photo('mine')
+        self._delete(photo.pk)
+        stranger = User.objects.create_user(
+            username='stranger', email='stranger@example.com', password='testpass', is_active=True,
+        )
+        other = Project.objects.create(name='Elsewhere', slug='elsewhere')
+        ProjectMembership.objects.create(user=stranger, project=other, role='admin')
+
+        self.client.force_authenticate(user=stranger)
+        cross = self._restore(photo.pk, HTTP_X_PROJECT_ID=str(other.pk))
+        foreign = self._restore(photo.pk)
+        self.client.force_authenticate(user=self.user)
+        unknown = self._restore(photo.pk + 1000)
+
+        self.assertEqual(cross.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(foreign.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(unknown.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(unknown.data['code'], 'note_attachment_not_restorable')
+        self.assertFalse(NoteAttachment.objects.filter(pk=photo.pk).exists())
+
+    def test_restore_is_refused_when_the_image_is_gone_or_the_note_is_full(self) -> None:
+        gone = self._photo('gone')
+        full = self._photo('full')
+        self._delete(gone.pk)
+        self._delete(full.pk)
+        default_storage.delete(gone.image.name)
+        for index in range(10):
+            self._photo(f'other {index}')
+
+        gone_response = self._restore(gone.pk)
+        full_response = self._restore(full.pk)
+
+        self.assertEqual(gone_response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(full_response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(full_response.data['code'], 'note_attachment_limit_reached')
+        self.assertEqual(NoteAttachment.objects.filter(planting_plan=self.plan).count(), 10)
+
+
 class ContinuingPerennialDocumentationApiTest(DRFAPITestCase):
     """Documentation exception for continuing perennials in later seasons (#2057)."""
 
@@ -418,6 +541,14 @@ class ContinuingPerennialDocumentationApiTest(DRFAPITestCase):
             )
             self.assertEqual(delete_res.status_code, status.HTTP_204_NO_CONTENT)
             self.assertEqual(NoteAttachment.objects.filter(planting_plan=self.plan).count(), 0)
+
+            restore_url = f'/openfarmplanner/api/attachments/{attachment_id}/restore/'
+            # An earlier season does not document this plan, as for deleting.
+            denied = self.client.post(restore_url, **self._season_headers(self.season_2023.id))
+            self.assertEqual(denied.status_code, status.HTTP_404_NOT_FOUND)
+            restored = self.client.post(restore_url, **self._season_headers(self.season_2026.id))
+            self.assertEqual(restored.status_code, status.HTTP_200_OK)
+            self.assertEqual(restored.data['caption'], 'May 2026')
         finally:
             NoteAttachment.objects.filter(pk=attachment_id).delete()
 

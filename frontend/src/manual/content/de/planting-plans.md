@@ -84,7 +84,7 @@ Beim Zuordnen eines Beets wird die Fruchtfolge geprüft. Steht dieselbe Pflanzen
 
 ## Notizen und Fotos
 
-Über das Notizsymbol einer Zeile hältst du Beobachtungen, Fotos und Anhänge direkt am Anbauplan fest.
+Über das Notizsymbol einer Zeile hältst du Beobachtungen, Fotos und Anhänge direkt am Anbauplan fest. Löschst du ein Foto, kannst du es über **Rückgängig** in der Meldung direkt zurückholen.
 
 ## Ernten und Ausfälle direkt erfassen
 
