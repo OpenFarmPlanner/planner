@@ -46,7 +46,8 @@ PINNED_HARVEST_DAYS = 21
 LIBRARY_HARVEST_DAYS = 28
 PINNED_SORTE_VARIETY = 'Fixiert'
 # What the crops of the decided-contribution cells hold and proposed.
-CONTRIBUTED_VALUES = {'growth_duration_days': 107, 'harvest_duration_days': 21}
+GROWTH_FIELD = 'growth_duration_pre_cultivation_days'
+CONTRIBUTED_VALUES = {GROWTH_FIELD: 107, 'harvest_duration_days': 21}
 CONTRIBUTION_NOTE = 'Bitte eine Quelle angeben.'
 # Helper rows of a cell (the general Kultur of the pinned-Sorte cell) are named
 # apart from the "Matrix " cells, so counting cells by name stays exact.
@@ -254,7 +255,8 @@ def _entry_for(key: str, species: CropSpecies, owner: User, entry_status: str) -
         defaults={'status': PublicCrop.STATUS_PUBLISHED},
     )
     PublicCrop.objects.filter(pk=entry.pk).update(
-        status=entry_status, version=1, growth_duration_days=BASE_DURATION_DAYS,
+        status=entry_status, version=1,
+        growth_duration_pre_cultivation_days=BASE_DURATION_DAYS,
         harvest_duration_days=BASE_HARVEST_DAYS,
         # Deliberately not the fixture users' UI language (German is the
         # default), so a republish that read the UI language instead of this
@@ -281,7 +283,7 @@ def _apply_state(crop: Crop, entry: PublicCrop, state: str, owner: User, user: U
         )
     if state == 'pinned_library_ahead':
         PublicCrop.objects.filter(pk=entry.pk).update(
-            version=2, growth_duration_days=LIBRARY_DURATION_DAYS,
+            version=2, growth_duration_pre_cultivation_days=LIBRARY_DURATION_DAYS,
         )
     if state == 'pinned_library_pinned_only':
         PublicCrop.objects.filter(pk=entry.pk).update(
@@ -305,7 +307,7 @@ def _apply_state(crop: Crop, entry: PublicCrop, state: str, owner: User, user: U
         )
     if state in {'library_ahead', 'library_ahead_rejected'}:
         PublicCrop.objects.filter(pk=entry.pk).update(
-            version=2, growth_duration_days=LIBRARY_DURATION_DAYS,
+            version=2, growth_duration_pre_cultivation_days=LIBRARY_DURATION_DAYS,
         )
     if state == 'library_ahead_rejected':
         updates['rejected_public_version'] = 2
@@ -330,11 +332,10 @@ def _apply_decided_contribution(
     ensure_public_crop_revision(entry)
     if partly:
         PublicCrop.objects.filter(pk=entry.pk).update(
-            version=2, growth_duration_days=CONTRIBUTED_VALUES['growth_duration_days'],
+            version=2, **{GROWTH_FIELD: CONTRIBUTED_VALUES[GROWTH_FIELD]},
         )
     Crop.objects.filter(pk=crop.pk).update(
-        growth_duration_pre_cultivation_days=CONTRIBUTED_VALUES['growth_duration_days'],
-        harvest_duration_days=CONTRIBUTED_VALUES['harvest_duration_days'],
+        **CONTRIBUTED_VALUES,
         is_modified_from_source=True,
     )
     PublicCropChangeProposal.objects.create(
@@ -414,7 +415,8 @@ def _pinned_sorte_cell(
         defaults={'status': PublicCrop.STATUS_PUBLISHED},
     )
     PublicCrop.objects.filter(pk=general_entry.pk).update(
-        status=PublicCrop.STATUS_PUBLISHED, version=1, growth_duration_days=BASE_DURATION_DAYS,
+        status=PublicCrop.STATUS_PUBLISHED, version=1,
+        growth_duration_pre_cultivation_days=BASE_DURATION_DAYS,
         harvest_duration_days=BASE_HARVEST_DAYS,
     )
     kultur, _ = Crop.objects.get_or_create(
@@ -428,7 +430,8 @@ def _pinned_sorte_cell(
         defaults={'status': PublicCrop.STATUS_PUBLISHED},
     )
     PublicCrop.objects.filter(pk=entry.pk).update(
-        status=PublicCrop.STATUS_PUBLISHED, version=1, growth_duration_days=BASE_DURATION_DAYS,
+        status=PublicCrop.STATUS_PUBLISHED, version=1,
+        growth_duration_pre_cultivation_days=BASE_DURATION_DAYS,
         harvest_duration_days=BASE_HARVEST_DAYS,
     )
     Crop.objects.filter(pk=cell_crop.pk).update(

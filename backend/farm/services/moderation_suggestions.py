@@ -41,6 +41,7 @@ from farm.models import (
     PublicCropModerationSuggestion,
     PublicCropModerationSuggestionOutcome,
 )
+from farm.services.legacy_growth_durations import upgrade_group_decisions
 from farm.services.public_crop_proposals import (
     DECISION_ACCEPT,
     DECISION_REJECT,
@@ -115,9 +116,11 @@ def is_http_url(value: str) -> bool:
 def suggestion_of(proposal: PublicCropChangeProposal) -> PublicCropModerationSuggestion | None:
     """The proposal's suggestion, using a ``select_related('ai_suggestion')`` cache when present."""
     try:
-        return proposal.ai_suggestion
+        suggestion = proposal.ai_suggestion
     except PublicCropModerationSuggestion.DoesNotExist:
         return None
+    suggestion.group_decisions = upgrade_group_decisions(suggestion.group_decisions, proposal)
+    return suggestion
 
 
 def is_outdated(

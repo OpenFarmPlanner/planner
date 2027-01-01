@@ -78,6 +78,8 @@ from farm.services.public_crop_proposals import edit_proposal_base
 from farm.services.timing_windows import TIMING_WINDOW_ENVIRONMENTS
 from farm.tests.api_base import ProjectApiTestCase
 
+GROWTH_FIELD = 'growth_duration_pre_cultivation_days'
+
 User = get_user_model()
 
 # Three is enough for an N+1 to change the total, and small enough that a
@@ -959,6 +961,44 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             '/openfarmplanner/api/public-crops/?compact=true', 10, ROW_COUNT, add_rows,
         )
 
+    def test_public_crop_growth_durations_query_count_is_flat(self) -> None:
+        """A variety without types takes them from its general entry (#3500): one lookup a page."""
+        for index, public_crop in enumerate(self.public_crops):
+            PublicCrop.objects.filter(pk=public_crop.pk).update(
+                **{GROWTH_FIELD: 52}, growth_duration_direct_sowing_days=66,
+            )
+            PublicCrop.objects.create(
+                name=f'General {index}', status=PublicCrop.STATUS_PUBLISHED,
+                created_by=self.user, crop_species=public_crop.crop_species,
+                cultivation_types=['direct_sowing'], cultivation_type='direct_sowing',
+            )
+
+        def count(url: str, rows: int | None) -> int:
+            with CaptureQueriesContext(connection) as queries:
+                response = self.client.get(url)
+            found = response.data['results'] if rows else [response.data]
+            own = [row for row in found if row['variety']]
+            self.assertEqual(len(own), rows or 1)
+            self.assertEqual({row['growth_duration_days'] for row in own}, {66})
+            self.assertEqual({row[GROWTH_FIELD] for row in own}, {52})
+            return len(queries)
+
+        entry = self.public_crops[0]
+        urls = [('public-crops/', True), ('public-crops/?compact=true', True),
+                (f'public-crops/{entry.pk}/', False)]
+        before = [count(f'/openfarmplanner/api/{url}', ROW_COUNT if rows else None)
+                  for url, rows in urls]
+        for index, public_crop in enumerate(self.public_crops):
+            PublicCrop.objects.create(
+                name=f'Another {index}', variety='Zweite', created_by=self.user,
+                status=PublicCrop.STATUS_PUBLISHED, crop_species=public_crop.crop_species,
+                **{GROWTH_FIELD: 52}, growth_duration_direct_sowing_days=66,
+            )
+        after = [count(f'/openfarmplanner/api/{url}', 2 * ROW_COUNT if rows else None)
+                 for url, rows in urls]
+
+        self.assertEqual(after, before)
+
     def test_crops_list_carries_species_search_names(self):
         """Page search resolves crop synonyms from `crop_species_search_names`;
         the names come from the prefetched species translations, so the list
@@ -1111,7 +1151,9 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                     status=PublicCrop.STATUS_PUBLISHED, growth_duration_days=40, row_spacing_m=0.3,
                 )
                 ensure_public_crop_revision(entry)
-                PublicCrop.objects.filter(pk=entry.pk).update(version=2, growth_duration_days=50)
+                PublicCrop.objects.filter(pk=entry.pk).update(
+                    version=2, growth_duration_pre_cultivation_days=50,
+                )
                 crop = Crop.objects.create(
                     project=self.project, name=name, variety=name, crop_species=crop_species,
                     source_public_crop=entry, source_public_version=1,
@@ -1121,13 +1163,13 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 PublicCropChangeProposal.objects.create(
                     public_crop=entry, source_crop=crop, source_project=self.project,
                     kind=PublicCropChangeProposal.KIND_EDIT, summary='Decided',
-                    proposed_data={'growth_duration_days': 50, 'row_spacing_m': 0.4},
+                    proposed_data={GROWTH_FIELD: 50, 'row_spacing_m': 0.4},
                     status=PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED,
                     proposed_by=self.user, reviewed_at=timezone.now(),
                     group_decisions=[
                         {'group': field, 'fields': [field], 'decision': decision, 'note': ''}
                         for field, decision in (
-                            ('growth_duration_days', 'accept'), ('row_spacing_m', 'reject'),
+                            (GROWTH_FIELD, 'accept'), ('row_spacing_m', 'reject'),
                         )
                     ],
                 )
@@ -2640,6 +2682,22 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 proposed_data={'notes': f'note {index}'},
                 **edit_proposal_base(entry, ['notes']),
             )
+
+    def test_moderation_queue_with_old_growth_durations_query_count_is_flat(self) -> None:
+        """Contributions from before #3500 are upgraded when read, for the whole page at once."""
+        grant_public_library_moderator_access(self.user)
+        url = '/openfarmplanner/api/public-crops/moderation-queue/'
+
+        def count(rows: range) -> int:
+            self._create_moderation_queue_rows(rows)
+            PublicCropChangeProposal.objects.update(proposed_data={'growth_duration_days': 70})
+            self.client.get(url)  # one-off lookups of the first request
+            with CaptureQueriesContext(connection) as queries:
+                response = self.client.get(url)
+            self.assertEqual(len(response.data['results']), rows.stop)
+            return len(queries)
+
+        self.assertEqual(count(range(1)), count(range(1, ROW_COUNT)))
 
     def test_several_pending_edits_of_one_entry_keep_constant_query_counts(self):
         """Every other pending edit of the entry is a merge candidate (#2936):

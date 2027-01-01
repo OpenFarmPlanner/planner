@@ -15,6 +15,7 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import ExpandMoreOutlinedIcon from '@mui/icons-material/ExpandMoreOutlined';
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
+import type { CultivationType } from '../api/types';
 import { AuthContext } from '../auth/authContextShared';
 import { groupLabel } from '../crop-library/changeProposalReview';
 import { PublicNameForm } from '../crop-library/components/publicCropLibrary/PublicNameForm';
@@ -40,6 +41,8 @@ export interface ContributorSourceSectionProps {
   value: ContributorSourcesState;
   onChange: (next: ContributorSourcesState) => void;
   groups: readonly ContributedProvenanceGroup[];
+  /** The crop's cultivation types: a growth duration names its type only where both occur. */
+  growthDurationTypes?: readonly CultivationType[];
   validation?: ContributorSourcesValidation;
   showErrors?: boolean;
   disabled?: boolean;
@@ -200,6 +203,7 @@ interface SpecificSourceBlockProps {
   draft: ContributorSourceDraft;
   groupKeys: readonly string[];
   groups: readonly ContributedProvenanceGroup[];
+  growthDurationTypes?: readonly CultivationType[];
   error?: string | null;
   groupsError?: string | null;
   disabled: boolean;
@@ -213,6 +217,7 @@ function SpecificSourceBlock({
   draft,
   groupKeys,
   groups,
+  growthDurationTypes,
   error,
   groupsError,
   disabled,
@@ -280,7 +285,7 @@ function SpecificSourceBlock({
             {groups.map((group) => (
               <ChoiceChip
                 key={group.key}
-                label={groupLabel(group.fields, t, measurements)}
+                label={groupLabel(group.fields, t, measurements, growthDurationTypes)}
                 selected={selected.has(group.key)}
                 disabled={disabled}
                 onClick={() => toggleGroup(group.key)}
@@ -314,6 +319,7 @@ export function ContributorSourceSection({
   value,
   onChange,
   groups,
+  growthDurationTypes,
   validation,
   showErrors = false,
   disabled = false,
@@ -418,6 +424,7 @@ export function ContributorSourceSection({
                 draft={specificSource}
                 groupKeys={value.specificGroupKeys}
                 groups={groups}
+                growthDurationTypes={growthDurationTypes}
                 error={showErrors ? validation?.specificError : null}
                 groupsError={showErrors && validation?.specificNeedsGroups
                   ? t('library.provenance.contributor.specificNeedsGroups')

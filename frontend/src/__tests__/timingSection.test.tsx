@@ -9,7 +9,6 @@ const translations: Record<string, string> = {
   'form.cultivationTypeDirectSowing': 'Direktsaat',
   'form.cultivationTypePreCultivation': 'Pflanzung',
   'form.growthDurationDays': 'Wachstumsdauer (Tage)',
-  'form.growthDurationDaysHelp': 'Zeit von Aussaat oder Pflanzdatum bis zum Erntebeginn.',
   'form.growthDurationPreCultivationDays': 'Pflanzung: Wachstumsdauer (Tage)',
   'form.growthDurationPreCultivationDaysHelp': 'Zeit vom Pflanzdatum bis zum Erntebeginn.',
   'form.growthDurationDirectSowingDays': 'Direktsaat: Wachstumsdauer (Tage)',

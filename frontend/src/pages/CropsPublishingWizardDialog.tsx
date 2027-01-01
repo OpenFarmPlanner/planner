@@ -63,6 +63,7 @@ import {
 import { describePublishBlockingReasons } from '../crops/publishChecks';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { findSpeciesGroupByName } from '../crops/speciesGroups';
+import { cropGrowthDurationTypes } from '../crops/growthDurations';
 import { useCropSpeciesSearch } from '../crops/useCropSpeciesSearch';
 import { useSpeciesGroups } from '../crops/useSpeciesGroups';
 import { normalizeCropIdentityValue } from '../crops/cropIdentity';
@@ -1146,7 +1147,7 @@ export function CropsPublishingWizardDialog({
       moderatorNotes={syncPreview.preview?.moderator_notes}
       choices={syncPreview.choices}
       onChoicesChange={handleSyncChoicesChange}
-      cropValues={{ ...crop }}
+      cropValues={{ ...crop, cultivation_types: cropGrowthDurationTypes(crop) }}
       requiresModeration={Boolean(syncPreview.preview?.requires_moderation)}
       loadError={syncPreview.loadError}
       disabled={linkConfirmSubmitting || syncSubmitting || publishing}
@@ -1370,6 +1371,7 @@ export function CropsPublishingWizardDialog({
                   value={sourceState}
                   onChange={setSourceState}
                   groups={syncSourceGroups}
+                  growthDurationTypes={cropGrowthDurationTypes(crop)}
                   validation={sourceValidation}
                   showErrors={showSourceErrors}
                   disabled={publishing || syncSubmitting || healthMappingBusy}
@@ -1670,6 +1672,7 @@ export function CropsPublishingWizardDialog({
               value={sourceState}
               onChange={setSourceState}
               groups={publishSourceGroups}
+              growthDurationTypes={cropGrowthDurationTypes(crop)}
               validation={sourceValidation}
               showErrors={showSourceErrors}
               disabled={publishing || proposingSpecies || syncSubmitting || linkConfirmSubmitting}

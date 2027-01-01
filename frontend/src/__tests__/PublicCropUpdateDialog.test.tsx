@@ -52,7 +52,7 @@ const varietyRenameUpdate: CropPublicUpdate = {
       field: 'variety', local_value: 'Nantes', public_value: 'Nantes II',
       pinnable: false, pin_blocked_reason: 'identity',
     },
-    { field: 'growth_duration_days', local_value: 70, public_value: 80, pinnable: true },
+    { field: 'growth_duration_pre_cultivation_days', local_value: 70, public_value: 80, pinnable: true },
   ],
 };
 
@@ -119,8 +119,8 @@ describe('PublicCropUpdateDialog', () => {
 
     expect(screen.getByTestId('crop-public-update-variety-change'))
       .toHaveTextContent('Sortenname geändert: „Nantes“ → „Nantes II“');
-    expect(within(row('growth_duration_days')).getByText('80')).toBeInTheDocument();
-    expect(within(row('growth_duration_days')).getByText('70')).toBeInTheDocument();
+    expect(within(row('growth_duration_pre_cultivation_days')).getByText('80')).toBeInTheDocument();
+    expect(within(row('growth_duration_pre_cultivation_days')).getByText('70')).toBeInTheDocument();
     // The rename is the library's identity: it cannot be kept locally.
     expect(radio('variety', takeLibrary)).toBeChecked();
     expect(radio('variety', keepLocal)).toBeDisabled();
@@ -206,7 +206,7 @@ describe('PublicCropUpdateDialog', () => {
           field: 'botanical_name', local_value: 'Solanum lycopersicum', public_value: '',
           locally_changed: true, can_keep_local: true, pinnable: true,
         },
-        { field: 'growth_duration_days', local_value: 70, public_value: 80, pinnable: true },
+        { field: 'growth_duration_pre_cultivation_days', local_value: 70, public_value: 80, pinnable: true },
       ],
     };
     apiMocks.importToProject.mockResolvedValue({ data: { operation: 'updated' } });
@@ -294,7 +294,7 @@ describe('PublicCropUpdateDialog', () => {
       has_local_changes: true,
       changes: [
         {
-          field: 'growth_duration_days', local_value: 75, public_value: 60,
+          field: 'growth_duration_pre_cultivation_days', local_value: 75, public_value: 60,
           locally_changed: true, can_keep_local: true, pinnable: true,
         },
         {
@@ -311,7 +311,7 @@ describe('PublicCropUpdateDialog', () => {
     it('preselects the library value and counts the own values it replaces', async () => {
       await openDialog(mixedUpdate);
 
-      ['growth_duration_days', 'harvest_duration_days', 'expected_yield']
+      ['growth_duration_pre_cultivation_days', 'harvest_duration_days', 'expected_yield']
         .forEach((field) => expect(radio(field, takeLibrary)).toBeChecked());
       expect(summary()).toHaveTextContent(
         '3 Werte werden in deine Kultur übernommen, davon ersetzen 2 deine eigenen Werte.',
@@ -322,7 +322,7 @@ describe('PublicCropUpdateDialog', () => {
       apiMocks.importToProject.mockResolvedValue({ data: { operation: 'updated' } });
       await openDialog(mixedUpdate);
 
-      await userEvent.click(radio('growth_duration_days', keepLocal));
+      await userEvent.click(radio('growth_duration_pre_cultivation_days', keepLocal));
 
       expect(summary()).toHaveTextContent(
         '2 Werte werden in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert. 1 Wert bleibt nur lokal.',
@@ -330,7 +330,7 @@ describe('PublicCropUpdateDialog', () => {
       await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
       await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-        42, 'update', { unpinFields: [], pinFields: ['growth_duration_days'], baseVersion: 2, targetCropId: 7 },
+        42, 'update', { unpinFields: [], pinFields: ['growth_duration_pre_cultivation_days'], baseVersion: 2, targetCropId: 7 },
       ));
     });
 
@@ -353,8 +353,8 @@ describe('PublicCropUpdateDialog', () => {
     it('moves a kept value back to the library with a second click', async () => {
       await openDialog(mixedUpdate);
 
-      await userEvent.click(radio('growth_duration_days', keepLocal));
-      await userEvent.click(radio('growth_duration_days', takeLibrary));
+      await userEvent.click(radio('growth_duration_pre_cultivation_days', keepLocal));
+      await userEvent.click(radio('growth_duration_pre_cultivation_days', takeLibrary));
 
       expect(summary()).toHaveTextContent(
         '3 Werte werden in deine Kultur übernommen, davon ersetzen 2 deine eigenen Werte.',
@@ -379,7 +379,7 @@ describe('PublicCropUpdateDialog', () => {
       await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
         42, 'update', {
           unpinFields: [],
-          pinFields: ['growth_duration_days', 'harvest_duration_days', 'expected_yield'],
+          pinFields: ['growth_duration_pre_cultivation_days', 'harvest_duration_days', 'expected_yield'],
           baseVersion: 2,
           targetCropId: 7,
         },
@@ -408,7 +408,7 @@ describe('PublicCropUpdateDialog', () => {
       await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
         42, 'update', {
           unpinFields: [],
-          pinFields: ['growth_duration_days', 'harvest_duration_days', 'expected_yield'],
+          pinFields: ['growth_duration_pre_cultivation_days', 'harvest_duration_days', 'expected_yield'],
           baseVersion: 2,
           targetCropId: 7,
         },
@@ -418,20 +418,20 @@ describe('PublicCropUpdateDialog', () => {
 
     it('starts again from the preselection when the dialog is reopened', async () => {
       await openDialog(mixedUpdate);
-      await userEvent.click(radio('growth_duration_days', keepLocal));
+      await userEvent.click(radio('growth_duration_pre_cultivation_days', keepLocal));
       await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
       await waitFor(() => expect(screen.queryByText(t.publicUpdate.dialogTitle)).toBeNull());
 
       await userEvent.click(screen.getByRole('button', { name: 'open' }));
       await screen.findByText(t.publicUpdate.dialogTitle);
 
-      expect(radio('growth_duration_days', takeLibrary)).toBeChecked();
+      expect(radio('growth_duration_pre_cultivation_days', takeLibrary)).toBeChecked();
     });
 
     it('is operable by keyboard with a clear name per choice', async () => {
       await openDialog(mixedUpdate);
 
-      const group = within(row('growth_duration_days'))
+      const group = within(row('growth_duration_pre_cultivation_days'))
         .getByRole('radiogroup', { name: 'Welcher Wert gilt für „Wachstumsdauer (Tage)“?' });
       const library = within(group).getByRole('radio', { name: takeLibrary });
       library.focus();
@@ -451,7 +451,7 @@ describe('PublicCropUpdateDialog', () => {
           field: 'cultivation_types', local_value: ['direct_sowing'], public_value: [],
           locally_changed: true, can_keep_local: true, pinnable: true,
         },
-        { field: 'growth_duration_days', local_value: 70, public_value: 80, pinnable: true },
+        { field: 'growth_duration_pre_cultivation_days', local_value: 70, public_value: 80, pinnable: true },
       ],
     };
 
@@ -460,7 +460,7 @@ describe('PublicCropUpdateDialog', () => {
       await openDialog(emptiedUpdate);
 
       expect(radio('cultivation_types', keepLocal)).toBeChecked();
-      expect(radio('growth_duration_days', takeLibrary)).toBeChecked();
+      expect(radio('growth_duration_pre_cultivation_days', takeLibrary)).toBeChecked();
       expect(summary()).toHaveTextContent('1 Wert wird in deine Kultur übernommen. 1 Wert bleibt nur lokal.');
       await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
@@ -499,7 +499,7 @@ describe('PublicCropUpdateDialog', () => {
   describe('pinned values', () => {
     const pinnedUpdate: CropPublicUpdate = {
       ...varietyRenameUpdate,
-      changes: [{ field: 'growth_duration_days', local_value: 70, public_value: 80, pinnable: true }],
+      changes: [{ field: 'growth_duration_pre_cultivation_days', local_value: 70, public_value: 80, pinnable: true }],
       pinned_changes: [{
         field: 'harvest_duration_days', local_value: 30, previous_public_value: 20, public_value: 25,
       }],
@@ -591,7 +591,7 @@ describe('PublicCropUpdateDialog', () => {
       ...varietyRenameUpdate,
       public_crop_name: 'Bladmosterd (Red Giant)',
       changes: [
-        { field: 'growth_duration_days', local_value: 45, public_value: 50, pinnable: true },
+        { field: 'growth_duration_pre_cultivation_days', local_value: 45, public_value: 50, pinnable: true },
       ],
     };
 
@@ -619,7 +619,7 @@ describe('PublicCropUpdateDialog', () => {
       ...varietyRenameUpdate,
       public_crop_name: 'Bladmosterd (Red Giant)',
       changes: [
-        { field: 'growth_duration_days', local_value: 45, public_value: 50, pinnable: true },
+        { field: 'growth_duration_pre_cultivation_days', local_value: 45, public_value: 50, pinnable: true },
       ],
     };
 
@@ -639,7 +639,7 @@ describe('PublicCropUpdateDialog', () => {
       ...varietyRenameUpdate,
       changes: [
         {
-          field: 'growth_duration_days',
+          field: 'growth_duration_pre_cultivation_days',
           local_value: 60,
           public_value: 4000,
           pinnable: true,
@@ -657,10 +657,10 @@ describe('PublicCropUpdateDialog', () => {
       ],
     });
 
-    expect(radio('growth_duration_days', takeLibrary)).toBeDisabled();
-    expect(radio('growth_duration_days', takeLibrary)).not.toBeChecked();
-    expect(radio('growth_duration_days', keepLocal)).toBeEnabled();
-    expect(screen.getByTestId('public-crop-sync-pull-blocked-hint-growth_duration_days'))
+    expect(radio('growth_duration_pre_cultivation_days', takeLibrary)).toBeDisabled();
+    expect(radio('growth_duration_pre_cultivation_days', takeLibrary)).not.toBeChecked();
+    expect(radio('growth_duration_pre_cultivation_days', keepLocal)).toBeEnabled();
+    expect(screen.getByTestId('public-crop-sync-pull-blocked-hint-growth_duration_pre_cultivation_days'))
       .toHaveTextContent(t.sync.notPullableOutOfRange);
     expect(radio('harvest_duration_days', takeLibrary)).toBeChecked();
     expect(summary()).toHaveTextContent('1 Wert wird in deine Kultur übernommen. 1 Wert wird nicht übernommen.');
@@ -677,22 +677,22 @@ describe('PublicCropUpdateDialog', () => {
       ...varietyRenameUpdate,
       changes: [
         {
-          field: 'growth_duration_days', local_value: 70, public_value: 80, locally_changed: true, pinnable: true,
+          field: 'growth_duration_pre_cultivation_days', local_value: 70, public_value: 80, locally_changed: true, pinnable: true,
           not_accepted: true, moderator_note: 'Zu kurz.',
         },
         { field: 'harvest_duration_days', local_value: 20, public_value: 30, pinnable: true },
       ],
     });
 
-    expect(within(row('growth_duration_days')).getByText(t.sync.notAccepted)).toBeInTheDocument();
-    expect(screen.getByTestId('public-crop-sync-moderator-note-growth_duration_days')).toHaveTextContent('Zu kurz.');
-    expect(radio('growth_duration_days', keepLocal)).toBeChecked();
+    expect(within(row('growth_duration_pre_cultivation_days')).getByText(t.sync.notAccepted)).toBeInTheDocument();
+    expect(screen.getByTestId('public-crop-sync-moderator-note-growth_duration_pre_cultivation_days')).toHaveTextContent('Zu kurz.');
+    expect(radio('growth_duration_pre_cultivation_days', keepLocal)).toBeChecked();
     expect(radio('harvest_duration_days', takeLibrary)).toBeChecked();
 
     await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
     await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
       42, 'update',
-      { unpinFields: [], pinFields: ['growth_duration_days'], baseVersion: 2, targetCropId: 7 },
+      { unpinFields: [], pinFields: ['growth_duration_pre_cultivation_days'], baseVersion: 2, targetCropId: 7 },
     ));
   });
 
@@ -730,13 +730,13 @@ describe('PublicCropUpdateDialog', () => {
       moderator_notes: [],
       changes: [
         {
-          field: 'growth_duration_days', local_value: 70, public_value: 80, locally_changed: true, pinnable: true,
+          field: 'growth_duration_pre_cultivation_days', local_value: 70, public_value: 80, locally_changed: true, pinnable: true,
           not_accepted: true, moderator_note: '',
         },
       ],
     });
 
     expect(screen.queryByTestId('public-crop-sync-general-notes')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('public-crop-sync-moderator-note-growth_duration_days')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('public-crop-sync-moderator-note-growth_duration_pre_cultivation_days')).not.toBeInTheDocument();
   });
 });

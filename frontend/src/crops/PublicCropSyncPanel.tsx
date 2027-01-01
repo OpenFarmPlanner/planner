@@ -25,6 +25,7 @@ import { FALLBACK_LANGUAGE, getLanguageDisplayName, normalizeLanguageTag } from 
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { RichTextViewer } from '../components/data-grid/RichTextViewer';
 import type { PublicCropModeratorNote, PublicCropSyncFieldChange } from '../api/types';
+import { comparedGrowthDurationTypes } from './growthDurations';
 import { ModeratorGeneralNotesBox } from '../crop-library/components/ModeratorGeneralNotesBox';
 import {
   formatPublicCropValueInFormUnits,
@@ -490,7 +491,9 @@ function SyncFieldRow({
   showsReviewHint, showsOwnUnusedHint, t, measurements, localValues, libraryValues, showError = false, onChoiceChange,
   uiLanguage, loadedNotesLanguageCode, targetNotesLanguageCode, onTargetNotesLanguageCodeChange,
 }: SyncFieldRowProps) {
-  const label = getPublicCropFormUnitFieldLabel(change.field, t, measurements);
+  const label = getPublicCropFormUnitFieldLabel(
+    change.field, t, measurements, comparedGrowthDurationTypes(localValues, libraryValues),
+  );
   const isRichText = isRichTextSyncField(change.field);
   const [expanded, setExpanded] = useState(false);
   const [libraryTruncated, setLibraryTruncated] = useState(false);
@@ -954,7 +957,9 @@ export function PublicCropSyncPanel({
         visibleFields={visibleFieldSet}
         markedCount={notAcceptedCount}
         heading={t('library.contributions.moderatorCommentLabel')}
-        formatFieldLabel={(field) => getPublicCropFormUnitFieldLabel(field, t, measurements)}
+        formatFieldLabel={(field) => getPublicCropFormUnitFieldLabel(
+          field, t, measurements, comparedGrowthDurationTypes(localValues, libraryValues),
+        )}
         containerTestId="public-crop-sync-general-notes"
         entryTestIdPrefix="public-crop-sync-general-note"
       />

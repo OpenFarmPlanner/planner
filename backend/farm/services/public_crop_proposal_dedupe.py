@@ -634,9 +634,17 @@ def submit_edit_proposal(
     """
     from farm.services.public_crop_proposals import _species_entry, edit_proposal_base
     from farm.services.public_crop_provenance import validate_contributor_proposed_provenance
-    from farm.services.public_crops import NOTES_LANGUAGE_KEY, normalize_language_code
+    from farm.services.public_crops import (
+        NOTES_LANGUAGE_KEY,
+        _with_edited_types,
+        expand_entry_growth_duration,
+        normalize_language_code,
+    )
 
-    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance)
+    data = expand_entry_growth_duration(public_crop, data)
+    cleaned_provenance = validate_contributor_proposed_provenance(
+        proposed_provenance, _with_edited_types(public_crop, data),
+    )
     dedupe_key = (
         edit_dedupe_key(user.pk, public_crop.pk, package.pk if package is not None else None)
         if user and user.pk else None
@@ -991,7 +999,7 @@ def submit_new_publish_proposal(
     from farm.crops.moderation import truncate_proposal_summary
     from farm.services.public_crop_provenance import validate_contributor_proposed_provenance
 
-    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance)
+    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance, crop)
     reason = (proposal_reason or '').strip()
     dedupe_key = new_publish_dedupe_key(
         user_id=user.pk,

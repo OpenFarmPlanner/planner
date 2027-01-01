@@ -15,7 +15,7 @@ Num projeto novo, a **Visão geral** mostra a lista «Início do projeto». Esta
 1. **Adicionar parcela**, ver [Áreas de cultivo](manual:growing-areas).
 2. **Adicionar canteiro**.
 3. **Adicionar cultura**, ver [Culturas](manual:crops).
-4. **Criar época**, ver [Épocas](manual:projects-and-seasons#epocas).
+4. **Criar época**, ver [Épocas](manual:projects-and-seasons#epocas). A caixa de diálogo sugere a época em curso ou, nos seus últimos três meses, a seguinte. Pode alterar o ano.
 5. **Adicionar série**, ver [Plano de cultivo](manual:planting-plans).
 
 Depois disso, a Visão geral mostra as tarefas da época ativa.

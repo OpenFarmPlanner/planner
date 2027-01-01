@@ -198,7 +198,7 @@ describe('usePublicCropLibrary field-by-field sync', () => {
     originalLanguageCode: 'de',
     publicCropId: 77,
     baseVersion: 4,
-    pullFields: ['growth_duration_days'],
+    pullFields: ['growth_duration_pre_cultivation_days'],
     pushFields: ['notes'],
   };
 
@@ -214,7 +214,7 @@ describe('usePublicCropLibrary field-by-field sync', () => {
     const showSnackbar = vi.fn();
     const { result } = renderLibraryHook(showSnackbar);
     await expect(result.current.handleLinkPublicCrop(LINK_DATA)).resolves.toBe(true);
-    expect(linkPublicCropMock).toHaveBeenCalledWith(1, 77, ['growth_duration_days'], 4, undefined, undefined);
+    expect(linkPublicCropMock).toHaveBeenCalledWith(1, 77, ['growth_duration_pre_cultivation_days'], 4, undefined, undefined);
     expect(publicSyncMock).not.toHaveBeenCalled();
     expect(showSnackbar).toHaveBeenCalledWith('„Tomate“ wurde mit der Kulturbibliothek verknüpft.', 'success');
   });
@@ -231,7 +231,7 @@ describe('usePublicCropLibrary field-by-field sync', () => {
   it('does not call the push when every field comes from the library', async () => {
     const { result } = renderLibraryHook(vi.fn());
 
-    await result.current.handleLinkPublicCrop({ ...LINK_DATA, pullFields: ['growth_duration_days', 'notes'], pushFields: [] });
+    await result.current.handleLinkPublicCrop({ ...LINK_DATA, pullFields: ['growth_duration_pre_cultivation_days', 'notes'], pushFields: [] });
 
     expect(publicSyncMock).not.toHaveBeenCalled();
   });

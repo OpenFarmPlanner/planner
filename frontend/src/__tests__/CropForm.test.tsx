@@ -370,9 +370,9 @@ describe('CropForm', () => {
     growth_duration_pre_cultivation_days: 80,
     harvest_duration_days: 20,
     source_public_crop: 9,
-    library_pinned_fields: ['growth_duration_days'],
-    library_pinnable_fields: ['growth_duration_days', 'harvest_duration_days'],
-    library_pinned_values: { growth_duration_days: 60 },
+    library_pinned_fields: ['growth_duration_pre_cultivation_days'],
+    library_pinnable_fields: ['growth_duration_pre_cultivation_days', 'harvest_duration_days'],
+    library_pinned_values: { growth_duration_pre_cultivation_days: 60 },
   };
 
   it('shows a pin only at pinned fields, without a helper line', () => {
@@ -420,7 +420,7 @@ describe('CropForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({ library_pinned_fields: ['growth_duration_days'] }),
+      expect.objectContaining({ library_pinned_fields: ['growth_duration_pre_cultivation_days'] }),
       undefined,
     );
   });
@@ -430,7 +430,7 @@ describe('CropForm', () => {
       <CropForm
         crop={{
           ...PINNED_CROP,
-          inherited_fields: ['growth_duration_days'],
+          inherited_fields: ['growth_duration_pre_cultivation_days'],
         }}
         onSave={vi.fn()}
         onCancel={() => {}}
@@ -1317,7 +1317,7 @@ describe('CropForm', () => {
         variety: 'Moneymaker',
         crop_species: 7,
         crop_family: 'Nachtschattengewächse',
-        growth_duration_days: 90,
+        growth_duration_pre_cultivation_days: 90,
         row_spacing_m: 0.5,
         version: 3,
       } as PublicCrop] },
@@ -1380,7 +1380,7 @@ describe('CropForm', () => {
               variety: '',
               crop_species: 7,
               crop_family: 'Nachtschattengewächse',
-              growth_duration_days: 80,
+              growth_duration_pre_cultivation_days: 80,
               row_spacing_m: 0.6,
               version: 2,
             } as PublicCrop,
@@ -1476,7 +1476,7 @@ describe('CropForm', () => {
         display_name: 'Tomate',
         variety: 'Moneymaker',
         crop_species: 7,
-        growth_duration_days: 95,
+        growth_duration_pre_cultivation_days: 95,
         version: 3,
       } as PublicCrop] },
     });
@@ -2011,7 +2011,7 @@ describe('CropForm', () => {
     expect(onSave.mock.calls[0][0]).toMatchObject({
       life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 16,
       annual_harvest_window: '04-15/10-20', first_harvest_delay_years: 1,
-      [variant === 'project' ? 'growth_duration_pre_cultivation_days' : 'growth_duration_days']: 75, row_spacing_cm: 71,
+      growth_duration_pre_cultivation_days: 75, row_spacing_cm: 71,
     });
   });
 

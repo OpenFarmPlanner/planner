@@ -20,8 +20,9 @@ from config.languages import (
     normalize_language_tag,
     resolve_request_language,
 )
-from farm.common.serializer_fields import CropLightField
+from farm.common.serializer_fields import CropLightField, EntryGrowthDurationAliasField
 from farm.companion_notes import localize_companions, note_language
+from farm.growth_durations import GROWTH_DURATION_FIELDS
 from farm.models import PublicCrop
 
 from . import services
@@ -699,6 +700,7 @@ class CropSerializer(serializers.ModelSerializer):
     language, when one exists, without any language fallback.
     """
 
+    growth_duration_days = EntryGrowthDurationAliasField(read_only=True)
     created_by_label = serializers.SerializerMethodField()
     crop_family = PlantFamilyField(read_only=True)
     light_requirement = CropLightField(read_only=True)
@@ -776,6 +778,7 @@ class CropSerializer(serializers.ModelSerializer):
             'cultivation_types',
             'cultivation_type',
             'growth_duration_days',
+            *GROWTH_DURATION_FIELDS.values(),
             'harvest_duration_days',
             'annual_harvest_window',
             'first_harvest_delay_years',

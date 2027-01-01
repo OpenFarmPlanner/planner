@@ -33,6 +33,11 @@ from rest_framework.exceptions import ValidationError as ApiValidationError
 
 from accounts.public_identity import get_public_user_label
 from crops.permissions import is_public_library_moderator
+from farm.growth_durations import (
+    GROWTH_DURATION_ALIAS,
+    GROWTH_DURATION_FIELDS,
+    GrowthDurationAliasMixin,
+)
 from farm.models import PublicCrop, PublicCropRevision, format_crop_display_name
 from farm.services.crop_inheritance import CROP_INHERITABLE_FIELDS, is_unset_crop_value
 from farm.services.public_crop_values import json_safe, same_snapshot_value
@@ -242,16 +247,27 @@ def validate_sources(raw: Any) -> list[dict[str, str]]:
     return deduped
 
 
-def _validate_group_key(raw_key: Any, valid_keys: frozenset[str], *, error_field: str) -> str:
+def _validate_group_key(
+    raw_key: Any, valid_keys: frozenset[str], *,
+    error_field: str, row: GrowthDurationAliasMixin | None,
+) -> str:
     if not isinstance(raw_key, str):
         raise ApiValidationError({error_field: 'Field group keys must be strings.'})
+    if raw_key == GROWTH_DURATION_ALIAS:
+        # Deprecated alias (#3500) for the default type's duration of ``row``, the entry
+        # or crop described; a request serializer leaves it to the service to name it.
+        if row is None:
+            return raw_key
+        return GROWTH_DURATION_FIELDS[row.default_growth_duration_type()]
     canonical = field_group_key(raw_key)
     if canonical not in valid_keys:
         raise ApiValidationError({error_field: f"Unsupported field group '{raw_key}'."})
     return canonical
 
 
-def validate_moderator_provenance_updates(raw: Any) -> dict[str, dict[str, Any] | None]:
+def validate_moderator_provenance_updates(
+    raw: Any, row: GrowthDurationAliasMixin | None = None,
+) -> dict[str, dict[str, Any] | None]:
     """Validate moderator/admin provenance & protection updates keyed by group key."""
     if raw is None:
         return {}
@@ -260,7 +276,9 @@ def validate_moderator_provenance_updates(raw: Any) -> dict[str, dict[str, Any] 
     valid_keys = valid_provenance_group_keys()
     cleaned: dict[str, dict[str, Any] | None] = {}
     for raw_key, spec in raw.items():
-        group_key = _validate_group_key(raw_key, valid_keys, error_field='field_provenance')
+        group_key = _validate_group_key(
+            raw_key, valid_keys, error_field='field_provenance', row=row,
+        )
         if spec is None:
             cleaned[group_key] = None
             continue
@@ -303,7 +321,9 @@ def _validate_moderator_group_spec(group_key: str, spec: Any) -> dict[str, Any]:
     }
 
 
-def validate_contributor_proposed_provenance(raw: Any) -> dict[str, dict[str, Any]]:
+def validate_contributor_proposed_provenance(
+    raw: Any, row: GrowthDurationAliasMixin | None = None,
+) -> dict[str, dict[str, Any]]:
     """Validate contributor-supplied sources/scope on a proposal.
 
     Contributors may attach supporting sources and context, but can never
@@ -318,7 +338,9 @@ def validate_contributor_proposed_provenance(raw: Any) -> dict[str, dict[str, An
     valid_keys = valid_provenance_group_keys()
     cleaned: dict[str, dict[str, Any]] = {}
     for raw_key, spec in raw.items():
-        group_key = _validate_group_key(raw_key, valid_keys, error_field='proposed_provenance')
+        group_key = _validate_group_key(
+            raw_key, valid_keys, error_field='proposed_provenance', row=row,
+        )
         if not isinstance(spec, Mapping):
             raise ApiValidationError({
                 'proposed_provenance': f"Provenance for '{group_key}' must be an object.",

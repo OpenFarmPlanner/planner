@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { BulkLibraryFieldChange, BulkLibraryFieldGroup } from '../api/types';
+import type { BulkLibraryFieldChange, BulkLibraryFieldGroup, CultivationType } from '../api/types';
 import type { Measurements } from '../utils/measurements';
 import { formatCropDetailRange } from './cropDetailFormatters';
 import {
@@ -45,12 +45,13 @@ export function getBulkLibraryGroupLabel(
   group: BulkLibraryFieldGroup,
   t: TFunction<'crops'>,
   measurements: Measurements,
+  growthDurationTypes?: readonly CultivationType[],
 ): string {
   const groupKey = LOGICAL_GROUP_LABEL_KEYS[group.group];
   if (groupKey) {
     return t(groupKey, { unit: measurements.unit(group.group === 'sowing_depth' ? 'smallLength' : 'temperature') });
   }
-  return getPublicCropFormUnitFieldLabel(group.fields[0] ?? group.group, t, measurements);
+  return getPublicCropFormUnitFieldLabel(group.fields[0] ?? group.group, t, measurements, growthDurationTypes);
 }
 
 /** Formats one side (local or library) of a logical field group in form units and active locale. */

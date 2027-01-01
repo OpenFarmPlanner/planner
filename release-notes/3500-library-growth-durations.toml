@@ -1,0 +1,28 @@
+id = "3500-library-growth-durations"
+category = "improved"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Einträge der Kulturbibliothek haben eine Wachstumsdauer für Direktsaat und eine für Pflanzung. Importe und Updates übernehmen beide."
+
+[text.en]
+summary = "Crop library entries have a growth duration for direct sowing and one for transplanting. Imports and updates bring both."
+
+[text.fr]
+summary = "Les fiches de la bibliothèque de cultures ont une durée de culture pour le semis direct et une pour la plantation. Les deux sont importées et mises à jour."
+
+[text.es]
+summary = "Las fichas de la biblioteca de cultivos tienen una duración para la siembra directa y otra para el trasplante. Se importan y actualizan ambas."
+
+[text.it]
+summary = "Le voci della biblioteca delle colture hanno una durata per la semina diretta e una per il trapianto. Importazioni e aggiornamenti le riprendono entrambe."
+
+[text.pt]
+summary = "As entradas da biblioteca de culturas têm uma duração para a sementeira direta e outra para a transplantação. Ambas são importadas e atualizadas."
+
+[text.nl]
+summary = "Items in de gewassenbibliotheek hebben een groeiduur voor directe zaai en een voor uitplanten. Import en updates nemen beide over."
+
+[text.sv]
+summary = "Poster i grödbiblioteket har en tillväxttid för direktsådd och en för utplantering. Import och uppdateringar tar med båda."

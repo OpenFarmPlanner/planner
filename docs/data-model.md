@@ -470,7 +470,8 @@ harvest, also for bought-in plants) and `Crop.growth_duration_direct_sowing_days
 (days from sowing in the bed) are the stored values. `growth_duration_days` is a
 Python property, not a column: the alias for the value of the crop's **default
 type**, which is the only type the crop offers, otherwise `cultivation_type`. A
-Sorte without own types uses its Kultur's. Rules: `farm/growth_durations.py`;
+Sorte without own types uses its Kultur's. `PublicCrop` has the same two columns
+and the same alias. Rules: `farm/growth_durations.py`;
 which value a plan uses:
 [growing-methods.md](growing-methods.md#growth-duration-per-cultivation-type-3500).
 
@@ -479,12 +480,11 @@ meaning when the default type changes, including under a Sorte that inherits its
 types from a Kultur. With a "default" and an "other" column, every such change
 would have to swap the values of all affected crops. A third stored column for
 the alias could go stale, and as a property the alias fails loudly in a queryset
-filter or update instead of addressing the wrong type. `PublicCrop` and
-`CropGrowingMethod` keep a real `growth_duration_days`: an entry has one duration
-so far, a method has one type.
+filter or update instead of addressing the wrong type. Only `CropGrowingMethod`
+keeps a real `growth_duration_days`, because a method has one type.
 
 The alias stays readable and writable for the API, MCP clients, import files and
-history snapshots from before migration `0238`:
+history snapshots from before migration `0238` (crops) or `0241` (entries):
 
 - **Written** alone, it sets the default type's value, after the types of the
   same request; the other value stays. Together with a contradicting value for
@@ -504,7 +504,9 @@ Migration `0238` renames the old column and adds the second, `0239` moves the
 value of crops whose default type is direct sowing; they are separate because
 PostgreSQL does not mix data and schema changes on one table. No stored plan date
 is recalculated. Reversing keeps the default type's value, or the only one there
-is; where a crop has both, the other value is lost.
+is; where a crop has both, the other value is lost. `0241` and `0242` do the same
+for library entries, see
+[growth durations of an entry](crop-library-architecture.md#growth-durations-of-an-entry-3500).
 
 ## 4. Planning and operations
 

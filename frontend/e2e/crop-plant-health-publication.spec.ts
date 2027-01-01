@@ -266,19 +266,18 @@ test.describe('plant-health hierarchy, order and contextual help', () => {
     const sectionOrder = [de.form.generalInfoSectionTitle, de.form.sectionCropRotation, de.form.sectionTiming,
       de.form.sectionPlanting, de.form.sectionYield, de.form.seedRateSectionTitle, de.germination.title,
       de.siteHealth.title, de.companions.title, de.form.notes];
-    const checkOrder = async (container: Locator, growthDurations: string[]) => {
+    const checkOrder = async (container: Locator) => {
       const headings = (await container.getByRole('heading', { level: 6 }).allTextContents()).map(value => value.trim()).filter(value => sectionOrder.includes(value));
       expect(headings).toEqual(expect.arrayContaining(sectionOrder.slice(0, 8)));
       expect(headings).toEqual([...headings].sort((a, b) => sectionOrder.indexOf(a) - sectionOrder.indexOf(b)));
       expect(headings).not.toContain(de.plantHealth.label);
       await precedes(container, [de.siteHealth.fields.life_cycle, de.form.sectionTiming, de.form.cultivationType,
-        ...growthDurations, de.form.harvestDurationDays]);
+        de.form.growthDurationPreCultivationDays, de.form.growthDurationDirectSowingDays, de.form.harvestDurationDays]);
       await precedes(container, [de.siteHealth.fields.light_requirement, de.siteHealth.fields.water_requirement,
         de.siteHealth.fields.winter_hardiness, de.plantHealth.label, de.plantHealth.notes]);
       await expect(container.getByText(de.plantHealth.associationHint, { exact: true })).toHaveCount(0);
       await expect(container.getByText(de.plantHealth.relationshipsActionHint, { exact: true })).toHaveCount(0);
     };
-    const projectGrowth = [de.form.growthDurationPreCultivationDays, de.form.growthDurationDirectSowingDays];
     const helpName = (field: string) => de.form.fieldInfoAriaLabel.replace('{{field}}', field);
     const helpBounds = async (targetPage: Page) => {
       const tooltip = targetPage.getByRole('tooltip');
@@ -334,7 +333,7 @@ test.describe('plant-health hierarchy, order and contextual help', () => {
         await page.goto(`/app/crops?cropId=${crop.id}`);
         const details = page.getByTestId('crop-detail-sections');
         await expect(details.getByRole('heading', { name: de.siteHealth.title, exact: true })).toBeVisible();
-        await checkOrder(details, projectGrowth);
+        await checkOrder(details);
         const official = details.getByRole('button', { name: new RegExp(`Synthetic documented ${scenario}.*${de.plantHealth.catalogue}`) });
         await expect(official).toBeVisible();
         await expect(details.getByRole('button', { name: /Synthetic private entry/ })).toHaveCount(0);
@@ -343,7 +342,7 @@ test.describe('plant-health hierarchy, order and contextual help', () => {
         await page.goto(`/app/crops?cropId=${crop.id}&action=edit`);
         const editor = page.getByRole('dialog', { name: crop.variety ? 'Sorte bearbeiten' : 'Kultur bearbeiten', exact: true });
         await expect(editor).toBeVisible();
-        await checkOrder(editor, projectGrowth);
+        await checkOrder(editor);
         await editor.getByRole('combobox', { name: de.plantHealth.label, exact: true }).scrollIntoViewIfNeeded();
         const help = editor.getByRole('button', { name: helpName(de.plantHealth.label), exact: true });
         await expect(help).toHaveCount(0);
@@ -352,13 +351,13 @@ test.describe('plant-health hierarchy, order and contextual help', () => {
         await page.goto(`/app/crop-library?cropId=${publications[index].id}`);
         const publicDetails = page.getByRole('main');
         await expect(publicDetails.getByRole('heading', { name: de.siteHealth.title, exact: true })).toBeVisible();
-        await checkOrder(publicDetails, [de.form.growthDurationDays]);
+        await checkOrder(publicDetails);
         await publicDetails.getByRole('heading', { name: de.siteHealth.title, exact: true }).scrollIntoViewIfNeeded();
         if (index === 1) await page.screenshot({ path: info.outputPath(`ordered-public-detail-${width}.png`), animations: 'disabled' });
         await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
         const publicEditor = page.getByRole('dialog', { name: 'Öffentliche Kultur bearbeiten', exact: true });
         await expect(publicEditor).toBeVisible();
-        await checkOrder(publicEditor, [de.form.growthDurationDays]);
+        await checkOrder(publicEditor);
         await publicEditor.getByRole('combobox', { name: de.plantHealth.label, exact: true }).scrollIntoViewIfNeeded();
         await publicEditor.getByRole('heading', { name: de.siteHealth.title, exact: true }).scrollIntoViewIfNeeded();
         if (index === 1) await page.screenshot({ path: info.outputPath(`ordered-public-form-${width}.png`), animations: 'disabled' });

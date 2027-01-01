@@ -4,6 +4,8 @@ import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, 
 import { cropAPI, publicCropAPI, type Crop, type PublicCrop } from '../api/api';
 import { useTranslation } from '../i18n';
 import { getCropDisplayName } from './cropDisplay';
+import { comparisonSides } from './cropMeasurements';
+import { comparedGrowthDurationTypes } from './growthDurations';
 import { PublicCropSyncPanel } from './PublicCropSyncPanel';
 import { usePublicCropSyncPreview } from './usePublicCropSyncPreview';
 import { getPublicCropTitle } from '../crop-library/publicCropDisplay';
@@ -156,6 +158,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
     () => contributedGroupsForFields(selection.pushFields),
     [selection.pushFields],
   );
+  const comparedSides = comparisonSides(preview.preview?.changes ?? [], { ...publicCrop });
   const showSourceSection = mode === 'link' && !onDecision && selection.pushFields.length > 0;
   const sourceValidation = useMemo(
     () => validateContributorSourcesState(sourceState, pushGroups, t),
@@ -349,6 +352,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
                 value={sourceState}
                 onChange={setSourceState}
                 groups={pushGroups}
+                growthDurationTypes={comparedGrowthDurationTypes(comparedSides.local, comparedSides.library)}
                 validation={sourceValidation}
                 showErrors={showSourceErrors}
                 disabled={submitting}

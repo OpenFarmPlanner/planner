@@ -22,6 +22,7 @@ import { getCropSpeciesOptionLabel } from './cropSpeciesMatching';
 import { needsCropSpeciesSelection } from './publishChecks';
 import { retiredSpeciesNameMessage } from './speciesProposalErrors';
 import { findSpeciesGroupByName } from './speciesGroups';
+import { cropGrowthDurationTypes } from './growthDurations';
 import { useCropSpeciesSearch } from './useCropSpeciesSearch';
 import { useSpeciesGroups } from './useSpeciesGroups';
 import { ContributorSourceSection } from './ContributorSourceSection';
@@ -314,6 +315,7 @@ export function RepublishPublicCropDialog({
                 value={sourceState}
                 onChange={setSourceState}
                 groups={sourceGroups}
+                growthDurationTypes={cropGrowthDurationTypes(crop)}
                 validation={sourceValidation}
                 showErrors={showSourceErrors}
                 disabled={proposing}

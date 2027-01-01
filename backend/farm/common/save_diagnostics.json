@@ -32,6 +32,8 @@
     "cultivation_types",
     "cultivation_type",
     "growth_duration_days",
+    "growth_duration_pre_cultivation_days",
+    "growth_duration_direct_sowing_days",
     "harvest_duration_days",
     "annual_harvest_window",
     "first_harvest_delay_years",

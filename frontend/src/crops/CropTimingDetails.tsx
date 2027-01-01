@@ -9,12 +9,8 @@ import { hasDetailValue } from './cropDetailFieldVisibility';
 import { varietySpecificValueHighlightSx } from './varietyValueAccent';
 
 const PROPAGATION_DURATION_FIELD = ['propagation_duration_days', 'form.propagationDurationDays'] as const;
-const TIMING_DURATION_FIELDS = [
-  PROPAGATION_DURATION_FIELD,
-  ['growth_duration_days', 'form.growthDurationDays'],
-  ['harvest_duration_days', 'form.harvestDurationDays'],
-] as const;
-type DurationField = typeof TIMING_DURATION_FIELDS[number][0];
+const HARVEST_DURATION_FIELD = ['harvest_duration_days', 'form.harvestDurationDays'] as const;
+type DurationField = typeof PROPAGATION_DURATION_FIELD[0] | typeof HARVEST_DURATION_FIELD[0];
 type TimingField = DurationField | 'annual_harvest_window' | 'first_harvest_delay_years';
 
 export interface GrowthDurationDetail {
@@ -37,8 +33,8 @@ export function CropTimingDetails({
   annualWindow?: string;
   delay?: number | null;
   value: (field: DurationField) => number | null | undefined;
-  /** A project crop's durations per cultivation type (#3500), instead of a library entry's single one. */
-  growthDurations?: GrowthDurationDetail[];
+  /** One per cultivation type (#3500). */
+  growthDurations: GrowthDurationDetail[];
   source?: (field: TimingField) => ValueSource | null;
   pin?: (field: TimingField) => ReactNode;
   valueEndAdornment?: (field: TimingField, label: string) => ReactNode;
@@ -46,12 +42,13 @@ export function CropTimingDetails({
   t: (key: string) => string;
   sx?: SxProps<Theme>;
 }) {
-  const fields = isPerennial && annualWindow ? [PROPAGATION_DURATION_FIELD] : TIMING_DURATION_FIELDS;
-  const durations = fields.flatMap(([field, labelKey]): GrowthDurationDetail[] => (
-    field === 'growth_duration_days' && growthDurations
-      ? growthDurations
-      : [{ key: field, labelKey, days: value(field), source: source?.(field), pin: pin?.(field), endAdornment: valueEndAdornment?.(field, t(labelKey)) }]
-  ));
+  const duration = (field: DurationField, labelKey: string): GrowthDurationDetail => (
+    { key: field, labelKey, days: value(field), source: source?.(field), pin: pin?.(field), endAdornment: valueEndAdornment?.(field, t(labelKey)) }
+  );
+  const durations = [
+    duration(...PROPAGATION_DURATION_FIELD),
+    ...(isPerennial && annualWindow ? [] : [...growthDurations, duration(...HARVEST_DURATION_FIELD)]),
+  ];
   const fieldValue = (content: ReactNode, origin?: ValueSource | null, marker?: ReactNode, endAdornment?: ReactNode) => (
     <ValueWithLibraryPin pin={marker} secondPin={endAdornment}>
       <Typography variant="body1" sx={origin === 'ownValue' ? varietySpecificValueHighlightSx : undefined}>{content}</Typography>

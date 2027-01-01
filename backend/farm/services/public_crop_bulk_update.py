@@ -20,7 +20,6 @@ from config.languages import DEFAULT_LANGUAGE_CODE
 from crops.plant_health_values import plant_health_identities
 from crops.specific_properties import crop_specific_property_errors
 from farm.germination import germination_errors
-from farm.growth_durations import GROWTH_DURATION_ALIAS
 from farm.history.import_operations import execute_import_request
 from farm.history.records import (
     _serialize_instance,
@@ -90,7 +89,9 @@ from farm.services.public_crops import (
     _set_project_library_value,
     _validate_crop_identity_pull,
     effective_library_pinned_fields,
+    fields_left_out_of_comparison,
     get_library_pinned_fields,
+    growth_durations_only_in_crop,
     is_species_level_entry,
     library_pin_blocked_reason,
     library_pinnable_fields,
@@ -99,7 +100,6 @@ from farm.services.public_crops import (
     public_crop_note_in_language,
     unpublished_reason_for_status,
     validate_library_pinned_fields,
-    variety_fields_left_to_general_entry,
 )
 
 MAX_BULK_LIBRARY_UPDATE_CROPS = 500
@@ -374,10 +374,12 @@ def _eligible_compared_fields(
     *,
     include_pinned: bool,
 ) -> list[str]:
-    left_to_general = variety_fields_left_to_general_entry(crop, public_crop, index)
+    left_out = fields_left_out_of_comparison(crop, public_crop, index) | (
+        growth_durations_only_in_crop(crop, public_crop) - effective_library_pinned_fields(crop)
+    )
     fields = [
         field for field in _compared_public_update_fields(crop, include_pinned=include_pinned)
-        if field not in left_to_general
+        if field not in left_out
     ]
     if is_species_level_entry(public_crop):
         fields = [
@@ -838,10 +840,8 @@ def _simulate_parent_safe_updates(
         return
     parent_copy = copy.copy(parent)
     remote = _copy_fields(public_crop)
-    for field in sorted(safe_fields, key=GROWTH_DURATION_ALIAS.__eq__):
-        _set_project_library_value(
-            parent_copy, public_crop, field, remote[field], index=simulated_index,
-        )
+    for field in safe_fields:
+        _set_project_library_value(parent_copy, field, remote[field], index=simulated_index)
     simulated_index.update_crop(parent_copy)
 
 

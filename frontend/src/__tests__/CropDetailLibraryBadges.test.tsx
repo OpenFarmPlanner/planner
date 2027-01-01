@@ -256,8 +256,8 @@ describe('CropDetail locally pinned fields', () => {
     id: 5,
     growth_duration_pre_cultivation_days: 35,
     harvest_duration_days: 21,
-    library_pinned_fields: ['growth_duration_days'],
-    library_pinned_values: { growth_duration_days: 45 },
+    library_pinned_fields: ['growth_duration_pre_cultivation_days'],
+    library_pinned_values: { growth_duration_pre_cultivation_days: 45 },
   };
 
   beforeEach(async () => {
