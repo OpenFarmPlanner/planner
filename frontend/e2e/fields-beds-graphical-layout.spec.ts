@@ -191,7 +191,7 @@ test('fits unsaved plots together and shows readable beds in the schematic view'
     bed.container.y + bed.bounds.y + bed.bounds.height / 2);
   const preview = page.getByRole('region', { name: 'Beet 1 mit einem langen lesbaren Namen', exact: true });
   await expect(preview).toBeVisible();
-  await expect(preview).toContainText('2 × 15 m');
+  await expect(preview).toContainText('15 × 2 m');
   await expect(page).toHaveURL(/graphic-planning$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const camera = await activeCamera(page);
@@ -286,7 +286,7 @@ test('keeps growing-area annotations clear of dense beds and preserves access to
   await expect.poll(async () => (await label(open.id))?.annotation).toBe('inside');
   await expect.poll(async () => (await label(packed.id))?.annotation).toBe('outside');
   await expect.poll(async () => (await canvasRects(page, `location-boundary-label-${location.id}`))[0]?.text)
-    .toBe('Beschriftungsfläche · 48 × 24 m');
+    .toBe('Beschriftungsfläche · 24 × 48 m');
   const outside = await label(packed.id);
   const bedShape = (await canvasRects(page, `bed-rect-${bed.id}`))[0];
   const { x, y, width, height } = outside.bounds;
@@ -363,7 +363,7 @@ test('selects the deepest object, keeps the native blank-canvas menu and support
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await page.mouse.click(bedPoint.x, bedPoint.y);
   await expect(preview).toHaveAccessibleName('Lernbeet');
-  await expect(preview).toContainText('2 × 4 m');
+  await expect(preview).toContainText('4 × 2 m');
   await expect(preview).toContainText('Lernparzelle');
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await expect(page).toHaveURL(/graphic-planning$/);
@@ -371,7 +371,7 @@ test('selects the deepest object, keeps the native blank-canvas menu and support
   const parcelPoint = await at(`field-rect-${parcel.id}`, 0.9, 0.17);
   await page.mouse.click(parcelPoint.x, parcelPoint.y);
   await expect(preview).toHaveAccessibleName('Lernparzelle');
-  await expect(preview).toContainText('12 × 10 m');
+  await expect(preview).toContainText('10 × 12 m');
   await expect(preview).toContainText('112 m²');
 
   const free = await at('graphical-free-area-site');
@@ -379,7 +379,7 @@ test('selects the deepest object, keeps the native blank-canvas menu and support
   await expect(preview).toHaveAccessibleName('Lernhof');
   await expect(preview).toContainText('Freifläche außerhalb der Parzellen');
   await expect(preview).toContainText('552 m²');
-  await expect(preview).toContainText('24 × 28 m');
+  await expect(preview).toContainText('28 × 24 m');
   await page.screenshot({ path: testInfo.outputPath('graphical-location-preview.png') });
   await page.keyboard.press('Escape');
   await expect(preview).toHaveCount(0);
@@ -1784,7 +1784,7 @@ test('draws a sized location boundary and flags plots that cross it', async ({ p
   await selectLocation(page, 'Grenzhof');
   await expect.poll(async () => (await canvasRects(page, `location-boundary-${location.id}`)).length).toBe(1);
   await page.locator(`[data-graphical-object-target="location:${location.id}"]`).press('Enter');
-  await expect(page.getByTestId('graphical-object-preview')).toContainText('12,5 × 30 m');
+  await expect(page.getByTestId('graphical-object-preview')).toContainText('30 × 12,5 m');
   await page.keyboard.press('Escape');
   const outsideFlags = await page.evaluate(ids => {
     const konva = (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva;

@@ -94,7 +94,7 @@
       "legendPlaceholderParcel": "Perceel zonder afmetingen: tijdelijke vorm, niet op schaal"
     },
     "objects": {
-      "dimensions": "{{width}} × {{length}} {{unit}}",
+      "dimensions": "{{length}} × {{width}} {{unit}}",
       "layoutType": "Plantpatroon",
       "plantCount_one": "{{formatted}} plant",
       "plantCount_other": "{{formatted}} planten",
@@ -219,7 +219,7 @@
     "moreTools": "Meer tekengereedschap",
     "toolActive": "Actief",
     "locationTitle": "Locatie: {{name}}",
-    "locationBoundaryLabel": "{{name}} · {{width}} × {{length}} {{unit}}",
+    "locationBoundaryLabel": "{{name}} · {{length}} × {{width}} {{unit}}",
     "fieldsOutsideLocation": "Minstens één perceel steekt buiten de grens van de locatie uit.",
     "details": {
       "field": "Perceeldetails",
@@ -432,7 +432,7 @@
         "rowName": "Rij {{position}}",
         "areaName": "Vlak {{position}}",
         "rowItem": "{{name}} · {{length}} {{unit}}",
-        "areaItem": "{{name}} · {{width}} × {{length}} {{unit}}",
+        "areaItem": "{{name}} · {{length}} × {{width}} {{unit}}",
         "remove": "{{name}} verwijderen",
         "drawRow": "Nog een rij tekenen",
         "drawArea": "Nog een vlak tekenen",
@@ -777,11 +777,11 @@
       "areaWidth": "Breedte ({{unit}})",
       "areaLength": "Lengte ({{unit}})",
       "applyArea": "Vlak toepassen",
-      "areaSize": "{{width}} × {{length}} {{unit}}",
+      "areaSize": "{{length}} × {{width}} {{unit}}",
       "rowLabel_one": "{{length}} {{unit}} · {{formatted}} plant",
       "rowLabel_other": "{{length}} {{unit}} · {{formatted}} planten",
-      "areaLabel_one": "{{width}} × {{length}} {{unit}} · {{formatted}} plant",
-      "areaLabel_other": "{{width}} × {{length}} {{unit}} · {{formatted}} planten",
+      "areaLabel_one": "{{length}} × {{width}} {{unit}} · {{formatted}} plant",
+      "areaLabel_other": "{{length}} × {{width}} {{unit}} · {{formatted}} planten",
       "previewOutside": "Buiten het doelgebied",
       "previewChildArea": "Overlapt onderliggend gebied"
     },

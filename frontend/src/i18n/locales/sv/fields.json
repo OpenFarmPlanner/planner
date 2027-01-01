@@ -94,7 +94,7 @@
       "legendPlaceholderParcel": "Skifte utan mått: symbolisk form som inte är skalenlig"
     },
     "objects": {
-      "dimensions": "{{width}} × {{length}} {{unit}}",
+      "dimensions": "{{length}} × {{width}} {{unit}}",
       "layoutType": "Planteringsmönster",
       "plantCount_one": "{{formatted}} planta",
       "plantCount_other": "{{formatted}} plantor",
@@ -219,7 +219,7 @@
     "moreTools": "Fler verktyg för ritytan",
     "toolActive": "Aktiv",
     "locationTitle": "Odlingsplats: {{name}}",
-    "locationBoundaryLabel": "{{name}} · {{width}} × {{length}} {{unit}}",
+    "locationBoundaryLabel": "{{name}} · {{length}} × {{width}} {{unit}}",
     "fieldsOutsideLocation": "Minst ett skifte sträcker sig utanför odlingsplatsens gräns.",
     "details": {
       "field": "Uppgifter om skiftet",
@@ -432,7 +432,7 @@
         "rowName": "Rad {{position}}",
         "areaName": "Yta {{position}}",
         "rowItem": "{{name}} · {{length}} {{unit}}",
-        "areaItem": "{{name}} · {{width}} × {{length}} {{unit}}",
+        "areaItem": "{{name}} · {{length}} × {{width}} {{unit}}",
         "remove": "Ta bort {{name}}",
         "drawRow": "Rita en rad till",
         "drawArea": "Rita en yta till",
@@ -777,11 +777,11 @@
       "areaWidth": "Bredd ({{unit}})",
       "areaLength": "Längd ({{unit}})",
       "applyArea": "Använd ytan",
-      "areaSize": "{{width}} × {{length}} {{unit}}",
+      "areaSize": "{{length}} × {{width}} {{unit}}",
       "rowLabel_one": "{{length}} {{unit}} · {{formatted}} planta",
       "rowLabel_other": "{{length}} {{unit}} · {{formatted}} plantor",
-      "areaLabel_one": "{{width}} × {{length}} {{unit}} · {{formatted}} planta",
-      "areaLabel_other": "{{width}} × {{length}} {{unit}} · {{formatted}} plantor",
+      "areaLabel_one": "{{length}} × {{width}} {{unit}} · {{formatted}} planta",
+      "areaLabel_other": "{{length}} × {{width}} {{unit}} · {{formatted}} plantor",
       "previewOutside": "Utanför målytan",
       "previewChildArea": "Överlappar en underliggande yta"
     },

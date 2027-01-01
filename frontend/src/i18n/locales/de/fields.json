@@ -94,7 +94,7 @@
       "legendPlaceholderParcel": "Parzelle ohne Maße: Platzhalter, nicht maßstabsgetreu"
     },
     "objects": {
-      "dimensions": "{{width}} × {{length}} {{unit}}",
+      "dimensions": "{{length}} × {{width}} {{unit}}",
       "layoutType": "Pflanzmuster",
       "plantCount_one": "{{formatted}} Pflanze",
       "plantCount_other": "{{formatted}} Pflanzen",
@@ -219,7 +219,7 @@
     "moreTools": "Weitere Grafikwerkzeuge",
     "toolActive": "Aktiv",
     "locationTitle": "Standort: {{name}}",
-    "locationBoundaryLabel": "{{name}} · {{width}} × {{length}} {{unit}}",
+    "locationBoundaryLabel": "{{name}} · {{length}} × {{width}} {{unit}}",
     "fieldsOutsideLocation": "Mindestens eine Parzelle ragt über die Standortgrenze hinaus.",
     "details": {
       "field": "Parzellendetails",
@@ -432,7 +432,7 @@
         "rowName": "Reihe {{position}}",
         "areaName": "Bereich {{position}}",
         "rowItem": "{{name}} · {{length}} {{unit}}",
-        "areaItem": "{{name}} · {{width}} × {{length}} {{unit}}",
+        "areaItem": "{{name}} · {{length}} × {{width}} {{unit}}",
         "remove": "{{name}} entfernen",
         "drawRow": "Weitere Reihe zeichnen",
         "drawArea": "Weiteren Bereich zeichnen",
@@ -777,11 +777,11 @@
       "areaWidth": "Breite ({{unit}})",
       "areaLength": "Länge ({{unit}})",
       "applyArea": "Bereich übernehmen",
-      "areaSize": "{{width}} × {{length}} {{unit}}",
+      "areaSize": "{{length}} × {{width}} {{unit}}",
       "rowLabel_one": "{{length}} {{unit}} · {{formatted}} Pflanze",
       "rowLabel_other": "{{length}} {{unit}} · {{formatted}} Pflanzen",
-      "areaLabel_one": "{{width}} × {{length}} {{unit}} · {{formatted}} Pflanze",
-      "areaLabel_other": "{{width}} × {{length}} {{unit}} · {{formatted}} Pflanzen",
+      "areaLabel_one": "{{length}} × {{width}} {{unit}} · {{formatted}} Pflanze",
+      "areaLabel_other": "{{length}} × {{width}} {{unit}} · {{formatted}} Pflanzen",
       "previewOutside": "Außerhalb der Zielfläche",
       "previewChildArea": "Überlappt untergeordnete Fläche"
     },

@@ -94,7 +94,7 @@
       "legendPlaceholderParcel": "Parcel without dimensions: placeholder, not to scale"
     },
     "objects": {
-      "dimensions": "{{width}} × {{length}} {{unit}}",
+      "dimensions": "{{length}} × {{width}} {{unit}}",
       "layoutType": "Planting layout",
       "plantCount_one": "{{formatted}} plant",
       "plantCount_other": "{{formatted}} plants",
@@ -219,7 +219,7 @@
     "moreTools": "More canvas tools",
     "toolActive": "Active",
     "locationTitle": "Location: {{name}}",
-    "locationBoundaryLabel": "{{name}} · {{width}} × {{length}} {{unit}}",
+    "locationBoundaryLabel": "{{name}} · {{length}} × {{width}} {{unit}}",
     "fieldsOutsideLocation": "At least one plot extends beyond the location boundary.",
     "details": {
       "field": "Field details",
@@ -432,7 +432,7 @@
         "rowName": "Row {{position}}",
         "areaName": "Area {{position}}",
         "rowItem": "{{name}} · {{length}} {{unit}}",
-        "areaItem": "{{name}} · {{width}} × {{length}} {{unit}}",
+        "areaItem": "{{name}} · {{length}} × {{width}} {{unit}}",
         "remove": "Remove {{name}}",
         "drawRow": "Draw another row",
         "drawArea": "Draw another area",
@@ -777,11 +777,11 @@
       "areaWidth": "Width ({{unit}})",
       "areaLength": "Length ({{unit}})",
       "applyArea": "Apply area",
-      "areaSize": "{{width}} × {{length}} {{unit}}",
+      "areaSize": "{{length}} × {{width}} {{unit}}",
       "rowLabel_one": "{{length}} {{unit}} · {{formatted}} plant",
       "rowLabel_other": "{{length}} {{unit}} · {{formatted}} plants",
-      "areaLabel_one": "{{width}} × {{length}} {{unit}} · {{formatted}} plant",
-      "areaLabel_other": "{{width}} × {{length}} {{unit}} · {{formatted}} plants",
+      "areaLabel_one": "{{length}} × {{width}} {{unit}} · {{formatted}} plant",
+      "areaLabel_other": "{{length}} × {{width}} {{unit}} · {{formatted}} plants",
       "previewOutside": "Outside target area",
       "previewChildArea": "Overlaps nested area"
     },
