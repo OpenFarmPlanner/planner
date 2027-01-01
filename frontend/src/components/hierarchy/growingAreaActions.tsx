@@ -59,6 +59,8 @@ export interface GrowingAreaActionHandlers {
   /** Starts or extends the multi-selection with this area. */
   selectSeveral?: () => void;
   remove?: () => void;
+  /** `remove` takes several selected areas along, which its label then says. */
+  removesSelection?: boolean;
   /** Surface-specific actions that belong after details, such as Graphic's zoom. */
   extraDetails?: HierarchyRowAction[];
 }
@@ -126,7 +128,8 @@ export function growingAreaActions(
   const destructive = [
     ...action("select-several", t("fields:graphical.areaSelection.start"), "destructive",
       <OpenWithIcon fontSize="small" />, handlers.selectSeveral),
-    ...action("delete", t("removal.confirm", HIERARCHY), "destructive",
+    ...action("delete", handlers.removesSelection
+      ? t("fields:graphical.areaSelection.remove") : t("removal.confirm", HIERARCHY), "destructive",
       <DeleteIcon fontSize="small" sx={{ color: "error.main" }} />, handlers.remove, { color: "error" }),
   ];
   return [...details, ...create, ...destructive];

@@ -603,7 +603,7 @@ test.describe('removing several beds at once (#3330)', () => {
 
     // Without plans: no dialog, one request, one undo.
     await cell(1).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Entfernen' }).click();
+    await page.getByRole('menuitem', { name: 'Flächen entfernen' }).click();
     await expect(row(beds[1].id)).toHaveCount(0);
     await expect(row(beds[0].id)).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);

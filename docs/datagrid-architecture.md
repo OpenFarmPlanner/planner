@@ -1176,8 +1176,8 @@ picked just before, and "Select several" in the row menu, after which taps add
 and drop rows. `useHierarchyAreaSelection` keeps one kind at one location, as
 Graphic's one canvas does, counts only shown rows and ends with a plain cell
 click or Escape. `HierarchySelectionBar` lies over the header row, so selecting
-never moves a row. The bar, the remove action of a selected row and the remove
-command send one request for all of them, hence one confirmation, one batch and
+never moves a row. The bar, the remove action in the menu of a selected row
+(labelled "Remove areas") and the remove command send one request for all of them, hence one confirmation, one batch and
 one Undo; shown Graphic positions are read once per affected parcel. Delete on
 an editable cell still edits that cell (spreadsheet model). Where a single click
 starts editing (up to 900 px), a selecting click on another row ends that edit

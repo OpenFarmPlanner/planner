@@ -1646,7 +1646,7 @@ function FieldsBedsHierarchy({
   const removeSelectedAreas = useEventCallback(async (): Promise<void> => {
     if (await deleteHierarchyRowsWithUndo(areaSelection.selectedRows)) areaSelection.clear();
   });
-  /** A row's remove action takes the whole selection along when the row is part of it. */
+  /** Menu and command take the whole selection along when the row is part of it; the row's own icon does not. */
   const removeAreaRow = useEventCallback((row: HierarchyRow): void => {
     if (areaSelection.selectedRowIds.has(row.id)) void removeSelectedAreas();
     else void deleteHierarchyRowsWithUndo([row]);
@@ -1736,6 +1736,7 @@ function FieldsBedsHierarchy({
       selectSeveral: selectableArea(row, fields) && !areaSelection.selectedRowIds.has(row.id)
         ? () => areaSelection.selectFromMenu(row) : undefined,
       remove: () => { removeAreaRow(row); },
+      removesSelection: areaSelection.selectedRows.length > 1 && areaSelection.selectedRowIds.has(row.id),
     }, t);
   }, [
     navigate,
@@ -1848,7 +1849,7 @@ function FieldsBedsHierarchy({
 
   const deleteVisibleRow = useEventCallback((rowId: GridRowId) => {
     const row = rowsById.get(String(rowId));
-    if (row) removeAreaRow(row);
+    if (row) void deleteHierarchyRowsWithUndo([row]);
   });
   const addBedFromColumn = useEventCallback(handleAddBed);
   const addFieldFromColumn = useEventCallback((locationId?: number) => {
