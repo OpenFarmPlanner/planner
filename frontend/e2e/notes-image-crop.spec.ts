@@ -203,3 +203,85 @@ for (const touch of [true, false]) {
     });
   });
 }
+
+for (const viewport of [{ width: 375, height: 800 }, { width: 1440, height: 900 }]) {
+  test(`names the plan and keeps photo thumbnails in their tiles at ${viewport.width}px`, async ({ page, request }) => {
+    await page.setViewportSize(viewport);
+    const scenario = 'notes-photo-row-' + viewport.width;
+    try {
+      await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+      const year = new Date().getFullYear();
+      const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+        start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+      });
+      const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', { name: 'Rhabarber' });
+      const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Hof' });
+      const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+        name: 'Nord', location: location.id, length_m: 10, width_m: 10,
+      });
+      const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+        name: 'Beet 1', field: field.id, length_m: 5, width_m: 1,
+      });
+      await apiRequest(page, 'POST', '/planting-plans/', {
+        crop: crop.id, season: season.id, bed: bed.id, planting_date: `${year}-05-10`,
+      });
+      await page.goto('/app/planting-plans');
+      if (viewport.width < 900) {
+        await page.getByRole('button', { name: 'Details anzeigen' }).click();
+        await page.getByRole('button', { name: 'Notizen und Fotos öffnen' }).click();
+      } else {
+        await expect(page.getByRole('gridcell', { name: 'Rhabarber' })).toBeVisible();
+        await page.locator('.MuiDataGrid-virtualScroller').evaluate(scroller => { scroller.scrollLeft = scroller.scrollWidth; });
+        await page.getByRole('row').locator('[data-field="notes"]').last().getByRole('button').first().click();
+      }
+      await expect(page.getByRole('heading', { name: 'Notizen und Fotos – Rhabarber' })).toBeVisible();
+
+      const photos = page.getByRole('img', { name: 'Anhang' });
+      const addPhoto = async (width: number, height: number) => {
+        const png = await page.evaluate(([w, h]) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d')!;
+          ctx.fillStyle = '#206040';
+          ctx.fillRect(0, 0, w, h);
+          return canvas.toDataURL('image/png').split(',')[1];
+        }, [width, height]);
+        const count = await photos.count();
+        await page.locator('input[type=file]:not([capture])').setInputFiles({
+          name: `photo-${count}.png`, mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+        });
+        const cropDialog = page.getByRole('dialog').filter({ has: page.getByTestId('crop-stage') });
+        await cropDialog.getByRole('button', { name: 'Speichern' }).click();
+        await expect(cropDialog).toBeHidden();
+        await expect(photos).toHaveCount(count + 1);
+      };
+      const row = page.locator('ul').filter({ has: photos });
+      const measure = () => row.evaluate(list => ({
+        scrolls: list.scrollHeight > list.clientHeight || list.scrollWidth > list.clientWidth,
+        tiles: [...list.querySelectorAll('li')].map(tile => {
+          const image = tile.querySelector('img')!.getBoundingClientRect();
+          const bounds = tile.getBoundingClientRect();
+          return { overflow: Math.max(image.height - bounds.height, image.width - bounds.width),
+            height: Math.round(image.height), width: Math.round(image.width) };
+        }),
+      }));
+
+      for (const [index, [width, height]] of [[800, 500], [500, 800], [900, 450], [450, 900]].entries()) {
+        await addPhoto(width, height);
+        await expect.poll(() => photos.evaluateAll(all => all.every(image => (image as HTMLImageElement).complete))).toBe(true);
+        const layout = await measure();
+        expect(layout.scrolls).toBe(false);
+        expect(layout.tiles).toHaveLength(index + 1);
+        for (const tile of layout.tiles) expect(tile.overflow).toBeLessThanOrEqual(0.5);
+        expect(new Set(layout.tiles.map(tile => `${tile.width}x${tile.height}`)).size).toBe(1);
+      }
+      await addPhoto(800, 500);
+      await photos.last().scrollIntoViewIfNeeded();
+      await expect(photos.last()).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: test.info().outputPath(`photo-row-${viewport.width}.png`) });
+    } finally {
+      await resetE2EScenario(request, scenario);
+    }
+  });
+}

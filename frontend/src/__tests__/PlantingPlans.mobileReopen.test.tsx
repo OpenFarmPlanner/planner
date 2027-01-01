@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import i18n from "../i18n";
 import PlantingPlans from "../pages/PlantingPlans";
 import { UsCustomaryProject } from "./helpers/unitSystem";
 
@@ -141,6 +142,23 @@ describe("PlantingPlans mobile edit after a save", () => {
     });
   });
   afterEach(() => restoreViewport());
+
+  it.each([
+    ["de", "Notizen und Fotos – Rhabarber (Frambozen)"],
+    ["fr", "Notes et photos – Rhabarber (Frambozen)"],
+  ])("names the plan in the %s title of the notes dialog opened from the list (#3449)", async (language, title) => {
+    apiMocks.cropList.mockResolvedValue({ data: { results: [{ id: 5, name: "Rhabarber", variety: "Frambozen" }] } });
+    await i18n.changeLanguage(language);
+    try {
+      render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: i18n.t("plantingPlans:mobile.showDetails") }));
+      await user.click(await screen.findByRole("button", { name: i18n.t("plantingPlans:mobile.notesPhotosAria") }));
+      expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage("de");
+    }
+  });
 
   const renderMobile = async (): Promise<ReturnType<typeof userEvent.setup>> => {
     render(<MemoryRouter><PlantingPlans /></MemoryRouter>);

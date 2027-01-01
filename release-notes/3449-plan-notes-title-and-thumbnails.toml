@@ -1,0 +1,28 @@
+id = "3449-plan-notes-title-and-thumbnails"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Notizen und Fotos: Der Dialog nennt Kultur und Sorte im Titel, und Fotovorschauen werden nicht mehr abgeschnitten."
+
+[text.en]
+summary = "Notes and photos: the dialog names the crop and variety in its title, and photo thumbnails are no longer cut off."
+
+[text.fr]
+summary = "Notes et photos : le titre indique la culture et la variété, et les vignettes des photos ne sont plus coupées."
+
+[text.es]
+summary = "Notas y fotos: el título indica el cultivo y la variedad, y las miniaturas de las fotos ya no salen cortadas."
+
+[text.it]
+summary = "Note e foto: il titolo indica coltura e varietà e le miniature delle foto non risultano più tagliate."
+
+[text.pt]
+summary = "Notas e fotografias: o título indica a cultura e a variedade e as miniaturas já não aparecem cortadas."
+
+[text.nl]
+summary = "Notities en foto’s: de titel noemt gewas en ras, en fotominiaturen worden niet meer afgesneden."
+
+[text.sv]
+summary = "Anteckningar och foton: rubriken visar gröda och sort, och fotominiatyrerna klipps inte längre av."

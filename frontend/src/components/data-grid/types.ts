@@ -174,6 +174,8 @@ export interface EditableDataGridProps<T extends EditableRow> {
   persistSortInUrl?: boolean;
   notes?: {
     fields: NotesFieldConfig[];
+    /** Names the edited row in the drawer's title; defaults to the field's title or label. */
+    getTitle?: (row: T) => string;
     canEditRow?: (row: T) => boolean;
     onSave?: (options: { row: T; field: string; value: string }) => Promise<T | void>;
     onAttachmentsChanged?: (row: T) => void | Promise<void>;

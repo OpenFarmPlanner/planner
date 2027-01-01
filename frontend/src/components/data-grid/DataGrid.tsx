@@ -3250,30 +3250,9 @@ export function EditableDataGrid<T extends EditableRow>({
   ]);
 
   const getNotesDrawerTitle = (): string => {
-    if (!notesEditor.field || !notes) return 'Notizen';
-    
-    const config = notes.fields.find(f => f.field === notesEditor.field);
-    if (!config) return 'Notizen';
-    
-    // Use titleKey if provided
-    if (config.titleKey) {
-      return t(config.titleKey);
-    }
-    
-    // Use labelKey if provided
-    if (config.labelKey) {
-      const fieldLabel = t(config.labelKey);
-      return `${fieldLabel} – Notizen`;
-    }
-    
-    // Fallback to field name from translations
-    const fieldLabel = t(`fields.${notesEditor.field}`, { defaultValue: '' });
-    if (fieldLabel && fieldLabel !== `fields.${notesEditor.field}`) {
-      return `${fieldLabel} – Notizen`;
-    }
-    
-    // Last resort: use field name itself
-    return `${notesEditor.field} – Notizen`;
+    if (notes?.getTitle && notesEditor.currentRow) return notes.getTitle(notesEditor.currentRow);
+    const config = notes?.fields.find(f => f.field === notesEditor.field);
+    return t(config?.titleKey ?? config?.labelKey ?? 'common:fields.notes');
   };
 
   const previewState = notesPreview.state;
