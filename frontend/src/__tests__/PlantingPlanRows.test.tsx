@@ -1217,3 +1217,28 @@ it('names bed length and free area in feet, and nothing for an exact fit (#3354)
   expect(length).toHaveAccessibleDescription('Beet 100\u00a0ft');
   expect(area).toHaveAccessibleDescription('100 → 101 ft² · 100\u00a0ft² frei');
 });
+
+/** 33 rows of 1.2 m across a 20 m × 1.2 m bed (#3546). */
+const acrossPlan: PlantingPlanDetail = {
+  ...sharedBedPlan, area_usage_sqm: 11.88, row_count: 33, row_length_m: '1.200', plants_count: 132,
+};
+
+it('opens saved rows across the bed in their own direction (#3546)', async () => {
+  const editor = openEditor(acrossPlan);
+  expect(screen.queryByTestId('rows-area-mismatch-notice')).not.toBeInTheDocument();
+  editor.run(['rows', '32']);
+  editor.expectFields({ area: '11,52' });
+  editor.run(['rows', '34']);
+  editor.expectFields({ area: '12,24' });
+  editor.save();
+  await waitFor(() => expect(editor.onSaved).toHaveBeenCalled());
+  expect(api.patch.mock.lastCall?.[1]).toMatchObject({ row_count: 34, area_usage_sqm: 12.24 });
+});
+
+it('names the bed side saved rows run across and switches to rows along the bed (#3546)', () => {
+  const editor = openEditor(acrossPlan);
+  editor.run(['length', '2']);
+  expect(editor.field('length')).toHaveAccessibleDescription('Beet 1,2\u00a0m');
+  editor.run('switch');
+  editor.expectFields({ length: '9,9', rows: '4' });
+});

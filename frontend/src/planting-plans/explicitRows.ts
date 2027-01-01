@@ -150,8 +150,9 @@ export const roundAreaSqm = (value: number | null | undefined): number | null =>
  * Determine which bed side rows run along when a saved plan has no stored
  * direction. Prefer an unambiguous fit against the measured bed sides; otherwise
  * match the row length to the width side before falling back to the longer side.
+ * Pinned to `farm/services/plant_count.py` by `tests/fixtures/explicit_rows.json`.
  */
-function inferRowDirection(
+export function inferRowDirection(
   rowCount: number,
   rowLengthM: number,
   rowSpacingM: number,

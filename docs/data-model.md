@@ -561,6 +561,8 @@ erDiagram
   spacings of 4 cm and 25 cm, this gives seven 8.51 m rows and 1,484 plants.
   Without a measured width or area the length falls back to the measured
   side and no count is suggested. Saved rows are never changed by this rule.
+  Their direction is not stored: the editor opens saved rows in the direction the
+  area notice and the server infer from rows and bed (#3546).
   In the row editor (#3177), changing the row count, row length or row spacing
   updates the occupied area to `rows × row length × row spacing`, rounded to
   0.01 m², or exact for [sides in inches](units.md#calculated-areas-and-comparisons) (spacings entered only in the plan count the same as crop or method

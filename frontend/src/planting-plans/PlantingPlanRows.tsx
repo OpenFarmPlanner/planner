@@ -18,7 +18,7 @@ import { useCalculatedMarker } from '../pages/useCalculatedMarker';
 import { exceedsArea, isSameMeasurement, type MeasurementKind, type UnitSystem } from '../utils/measurementConversion';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 import {
-  hasExplicitRows, inRowSpacingForPlantCount, METRIC_IN_ROW_SPACING_STEP_M, plantsInRows,
+  hasExplicitRows, inferRowDirection, inRowSpacingForPlantCount, METRIC_IN_ROW_SPACING_STEP_M, plantsInRows,
   roundAreaSqm, rowLengthForPlantCount, rowsAreaSqm, suggestNumericRows, suggestRowsForPlantCount,
   toPositiveNumber, US_IN_ROW_SPACING_STEP_M,
 } from './explicitRows';
@@ -133,6 +133,17 @@ const combineDescribedBy = (helperId: string | undefined, markerId: string | und
   [helperId, markerId].filter(Boolean).join(' ') || undefined
 );
 
+/** Saved rows have no stored direction; it is inferred as the area notice and the server do (#3546). */
+const openingDirection = (plan: PlantingPlanDetail): RowDirection => {
+  const bedLength = toPositiveNumber(plan.bed_dimensions?.length_m);
+  const bedWidth = toPositiveNumber(plan.bed_dimensions?.width_m);
+  const length = toPositiveNumber(plan.row_length_m);
+  const spacing = toPositiveNumber(plan.row_spacing_m) ?? toPositiveNumber(plan.crop_row_spacing_m);
+  return hasExplicitRows(plan) && plan.row_count && length && spacing && bedLength && bedWidth
+    ? inferRowDirection(plan.row_count, length, spacing, bedLength, bedWidth)
+    : preferredRowDirection(bedLength, bedWidth);
+};
+
 /**
  * The plan's plant count and its optional explicit rows (#961, #3407): concise facts,
  * an opt-in editor with a live result, and an explicit, previewed way back to
@@ -165,12 +176,7 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const [editor, setEditor] = useState<RowEditor | null>(() => {
     if (!editable || !hasExplicitRows(plan) || !['row_length_m', 'row_spacing_m', 'in_row_spacing_m'].includes(demandField ?? '')) return null;
     const values = draftOf(plan, system);
-    return startingEditor(
-      values,
-      preferredRowDirection(toPositiveNumber(plan.bed_dimensions?.length_m), toPositiveNumber(plan.bed_dimensions?.width_m)),
-      initialAutoField(values),
-      'unchanged',
-    );
+    return startingEditor(values, openingDirection(plan), initialAutoField(values), 'unchanged');
   });
   const [plantCountFocused, setPlantCountFocused] = useState(false);
   const [plantCountCleared, setPlantCountCleared] = useState(false);
@@ -347,7 +353,7 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     setSaveError('');
     setPlantCountCleared(false);
     if (rows) {
-      changeEditor(startingEditor(initial, defaultDirection, initialAutoField(initial), 'unchanged'));
+      changeEditor(startingEditor(initial, openingDirection(plan), initialAutoField(initial), 'unchanged'));
       return;
     }
     if (enteredAreaPlantCount !== null) {
