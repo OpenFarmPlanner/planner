@@ -70,8 +70,8 @@ describe('CropTimingWindowsDetail', () => {
       id: 3,
       name: 'Salat',
       variety: 'Grün',
-      growth_duration_days: undefined,
-      effective_values: { growth_duration_days: 60, harvest_duration_days: 14 },
+      growth_duration_pre_cultivation_days: undefined,
+      effective_values: { growth_duration_pre_cultivation_days: 60, harvest_duration_days: 14 },
       effective_timing_windows: [
         window({ kind: 'direct_sowing', unit: 'decade', start_month: 3, start_decade: 'early', end_month: 4, end_decade: 'late' }),
       ],
@@ -85,7 +85,7 @@ describe('CropTimingWindowsDetail', () => {
 
   it('uses the entered harvest reference lane even when durations can calculate a range', () => {
     const crop: Crop = {
-      name: 'Synthetic annual', life_cycle: 'annual', growth_duration_days: 60, harvest_duration_days: 15,
+      name: 'Synthetic annual', life_cycle: 'annual', growth_duration_pre_cultivation_days: 60, harvest_duration_days: 15,
       effective_timing_windows: [
         window({ kind: 'direct_sowing', unit: 'decade', start_month: 3, start_decade: 'early', end_month: 5, end_decade: 'late' }),
         window({ kind: 'harvest', unit: 'decade', start_month: 7, start_decade: 'early', end_month: 9, end_decade: 'late', inherited: true }),
@@ -117,7 +117,7 @@ describe('CropTimingWindowsDetail', () => {
       life_cycle: 'perennial',
       planning_type: 'perennial',
       annual_harvest_window: '07-15/09-30',
-      growth_duration_days: 60,
+      growth_duration_pre_cultivation_days: 60,
       harvest_duration_days: 30,
       effective_timing_windows: [
         window({ kind: 'planting', unit: 'decade', start_month: 3, start_decade: 'early', end_month: 4, end_decade: 'late' }),
@@ -195,7 +195,7 @@ describe('CropTimingWindowsDetail', () => {
       life_cycle: 'annual',
       planning_type: 'single_cycle',
       annual_harvest_window: '07-01/09-30',
-      growth_duration_days: 50,
+      growth_duration_pre_cultivation_days: 50,
       harvest_duration_days: 14,
       effective_timing_windows: [
         window({ kind: 'direct_sowing', unit: 'decade', start_month: 3, start_decade: 'early', end_month: 4, end_decade: 'late' }),
@@ -308,7 +308,7 @@ describe('CropTimingWindowsDetail activity colours', () => {
     expect(computedHarvestSegmentSx.backgroundImage).toMatch(/^repeating-linear-gradient\(.*currentColor/);
     const directSowing = window({ kind: 'direct_sowing', unit: 'decade', start_month: 3, start_decade: 'early', end_month: 4, end_decade: 'late' });
     const { unmount } = renderWithTheme({
-      name: 'Calculated', growth_duration_days: 60, harvest_duration_days: 14, effective_timing_windows: [directSowing],
+      name: 'Calculated', growth_duration_pre_cultivation_days: 60, harvest_duration_days: 14, effective_timing_windows: [directSowing],
     } as Crop);
 
     const calculatedLane = screen.getByTestId('timing-window-lane-computed-harvest');
@@ -358,7 +358,7 @@ describe('seasonal time window terminology (#2133)', () => {
     await i18n.changeLanguage(language);
     const t = i18n.getFixedT(language, 'crops');
     renderWithTheme({
-      name: 'Partial', growth_duration_days: 60, harvest_duration_days: 14,
+      name: 'Partial', growth_duration_pre_cultivation_days: 60, harvest_duration_days: 14,
       effective_timing_windows: [window({ kind: 'direct_sowing', unit: 'decade', start_month: 3, start_decade: 'early', end_month: 4, end_decade: 'late' })],
     } as Crop);
 

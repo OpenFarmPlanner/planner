@@ -14,6 +14,10 @@ For a plan, the first value found wins (:func:`resolve_plan_crop_field`):
 3. the Sorte's own value;
 4. the general Kultur's value.
 
+A growth duration belongs to a cultivation type (#3500): steps 3 and 4 look for
+the plan's type first and only then, again in this order, for the other type's
+(:func:`missing_growth_duration_type` tells so).
+
 Windows follow the same idea per kind (``method_timing_windows`` in
 ``farm/services/timing_windows.py``). Project data only: never published,
 synced or diffed with the crop library. Details: ``docs/growing-methods.md``.
@@ -31,15 +35,23 @@ from django.db.models import IntegerField, OuterRef, Q, Subquery
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Cast
 
+from farm.growth_durations import (
+    DIRECT_SOWING,
+    GROWTH_DURATION_ALIAS,
+    PRE_CULTIVATION,
+    needed_growth_duration_type,
+)
 from farm.models import Crop, CropGrowingMethod, PlantingPlan
 from farm.services.crop_inheritance import (
     GeneralCropIndex,
     build_general_crop_index,
     compute_plants_per_m2,
+    default_cultivation_type,
     get_general_crop,
-    growth_duration_cultivation_type,
     inherits_from_general_crop,
+    plan_cultivation_type,
     resolve_crop_field,
+    resolve_growth_duration,
 )
 from farm.services.operational_dates import has_recurring_harvest, recorded_field_start
 from farm.services.timing_windows import (
@@ -67,9 +79,6 @@ _HARVEST_DATE_FIELDS = frozenset({'growth_duration_days', 'harvest_duration_days
 MAX_GROWING_METHODS_PER_CROP = 20
 
 GrowingMethodIndex = dict[int, list[CropGrowingMethod]]
-PRE_CULTIVATION = 'pre_cultivation'
-DIRECT_SOWING = 'direct_sowing'
-
 # The window kinds a method of each cultivation type plans with; the crop form
 # offers only these. The frontend twin is `growingMethodWindowKinds` in
 # `crops/growingMethods.ts`; `tests/fixtures/timing_windows.json` pins both.
@@ -189,6 +198,8 @@ def resolve_plan_crop_field(
     value = plan_method_value(plan, field, index)
     if value is not None:
         return value
+    if field == GROWTH_DURATION_ALIAS:
+        return resolve_growth_duration(plan.crop, plan_cultivation_type(plan, index), index)[0]
     return resolve_crop_field(plan.crop, field, index)
 
 
@@ -197,8 +208,8 @@ def missing_growth_duration_type(
 ) -> str | None:
     """The cultivation type whose growth duration ``plan`` lacks (#3500), else ``None``.
 
-    Set when the expected harvest start is calculated with a crop duration that belongs to
-    the other cultivation type. Only informs; the dates stay as calculated. The browser
+    Set when the expected harvest start is calculated with a crop duration for the other
+    cultivation type. Only informs; the dates stay as calculated. The browser
     decides the same in ``missingGrowthDurationType``; ``growth_duration_types.json`` pins both.
     """
     if plan.crop is None or not plan.cultivation_type:
@@ -207,16 +218,15 @@ def missing_growth_duration_type(
         return None
     if plan_method_value(plan, 'growth_duration_days', index) is not None:
         return None
-    if resolve_crop_field(plan.crop, 'growth_duration_days', index) is None:
-        return None
     if has_recurring_harvest(plan, index):
         return None
     if not (plan.planting_date or recorded_field_start(plan, index)):
         return None
-    # Bought-in plants are transplanted.
-    needed = DIRECT_SOWING if plan.cultivation_type == DIRECT_SOWING else PRE_CULTIVATION
-    entered_for = growth_duration_cultivation_type(plan.crop, index)
-    return needed if entered_for and entered_for != needed else None
+    if not default_cultivation_type(plan.crop, index):
+        return None  # Nobody said which type the crop's duration is meant for.
+    days, meant_for = resolve_growth_duration(plan.crop, plan.cultivation_type, index)
+    needed = needed_growth_duration_type(plan.cultivation_type)
+    return needed if days is not None and meant_for != needed else None
 
 
 def resolve_plan_plants_per_m2(

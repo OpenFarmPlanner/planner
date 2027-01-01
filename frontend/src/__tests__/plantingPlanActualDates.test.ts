@@ -448,7 +448,7 @@ describe('direct sowing: one date, one column (#3208)', () => {
 
 describe('planning from the harvest start (#3212)', () => {
   const crop = {
-    id: 1, name: 'Salat', growth_duration_days: 60, harvest_duration_days: 14, propagation_duration_days: 28,
+    id: 1, name: 'Salat', growth_duration_pre_cultivation_days: 60, harvest_duration_days: 14, propagation_duration_days: 28,
     effective_growing_methods: [{ id: 7, name: 'Lang', growth_duration_days: 90 }],
   } as unknown as Crop;
   const editable: PlantingPlan = {
@@ -469,7 +469,7 @@ describe('planning from the harvest start (#3212)', () => {
 
   it.each([
     ['no crop yet', { crop: 0 }, undefined, 'noCrop'],
-    ['no growth duration', { harvest_date: null }, { ...crop, growth_duration_days: null }, 'missingGrowthDuration'],
+    ['no growth duration', { harvest_date: null }, { ...crop, growth_duration_pre_cultivation_days: null }, 'missingGrowthDuration'],
     ['a fixed harvest date', { harvest_date_is_explicit: true }, crop, 'fixedHarvestDate'],
     ['a recorded propagation', { actual_propagation_start_date: '2026-03-04' }, crop, 'recordedFieldStart'],
     ['a recorded sowing', { actual_sowing_date: '2026-04-01' }, crop, 'recordedFieldStart'],
@@ -481,7 +481,7 @@ describe('planning from the harvest start (#3212)', () => {
   });
 
   it("uses the growing method's growth duration and the crop's planning type for a new row", () => {
-    const withoutDuration = { ...crop, growth_duration_days: null };
+    const withoutDuration = { ...crop, growth_duration_pre_cultivation_days: null };
     expect(lockOf({ ...editable, growing_method: 7 }, withoutDuration)).toBeNull();
     expect(lockOf({ ...editable, isNew: true }, { ...crop, planning_type: 'perennial' } as Crop)).toBe('calculated');
   });
@@ -530,7 +530,7 @@ describe('planning from the harvest start (#3212)', () => {
     });
 
     // Missing growth duration still derives end from fixed start when harvest duration is known.
-    expect(withLinkedHarvestDates(fixedStart, { ...crop, growth_duration_days: null } as unknown as Crop))
+    expect(withLinkedHarvestDates(fixedStart, { ...crop, growth_duration_pre_cultivation_days: null } as unknown as Crop))
       .toMatchObject({ harvest_date: '2026-06-01', harvest_end_date: '2026-06-15' });
 
     // Missing harvest duration yields null end.

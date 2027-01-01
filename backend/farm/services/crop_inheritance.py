@@ -29,12 +29,21 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException
 
 from farm.germination import REQUIREMENT_LEGACY_VALUES, project_legacy_requirements
+from farm.growth_durations import (
+    GROWTH_DURATION_ALIAS,
+    GROWTH_DURATION_FIELDS,
+    growth_duration_type,
+    needed_growth_duration_type,
+    other_growth_duration_type,
+)
 from farm.models import Crop, EntityRevision, PlantingPlan, Project
 from farm.models.crops import (
+    HARVEST_TIMING_FIELDS,
     compute_plants_per_m2,
     crop_field_attname,
     crop_model_kwargs,
     get_crop_field_value,
+    missing_harvest_timing_q,
     set_crop_field_value,
 )
 from farm.services.timing_windows import (
@@ -71,7 +80,9 @@ CROP_INHERITABLE_FIELDS: tuple[str, ...] = (
     'rotation_break_years',
     'cultivation_type',
     'cultivation_types',
-    'growth_duration_days',
+    *GROWTH_DURATION_FIELDS.values(),
+    # The alias of the default type's duration, for the library and old API clients.
+    GROWTH_DURATION_ALIAS,
     'harvest_duration_days',
     'annual_harvest_window',
     'first_harvest_delay_years',
@@ -119,6 +130,11 @@ CROP_INHERITABLE_FIELDS: tuple[str, ...] = (
     'tags',
 )
 
+# Without the alias, where naming a value twice would be wrong.
+CROP_STORED_INHERITABLE_FIELDS: tuple[str, ...] = tuple(
+    field for field in CROP_INHERITABLE_FIELDS if field != GROWTH_DURATION_ALIAS
+)
+
 CROP_SPECIES_INVARIANT_FIELDS: tuple[str, ...] = (
     'crop_family',
     'nutrient_demand',
@@ -135,8 +151,7 @@ SPECIES_INVARIANT_UNSET_VALUES: dict[str, Any] = {
 }
 
 CROP_OPTIONAL_GENERAL_COPY_FIELDS: tuple[str, ...] = (
-    'growth_duration_days',
-    'harvest_duration_days',
+    *HARVEST_TIMING_FIELDS,
     'annual_harvest_window',
     'first_harvest_delay_years',
     'propagation_duration_days',
@@ -831,7 +846,7 @@ def _recalculate_plans_after_group_species_sync(
     variety_member_ids = [
         member.pk for member in members
         if member.variety_normalized
-        and (member.growth_duration_days is None or member.harvest_duration_days is None)
+        and any(getattr(member, field) is None for field in HARVEST_TIMING_FIELDS)
     ]
     if variety_member_ids:
         affected |= Q(crop_id__in=variety_member_ids)
@@ -845,10 +860,7 @@ def _recalculate_plans_after_group_species_sync(
                 Q(crop__general_crop_id__in=general_ids)
                 | Q(crop__crop_species_id__in=affected_species_ids)
             )
-            & (
-                Q(crop__growth_duration_days__isnull=True)
-                | Q(crop__harvest_duration_days__isnull=True)
-            )
+            & missing_harvest_timing_q('crop__')
         )
     if not affected:
         return
@@ -1034,6 +1046,13 @@ def forces_species_invariant_inheritance(crop: Crop | None, field: str) -> bool:
     return field in CROP_SPECIES_INVARIANT_FIELDS and is_species_linked_variety(crop)
 
 
+def _stored_field(crop: Crop, field: str, index: GeneralCropIndex | None) -> str:
+    """The column behind ``field``: the growth-duration alias names its default type's (#3500)."""
+    if field != GROWTH_DURATION_ALIAS or not isinstance(crop, Crop):
+        return field
+    return GROWTH_DURATION_FIELDS[default_growth_duration_type(crop, index)]
+
+
 def resolve_crop_field(
     crop: Crop | None,
     field: str,
@@ -1047,6 +1066,7 @@ def resolve_crop_field(
     """
     if crop is None:
         return None
+    field = _stored_field(crop, field, index)
     own_value = get_crop_field_value(crop, field)
     if field in REQUIREMENT_LEGACY_VALUES and not own_value:
         flags = crop.germination_types or []
@@ -1113,19 +1133,42 @@ def default_cultivation_type(
     return cultivation_type or ''
 
 
-def growth_duration_cultivation_type(
-    crop: Crop | None, crop_index: GeneralCropIndex | None = None,
+def default_growth_duration_type(
+    crop: Crop, crop_index: GeneralCropIndex | None = None,
 ) -> str:
-    """The cultivation type the crop's growth duration belongs to (#3500), '' if unknown.
-
-    A crop stores one duration: it belongs to the crop's only cultivation type, or to the
-    default type when it offers both. An inherited duration belongs to the general crop's type.
-    """
+    """``Crop.default_growth_duration_type`` without a lookup per row."""
     owner = crop
-    if crop is not None and is_unset_crop_value(crop.growth_duration_days):
+    if not (crop.cultivation_types or crop.cultivation_type):
         owner = get_general_crop(crop, crop_index) or crop
-    types = resolve_crop_field(owner, 'cultivation_types', crop_index) or []
-    return types[0] if len(types) == 1 else default_cultivation_type(owner, crop_index)
+    return growth_duration_type(owner.cultivation_types, owner.cultivation_type)
+
+
+def offered_growth_duration_types(
+    crop: Crop, crop_index: GeneralCropIndex | None = None,
+) -> set[str]:
+    """The types whose duration ``crop`` shows; a variety without types uses its Kultur's."""
+    owner = crop
+    if not (crop.cultivation_types or crop.cultivation_type):
+        owner = get_general_crop(crop, crop_index) or crop
+    return {item for item in owner.cultivation_types or () if item in GROWTH_DURATION_FIELDS} or {
+        growth_duration_type(owner.cultivation_types, owner.cultivation_type),
+    }
+
+
+def resolve_growth_duration(
+    crop: Crop | None, cultivation_type: str, crop_index: GeneralCropIndex | None = None,
+) -> tuple[int | None, str]:
+    """The growth duration ``crop`` is grown with and the type it is meant for (#3500).
+
+    The needed type's value wins, the Sorte's before its Kultur's; only when neither has
+    one does the other type's value stand in, in the same order.
+    """
+    needed = needed_growth_duration_type(cultivation_type)
+    for duration_type in (needed, other_growth_duration_type(needed)):
+        value = resolve_crop_field(crop, GROWTH_DURATION_FIELDS[duration_type], crop_index)
+        if value is not None:
+            return value, duration_type
+    return None, needed
 
 
 def build_inherited_crop_values(
@@ -1145,9 +1188,10 @@ def build_inherited_crop_values(
     inherited: dict[str, Any] = {}
     for field in CROP_INHERITABLE_FIELDS:
         force_inherit = forces_species_invariant_inheritance(crop, field)
-        if not force_inherit and not is_unset_crop_value(get_crop_field_value(crop, field)):
+        stored = _stored_field(crop, field, index)
+        if not force_inherit and not is_unset_crop_value(get_crop_field_value(crop, stored)):
             continue
-        general_value = get_crop_field_value(general_crop, field)
+        general_value = get_crop_field_value(general_crop, stored)
         if is_unset_crop_value(general_value):
             continue
         verify_effective = field in REQUIREMENT_LEGACY_VALUES

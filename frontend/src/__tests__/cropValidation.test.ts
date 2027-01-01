@@ -229,6 +229,8 @@ describe('validateCrop', () => {
         supplier: { id: 1, name: 'Test' } as unknown,
         cultivation_type: 'pre_cultivation',
         growth_duration_days: '-1' as never,
+        growth_duration_pre_cultivation_days: '-1' as never,
+        growth_duration_direct_sowing_days: -1,
         harvest_duration_days: -2,
         propagation_duration_days: '-3' as never,
         expected_yield: '-4' as never,
@@ -241,6 +243,8 @@ describe('validateCrop', () => {
     );
 
     expect(result.errors.growth_duration_days).toBe('form.growthDurationDaysError');
+    expect(result.errors.growth_duration_pre_cultivation_days).toBe('form.growthDurationDaysError');
+    expect(result.errors.growth_duration_direct_sowing_days).toBe('form.growthDurationDaysError');
     expect(result.errors.harvest_duration_days).toBe('form.harvestDurationDaysError');
     expect(result.errors.propagation_duration_days).toBe('form.propagationDurationDaysError');
     expect(result.errors.expected_yield).toBe('form.expectedYieldError');

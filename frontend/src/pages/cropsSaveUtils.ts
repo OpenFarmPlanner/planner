@@ -188,6 +188,8 @@ export function buildCropSavePayload(crop: Crop): CropSavePayload {
     image_file: undefined,
   };
 
+  // The form edits the durations per cultivation type; this is the API's alias for one of them (#3500).
+  delete payload.growth_duration_days;
   delete (payload as unknown as Record<string, unknown>).distance_within_row_m;
   delete (payload as unknown as Record<string, unknown>).row_spacing_m;
   delete (payload as unknown as Record<string, unknown>).sowing_depth_m;

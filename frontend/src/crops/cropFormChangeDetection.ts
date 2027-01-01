@@ -47,6 +47,8 @@ const numberFields = [
   'crop_species',
   'source_public_crop',
   'growth_duration_days',
+  'growth_duration_pre_cultivation_days',
+  'growth_duration_direct_sowing_days',
   'harvest_duration_days',
   'first_harvest_delay_years',
   'propagation_duration_days',

@@ -317,7 +317,7 @@ describe('CropForm library autocomplete (real BasicInfoSection)', () => {
         name: 'Tomate',
         link_public_crop: GENERAL_TOMATO.id,
         crop_species: 7,
-        growth_duration_days: 80,
+        growth_duration_pre_cultivation_days: 80,
       }));
       expect(onSave.mock.calls[0][0].source_public_crop).toBeFalsy();
     });
@@ -376,7 +376,7 @@ describe('CropForm library autocomplete (real BasicInfoSection)', () => {
       fireEvent.click(await typeMatchingName());
 
       const dialog = await screen.findByRole('dialog', { name: 'form.publicCropLinkAction' });
-      expect(within(dialog).getByTestId('public-crop-sync-row-growth_duration_days')).toBeInTheDocument();
+      expect(within(dialog).getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days')).toBeInTheDocument();
       // Empty fields are no conflict and are not listed.
       expect(within(dialog).queryByTestId('public-crop-sync-row-crop_family')).not.toBeInTheDocument();
       // Nothing changes before the user decides.
@@ -399,7 +399,7 @@ describe('CropForm library autocomplete (real BasicInfoSection)', () => {
       await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
       expect(onSave.mock.calls[0][0]).toEqual(expect.objectContaining({
         link_public_crop: GENERAL_TOMATO.id,
-        growth_duration_days: 60,
+        growth_duration_pre_cultivation_days: 60,
       }));
     });
 
@@ -449,7 +449,7 @@ describe('CropForm library autocomplete (real BasicInfoSection)', () => {
       await clickCreate();
       await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
       expect(onSave.mock.calls[0][0].link_public_crop).toBeUndefined();
-      expect(onSave.mock.calls[0][0].growth_duration_days).toBe(80);
+      expect(onSave.mock.calls[0][0].growth_duration_pre_cultivation_days).toBe(80);
     });
 
     it('drops the link when the name is edited after a list pick, keeping the values', async () => {
@@ -877,7 +877,7 @@ describe('CropForm keeps own values the library entry does not have (#3454)', ()
     expect(screen.getByLabelText(/form\.cropFamily/)).toHaveValue('Brassicaceae');
     expect(await save(onSave)).toMatchObject({
       crop_species: 7, source_public_crop: 50, crop_family: 'Brassicaceae', nutrient_demand: 'low',
-      growth_duration_days: 55, harvest_duration_days: 20, rotation_break_years: 2, notes: 'Own note',
+      growth_duration_pre_cultivation_days: 55, harvest_duration_days: 20, rotation_break_years: 2, notes: 'Own note',
     });
   });
 
@@ -945,7 +945,7 @@ describe('CropForm drops the link of a pick when an own name is typed again (#35
   } as unknown as PublicCrop;
 
   const OWN: Crop = {
-    id: 301, name: 'Testkultur', variety: '', crop_species: null, growth_duration_days: 30,
+    id: 301, name: 'Testkultur', variety: '', crop_species: null, growth_duration_pre_cultivation_days: 30,
     source_public_crop: null, source_public_version: null, origin_type: 'manual',
   };
 
@@ -986,7 +986,7 @@ describe('CropForm drops the link of a pick when an own name is typed again (#35
     const saved = await save(onSave);
     expect(saved).toMatchObject({
       crop_species: null, source_public_crop: null, source_public_version: null, origin_type: 'manual',
-      growth_duration_days: 55,
+      growth_duration_pre_cultivation_days: 55,
     });
   });
 
@@ -1023,7 +1023,7 @@ describe('CropForm drops the link of a pick when an own name is typed again (#35
   });
 
   it('saves a pick that only changes the link', async () => {
-    const { onSave, onCancel } = renderCrop({ ...OWN, name: 'Rucola', crop_species: 7, growth_duration_days: 55 });
+    const { onSave, onCancel } = renderCrop({ ...OWN, name: 'Rucola', crop_species: 7, growth_duration_pre_cultivation_days: 55 });
 
     typeName('Ruco');
     await pickRucola();

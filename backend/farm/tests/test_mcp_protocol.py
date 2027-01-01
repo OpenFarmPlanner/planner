@@ -1296,8 +1296,9 @@ class McpCompactListTests(McpProtocolTestBase):
         self.assertEqual(set(row), {
             'id', 'name', 'variety', 'crop_display_name', 'crop_species',
             'crop_species_scientific_name', 'crop_family', 'cultivation_types',
-            'effective_planning_type', 'growth_duration_days', 'tags', 'source_public_crop',
-            'deleted_at',
+            'effective_planning_type', 'growth_duration_days',
+            'growth_duration_pre_cultivation_days', 'growth_duration_direct_sowing_days',
+            'tags', 'source_public_crop', 'deleted_at',
         })
         self.assertNotIn('notes', row)
         self.assertNotIn('library_pinnable_fields', row)

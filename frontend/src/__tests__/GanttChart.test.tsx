@@ -1140,7 +1140,7 @@ describe('GanttChartPage', () => {
         results: [{
           id: 5,
           name: 'Salat',
-          growth_duration_days: 39,
+          growth_duration_pre_cultivation_days: 39,
           harvest_duration_days: 10,
         }],
       },

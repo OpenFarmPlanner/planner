@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
 import { layoutAPI, plantingPlanAPI } from '../api/api';
-import type { Bed, Crop, Field, Location, StemCoordinates } from '../api/types';
+import type { Bed, Crop, Field, Location, PlanCultivationType, StemCoordinates } from '../api/types';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { useMetreGrid } from '../hooks/useMetreGrid';
 import { useTranslation } from '../i18n';
@@ -24,6 +24,8 @@ export interface GenerationInput {
   crop: Crop;
   /** The plan's growing method, whose durations and spacing take precedence (#2912). */
   growingMethod?: PlanGrowingMethodValue;
+  /** Decides which growth duration of the crop counts (#3500). */
+  cultivationType?: PlanCultivationType | '' | null;
   date: string;
   dimensions: RectSize;
   count: number | 'max' | null;
@@ -41,7 +43,7 @@ export function IndividualPlanGenerationRequest({ input, onComplete }: { input: 
   useEffect(() => {
     const request = new AbortController();
     const { signal } = request;
-    const { location, fields, beds, parent, crop, date, growingMethod } = input;
+    const { location, fields, beds, parent, crop, date, growingMethod, cultivationType } = input;
     void Promise.all([
       layoutAPI.listByLocation(location.id, signal), plantingPlanAPI.listIndividualAtLocation(location.id, signal),
     ]).then(([{ data }, { results: plans }]) => {
@@ -59,7 +61,7 @@ export function IndividualPlanGenerationRequest({ input, onComplete }: { input: 
         ?? createParentLocalPlacement(parent, parcels, 0, grid);
       const geometry = context?.generationGeometry(parent);
       if (!geometry) { setResult({ error: 'geometryUnknown', attempt }); return; }
-      const occupied = collectOccupiedPlantPositions({ parent, plans, period: individualPlacementPeriod(date, crop, undefined, growingMethod),
+      const occupied = collectOccupiedPlantPositions({ parent, plans, period: individualPlacementPeriod(date, crop, undefined, growingMethod, cultivationType),
         projectBetweenParents: context?.projectBetweenParents });
       setResult({ occupied, geometry, attempt });
     }).catch(() => {

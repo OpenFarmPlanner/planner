@@ -48,7 +48,7 @@ from farm.models.crop_losses import CropLossCause, CropLossType, CropLossUnit
 from farm.models.crops import get_crop_field_value, set_crop_field_value
 from farm.models.harvests import HarvestConversionSource, HarvestUnit
 from farm.services.crop_companions import library_companions
-from farm.services.crop_inheritance import CROP_INHERITABLE_FIELDS, build_general_crop_index
+from farm.services.crop_inheritance import CROP_STORED_INHERITABLE_FIELDS, build_general_crop_index
 from farm.services.data_ceilings import ensure_project_capacity
 from farm.services.demo_features import (
     FEATURE_TEXT,
@@ -1384,7 +1384,7 @@ def _copy_general_values_to_unlinked_varieties(crops: Iterable[Crop]) -> None:
         general = generals.get(variety.name)
         if not variety.variety or general is None:
             continue
-        for field in CROP_INHERITABLE_FIELDS:
+        for field in CROP_STORED_INHERITABLE_FIELDS:
             if get_crop_field_value(variety, field) in (None, '', []):
                 set_crop_field_value(variety, field, get_crop_field_value(general, field))
         if not windows.get(variety.pk):

@@ -9,7 +9,11 @@ const translations: Record<string, string> = {
   'form.cultivationTypeDirectSowing': 'Direktsaat',
   'form.cultivationTypePreCultivation': 'Pflanzung',
   'form.growthDurationDays': 'Wachstumsdauer (Tage)',
-  'form.growthDurationDaysHelp': 'Zeit vom Pflanzdatum bis zum Erntebeginn.',
+  'form.growthDurationDaysHelp': 'Zeit von Aussaat oder Pflanzdatum bis zum Erntebeginn.',
+  'form.growthDurationPreCultivationDays': 'Pflanzung: Wachstumsdauer (Tage)',
+  'form.growthDurationPreCultivationDaysHelp': 'Zeit vom Pflanzdatum bis zum Erntebeginn.',
+  'form.growthDurationDirectSowingDays': 'Direktsaat: Wachstumsdauer (Tage)',
+  'form.growthDurationDirectSowingDaysHelp': 'Zeit von der Aussaat bis zum Erntebeginn.',
   'form.propagationDurationDays': 'Anzuchtdauer (Tage)',
   'form.propagationDurationDaysHelp': 'Zeit vom Beginn der Anzucht bis zum Pflanzdatum.',
   'form.directSowingPropagationDisabledHelp': 'Bei Direktsaat ist keine Anzuchtdauer erforderlich.',
@@ -62,10 +66,48 @@ describe('timing section', () => {
     fireEvent.change(harvestInput, { target: { value: '12' } });
     fireEvent.change(harvestInput, { target: { value: '' } });
 
-    expect(onChange).toHaveBeenCalledWith('growth_duration_days', 30);
+    expect(onChange).toHaveBeenCalledWith('growth_duration_pre_cultivation_days', 30);
     expect(onChange).toHaveBeenCalledWith('propagation_duration_days', 8);
     expect(onChange).toHaveBeenCalledWith('harvest_duration_days', 12);
     expect(onChange).toHaveBeenCalledWith('harvest_duration_days', null);
+  });
+
+  it('has one growth duration per cultivation type and names where each count starts (#3500)', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<TimingSection
+      formData={{ cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing', 'pre_cultivation'], growth_duration_pre_cultivation_days: 52, growth_duration_direct_sowing_days: 66 }}
+      errors={{}} onChange={onChange} t={t}
+    />);
+
+    for (const [label, value, help, field] of [
+      ['Pflanzung: Wachstumsdauer (Tage)', 52, 'Zeit vom Pflanzdatum bis zum Erntebeginn.', 'growth_duration_pre_cultivation_days'],
+      ['Direktsaat: Wachstumsdauer (Tage)', 66, 'Zeit von der Aussaat bis zum Erntebeginn.', 'growth_duration_direct_sowing_days'],
+    ] as const) {
+      const input = screen.getByLabelText(label);
+      expect(input).toHaveValue(value);
+      await user.click(screen.getByRole('button', { name: `Info zu ${label}` }));
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(help);
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+      fireEvent.change(input, { target: { value: '' } });
+      expect(onChange).toHaveBeenLastCalledWith(field, null);
+    }
+  });
+
+  it.each([
+    ['direct_sowing', 'growth_duration_direct_sowing_days', 'Zeit von der Aussaat bis zum Erntebeginn.'],
+    ['pre_cultivation', 'growth_duration_pre_cultivation_days', 'Zeit vom Pflanzdatum bis zum Erntebeginn.'],
+  ] as const)('keeps one plain growth duration field for %s only', async (type, field, help) => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<TimingSection formData={{ cultivation_types: [type] }} errors={{}} onChange={onChange} t={t} />);
+
+    expect(screen.getAllByLabelText(/Wachstumsdauer \(Tage\)$/, { selector: 'input' })).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText('Wachstumsdauer (Tage)'), { target: { value: '44' } });
+    expect(onChange).toHaveBeenCalledWith(field, 44);
+    await user.click(screen.getByRole('button', { name: 'Info zu Wachstumsdauer (Tage)' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(help);
   });
 
   it('keeps the help for the propagation, growth and harvest durations inside their fields (#1342)', async () => {
@@ -133,7 +175,7 @@ describe('timing section', () => {
   it.each([null, undefined])('does not call the propagation too long while the growth duration is not set (%s)', (growth) => {
     render(
       <TimingSection
-        formData={{ ...PRE_CULTIVATION, growth_duration_days: growth, propagation_duration_days: 30 }}
+        formData={{ ...PRE_CULTIVATION, growth_duration_pre_cultivation_days: growth, propagation_duration_days: 30 }}
         errors={{}}
         onChange={vi.fn()}
         t={t}
@@ -148,7 +190,7 @@ describe('timing section', () => {
 
     const { rerender } = render(
       <TimingSection
-        formData={{ ...PRE_CULTIVATION, growth_duration_days: 20, harvest_duration_days: 7, propagation_duration_days: 30 }}
+        formData={{ ...PRE_CULTIVATION, growth_duration_pre_cultivation_days: 20, harvest_duration_days: 7, propagation_duration_days: 30 }}
         errors={{}}
         onChange={onChange}
         t={t}
@@ -160,7 +202,7 @@ describe('timing section', () => {
     fireEvent.change(screen.getByPlaceholderText('form.growthDurationDaysPlaceholder'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Anzuchtdauer (Tage)'), { target: { value: '' } });
 
-    expect(onChange).toHaveBeenCalledWith('growth_duration_days', null);
+    expect(onChange).toHaveBeenCalledWith('growth_duration_pre_cultivation_days', null);
     expect(onChange).toHaveBeenCalledWith('propagation_duration_days', null);
 
     rerender(
@@ -203,11 +245,11 @@ describe('timing section', () => {
     it('highlights only overridden fields, the moved harvest duration included', () => {
       render(
         <TimingSection
-          formData={{ ...PRE_CULTIVATION, growth_duration_days: 30, harvest_duration_days: 14, propagation_duration_days: 7 }}
+          formData={{ ...PRE_CULTIVATION, growth_duration_pre_cultivation_days: 30, harvest_duration_days: 14, propagation_duration_days: 7 }}
           errors={{}}
           onChange={vi.fn()}
           t={t}
-          getFieldHighlightSx={highlightFor(new Set(['growth_duration_days', 'harvest_duration_days']), 'rgb(1, 2, 3)')}
+          getFieldHighlightSx={highlightFor(new Set(['growth_duration_pre_cultivation_days', 'harvest_duration_days']), 'rgb(1, 2, 3)')}
         />
       );
 

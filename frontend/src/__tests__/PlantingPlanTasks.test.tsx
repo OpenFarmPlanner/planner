@@ -57,6 +57,18 @@ it('adds the saved task once even when the initial read was still pending', asyn
   expect(api.listForPlan.mock.calls[0][1].aborted).toBe(true);
 });
 
+it('reads the tasks again after the plan was saved', async () => {
+  const task = { ...existing, due_date: '2026-07-14' };
+  api.listForPlan.mockResolvedValueOnce({ results: [task] })
+    .mockResolvedValueOnce({ results: [{ ...task, due_date: '2026-07-24' }] });
+  const { rerender } = render(<PlantingPlanTasks plan={{ ...plan, updated_at: '2026-04-01T00:00:00Z' }} projectId={1} />);
+  expect(await screen.findByText(/^14\.0?7\.2026/)).toBeVisible();
+
+  rerender(<PlantingPlanTasks plan={{ ...plan, updated_at: '2026-04-02T00:00:00Z' }} projectId={1} />);
+
+  expect(await screen.findByText(/^24\.0?7\.2026/)).toBeVisible();
+});
+
 it('retries loading assignees inside the form and preserves the draft', async () => {
   api.listMembers.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({
     data: [{ user: 6, user_display_name: 'Projektmitglied' }],

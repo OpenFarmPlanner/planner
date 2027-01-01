@@ -8,7 +8,7 @@ const beds: Bed[] = [{ id: 100, name: 'Beet 1', field: 10 }];
 
 describe('deriveLocationTasks', () => {
   it('keeps an unspecified cultivation type as a planting task', () => {
-    const crops: Crop[] = [{ id: 5, name: 'Karotte', growth_duration_days: 60 }];
+    const crops: Crop[] = [{ id: 5, name: 'Karotte', growth_duration_pre_cultivation_days: 60 }];
     const plans: PlantingPlan[] = [{ id: 99, crop: 5, bed: 100, planting_date: '2026-04-12' }];
 
     const tasks = deriveLocationTasks({
@@ -25,7 +25,7 @@ describe('deriveLocationTasks', () => {
 
   it('derives sowing and harvest tasks for direct sowing plans', () => {
     const crops: Crop[] = [
-      { id: 5, name: 'Karotte', cultivation_types: ['direct_sowing'], growth_duration_days: 60 },
+      { id: 5, name: 'Karotte', cultivation_types: ['direct_sowing'], growth_duration_direct_sowing_days: 60 },
     ];
     const plans: PlantingPlan[] = [
       { id: 99, crop: 5, bed: 100, planting_date: '2026-04-12', cultivation_type: 'direct_sowing' },
@@ -47,7 +47,7 @@ describe('deriveLocationTasks', () => {
 
   it('derives planting and propagation-start tasks for pre-cultivation', () => {
     const crops: Crop[] = [
-      { id: 6, name: 'Salat', cultivation_types: ['pre_cultivation'], propagation_duration_days: 21, growth_duration_days: 35 },
+      { id: 6, name: 'Salat', cultivation_types: ['pre_cultivation'], propagation_duration_days: 21, growth_duration_pre_cultivation_days: 35 },
     ];
     const plans: PlantingPlan[] = [
       { id: 1000, crop: 6, bed: 100, planting_date: '2026-05-03', cultivation_type: 'pre_cultivation' },
@@ -72,7 +72,7 @@ describe('deriveLocationTasks', () => {
 
   it('derives a planting task but no propagation start for bought-in plants', () => {
     const crops: Crop[] = [
-      { id: 6, name: 'Salat', cultivation_types: ['direct_sowing'], propagation_duration_days: 21, growth_duration_days: 35 },
+      { id: 6, name: 'Salat', cultivation_types: ['direct_sowing'], propagation_duration_days: 21, growth_duration_direct_sowing_days: 35 },
     ];
     const plans: PlantingPlan[] = [
       { id: 1000, crop: 6, bed: 100, planting_date: '2026-05-03', cultivation_type: 'purchased_transplant' },
@@ -92,7 +92,7 @@ describe('deriveLocationTasks', () => {
 
   it('prefers localized planting plan crop names', () => {
     const crops: Crop[] = [
-      { id: 5, name: 'Karotte', cultivation_types: ['direct_sowing'], growth_duration_days: 60 },
+      { id: 5, name: 'Karotte', cultivation_types: ['direct_sowing'], growth_duration_direct_sowing_days: 60 },
     ];
     const plans: PlantingPlan[] = [
       {
@@ -147,11 +147,11 @@ describe('deriveLocationTasks', () => {
         variety: 'Halblange',
         crop_species: 3,
         general_crop: 8,
-        inherited_fields: ['cultivation_types', 'propagation_duration_days', 'growth_duration_days'],
+        inherited_fields: ['cultivation_types', 'propagation_duration_days', 'growth_duration_pre_cultivation_days'],
         effective_values: {
           cultivation_types: ['pre_cultivation'],
           propagation_duration_days: 21,
-          growth_duration_days: 35,
+          growth_duration_pre_cultivation_days: 35,
         },
       },
     ];

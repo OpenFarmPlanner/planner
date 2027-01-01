@@ -92,7 +92,7 @@ const cellOf = (field: string): HTMLElement | null =>
 
 
 const LETTUCE = {
-  id: 2, name: "Salat", plants_per_m2: 10, propagation_duration_days: 28, growth_duration_days: 60,
+  id: 2, name: "Salat", plants_per_m2: 10, propagation_duration_days: 28, growth_duration_pre_cultivation_days: 60,
   harvest_duration_days: 14, cultivation_types: ["pre_cultivation", "direct_sowing"],
   effective_growing_methods: [{
     id: 7, name: "Lang", cultivation_type: "pre_cultivation", growth_duration_days: 90, harvest_duration_days: 20,
@@ -100,7 +100,7 @@ const LETTUCE = {
   }],
 };
 const UNTIMED = { id: 3, name: "Ohne Zeiten", plants_per_m2: 10, cultivation_types: ["pre_cultivation"] };
-const SLOW = { ...LETTUCE, id: 4, name: "Zuckerhut", growth_duration_days: 80, effective_growing_methods: [] };
+const SLOW = { ...LETTUCE, id: 4, name: "Zuckerhut", growth_duration_pre_cultivation_days: 80, effective_growing_methods: [] };
 
 const PLAN = {
   id: 9, bed: 101, crop: 2, cultivation_type: "pre_cultivation", growing_method: null, planting_date: "2026-04-10",
@@ -406,6 +406,18 @@ describe("PlantingPlans plans from the harvest start (#3212)", () => {
       expect(markedDate("harvest_end_date")).toBeNull();
       await user.hover(markedDate("harvest_date")!);
       expect(await screen.findByRole("tooltip", {}, { timeout: 2000 })).toHaveTextContent(NOTE);
+    });
+
+    it("counts with the crop's duration for direct sowing and needs no note once it is entered", async () => {
+      apiMocks.cropList.mockResolvedValue({ data: { results: [{ ...LETTUCE, growth_duration_direct_sowing_days: 75 }] } });
+      const user = userEvent.setup();
+      await renderPage();
+      await startEditing(user, "planting_date");
+      expect(inputOf("harvest_date")).toHaveValue("09.06.2026");
+
+      await choose(user, "cultivation_type", /^Direktsaat · ohne/);
+      await waitFor(() => expect(inputOf("harvest_date")).toHaveValue("24.06.2026"));
+      expect(inputOf("harvest_date")).not.toHaveAccessibleDescription(NOTE);
     });
 
     it("marks the harvest expected from a recorded sowing in the combined view", async () => {

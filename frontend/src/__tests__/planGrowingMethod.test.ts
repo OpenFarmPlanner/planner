@@ -4,6 +4,7 @@ import {
   keptGrowingMethodId,
   parsePlanCultivationValue,
   planCropDuration,
+  planGrowthDuration,
   planCultivationOptions,
   planCultivationValue,
   planGrowingMethod,
@@ -21,23 +22,23 @@ const transplant = method({ id: 3, name: 'Transplant onion', cultivation_type: '
 
 /** A Sorte with its own growth duration that offers its Kultur's methods. */
 const sorte: Crop = {
-  id: 7, name: 'Onion', variety: 'Stuttgarter', growth_duration_days: 110, harvest_duration_days: 10,
+  id: 7, name: 'Onion', variety: 'Stuttgarter', growth_duration_pre_cultivation_days: 110, harvest_duration_days: 10,
   plants_per_m2: 20,
-  effective_values: { growth_duration_days: 110, harvest_duration_days: 10, row_spacing_cm: 25, distance_within_row_cm: 2 },
+  effective_values: { growth_duration_pre_cultivation_days: 110, harvest_duration_days: 10, row_spacing_cm: 25, distance_within_row_cm: 2 },
   effective_growing_methods: [{ ...pickling, inherited: true }, { ...transplant, inherited: true }],
 };
 
 describe('planGrowingMethod (#2912)', () => {
   it('resolves a value plan method first, then the Sorte, then the general crop', () => {
-    expect(planCropDuration(sorte, 2, 'growth_duration_days')).toBe(80);
+    expect(planGrowthDuration(sorte, 2, 'direct_sowing')).toBe(80);
     expect(planCropDuration(sorte, '2', 'harvest_duration_days')).toBe(10);
-    expect(planCropDuration(sorte, null, 'growth_duration_days')).toBe(110);
-    expect(planCropDuration({ ...sorte, effective_values: { growth_duration_days: 95 } }, null, 'growth_duration_days')).toBe(95);
+    expect(planGrowthDuration(sorte, null, 'pre_cultivation')).toBe(110);
+    expect(planGrowthDuration({ ...sorte, effective_values: { growth_duration_pre_cultivation_days: 95 } }, null, 'pre_cultivation')).toBe(95);
   });
 
   it('ignores a method the crop does not offer', () => {
     expect(planGrowingMethod(sorte, 99)).toBeNull();
-    expect(planCropDuration(sorte, 99, 'growth_duration_days')).toBe(110);
+    expect(planGrowthDuration(sorte, 99, 'pre_cultivation')).toBe(110);
     expect(planGrowingMethod({ id: 8, name: 'Leek' }, 2)).toBeNull();
   });
 

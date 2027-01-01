@@ -359,7 +359,7 @@ class CropModelTest(TestCase):
         )
         with self.assertRaises(ValidationError) as context:
             crop.clean()
-        self.assertIn('growth_duration_days', context.exception.message_dict)
+        self.assertIn('growth_duration_pre_cultivation_days', context.exception.message_dict)
 
     def test_negative_rotation_break_years_validation(self):
         """Test that a negative rotation break in years is rejected"""

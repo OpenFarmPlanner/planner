@@ -367,7 +367,7 @@ describe('CropForm', () => {
 
   const PINNED_CROP = {
     ...CROP_A,
-    growth_duration_days: 80,
+    growth_duration_pre_cultivation_days: 80,
     harvest_duration_days: 20,
     source_public_crop: 9,
     library_pinned_fields: ['growth_duration_days'],
@@ -443,7 +443,7 @@ describe('CropForm', () => {
   it('offers no pin for a crop without a library link', () => {
     render(
       <CropForm
-        crop={{ ...CROP_A, growth_duration_days: 80, library_pinnable_fields: [] }}
+        crop={{ ...CROP_A, growth_duration_pre_cultivation_days: 80, library_pinnable_fields: [] }}
         onSave={vi.fn()}
         onCancel={() => {}}
       />,
@@ -1352,7 +1352,7 @@ describe('CropForm', () => {
       source_public_crop: 42,
       source_public_version: 3,
       crop_family: 'Nachtschattengewächse',
-      growth_duration_days: 90,
+      growth_duration_pre_cultivation_days: 90,
       row_spacing_cm: 50,
       origin_type: 'imported',
     }), undefined);
@@ -1424,7 +1424,7 @@ describe('CropForm', () => {
       crop_species: 7,
       link_public_crop: 40,
       crop_family: 'Nachtschattengewächse',
-      growth_duration_days: 80,
+      growth_duration_pre_cultivation_days: 80,
       row_spacing_cm: 60,
     }), undefined);
     // The link is created with the crop, not copied in as an import.
@@ -1507,7 +1507,7 @@ describe('CropForm', () => {
         variety: 'Moneymaker',
         source_public_crop: 42,
         source_public_version: 3,
-        growth_duration_days: 95,
+        growth_duration_pre_cultivation_days: 95,
         origin_type: 'imported',
       }),
     });
@@ -1964,7 +1964,7 @@ describe('CropForm', () => {
     const crop: Crop = {
       ...CROP_A, life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 15,
       annual_harvest_window: '09-01/10-15', first_harvest_delay_years: 2,
-      growth_duration_days: 70, harvest_duration_days: 20,
+      growth_duration_pre_cultivation_days: 70, growth_duration_days: 70, harvest_duration_days: 20,
     };
     render(<CropForm crop={crop} variant={variant} onSave={onSave} onCancel={vi.fn()} />);
 
@@ -2011,7 +2011,7 @@ describe('CropForm', () => {
     expect(onSave.mock.calls[0][0]).toMatchObject({
       life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 16,
       annual_harvest_window: '04-15/10-20', first_harvest_delay_years: 1,
-      growth_duration_days: 75, row_spacing_cm: 71,
+      [variant === 'project' ? 'growth_duration_pre_cultivation_days' : 'growth_duration_days']: 75, row_spacing_cm: 71,
     });
   });
 
@@ -2105,7 +2105,7 @@ describe('CropForm', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0][0]).toMatchObject({
       planning_type: 'perennial',
-      growth_duration_days: 70,
+      growth_duration_pre_cultivation_days: 70,
       harvest_duration_days: 30,
       standing_time_years: 5,
       first_harvest_delay_years: 1,
@@ -3174,7 +3174,7 @@ describe('CropForm', () => {
   describe('CropForm growing methods (#3096)', () => {
     const ONION: Crop = {
       id: 5, name: 'Zwiebel', variety: '', cultivation_type: 'direct_sowing',
-      cultivation_types: ['direct_sowing', 'pre_cultivation'], growth_duration_days: 100, harvest_duration_days: 10,
+      cultivation_types: ['direct_sowing', 'pre_cultivation'], growth_duration_direct_sowing_days: 100, harvest_duration_days: 10,
       growing_methods: [
         { id: 51, name: 'Saatzwiebel', cultivation_type: 'direct_sowing', growth_duration_days: 140,
           harvest_duration_days: null, propagation_duration_days: null, row_spacing_cm: 25,

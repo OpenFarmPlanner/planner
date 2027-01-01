@@ -28,7 +28,7 @@ describe('library field pins in the crop form', () => {
   it('releases the pin of a field the form left empty when saving', () => {
     expect(libraryPinnedFieldsForSave({
       library_pinned_fields: ['expected_yield', 'growth_duration_days', 'seed_rate_value'],
-      growth_duration_days: 80,
+      growth_duration_pre_cultivation_days: 80,
       expected_yield: undefined,
     })).toEqual(['growth_duration_days', 'seed_rate_value']);
   });
@@ -39,11 +39,15 @@ describe('library field pins in the crop form', () => {
   });
 
   it('shows a pin only for a pinned field that carries a value', () => {
-    const crop = { library_pinned_fields: ['growth_duration_days', 'notes'], growth_duration_days: 35, notes: '' };
+    const crop = { library_pinned_fields: ['growth_duration_days', 'notes'], growth_duration_pre_cultivation_days: 35, notes: '' };
 
     expect(isLibraryFieldPinned(crop, 'growth_duration_days')).toBe(true);
     expect(isLibraryFieldPinned(crop, 'notes')).toBe(false);
     expect(isLibraryFieldPinned(crop, 'harvest_duration_days')).toBe(false);
+    // The entry's one growth duration is compared with that of the crop's default type (#3500).
+    const directSown = { ...crop, cultivation_type: 'direct_sowing' as const };
+    expect(isLibraryFieldPinned(directSown, 'growth_duration_days')).toBe(false);
+    expect(isLibraryFieldPinned({ ...directSown, growth_duration_direct_sowing_days: 50 }, 'growth_duration_days')).toBe(true);
   });
 
   it.each([

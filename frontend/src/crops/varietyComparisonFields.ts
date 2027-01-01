@@ -13,6 +13,9 @@ import {
   formatNumber,
   formatThousandKernelWeight,
 } from './cropDetailFormatters';
+import {
+  GROWTH_DURATION_FIELDS, GROWTH_DURATION_LABEL_KEYS, growthDurationLabelKey, offeredGrowthDurationTypes,
+} from './growthDurations';
 import { getSeedTypeLabel } from './seedType';
 import type { Measurements } from '../utils/measurements';
 import { expectedYieldKind, readsTheSame } from './cropMeasurements';
@@ -30,6 +33,8 @@ export interface CropComparisonField {
   id: string;
   keys: (keyof Crop)[];
   labelKey: string;
+  /** Set for a value of one cultivation type; the label names the type only when both occur. */
+  cultivationType?: CultivationType;
   format: (
     crop: Crop, t: TranslateFn, measurements: Measurements, context: ComparisonFormatContext, speciesCrop: Crop,
   ) => string;
@@ -62,6 +67,26 @@ function getEffectiveCultivationTypes(crop: Crop, cropCrop: Crop): CultivationTy
   const ownTypes = getActiveCultivationTypes(crop);
   return ownTypes.length > 0 ? ownTypes : getActiveCultivationTypes(cropCrop);
 }
+
+const offeredTypes = (variety: Crop, cropCrop: Crop) => (
+  offeredGrowthDurationTypes(getEffectiveCultivationTypes(variety, cropCrop), null)
+);
+
+/** The growth duration of one cultivation type, for the varieties that offer it (#3500). */
+const growthDurationField = (id: string, type: CultivationType): CropComparisonField => {
+  const field = GROWTH_DURATION_FIELDS[type];
+  return {
+    id,
+    keys: [field],
+    labelKey: GROWTH_DURATION_LABEL_KEYS[type],
+    cultivationType: type,
+    format: (crop, t, measurements) => `${formatNumber(crop[field] ?? null, t, measurements.locale)} ${t('detail.units.days')}`,
+    resolveEffectiveValues: (variety, cropCrop) => ({
+      [field]: offeredTypes(variety, cropCrop).includes(type)
+        ? getEffectiveValue(variety, cropCrop, field) : undefined,
+    }),
+  };
+};
 
 export const CROP_COMPARISON_FIELDS: CropComparisonField[] = [
   {
@@ -113,11 +138,18 @@ export const CROP_COMPARISON_FIELDS: CropComparisonField[] = [
     format: (crop, t, measurements) => `${formatNumber(crop.propagation_duration_days ?? null, t, measurements.locale)} ${t('detail.units.days')}`,
   },
   {
+    // Library entries have one growth duration; a project crop's is an alias of a value below.
     id: 'growthDurationDays',
     keys: ['growth_duration_days'],
     labelKey: 'form.growthDurationDays',
     format: (crop, t, measurements) => `${formatNumber(crop.growth_duration_days ?? null, t, measurements.locale)} ${t('detail.units.days')}`,
+    resolveEffectiveValues: (variety, cropCrop) => ({
+      growth_duration_days: GROWTH_DURATION_FIELDS.pre_cultivation in variety
+        ? undefined : getEffectiveValue(variety, cropCrop, 'growth_duration_days') as Crop['growth_duration_days'],
+    }),
   },
+  growthDurationField('growthDurationPreCultivationDays', 'pre_cultivation'),
+  growthDurationField('growthDurationDirectSowingDays', 'direct_sowing'),
   {
     id: 'harvestDurationDays',
     keys: ['harvest_duration_days'],
@@ -273,6 +305,14 @@ export function getVaryingComparisonFields(
     const referenceValues = resolveFieldValues(field, reference, cropCrop);
     return rest.some((variety) => fieldValuesDiffer(referenceValues, resolveFieldValues(field, variety, cropCrop), measurements));
   });
+}
+
+/** The column label of a field for the compared varieties. */
+export function comparisonFieldLabelKey(field: CropComparisonField, varieties: Crop[], cropCrop: Crop): string {
+  if (!field.cultivationType) return field.labelKey;
+  return growthDurationLabelKey(
+    field.cultivationType, [...new Set(varieties.flatMap((variety) => offeredTypes(variety, cropCrop)))],
+  );
 }
 
 /**

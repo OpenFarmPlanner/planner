@@ -119,8 +119,8 @@ describe('Crops selection persistence', () => {
         next: null,
         previous: null,
         results: [
-          { id: 1, name: 'Tomate', growth_duration_days: 1, harvest_duration_days: 1 },
-          { id: 2, name: 'Kartoffel', growth_duration_days: 1, harvest_duration_days: 1 },
+          { id: 1, name: 'Tomate', growth_duration_pre_cultivation_days: 1, harvest_duration_days: 1 },
+          { id: 2, name: 'Kartoffel', growth_duration_pre_cultivation_days: 1, harvest_duration_days: 1 },
         ],
       },
     });
@@ -129,7 +129,7 @@ describe('Crops selection persistence', () => {
 
   it('loads crops beyond the first API page', async () => {
     const crops = Array.from({ length: 150 }, (_, index) => ({
-      id: index + 1, name: `Kultur ${index + 1}`, growth_duration_days: 1, harvest_duration_days: 1,
+      id: index + 1, name: `Kultur ${index + 1}`, growth_duration_pre_cultivation_days: 1, harvest_duration_days: 1,
     }));
     listMock.mockResolvedValue({
       data: { count: 150, next: '/crops/?page=2', previous: null, results: crops.slice(0, 100) },

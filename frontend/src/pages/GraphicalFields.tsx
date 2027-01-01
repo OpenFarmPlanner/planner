@@ -6059,7 +6059,8 @@ export default function GraphicalFields({
           const savedDraftPlan = stemDraft?.planId === undefined ? undefined
             : plantSnapPlans.find(entry => entry.plan.id === stemDraft.planId)?.plan;
           const draftCrop = cropOptions.crops?.find(crop => crop.id === stemDraft?.crop);
-          const draftPeriod = stemDraft && individualPlacementPeriod(stemDraft.date, draftCrop, savedDraftPlan);
+          const draftPeriod = stemDraft
+            && individualPlacementPeriod(stemDraft.date, draftCrop, savedDraftPlan, undefined, stemDraft.cultivation);
           const draftSpacing = savedDraftPlan ? savedDraftPlan.recommended_within_row_spacing_m
             : individualCropSpacings(draftCrop).plantSpacing;
           const resolvePlantSnap = (raw: Point, context: GraphicPlacementContext | null, period: PlantingPeriod | null,

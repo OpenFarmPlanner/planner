@@ -162,8 +162,9 @@ class CropApiTest(ProjectApiTestCase):
         self.assertEqual(set(row), {
             'id', 'name', 'variety', 'crop_display_name', 'crop_species',
             'crop_species_scientific_name', 'crop_family', 'cultivation_types',
-            'effective_planning_type', 'growth_duration_days', 'tags', 'source_public_crop',
-            'deleted_at',
+            'effective_planning_type', 'growth_duration_days',
+            'growth_duration_pre_cultivation_days', 'growth_duration_direct_sowing_days',
+            'tags', 'source_public_crop', 'deleted_at',
         })
         self.assertIn('notes', full['results'][0])
         self.assertIn('library_pinnable_fields', full['results'][0])
@@ -2322,7 +2323,11 @@ class CropWriteBoundaryTest(ProjectApiTestCase):
         self.assertIsNone(self.crop.deleted_at)
 
     def test_durations_beyond_ten_years_are_rejected(self):
-        for field in ('growth_duration_days', 'harvest_duration_days', 'propagation_duration_days'):
+        for field in (
+            'growth_duration_days', 'growth_duration_pre_cultivation_days',
+            'growth_duration_direct_sowing_days', 'harvest_duration_days',
+            'propagation_duration_days',
+        ):
             with self.subTest(field=field):
                 before = getattr(self.crop, field)
 
@@ -2374,7 +2379,7 @@ class CropWriteBoundaryTest(ProjectApiTestCase):
         self.assertEqual(package.evidence_text, 'legacy row')
 
     def test_a_stored_duration_beyond_the_limit_may_be_repeated(self):
-        Crop.objects.filter(pk=self.crop.pk).update(growth_duration_days=4000)
+        Crop.objects.filter(pk=self.crop.pk).update(growth_duration_pre_cultivation_days=4000)
         url = f'/api/crops/{self.crop.id}/'
 
         response = self.client.patch(

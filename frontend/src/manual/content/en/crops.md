@@ -14,6 +14,7 @@ The time windows for **propagation**, **direct sowing** and **transplanting** gi
 
 - Time windows for the **Harvest** come last in the form. If it has the tabs **Single-cycle crop** and **Perennial planting**, they are in the **Single-cycle crop** tab.
 - You can limit a time window to one cultivation environment: open field, polytunnel or greenhouse. Planting plans on fields with that environment then use these windows, otherwise the general ones.
+- The **growth duration** counts the days to the harvest start: from sowing in the bed for direct sowing, from the planting date for transplanting. If a crop offers both cultivation types, the form has a field for each.
 - The **harvest duration** counts the days from harvest start to harvest end of one planting plan.
 
 ## Growing methods

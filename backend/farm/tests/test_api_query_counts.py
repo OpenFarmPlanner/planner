@@ -848,6 +848,42 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             '/openfarmplanner/api/crops/?compact=true', 7, ROW_COUNT * 2, add_rows,
         )
 
+    def test_lists_with_a_duration_per_cultivation_type_stay_flat(self) -> None:
+        """A variety without types takes the alias's type and the other duration from its
+        general crop through the shared index (#3500)."""
+        types = ['direct_sowing', 'pre_cultivation']
+        for index, sibling in enumerate(self.crops):
+            general, _created = Crop.objects.update_or_create(
+                project=self.project, name=sibling.name, variety='',
+                crop_species=sibling.crop_species,
+                defaults={
+                    'cultivation_types': types, 'cultivation_type': types[0],
+                    'growth_duration_days': 66,
+                },
+            )
+            variety = Crop.objects.create(
+                project=self.project, name=sibling.name, variety=f'Duration sibling {index}',
+                crop_species=sibling.crop_species, general_crop=general,
+                growth_duration_pre_cultivation_days=52,
+            )
+            PlantingPlan.objects.create(
+                crop=variety, bed=self.beds[index], actual_sowing_date=date(2026, 4, 1),
+                cultivation_type='direct_sowing', area_usage_sqm=5, project=self.project,
+                season=self.seasons[index],
+            )
+
+        with self.assertNumQueries(7):
+            compact = self.client.get('/openfarmplanner/api/crops/?compact=true').data['results']
+        with self.assertNumQueries(PLANTING_PLAN_LIST_QUERIES):
+            plans = self.client.get('/openfarmplanner/api/planting-plans/').data['results']
+
+        siblings = [row for row in compact if row['variety'].startswith('Duration sibling')]
+        self.assertEqual(len(siblings), ROW_COUNT)
+        for row in siblings:
+            self.assertEqual(row['growth_duration_pre_cultivation_days'], 52)
+            self.assertIsNone(row['growth_duration_days'])
+        self.assertEqual(len(plans), ROW_COUNT * 2)
+
     def test_compact_crops_search_query_count_is_flat(self) -> None:
         """The ``q`` search adds three queries (its candidates, their species and the species
         translations) to either list, whatever the number of crops."""

@@ -1,6 +1,7 @@
 import type { Bed, Crop, Field, Location, PlantingPlan } from '../api/types';
 import { getCropDisplayName } from '../crops/cropDisplay';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
+import { planGrowthDuration } from '../planting-plans/planGrowingMethod';
 import { addUtcDays, formatIsoDate, parseIsoDate } from '../utils/isoDate';
 import { getPlanSowingSchedule } from './planSowingDate';
 
@@ -106,7 +107,7 @@ export function deriveLocationTasks({
       });
     }
 
-    const growthDuration = getEffectiveCropValue(crop, 'growth_duration_days') ?? null;
+    const growthDuration = planGrowthDuration(crop, plan.growing_method, plan.cultivation_type);
     if (growthDuration && growthDuration > 0) {
       pushTask({
         type: 'harvestStart',

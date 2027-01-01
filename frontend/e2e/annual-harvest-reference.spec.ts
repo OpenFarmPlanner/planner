@@ -99,6 +99,8 @@ test('annual harvest reference remains separate from the plan on a narrow phone'
       harvest_date: `${year}-08-15`, harvest_end_date: `${year}-09-01`,
       harvest_date_is_explicit: true, harvest_end_date_is_explicit: true,
     });
+    // The harvest task of the plan follows without reloading the page (#3455).
+    await expect(page.getByRole('listitem').filter({ hasText: 'Ernte beginnen' })).toContainText(`15.8.${year}`);
     await page.reload();
     const plannedDates = page.getByRole('heading', { name: 'Erntetermine', exact: true }).locator('..');
     await expect(plannedDates).toContainText(`15.8.${year}`);

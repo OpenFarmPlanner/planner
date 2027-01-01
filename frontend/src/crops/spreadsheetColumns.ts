@@ -289,11 +289,25 @@ export const CROP_COLUMNS: SpreadsheetColumnDef[] = [
     type: 'list',
   },
   {
+    key: 'growth_duration_pre_cultivation_days',
+    headerKey: 'form.growthDurationPreCultivationDays',
+    aliases: ['growth_duration_pre_cultivation_days'],
+    type: 'number',
+  },
+  {
+    key: 'growth_duration_direct_sowing_days',
+    headerKey: 'form.growthDurationDirectSowingDays',
+    aliases: ['growth_duration_direct_sowing_days'],
+    type: 'number',
+  },
+  {
+    // The one column of files from before #3500; the backend gives its value to the default cultivation type.
     key: 'growth_duration_days',
     headerKey: 'form.growthDurationDays',
     // 'wachstumszeit (tage)' is the German header before #2133.
     aliases: ['wachstumszeit', 'wachstumszeit (tage)', 'wachstumsdauer', 'wachstumstage', 'tage bis ernte', 'growth_duration_days'],
     type: 'number',
+    importOnly: true,
   },
   {
     key: 'harvest_duration_days',

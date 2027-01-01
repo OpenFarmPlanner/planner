@@ -21,7 +21,7 @@ describe('buildCropHierarchy', () => {
 
   it('groups general crop entries and varieties under the same species', () => {
     const crops: Crop[] = [
-      { id: 1, name: 'Tomato', crop_species: 10, variety: '', growth_duration_days: 70 },
+      { id: 1, name: 'Tomato', crop_species: 10, variety: '', growth_duration_pre_cultivation_days: 70 },
       { id: 2, name: 'Tomato', crop_species: 10, variety: 'Roma QA' },
       { id: 3, name: 'Tomato', crop_species: 10, variety: 'Moneymaker' },
       { id: 4, name: 'Carrot', crop_species: 20, variety: 'Nantaise' },
@@ -51,14 +51,14 @@ describe('buildCropHierarchy', () => {
   });
 
   it('finds the general crop record for a variety', () => {
-    const general: Crop = { id: 1, name: 'Tomato', crop_species: 10, variety: '', growth_duration_days: 70 };
+    const general: Crop = { id: 1, name: 'Tomato', crop_species: 10, variety: '', growth_duration_pre_cultivation_days: 70 };
     const variety: Crop = { id: 2, name: 'Tomato', crop_species: 10, variety: 'Roma QA' };
 
     expect(findSpeciesCrop(variety, [variety, general])).toBe(general);
   });
 
   it('groups and finds a general crop by general_crop id even without a crop_species (#3387)', () => {
-    const general: Crop = { id: 11, name: 'Mangold', crop_species: null, variety: '', growth_duration_days: 50 };
+    const general: Crop = { id: 11, name: 'Mangold', crop_species: null, variety: '', growth_duration_pre_cultivation_days: 50 };
     const variety: Crop = { id: 12, name: 'Mangold', crop_species: null, general_crop: 11, variety: 'Bright Lights' };
     const renamedVariety: Crop = { id: 13, name: 'Stielmangold', crop_species: null, general_crop: 11, variety: 'Lucullus' };
 
@@ -85,7 +85,7 @@ describe('buildCropHierarchy', () => {
 });
 
 describe('withGroupGeneralCrops', () => {
-  const general: Crop = { id: 1, name: 'Pfefferoni', crop_species: 10, variety: '', growth_duration_days: 60 };
+  const general: Crop = { id: 1, name: 'Pfefferoni', crop_species: 10, variety: '', growth_duration_pre_cultivation_days: 60 };
   const variety: Crop = { id: 2, name: 'Pfefferoni', crop_species: 10, variety: 'Milder Spiral' };
   const otherCrop: Crop = { id: 3, name: 'Carrot', crop_species: 20, variety: 'Nantaise' };
   const allCrops = [general, variety, otherCrop];

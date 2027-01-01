@@ -10,6 +10,7 @@ import type {
   Crop,
   CropTimingWindow,
   CultivationEnvironment,
+  CultivationType,
   TimingWindowDecade,
   TimingWindowKind,
   TimingWindowUnit,
@@ -232,7 +233,8 @@ export function timingWindowYearSegments(windows: readonly CropTimingWindow[], y
 }
 
 export interface CropDurations {
-  growthDurationDays: number | null | undefined;
+  /** By cultivation type: from the sowing in the bed, or from the planting (#3500). */
+  growthDurationDays: Record<CultivationType, number | null | undefined>;
   harvestDurationDays: number | null | undefined;
   propagationDurationDays: number | null | undefined;
 }
@@ -250,7 +252,7 @@ const positiveDays = (value: number | null | undefined): number | null => (
  * The calculated harvest of the detail view's "Ernte (berechnet)" lane, from
  * the effective sowing and transplanting windows and durations. Per window: start +
  * growth duration to end + growth duration + harvest duration, for Direktsaat
- * and Pflanzung windows; Anzucht windows count, plus the propagation duration,
+ * and Pflanzung windows, each with the duration of its cultivation type; Anzucht windows count, plus the propagation duration,
  * only when the crop has no Pflanzung windows. Without a growth duration there
  * is no lane; without a harvest duration it shows the harvest start only.
  * Windows are resolved like the other lanes, in the previous and the given
@@ -261,13 +263,13 @@ export function computedHarvestYearSegments(
   durations: CropDurations,
   year: number,
 ): YearSegment[] {
-  const growth = positiveDays(durations.growthDurationDays);
-  if (growth === null) {
-    return [];
-  }
   const harvest = positiveDays(durations.harvestDurationDays) ?? 0;
   const hasPlantingWindows = windowsOfKind(windows, 'planting').length > 0;
   const sources: Array<{ window: CropTimingWindow; offset: number }> = windows.flatMap((window) => {
+    const growth = positiveDays(
+      durations.growthDurationDays[window.kind === 'direct_sowing' ? 'direct_sowing' : 'pre_cultivation'],
+    );
+    if (growth === null) return [];
     if (window.kind === 'direct_sowing' || window.kind === 'planting') {
       return [{ window, offset: growth }];
     }

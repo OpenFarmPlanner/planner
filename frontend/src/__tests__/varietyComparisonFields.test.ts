@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getComparisonCellValue, getVaryingComparisonFields } from '../crops/varietyComparisonFields';
+import { comparisonFieldLabelKey, getComparisonCellValue, getVaryingComparisonFields } from '../crops/varietyComparisonFields';
 import type { Crop } from '../api/types';
 import { testMeasurements } from './helpers/measurements';
 
@@ -21,6 +21,40 @@ describe('getVaryingComparisonFields', () => {
     const fieldIds = getVaryingComparisonFields([nantes, bolero], cropCrop, testMeasurements()).map((field) => field.id);
     expect(fieldIds).not.toContain('rowSpacing');
     expect(getVaryingComparisonFields([nantes, rodelika], cropCrop, testMeasurements()).map((field) => field.id)).not.toContain('growthDurationDays');
+  });
+
+  describe('growth durations (#3500)', () => {
+    const growthColumns = (varieties: Crop[], species: Crop) => getVaryingComparisonFields(varieties, species, testMeasurements())
+      .filter((field) => field.labelKey.includes('growthDuration'))
+      .map((field) => [
+        comparisonFieldLabelKey(field, varieties, species),
+        ...varieties.map((variety) => getComparisonCellValue(variety, species, field, t, testMeasurements())),
+      ]);
+    const nantes = { id: 1, name: 'Carrot', variety: 'Nantes', growth_duration_pre_cultivation_days: 52, growth_duration_direct_sowing_days: 66 } as Crop;
+    const bolero = { id: 2, name: 'Carrot', variety: 'Bolero', growth_duration_pre_cultivation_days: 60, growth_duration_direct_sowing_days: null } as Crop;
+
+    it('compares each cultivation type on its own, with the inherited value', () => {
+      const species: Crop = { ...cropCrop, cultivation_types: ['pre_cultivation', 'direct_sowing'], growth_duration_direct_sowing_days: 70 };
+      expect(growthColumns([nantes, bolero], species)).toEqual([
+        ['form.growthDurationPreCultivationDays', '52 detail.units.days', '60 detail.units.days'],
+        ['form.growthDurationDirectSowingDays', '66 detail.units.days', '70 detail.units.days'],
+      ]);
+    });
+
+    it('names no cultivation type and no unused duration when only one type occurs', () => {
+      const species: Crop = { ...cropCrop, cultivation_types: ['pre_cultivation'], growth_duration_direct_sowing_days: 70 };
+      expect(growthColumns([nantes, bolero], species)).toEqual([
+        ['form.growthDurationDays', '52 detail.units.days', '60 detail.units.days'],
+      ]);
+    });
+
+    it('compares the one growth duration of library entries', () => {
+      const species: Crop = { ...cropCrop, cultivation_types: ['pre_cultivation', 'direct_sowing'], growth_duration_days: 80 };
+      const entry = { id: 3, name: 'Carrot', variety: 'Nantes', growth_duration_days: 60 } as Crop;
+      expect(growthColumns([entry, { id: 4, name: 'Carrot', variety: 'Bolero' }], species)).toEqual([
+        ['form.growthDurationDays', '60 detail.units.days', '80 detail.units.days'],
+      ]);
+    });
   });
 
   it('excludes a field when varieties disagree on their own value but resolve to the same inherited crop value', () => {

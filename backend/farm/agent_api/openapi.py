@@ -354,7 +354,8 @@ def _crop_write_request_body(*, required: bool) -> dict[str, Any]:
                             'name': 'Tomate',
                             'variety': '',
                             'crop_family': 'Solanaceae',
-                            'growth_duration_days': 80,
+                            'cultivation_types': ['pre_cultivation'],
+                            'growth_duration_pre_cultivation_days': 80,
                         },
                     },
                     'preCultivatedTomato': {

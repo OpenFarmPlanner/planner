@@ -587,7 +587,9 @@ describe('Crops save payload', () => {
     saveCropMock.mockReturnValue({
       name: 'Neue Kultur',
       variety: '',
+      // The form loads the API's alias, which is never sent back (#3500).
       growth_duration_days: 70,
+      growth_duration_pre_cultivation_days: 70,
       row_spacing_cm: 30,
       seed_rate_direct_value: 12,
       seed_rate_direct_unit: 'seeds_per_lfm',
@@ -615,13 +617,15 @@ describe('Crops save payload', () => {
     expect(cropPayload.crop_family).toBe('Doldenblütler');
     expect(cropPayload.nutrient_demand).toBe('medium');
     expect(cropPayload.rotation_break_years).toBe(4);
-    expect(cropPayload.growth_duration_days).toBeUndefined();
+    expect(cropPayload.growth_duration_pre_cultivation_days).toBeUndefined();
     expect(cropPayload.row_spacing_cm).toBeUndefined();
     expect(cropPayload.seed_rate_direct_value).toBeUndefined();
     expect(cropPayload.seed_rate_direct_unit).toBeNull();
     expect(varietyPayload.name).toBe('Neue Kultur');
     expect(varietyPayload.variety).toBe('Nova');
-    expect(varietyPayload.growth_duration_days).toBe(70);
+    expect(cropPayload).not.toHaveProperty('growth_duration_days');
+    expect(varietyPayload).not.toHaveProperty('growth_duration_days');
+    expect(varietyPayload.growth_duration_pre_cultivation_days).toBe(70);
     expect(varietyPayload.row_spacing_cm).toBe(30);
     expect(varietyPayload.seed_rate_direct_value).toBe(12);
     expect(varietyPayload.seed_rate_direct_unit).toBe('seeds_per_lfm');
@@ -659,7 +663,7 @@ describe('Crops save payload', () => {
     saveCropMock.mockReturnValue({
       name: 'Neue Kultur',
       variety: '',
-      growth_duration_days: 70,
+      growth_duration_pre_cultivation_days: 70,
       row_spacing_cm: 30,
       seed_rate_direct_value: 12,
       seed_rate_direct_unit: 'seeds_per_lfm',
@@ -682,7 +686,7 @@ describe('Crops save payload', () => {
     const cropPayload = createMock.mock.calls[0][0] as Record<string, unknown>;
     const varietyPayload = createMock.mock.calls[1][0] as Record<string, unknown>;
     expect(cropPayload.copy_values_to_crop).toBeUndefined();
-    expect(cropPayload.growth_duration_days).toBe(70);
+    expect(cropPayload.growth_duration_pre_cultivation_days).toBe(70);
     expect(cropPayload.row_spacing_cm).toBe(30);
     expect(cropPayload.seed_rate_direct_value).toBe(12);
     expect(cropPayload.seed_rate_direct_unit).toBe('seeds_per_lfm');
@@ -702,12 +706,12 @@ describe('Crops save payload', () => {
       variety: '',
       crop_species: 7,
       link_public_crop: 40,
-      growth_duration_days: 80,
+      growth_duration_pre_cultivation_days: 80,
       harvest_duration_days: 21,
     } as Crop);
     saveFirstVarietyMock.mockReturnValueOnce({
       name: 'Nova',
-      libraryLinkValues: { growth_duration_days: 80, harvest_duration_days: 30 },
+      libraryLinkValues: { growth_duration_pre_cultivation_days: 80, harvest_duration_days: 30 },
     });
 
     render(
@@ -725,11 +729,11 @@ describe('Crops save payload', () => {
     const cropPayload = createMock.mock.calls[0][0] as Record<string, unknown>;
     const varietyPayload = createMock.mock.calls[1][0] as Record<string, unknown>;
     expect(cropPayload.link_public_crop).toBe(40);
-    expect(cropPayload.growth_duration_days).toBe(80);
+    expect(cropPayload.growth_duration_pre_cultivation_days).toBe(80);
     expect(cropPayload.harvest_duration_days).toBe(30);
     expect(varietyPayload.link_public_crop).toBeUndefined();
     // A value equal to the library's is inherited from the Kultur, not copied.
-    expect(varietyPayload.growth_duration_days).toBeUndefined();
+    expect(varietyPayload.growth_duration_pre_cultivation_days).toBeUndefined();
     // A value the user kept as their own stays on the Sorte.
     expect(varietyPayload.harvest_duration_days).toBe(21);
   });
@@ -808,13 +812,13 @@ describe('Crops save payload', () => {
       name: 'Tomate',
       variety: '',
       crop_species: 7,
-      growth_duration_days: 80,
+      growth_duration_pre_cultivation_days: 80,
     } as Crop);
     saveFirstVarietyMock.mockReturnValueOnce({
       name: 'Moneymaker',
       draft: {
         variety: 'Moneymaker',
-        growth_duration_days: 95,
+        growth_duration_pre_cultivation_days: 95,
         source_public_crop: 42,
         source_public_version: 3,
         origin_type: 'imported',
@@ -836,10 +840,10 @@ describe('Crops save payload', () => {
     const cropPayload = createMock.mock.calls[0][0] as Record<string, unknown>;
     const varietyPayload = createMock.mock.calls[1][0] as Record<string, unknown>;
     // The general crop only keeps species-level values; only the variety takes the draft.
-    expect(cropPayload.growth_duration_days).toBeUndefined();
+    expect(cropPayload.growth_duration_pre_cultivation_days).toBeUndefined();
     expect(varietyPayload.name).toBe('Tomate');
     expect(varietyPayload.variety).toBe('Moneymaker');
-    expect(varietyPayload.growth_duration_days).toBe(95);
+    expect(varietyPayload.growth_duration_pre_cultivation_days).toBe(95);
     expect(varietyPayload.source_public_crop).toBe(42);
     expect(varietyPayload.source_public_version).toBe(3);
     expect(varietyPayload.origin_type).toBe('imported');

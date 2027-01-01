@@ -27,6 +27,7 @@ import {
 } from './growingMethods';
 import { TimingWindowsSection } from './sections/TimingWindowsSection';
 import { formatTimingWindows, windowsOfKind } from './timingWindows';
+import { cropGrowthDuration } from './growthDurations';
 import { getEffectiveCropValue } from './varietyValueSource';
 import { useMeasurements } from '../hooks/useMeasurements';
 import { SpacingField } from './SpacingField';
@@ -133,7 +134,9 @@ export function GrowingMethodDialog({ crop, method, onClose, onSaved }: GrowingM
   };
 
   const numberField = (field: NumberField) => {
-    const cropValue = getEffectiveCropValue(crop, field);
+    const cropValue = field === 'growth_duration_days'
+      ? cropGrowthDuration(crop, draft.cultivation_type).days
+      : getEffectiveCropValue(crop, field);
     return (
       <TextField
         key={field}

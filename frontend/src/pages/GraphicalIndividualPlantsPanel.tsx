@@ -288,7 +288,7 @@ export function GraphicalIndividualPlantsPanel({
       const point = toMetric(stem.graphic?.parent ?? draft.parent, stem);
       return point ? [{ ...point, key: stem.key, diameter, label: label(index) }] : [];
     });
-    const period = individualPlacementPeriod(draft.date, crop, plan);
+    const period = individualPlacementPeriod(draft.date, crop, plan, undefined, draft.cultivation);
     const neighbors = diameter !== null ? plans.flatMap(neighbor => {
       if (neighbor.id === draft.planId) return [];
       const otherParent = planPlacementParent(neighbor);

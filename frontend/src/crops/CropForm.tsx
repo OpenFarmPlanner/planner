@@ -320,7 +320,9 @@ const FIELDS_ABOVE_PLANNING_TABS = new Set([
   'propagation_duration_days',
 ]);
 
-const SINGLE_CYCLE_TAB_FIELDS = new Set(['growth_duration_days', 'harvest_duration_days']);
+const SINGLE_CYCLE_TAB_FIELDS = new Set([
+  'growth_duration_days', 'growth_duration_pre_cultivation_days', 'growth_duration_direct_sowing_days', 'harvest_duration_days',
+]);
 
 const PERENNIAL_TAB_FIELDS = new Set([
   'standing_time_years',

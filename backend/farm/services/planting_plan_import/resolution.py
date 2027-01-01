@@ -16,7 +16,11 @@ from farm.services.actual_dates import (
     is_future_actual_date,
 )
 from farm.services.bed_capacity import BedOccupancy, _peak_area, build_occupancy
-from farm.services.crop_inheritance import resolve_crop_field
+from farm.services.crop_inheritance import (
+    default_cultivation_type,
+    resolve_crop_field,
+    resolve_growth_duration,
+)
 from farm.services.crop_rotation import STATUS_CONFLICT, STATUS_HINT
 from farm.services.growing_methods import (
     growing_method_name_key,
@@ -290,12 +294,17 @@ def _estimate_harvest_end(
 
 
 def _estimate_harvest_dates(
-    crop: Crop | None, start: date | None, target: TargetIndex,
+    crop: Crop | None, cultivation: str, start: date | None, target: TargetIndex,
     method: CropGrowingMethod | None = None,
 ) -> tuple[date | None, date | None]:
     if crop is None or start is None:
         return None, None
-    growth = _method_or_crop_days(crop, method, 'growth_duration_days', target)
+    growth = method.growth_duration_days if method is not None else None
+    if growth is None:
+        index = target.general_crop_index
+        growth, _meant_for = resolve_growth_duration(
+            crop, cultivation or default_cultivation_type(crop, index), index,
+        )
     if growth is None:
         return None, None
     # A date outside the supported range is unknown, as in
@@ -433,7 +442,9 @@ def _resolve_dates_and_history(
         elif not (season_info.start_date <= effective_start <= season_info.end_date):
             errors.append(_date_outside_season(effective_start, season_info))
 
-    est_h_start, est_h_end = _estimate_harvest_dates(crop, effective_start, target, method)
+    est_h_start, est_h_end = _estimate_harvest_dates(
+        crop, cultivation, effective_start, target, method,
+    )
     eff_h_start = parsed.actual_harvest_start or parsed.planned_harvest_start or est_h_start
     if parsed.actual_harvest_end or parsed.planned_harvest_end:
         eff_h_end = parsed.actual_harvest_end or parsed.planned_harvest_end

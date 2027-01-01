@@ -592,7 +592,7 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
 
     @patch('farm.planning.individual_append.localdate', return_value=date(2026, 5, 15))
     def test_a_plan_with_a_growth_duration_is_recreated_by_redo(self, _today):
-        Crop.objects.filter(pk=self.apple.pk).update(growth_duration_days=60)
+        Crop.objects.filter(pk=self.apple.pk).update(growth_duration_pre_cultivation_days=60)
         plan = self.place_one(self.graphic_point(self.field, 7, 6))
         undo = plan['undo_batch_id']
         before = self.client.get(f"{URL}{plan['plans'][0]['id']}/").json()

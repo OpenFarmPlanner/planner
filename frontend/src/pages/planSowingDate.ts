@@ -1,6 +1,6 @@
 import type { Crop, PlantingPlan } from '../api/types';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
-import { type PlanGrowingMethodValue, planCropDuration } from '../planting-plans/planGrowingMethod';
+import { type PlanGrowingMethodValue, planCropDuration, planGrowthDuration } from '../planting-plans/planGrowingMethod';
 import { addUtcDays, formatDateToAPI, formatIsoDate, parseIsoDate } from '../utils/isoDate';
 
 export const PRE_CULTIVATION = 'pre_cultivation';
@@ -202,7 +202,9 @@ export function getPlantingDateFromSowingDate(
   return formatIsoDate(addUtcDays(sowingDate, propagationDurationDays));
 }
 
-type PlanTimingFields = { growing_method?: PlanGrowingMethodValue };
+type PlanTimingFields = {
+  growing_method?: PlanGrowingMethodValue; cultivation_type?: PlantingPlan['cultivation_type'] | '' | null;
+};
 
 const shiftIsoDate = (iso: string, days: number): string | null => {
   const date = parseIsoDate(iso);
@@ -233,7 +235,7 @@ export function getHarvestEndFromHarvestStart(
 export function getHarvestDatesFromPlantingDate(
   plantingDateIso: string, plan: PlanTimingFields, crop: Crop | undefined,
 ): PlanHarvestDates {
-  const growthDays = planCropDuration(crop, plan.growing_method, 'growth_duration_days');
+  const growthDays = planGrowthDuration(crop, plan.growing_method, plan.cultivation_type);
   const start = typeof growthDays === 'number' ? shiftIsoDate(plantingDateIso, growthDays) : null;
   return {
     harvest_date: start,
@@ -245,6 +247,6 @@ export function getHarvestDatesFromPlantingDate(
 export function getPlantingDateFromHarvestStart(
   harvestStartIso: string, plan: PlanTimingFields, crop: Crop | undefined,
 ): string | null {
-  const growthDays = planCropDuration(crop, plan.growing_method, 'growth_duration_days');
+  const growthDays = planGrowthDuration(crop, plan.growing_method, plan.cultivation_type);
   return typeof growthDays === 'number' ? shiftIsoDate(harvestStartIso, -growthDays) : null;
 }

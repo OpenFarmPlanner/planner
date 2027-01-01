@@ -266,18 +266,19 @@ test.describe('plant-health hierarchy, order and contextual help', () => {
     const sectionOrder = [de.form.generalInfoSectionTitle, de.form.sectionCropRotation, de.form.sectionTiming,
       de.form.sectionPlanting, de.form.sectionYield, de.form.seedRateSectionTitle, de.germination.title,
       de.siteHealth.title, de.companions.title, de.form.notes];
-    const checkOrder = async (container: Locator) => {
+    const checkOrder = async (container: Locator, growthDurations: string[]) => {
       const headings = (await container.getByRole('heading', { level: 6 }).allTextContents()).map(value => value.trim()).filter(value => sectionOrder.includes(value));
       expect(headings).toEqual(expect.arrayContaining(sectionOrder.slice(0, 8)));
       expect(headings).toEqual([...headings].sort((a, b) => sectionOrder.indexOf(a) - sectionOrder.indexOf(b)));
       expect(headings).not.toContain(de.plantHealth.label);
       await precedes(container, [de.siteHealth.fields.life_cycle, de.form.sectionTiming, de.form.cultivationType,
-        de.form.growthDurationDays, de.form.harvestDurationDays]);
+        ...growthDurations, de.form.harvestDurationDays]);
       await precedes(container, [de.siteHealth.fields.light_requirement, de.siteHealth.fields.water_requirement,
         de.siteHealth.fields.winter_hardiness, de.plantHealth.label, de.plantHealth.notes]);
       await expect(container.getByText(de.plantHealth.associationHint, { exact: true })).toHaveCount(0);
       await expect(container.getByText(de.plantHealth.relationshipsActionHint, { exact: true })).toHaveCount(0);
     };
+    const projectGrowth = [de.form.growthDurationPreCultivationDays, de.form.growthDurationDirectSowingDays];
     const helpName = (field: string) => de.form.fieldInfoAriaLabel.replace('{{field}}', field);
     const helpBounds = async (targetPage: Page) => {
       const tooltip = targetPage.getByRole('tooltip');
@@ -306,7 +307,8 @@ test.describe('plant-health hierarchy, order and contextual help', () => {
         sources: [{ url: 'https://example.org/synthetic-host', title: 'Synthetic host source', evidence: 'Synthetic evidence only.' }] });
       const values = {
         botanical_name: `Syntheticus crop ${scenario}`, crop_family: 'Fabaceae', nutrient_demand: 'medium', cultivation_types: ['direct_sowing', 'pre_cultivation'],
-        growth_duration_days: 42, harvest_duration_days: 14, distance_within_row_cm: 20, row_spacing_cm: 40,
+        growth_duration_pre_cultivation_days: 35, growth_duration_direct_sowing_days: 42, harvest_duration_days: 14,
+        distance_within_row_cm: 20, row_spacing_cm: 40,
         sowing_depth_cm: 1, sowing_depth_max_cm: 2, harvest_method: 'per_plant', expected_yield: 1,
         seed_rate_direct_value: 1, seed_rate_direct_unit: 'g_per_m2', seed_rate_pre_cultivation_value: 1, seed_rate_pre_cultivation_unit: 'seeds_per_plant',
         seed_rate_by_cultivation: { direct_sowing: { value: 1, unit: 'g_per_m2' }, pre_cultivation: { value: 1, unit: 'seeds_per_plant' } },
@@ -332,7 +334,7 @@ test.describe('plant-health hierarchy, order and contextual help', () => {
         await page.goto(`/app/crops?cropId=${crop.id}`);
         const details = page.getByTestId('crop-detail-sections');
         await expect(details.getByRole('heading', { name: de.siteHealth.title, exact: true })).toBeVisible();
-        await checkOrder(details);
+        await checkOrder(details, projectGrowth);
         const official = details.getByRole('button', { name: new RegExp(`Synthetic documented ${scenario}.*${de.plantHealth.catalogue}`) });
         await expect(official).toBeVisible();
         await expect(details.getByRole('button', { name: /Synthetic private entry/ })).toHaveCount(0);
@@ -341,7 +343,7 @@ test.describe('plant-health hierarchy, order and contextual help', () => {
         await page.goto(`/app/crops?cropId=${crop.id}&action=edit`);
         const editor = page.getByRole('dialog', { name: crop.variety ? 'Sorte bearbeiten' : 'Kultur bearbeiten', exact: true });
         await expect(editor).toBeVisible();
-        await checkOrder(editor);
+        await checkOrder(editor, projectGrowth);
         await editor.getByRole('combobox', { name: de.plantHealth.label, exact: true }).scrollIntoViewIfNeeded();
         const help = editor.getByRole('button', { name: helpName(de.plantHealth.label), exact: true });
         await expect(help).toHaveCount(0);
@@ -350,13 +352,13 @@ test.describe('plant-health hierarchy, order and contextual help', () => {
         await page.goto(`/app/crop-library?cropId=${publications[index].id}`);
         const publicDetails = page.getByRole('main');
         await expect(publicDetails.getByRole('heading', { name: de.siteHealth.title, exact: true })).toBeVisible();
-        await checkOrder(publicDetails);
+        await checkOrder(publicDetails, [de.form.growthDurationDays]);
         await publicDetails.getByRole('heading', { name: de.siteHealth.title, exact: true }).scrollIntoViewIfNeeded();
         if (index === 1) await page.screenshot({ path: info.outputPath(`ordered-public-detail-${width}.png`), animations: 'disabled' });
         await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
         const publicEditor = page.getByRole('dialog', { name: 'Öffentliche Kultur bearbeiten', exact: true });
         await expect(publicEditor).toBeVisible();
-        await checkOrder(publicEditor);
+        await checkOrder(publicEditor, [de.form.growthDurationDays]);
         await publicEditor.getByRole('combobox', { name: de.plantHealth.label, exact: true }).scrollIntoViewIfNeeded();
         await publicEditor.getByRole('heading', { name: de.siteHealth.title, exact: true }).scrollIntoViewIfNeeded();
         if (index === 1) await page.screenshot({ path: info.outputPath(`ordered-public-form-${width}.png`), animations: 'disabled' });

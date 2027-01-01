@@ -34,7 +34,8 @@ export interface PortableCrop {
   cultivation_type?: Crop['cultivation_type'];
   cultivation_types?: Crop['cultivation_types'];
   tags?: string[];
-  growth_duration_days?: number | null;
+  growth_duration_pre_cultivation_days?: number | null;
+  growth_duration_direct_sowing_days?: number | null;
   harvest_duration_days?: number | null;
   annual_harvest_window?: string;
   first_harvest_delay_years?: number | null;
@@ -156,7 +157,8 @@ export const toPortableCrop = (crop: Crop, companions?: CompanionItemsByKind): P
     cultivation_type: crop.cultivation_type,
     cultivation_types: primaryFirst(crop.cultivation_types, crop.cultivation_type),
     tags: crop.tags?.length ? crop.tags : undefined,
-    growth_duration_days: crop.growth_duration_days,
+    growth_duration_pre_cultivation_days: crop.growth_duration_pre_cultivation_days,
+    growth_duration_direct_sowing_days: crop.growth_duration_direct_sowing_days,
     harvest_duration_days: crop.harvest_duration_days,
     annual_harvest_window: crop.annual_harvest_window,
     first_harvest_delay_years: crop.first_harvest_delay_years,

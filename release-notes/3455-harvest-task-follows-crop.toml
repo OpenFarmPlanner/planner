@@ -1,0 +1,27 @@
+id = "3455-harvest-task-follows-crop"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Ändert sich eine Wachstums- oder Erntedauer, verschieben sich auch die offenen Ernteaufgaben deiner Anbaupläne."
+
+[text.en]
+summary = "When a growth or harvest duration changes, the open harvest tasks of your planting plans now move with it."
+
+[text.fr]
+summary = "Si une durée de croissance ou de récolte change, les tâches de récolte ouvertes de vos plans de culture suivent."
+
+[text.es]
+summary = "Si cambia una duración de crecimiento o de cosecha, las tareas de cosecha abiertas de tus planes de cultivo se mueven."
+
+[text.it]
+summary = "Se cambia una durata di crescita o di raccolta, ora si spostano anche le attività di raccolta aperte dei tuoi piani."
+
+[text.pt]
+summary = "Se mudar uma duração de crescimento ou de colheita, as tarefas de colheita abertas dos seus planos acompanham a data."
+
+[text.nl]
+summary = "Verandert een groei- of oogstduur, dan schuiven nu ook de open oogsttaken van je teeltplannen mee."
+
+[text.sv]
+summary = "Om en tillväxttid eller skördeperiod ändras flyttas nu även de öppna skördeuppgifterna i dina odlingsplaner."

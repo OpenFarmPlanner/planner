@@ -160,6 +160,7 @@ export function planFormHarvestStart(
 ): PlanFormHarvestStart | null {
   const edited = {
     ...plan, crop: form.crop, planning_type: form.planning_type || undefined,
+    cultivation_type: form.cultivation_type,
     growing_method: toGrowingMethodId(form.growing_method),
   };
   if (plan?.seasonal_harvest || isPerennialRow(edited, crop)) return null;
@@ -181,12 +182,11 @@ export function planFormMissingGrowthDurationType(
 ): CultivationType | null {
   // The form shows no harvest start for a recorded field start.
   if (form.records_actual_start) return null;
-  const crop = findPlanCrop(crops, form.crop);
   return missingGrowthDurationType({
     ...plan, planning_type: form.planning_type || undefined, cultivation_type: form.cultivation_type,
     growing_method: toGrowingMethodId(form.growing_method),
     planting_date: toIsoDateString(parseEditableDateText(form.planting_date, language)),
-  }, crop, crops.find((item) => item.id === crop?.general_crop));
+  }, findPlanCrop(crops, form.crop));
 }
 
 /** The planting date text that follows from the form's harvest start. */

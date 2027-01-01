@@ -2127,7 +2127,9 @@ def test_successive_crop_layout_saves_undo_and_redo_one_after_another(in_season_
 @pytest.mark.django_db
 def test_crop_layouts_respect_space_and_time_alongside_unlocated_plans():
     client, project, crop, bed = _inheritance_fixture('layout-capacity')
-    Crop.objects.filter(pk=crop.pk).update(growth_duration_days=9, harvest_duration_days=0)
+    Crop.objects.filter(pk=crop.pk).update(
+        growth_duration_pre_cultivation_days=9, harvest_duration_days=0,
+    )
     _measured_bed(bed)
     other_bed = Bed.objects.create(name='Other bed', field=bed.field, project=project)
     _with_season(client, project)
@@ -2376,7 +2378,9 @@ def test_concurrent_layout_save_returns_retryable_allocation_conflict(monkeypatc
 ])
 def test_recorded_perennial_start_warns_about_a_placed_footprint(method, actual_field):
     client, project, annual, bed = _inheritance_fixture(f'layout-actual-{method}')
-    Crop.objects.filter(pk=annual.pk).update(growth_duration_days=9, harvest_duration_days=0)
+    Crop.objects.filter(pk=annual.pk).update(
+        growth_duration_pre_cultivation_days=9, harvest_duration_days=0,
+    )
     perennial = Crop.objects.create(
         name='Perennial', project=project, life_cycle='perennial', planning_type='perennial',
         standing_time_years=5,

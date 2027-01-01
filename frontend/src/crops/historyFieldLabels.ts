@@ -25,7 +25,10 @@ export const HISTORY_FIELD_LABEL_KEYS: Record<string, string> = {
   nutrient_demand: 'form.nutrientDemand',
   cultivation_type: 'library.publishWizard.comparison.fields.cultivation_type',
   cultivation_types: 'library.publishWizard.comparison.fields.cultivation_types',
+  // Revisions from before #3500 hold one duration.
   growth_duration_days: 'form.growthDurationDays',
+  growth_duration_pre_cultivation_days: 'form.growthDurationPreCultivationDays',
+  growth_duration_direct_sowing_days: 'form.growthDurationDirectSowingDays',
   harvest_duration_days: 'form.harvestDurationDays',
   annual_harvest_window: 'annualHarvest.window',
   first_harvest_delay_years: 'annualHarvest.delay',

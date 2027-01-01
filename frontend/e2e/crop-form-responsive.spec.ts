@@ -276,9 +276,11 @@ test.describe('crop edit dialog compact layout', () => {
     const botanicalBox = await inputBox(dialog.getByLabel('Lateinischer Name'));
     expect(botanicalBox.y).toBeGreaterThan(nameBox.y + nameBox.height);
     const propagation = await fieldBox(dialog.getByLabel('Anzuchtdauer (Tage)', { exact: true }));
-    const growth = await fieldBox(dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true }));
+    const planting = await fieldBox(dialog.getByLabel('Pflanzung: Wachstumsdauer (Tage)', { exact: true }));
+    const growth = await fieldBox(dialog.getByLabel('Direktsaat: Wachstumsdauer (Tage)', { exact: true }));
     const harvest = await fieldBox(dialog.getByLabel('Erntedauer (Tage)', { exact: true }));
-    expect(growth.y).toBeGreaterThan(propagation.y + propagation.height);
+    expect(planting.y).toBeGreaterThan(propagation.y + propagation.height);
+    expect(growth.y).toBeGreaterThan(planting.y + planting.height);
     expect(harvest.y).toBeGreaterThan(growth.y + growth.height);
     expect(propagation.width).toBeCloseTo(harvest.width, 0);
     await expect(dialog.getByRole('button', { name: /Speichern/ })).toBeInViewport();
@@ -306,16 +308,18 @@ test.describe('crop edit dialog compact layout', () => {
     expect(nameBox.height).toBeLessThan(48);
 
     // Cultivation type and propagation duration share one row above the tabs;
-    // growth and harvest durations share one row inside the Satzkultur tab below.
+    // one growth duration per type and the harvest duration share one row inside the Satzkultur tab below.
     const cultivationBox = await fieldBox(dialog.getByRole('combobox', { name: 'Anbauart' }));
     const propagationBox = await fieldBox(dialog.getByLabel('Anzuchtdauer (Tage)', { exact: true }));
-    const growthBox = await fieldBox(dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true }));
+    const growthBox = await fieldBox(dialog.getByLabel('Pflanzung: Wachstumsdauer (Tage)', { exact: true }));
+    const sowingGrowthBox = await fieldBox(dialog.getByLabel('Direktsaat: Wachstumsdauer (Tage)', { exact: true }));
     const harvestBox = await fieldBox(dialog.getByLabel('Erntedauer (Tage)', { exact: true }));
     await expectOneRow([cultivationBox, propagationBox]);
     expect(cultivationBox.x).toBeLessThan(propagationBox.x);
-    await expectOneRow([growthBox, harvestBox]);
+    await expectOneRow([growthBox, sowingGrowthBox, harvestBox]);
     expect(growthBox.y).toBeGreaterThan(propagationBox.y + propagationBox.height);
-    expect(growthBox.x).toBeLessThan(harvestBox.x);
+    expect(growthBox.x).toBeLessThan(sowingGrowthBox.x);
+    expect(sowingGrowthBox.x).toBeLessThan(harvestBox.x);
     await expectOneRow([
       // The yield unit select has no labelled combobox: find it by its label.
       await inputBox(dialog.locator('.MuiFormControl-root')

@@ -1,0 +1,28 @@
+id = "3500-growth-duration-per-type"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Kulturen mit Direktsaat und Pflanzung haben für jede Anbauart eine eigene Wachstumsdauer. Anbaupläne rechnen mit der passenden."
+
+[text.en]
+summary = "Crops with direct sowing and transplanting have a growth duration for each. Planting plans use the one that fits."
+
+[text.fr]
+summary = "Les cultures en semis direct et en plantation ont une durée de culture pour chaque mode de culture. Les séries utilisent celle qui convient."
+
+[text.es]
+summary = "Los cultivos con siembra directa y trasplante tienen una duración para cada tipo de cultivo. Las series usan la que corresponde."
+
+[text.it]
+summary = "Le colture con semina diretta e trapianto hanno una durata per ciascun tipo di coltivazione. Le serie usano quella adatta."
+
+[text.pt]
+summary = "As culturas com sementeira direta e transplantação têm uma duração para cada tipo de cultivo. As séries usam a que corresponde."
+
+[text.nl]
+summary = "Gewassen met directe zaai en uitplanten hebben voor elke teeltwijze een eigen groeiduur. Teelten rekenen met de passende."
+
+[text.sv]
+summary = "Grödor med direktsådd och utplantering har en tillväxttid för varje odlingsmetod. Odlingsplanerna räknar med den som passar."

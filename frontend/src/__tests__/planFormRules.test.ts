@@ -324,7 +324,7 @@ describe('individual plants with actual-only start date (#3105)', () => {
 
 describe('start of harvest in the plan form (#3212)', () => {
   const crop = {
-    id: 1, name: 'Salat', growth_duration_days: 60,
+    id: 1, name: 'Salat', growth_duration_pre_cultivation_days: 60,
     effective_growing_methods: [{ id: 7, name: 'Lang', growth_duration_days: 90 }],
   } as unknown as Crop;
   const saved = { crop: 1, planting_date: '2026-05-15', harvest_date: '2026-07-14' };

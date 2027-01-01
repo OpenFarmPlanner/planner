@@ -727,7 +727,7 @@ Update one crop (requires `write`):
 curl -sS -X PATCH "$OFP_API/crops/42/" \
   -H "Authorization: Bearer $OFP_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"growth_duration_days": 75}'
+  -d '{"growth_duration_pre_cultivation_days": 75}'
 ```
 
 Preview an import — this writes no crop data:
@@ -805,7 +805,9 @@ itself states one (`"50 cm"` or `{"value": 50, "unit": "cm"}`).
 | `distance_within_row_m` | m | > 0 … 3 | 0.01 … 1.5 |
 | `sowing_depth_m` | m | 0 … 0.5 | 0.002 … 0.15 |
 | `sowing_depth_max_m` | m | 0 … 0.5 | 0.002 … 0.15 |
-| `growth_duration_days` | days | 0 … 1095 | 5 … 400 |
+| `growth_duration_pre_cultivation_days` (from planting, also bought-in plants) | days | 0 … 1095 | 5 … 400 |
+| `growth_duration_direct_sowing_days` (from sowing in the bed) | days | 0 … 1095 | 5 … 400 |
+| `growth_duration_days` (alias for the default cultivation type's value, see [below](#growth-durations-and-their-alias-3500)) | days | 0 … 1095 | 5 … 400 |
 | `harvest_duration_days` | days | 0 … 730 | … 240 |
 | `propagation_duration_days` | days | 0 … 365 | … 120 |
 | `expected_yield` | kg per m² or kg per plant, as `harvest_method` says (up to 3 decimal places, 1 g) | 0 … 100000 | … 500 |
@@ -814,6 +816,17 @@ itself states one (`"50 cm"` or `{"value": 50, "unit": "cm"}`).
 | `sowing_calculation_safety_percent_pre_cultivation` | percent | 0 … (no upper limit) | … 50 |
 | `seed_rate_direct_value` | see its `_unit` | > 0 … 100000 | depends on the unit |
 | `seed_rate_pre_cultivation_value` | see its `_unit` | > 0 … 100000 | depends on the unit |
+
+#### Growth durations and their alias (#3500)
+
+A crop has one growth duration per cultivation type, because a direct sowing
+counts from the sowing in the bed and a transplant from the planting. Write the
+field of the type; `null` clears it. `growth_duration_days` still reads and
+writes the value of the default type (the only type, or the first of
+`cultivation_types`), so existing clients and files keep working. Do not send it
+together with a different value for the same type: the API answers 400 on
+`growth_duration_days`. Library entries and growing methods have only
+`growth_duration_days`.
 
 For direct crop create/update, agents should prefer the `seed_requirements`
 object over the flat `seed_rate_*` fields:

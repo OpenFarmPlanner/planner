@@ -6,7 +6,7 @@ import { buildDialogEditCellKey } from '../components/data-grid/DialogEditCellCo
 import { effectiveCropPlanningType, isPerennialPlan } from '../crops/planningType';
 import { isPlanningType } from '../crops/siteHealth';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
-import { cropGrowthDurationGap, planCropDuration } from './planGrowingMethod';
+import { cropGrowthDurationGap, planCropDuration, planGrowthDuration } from './planGrowingMethod';
 import {
   getExplicitPropagationStart, getHarvestDatesFromPlantingDate, getHarvestEndFromHarvestStart, getPlanPropagationInfo,
   getPlantingDateFromHarvestStart, isDirectSowingPlan, getPlanSowingSchedule, getPlantingDateFromSowingDate,
@@ -74,7 +74,7 @@ export type DateReadOnlyReason = 'originSeason' | 'calculated' | 'noPlannedHarve
 export type HarvestStartLock = 'noCrop' | 'missingGrowthDuration' | 'fixedHarvestDate' | 'recordedFieldStart';
 
 type HarvestStartPlan = Partial<PlantingPlanActualDates> & Pick<PlantingPlan,
-  'growing_method' | 'harvest_date_is_explicit' | 'harvest_end_date_is_explicit' | 'planning_type' | 'crop_planning_type'> & {
+  'growing_method' | 'cultivation_type' | 'harvest_date_is_explicit' | 'harvest_end_date_is_explicit' | 'planning_type' | 'crop_planning_type'> & {
     crop?: PlantingPlan['crop'] | string;
     isNew?: boolean;
     actual_field_start_draft?: string | null;
@@ -99,7 +99,7 @@ export function getHarvestStartLock(plan: HarvestStartPlan, crop?: Crop): Harves
     || plan.actual_field_start_draft) {
     return 'recordedFieldStart';
   }
-  return typeof planCropDuration(crop, plan.growing_method, 'growth_duration_days') === 'number'
+  return typeof planGrowthDuration(crop, plan.growing_method, plan.cultivation_type) === 'number'
     ? null : 'missingGrowthDuration';
 }
 
@@ -146,7 +146,7 @@ export type MissingPlannedHarvestReason =
   | 'missingGrowthAndHarvestDuration';
 
 export function getMissingPlannedHarvestReason(
-  plan: Pick<PlantingPlan, 'planting_date' | 'growing_method'>,
+  plan: Pick<PlantingPlan, 'planting_date' | 'growing_method' | 'cultivation_type'>,
   field: 'harvest_date' | 'harvest_end_date',
   crop?: Crop,
 ): MissingPlannedHarvestReason {
@@ -154,7 +154,7 @@ export function getMissingPlannedHarvestReason(
   if (!plan.planting_date) return 'noPlannedPlantingDate';
   // Effective values: a Sorte inheriting timing from the general Kultur has complete timing,
   // and the plan's growing method can supply what the crop lacks (#2912).
-  const hasGrowthDuration = typeof planCropDuration(crop, plan.growing_method, 'growth_duration_days') === 'number';
+  const hasGrowthDuration = typeof planGrowthDuration(crop, plan.growing_method, plan.cultivation_type) === 'number';
   const hasHarvestDuration = typeof planCropDuration(crop, plan.growing_method, 'harvest_duration_days') === 'number';
   if (field === 'harvest_end_date') {
     if (!hasGrowthDuration && !hasHarvestDuration) return 'missingGrowthAndHarvestDuration';
@@ -257,14 +257,14 @@ function recordedFieldStartBasis(plan: ActivityDatePlan, crop?: Crop): HarvestEs
  * `farm/services/growing_methods.py`; `growth_duration_types.json` pins both.
  */
 export function missingGrowthDurationType(
-  plan: ActivityDatePlan & HarvestStartPlan, crop: Crop | undefined, generalCrop: Crop | undefined,
+  plan: ActivityDatePlan & HarvestStartPlan, crop: Crop | undefined,
 ): CultivationType | null {
   // A copy that is not saved yet does not keep the fixed date of its source.
   if ((plan.harvest_date_is_explicit && !plan.isNew) || plan.actual_harvest_start_date) return null;
   if (isPerennialRow(plan, crop) && getEffectiveCropValue(crop, 'annual_harvest_window')) return null;
   const planted = toIsoDateString(plan.planting_date) ?? recordedFieldStartBasis(plan, crop)?.date;
   if (!planted || !parseIsoDate(planted)) return null;
-  return cropGrowthDurationGap(crop, plan.growing_method, plan.cultivation_type, generalCrop);
+  return cropGrowthDurationGap(crop, plan.growing_method, plan.cultivation_type);
 }
 
 /**

@@ -156,7 +156,7 @@ describe('shared placement geometry and occupancy', () => {
   it('uses effective crop values for different in-row and between-row spacing', () => {
     const crop = {
       name: 'Bean', distance_within_row_cm: 25,
-      effective_values: { row_spacing_cm: 80, growth_duration_days: 30, harvest_duration_days: 10 },
+      effective_values: { row_spacing_cm: 80, growth_duration_pre_cultivation_days: 30, harvest_duration_days: 10 },
     } as Crop;
     expect(individualCropSpacings(crop)).toEqual({ plantSpacing: 0.25, rowSpacing: 0.8 });
     expect(individualCropSpacings(undefined)).toEqual({ plantSpacing: null, rowSpacing: null });
@@ -173,7 +173,7 @@ describe('shared placement geometry and occupancy', () => {
     };
     const crop = {
       name: 'Bean', distance_within_row_cm: 25,
-      effective_values: { row_spacing_cm: 80, growth_duration_days: 30, harvest_duration_days: 10 },
+      effective_values: { row_spacing_cm: 80, growth_duration_pre_cultivation_days: 30, harvest_duration_days: 10 },
       effective_growing_methods: [method],
     } as Crop;
     // 60 days of the method plus the crop's 10 days of harvest.

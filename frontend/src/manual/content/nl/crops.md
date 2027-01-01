@@ -14,6 +14,7 @@ De perioden voor **opkweek**, **directe zaai** en **uitplanten** geven de gebrui
 
 - De perioden voor de **Oogst** staan als laatste in het formulier. Heeft het de tabbladen **Eenmalige teelt** en **Blijvende teelt**, dan staan ze op het tabblad **Eenmalige teelt**.
 - Je kunt een periode beperken tot één teeltomgeving: vollegrond, foliekas of kas. Teelten op percelen met die omgeving gebruiken dan deze perioden, andere teelten de algemene.
+- De **groeiduur** telt de dagen tot het begin van de oogst: vanaf het zaaien in het bed bij directe zaai, vanaf de plantdatum bij uitplanten. Biedt een gewas beide teeltwijzen aan, dan heeft het formulier voor elk een eigen veld.
 - De **oogstduur** telt de dagen van begin tot einde van de oogst van één teelt.
 
 ## Teeltmethoden

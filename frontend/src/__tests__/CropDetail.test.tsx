@@ -42,7 +42,7 @@ describe('CropDetail Component', () => {
       name: 'Tomato',
       variety: 'Cherry',
 
-      growth_duration_days: 56,
+      growth_duration_pre_cultivation_days: 56,
       harvest_duration_days: 28,
       harvest_method: 'per_plant',
       notes: 'Frisch und süß.',
@@ -51,14 +51,14 @@ describe('CropDetail Component', () => {
       id: 2,
       name: 'Lettuce',
 
-      growth_duration_days: 42,
+      growth_duration_pre_cultivation_days: 42,
       harvest_duration_days: 14,
     },
     {
       id: 3,
       name: 'Asparagus',
 
-      growth_duration_days: 730,
+      growth_duration_pre_cultivation_days: 730,
       harvest_duration_days: 56,
     },
   ];
@@ -297,7 +297,7 @@ describe('CropDetail Component', () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
     const crops: Crop[] = [
-      { id: 10, name: 'Pfefferoni', variety: '', crop_species: 30, growth_duration_days: 60 },
+      { id: 10, name: 'Pfefferoni', variety: '', crop_species: 30, growth_duration_pre_cultivation_days: 60 },
       { id: 11, name: 'Pfefferoni', variety: 'Milder Spiral', crop_species: 30 },
       { id: 12, name: 'Pfefferoni', variety: 'Scharfer Spiral', crop_species: 30 },
     ];
@@ -760,7 +760,7 @@ describe('CropDetail Component', () => {
     crop_family: 'Apiaceae',
     nutrient_demand: 'medium',
     rotation_break_years: 3,
-    growth_duration_days: 90,
+    growth_duration_direct_sowing_days: 90,
     harvest_duration_days: 30,
     distance_within_row_cm: 3,
     row_spacing_cm: 30,
@@ -875,13 +875,30 @@ describe('CropDetail Component', () => {
     expect(screen.getByRole('button', { name: translations.crops.supplierData.assign })).toBeInTheDocument();
   });
 
+  it('shows the growth duration of each cultivation type the crop offers (#3500)', () => {
+    const both: Crop = {
+      ...fullCrop, cultivation_types: ['pre_cultivation', 'direct_sowing'], growth_duration_pre_cultivation_days: 52, growth_duration_direct_sowing_days: 66,
+    };
+    const view = renderCropDetail(<CropDetail crops={[both]} selectedCropId={50} onCropSelect={vi.fn()} />);
+    const valueOf = (label: string) => screen.getByText(label).parentElement;
+    expect(valueOf(translations.crops.form.growthDurationPreCultivationDays)).toHaveTextContent(/52\s+Tage/);
+    expect(valueOf(translations.crops.form.growthDurationDirectSowingDays)).toHaveTextContent(/66\s+Tage/);
+    view.unmount();
+
+    renderCropDetail(
+      <CropDetail crops={[{ ...both, cultivation_types: ['direct_sowing'] }]} selectedCropId={50} onCropSelect={vi.fn()} />,
+    );
+    expect(valueOf(translations.crops.form.growthDurationDays)).toHaveTextContent(/66\s+Tage/);
+    expect(screen.queryByText(/52\s+Tage/)).not.toBeInTheDocument();
+  });
+
   it('shows only the filled-in fields of a section with mixed values, keeping 0 and false values', () => {
     renderCropDetail(
       <CropDetail
         crops={[{
           id: 40,
           name: 'Radieschen',
-          growth_duration_days: 28,
+          growth_duration_pre_cultivation_days: 28,
           harvest_duration_days: null as unknown as number,
           propagation_duration_days: 0,
           rotation_break_years: 0,
@@ -993,7 +1010,7 @@ describe('CropDetail Component', () => {
         crop_family: 'Apiaceae',
         nutrient_demand: 'medium',
         cultivation_types: ['pre_cultivation', 'direct_sowing'],
-        growth_duration_days: 70,
+        growth_duration_pre_cultivation_days: 70,
         harvest_duration_days: 21,
         distance_within_row_cm: 5,
         row_spacing_cm: 30,
@@ -1492,7 +1509,7 @@ describe('CropDetail Component', () => {
         crop_family: 'Nachtschattengewächse',
         nutrient_demand: 'high',
         cultivation_types: ['pre_cultivation'],
-        growth_duration_days: 78,
+        growth_duration_pre_cultivation_days: 78,
         harvest_duration_days: 56,
         row_spacing_cm: 80,
         distance_within_row_cm: 50,
@@ -1508,7 +1525,7 @@ describe('CropDetail Component', () => {
         name: 'Tomate',
         variety: 'Roma',
         crop_species: 7,
-        growth_duration_days: 72,
+        growth_duration_pre_cultivation_days: 72,
         row_spacing_cm: 70,
         thousand_kernel_weight_g: 3.2,
       },
@@ -1733,13 +1750,13 @@ describe('CropDetail Component', () => {
 
     it('shows a table with only the columns where varieties actually differ from each other', () => {
       const species: Crop = {
-        id: 20, name: 'Carrot', variety: '', crop_family: 'Apiaceae', row_spacing_cm: 25, growth_duration_days: 100,
+        id: 20, name: 'Carrot', variety: '', crop_family: 'Apiaceae', row_spacing_cm: 25, growth_duration_pre_cultivation_days: 100,
       };
       const nantes: Crop = {
-        id: 21, name: 'Carrot', variety: 'Nantes', row_spacing_cm: 30, growth_duration_days: 95,
+        id: 21, name: 'Carrot', variety: 'Nantes', row_spacing_cm: 30, growth_duration_pre_cultivation_days: 95,
       };
       const bolero: Crop = {
-        id: 22, name: 'Carrot', variety: 'Bolero', row_spacing_cm: 30, growth_duration_days: 90,
+        id: 22, name: 'Carrot', variety: 'Bolero', row_spacing_cm: 30, growth_duration_pre_cultivation_days: 90,
       };
 
       renderCropDetail(
@@ -1755,7 +1772,7 @@ describe('CropDetail Component', () => {
       // (it may still appear elsewhere on the page, e.g. the crop's own
       // Spacing section, so this must be scoped to the table).
       expect(within(table).queryByText('Reihenabstand')).not.toBeInTheDocument();
-      // growth_duration_days differs between the two varieties -> column shown.
+      // growth_duration_pre_cultivation_days differs between the two varieties -> column shown.
       expect(within(table).getByText('Wachstumsdauer (Tage)')).toBeInTheDocument();
 
       const nantesRow = screen.getByText('Nantes').closest('.variety-row') as HTMLElement;

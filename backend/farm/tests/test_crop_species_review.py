@@ -151,7 +151,7 @@ class SpeciesReviewListTests(SpeciesReviewFixture):
         option = self.review()[self.bijella_crop.pk]['options'][0]
 
         self.assertIn(
-            {'field': 'growth_duration_days', 'old_value': 60, 'new_value': 45},
+            {'field': 'growth_duration_pre_cultivation_days', 'old_value': 60, 'new_value': 45},
             option['changed_values'],
         )
 
@@ -331,8 +331,10 @@ class SpeciesReviewApplyTests(SpeciesReviewFixture):
         self.assertEqual(response.data['created_general_count'], 3)
 
     def test_a_general_crop_lists_the_reviewed_varieties_it_would_leave_behind(self) -> None:
-        Crop.objects.filter(pk=self.general_crop.pk).update(growth_duration_days=60)
-        Crop.objects.filter(pk=self.grazer_crop.pk).update(growth_duration_days=None)
+        Crop.objects.filter(pk=self.general_crop.pk).update(growth_duration_pre_cultivation_days=60)
+        Crop.objects.filter(pk=self.grazer_crop.pk).update(
+            growth_duration_pre_cultivation_days=None,
+        )
 
         item = self.review()[self.general_crop.pk]
 
@@ -343,7 +345,10 @@ class SpeciesReviewApplyTests(SpeciesReviewFixture):
                 left, [self.bijella_crop.pk, self.grazer_crop.pk, self.little_gem_crop.pk],
             )
             self.assertIn(
-                {'field': 'growth_duration_days', 'old_value': 60, 'new_value': None},
+                {
+                    'field': 'growth_duration_pre_cultivation_days',
+                    'old_value': 60, 'new_value': None,
+                },
                 left[self.grazer_crop.pk]['changed_values'],
             )
         variety_options = self.review()[self.bijella_crop.pk]['options']
@@ -867,7 +872,9 @@ class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
             build_general_crop_index,
         )
 
-        Crop.objects.filter(pk=self.imported_general.pk).update(growth_duration_days=50)
+        Crop.objects.filter(pk=self.imported_general.pk).update(
+            growth_duration_pre_cultivation_days=50,
+        )
         alt = Crop.objects.create(
             name='Gartensalat', variety='Alt', crop_species=self.garten, project=self.other_farm,
         )
@@ -1075,7 +1082,7 @@ class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
         self.assertEqual(self.notification(self.owner).context['status'], 'undone')
 
     def test_a_revert_keeps_the_group_when_a_crop_added_since_would_lose_its_values(self) -> None:
-        Crop.objects.filter(pk=self.general_crop.pk).update(growth_duration_days=50)
+        Crop.objects.filter(pk=self.general_crop.pk).update(growth_duration_pre_cultivation_days=50)
         change = self.commit()
         added = Crop.objects.create(
             name='Salat', variety='Neu', crop_species=self.garten, project=self.farm,
@@ -1095,7 +1102,7 @@ class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
 
     def test_an_admin_undo_names_a_crop_added_since_and_needs_its_confirmation(self) -> None:
         """The manual undo of the same group warns instead of refusing (#2904)."""
-        Crop.objects.filter(pk=self.general_crop.pk).update(growth_duration_days=50)
+        Crop.objects.filter(pk=self.general_crop.pk).update(growth_duration_pre_cultivation_days=50)
         self.commit()
         added = Crop.objects.create(
             name='Salat', variety='Neu', crop_species=self.garten, project=self.farm,
