@@ -57,20 +57,20 @@ export function usePublicCropLibrary({
   const [publishingCropId, setPublishingCropId] = useState<number | null>(null);
   const libraryRequestId = useRef(0);
   const importInFlight = useRef(false);
-  const librarySearch = useRef<{ query: string; exactMatch?: { name: string; variety?: string } }>({ query: '' });
+  // Set while the loaded entries are only those of one name and variety.
+  const libraryExactMatch = useRef<{ name: string; variety?: string }>(undefined);
 
   const fetchPublicCrops = useCallback(async (
-    query = '',
     exactMatch?: { name: string; variety?: string },
   ) => {
     const requestId = ++libraryRequestId.current;
-    librarySearch.current = { query, exactMatch };
+    libraryExactMatch.current = exactMatch;
     try {
       setPublicLibraryLoading(true);
       setPublicLibraryError(null);
       const params = exactMatch
         ? { name: exactMatch.name, variety: exactMatch.variety || '' }
-        : query ? { q: query } : undefined;
+        : undefined;
       const { results } = await publicCropAPI.listAll(params);
       if (requestId !== libraryRequestId.current) return;
       setPublicCrops(dedupePublicCrops(results));
@@ -97,8 +97,14 @@ export function usePublicCropLibrary({
     setPublicLibraryInitialQuery(`${match.name} ${match.variety || ''}`.trim());
     setPublicLibraryHasImported(false);
     setPublicLibraryOpen(true);
-    await fetchPublicCrops('', { name: match.name, variety: match.variety });
+    await fetchPublicCrops({ name: match.name, variety: match.variety });
   }, [fetchPublicCrops, onClearForm]);
+
+  // The dialog matches the search text itself, like the library page (docs/search.md).
+  // The entries are only requested again when a lookup narrowed them or the last load failed.
+  const searchPublicLibrary = useCallback(() => {
+    if (libraryExactMatch.current || publicLibraryError) void fetchPublicCrops();
+  }, [fetchPublicCrops, publicLibraryError]);
 
   const markProjectImport = useCallback((publicCropId: number, crop: Crop) => {
     ++libraryRequestId.current;
@@ -146,7 +152,7 @@ export function usePublicCropLibrary({
       markProjectImport(publicCrop.id, importedCrop);
       await onImportSuccess(importedCrop);
       if (initialImport) {
-        await fetchPublicCrops(librarySearch.current.query, librarySearch.current.exactMatch);
+        await fetchPublicCrops(libraryExactMatch.current);
       }
       // Deliberately doesn't close the dialog (unlike a plain "select and
       // done" flow) — staying open lets the user import several crops from
@@ -548,13 +554,13 @@ export function usePublicCropLibrary({
   return {
     varietyImport,
     setVarietyImport,
-    refreshPublicCrops: () => fetchPublicCrops(librarySearch.current.query, librarySearch.current.exactMatch),
+    refreshPublicCrops: () => fetchPublicCrops(libraryExactMatch.current),
     handleVarietyImportSuccess: async (result: import('../api/types').PublicCropSelectionImportResult) => {
       setPublicLibraryHasImported(true);
       showSnackbar(t('library.varietyImport.success', { count: result.entries.filter(entry => entry.operation !== 'unchanged').length }), 'success');
       const response = await cropAPI.get(result.entries[0].crop_id);
       await onImportSuccess(response.data);
-      await fetchPublicCrops(librarySearch.current.query, librarySearch.current.exactMatch);
+      await fetchPublicCrops(libraryExactMatch.current);
       await refreshUser();
     },
     importLink,
@@ -572,7 +578,7 @@ export function usePublicCropLibrary({
       setImportLink(null);
       setPublicLibraryHasImported(true);
       await onImportSuccess(crop);
-      await fetchPublicCrops(librarySearch.current.query, librarySearch.current.exactMatch);
+      await fetchPublicCrops(libraryExactMatch.current);
       showSnackbar(t('library.importDecision.success'), 'success');
     },
     publicLibraryOpen,
@@ -585,7 +591,7 @@ export function usePublicCropLibrary({
     publicLibraryInitialQuery,
     publishingCropId,
     isUpdatingOwnPublicCrop: Boolean(selectedCrop?.owned_public_crop_id),
-    fetchPublicCrops,
+    searchPublicLibrary,
     handleOpenPublicLibrary,
     handleViewPublicLibraryMatch,
     handleImportPublicCrop,

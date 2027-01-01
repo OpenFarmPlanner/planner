@@ -12,7 +12,9 @@ import { getPublicCropTitle } from '../crop-library/publicCropDisplay';
 import { CropSpeciesPendingChip } from './CropSpeciesPendingChip';
 import { isCropSpeciesPending } from './cropSpeciesPending';
 import { getSearchMatchedHierarchyGroupRowIds } from './cropGroupSearch';
-import { normalizePublicCropSearchQuery } from './publicCropSearchMatch';
+import { getPublicCropSynonymHints, normalizePublicCropSearchQuery } from './publicCropSearchMatch';
+import { formatSynonymRowName } from '../search/synonymRowName';
+import { tokenizeSearchQuery } from '../search/searchText';
 import { isBatchImportParent } from '../crop-library/batchImport';
 import { PublicCropBatchRow } from '../crop-library/components/PublicCropBatchSelection';
 import type { PublicCropBatchSelection } from '../crop-library/hooks/usePublicCropBatchSelection';
@@ -68,7 +70,13 @@ export function PublicCropHierarchyList({
   } = useExpandedState(storageKey);
 
   const normalizedSearchQuery = normalizePublicCropSearchQuery(searchQuery ?? '');
+  const searchTerms = tokenizeSearchQuery(normalizedSearchQuery);
   const cropHierarchyItems = useMemo(() => buildCropHierarchy(crops, language), [crops, language]);
+
+  const synonymHints = useMemo(
+    () => getPublicCropSynonymHints(cropHierarchyItems, normalizedSearchQuery),
+    [cropHierarchyItems, normalizedSearchQuery],
+  );
 
   const selectedCrop = useMemo(
     () => (selectedCropId === null ? null : crops.find((crop) => crop.id === selectedCropId) ?? null),
@@ -170,6 +178,7 @@ export function PublicCropHierarchyList({
           && crop.id === selectedCropId
           && (node.kind === 'species' ? isSpeciesView : !isSpeciesView),
         );
+        const synonym = synonymHints.get(node.id);
         const row = (
           <CropHierarchyRow
             key={node.id}
@@ -184,14 +193,15 @@ export function PublicCropHierarchyList({
             isClickable={isClickable}
             detailsButton={Boolean(batchSelection)}
             ariaLabel={node.kind === 'species'
-              ? node.label
+              ? formatSynonymRowName(t, node.label, synonym)
               : crop ? getPublicCropTitle(crop, language, t('library.translation.missingName')) : undefined}
             primary={node.label}
             isPrimaryEmphasized={node.kind === 'species'}
             secondary={crop?.project_import_status ? t('library.linkExisting.alreadyLinked') : undefined}
             varietyCount={node.kind === 'species' ? node.varietyCount : undefined}
             showZeroVarietyCount={node.kind === 'species' && Boolean(normalizedSearchQuery)}
-            highlightQuery={normalizedSearchQuery}
+            highlightQuery={searchTerms.length ? searchTerms : undefined}
+            synonym={synonym}
             endAdornment={showPendingMarker ? <CropSpeciesPendingChip iconOnly /> : undefined}
             isPendingSuggestion={showPendingMarker}
             onKeyboardActivate={() => {

@@ -56,6 +56,7 @@ Chaque occurrence est créée comme une tâche distincte dans la saison correspo
 
 La bibliothèque de cultures contient des cultures entretenues par la communauté, utilisables par tous les projets.
 
+- **Rechercher** : la boîte d’import et la bibliothèque trouvent les mêmes cultures, aussi par un autre nom, la famille botanique ou le code EPPO. Les accents ne comptent pas (« rube » trouve « Rübe »). **Ouvrir la bibliothèque de cultures** reprend le texte cherché. Si une culture ne correspond que par un autre nom, sa ligne l’affiche (« Synonyme : … »).
 - **Importer** : reprendre une culture dans votre projet comme copie propre. Un import avec variétés est enregistré en une fois : en cas d’erreur, rien n’est importé. Les variétés publiées ultérieurement ne sont pas ajoutées automatiquement.
 - **Reprendre de la bibliothèque** : lorsqu’une culture importée change dans la bibliothèque, vous le voyez sur votre culture et décidez quelles valeurs reprendre.
 - **Importer plusieurs cultures** : sélectionnez plusieurs cultures dans la bibliothèque et choisissez **Importer**. L’aperçu affiche d’abord ce qui demande une décision (**Examiner**), puis les cultures prêtes et celles déjà liées. Les variétés sont repliées sous leur culture. **Pour toutes** définit l’action ; dans chaque ligne, vous pouvez choisir **Lier**, **Importer une seule fois** ou **Ignorer**. **Choisir les valeurs** détermine quelles valeurs viennent de la bibliothèque, et **Rétablir la présélection** annule ce choix.

@@ -290,6 +290,9 @@ export function PublicCropLibraryDialog({
   });
 
   const navigate = useNavigate();
+  const fullLibraryPath = query.trim()
+    ? `${FULL_LIBRARY_PATH}?${new URLSearchParams({ q: query })}`
+    : FULL_LIBRARY_PATH;
   // The link keeps its href for new tabs; a plain click leaves the dialog's
   // history entries first, so Back from the full library returns to the page.
   const openFullLibrary = (event: MouseEvent<HTMLAnchorElement>): void => {
@@ -298,7 +301,7 @@ export function PublicCropLibraryDialog({
       return;
     }
     event.preventDefault();
-    leaveOverlayHistory(() => navigate(FULL_LIBRARY_PATH));
+    leaveOverlayHistory(() => navigate(fullLibraryPath));
   };
 
   useEffect(() => {
@@ -362,11 +365,13 @@ export function PublicCropLibraryDialog({
   const listEmptyDescription = hasLibraryEntries || hasActiveSearchOrFilters
     ? t('library.empty')
     : t('library.emptyState.emptyLibraryDescription');
-  const detailEmptyTitle = hasLibraryEntries ? t('library.importDialog.noSelectionTitle') : t('library.emptyState.emptyLibraryTitle');
-  const detailEmptyDescription = hasLibraryEntries
+  // A search without hits must not read as an empty library (#3456).
+  const canCallLibraryEmpty = !hasLibraryEntries && !hasActiveSearchOrFilters;
+  const detailEmptyTitle = canCallLibraryEmpty ? t('library.emptyState.emptyLibraryTitle') : t('library.importDialog.noSelectionTitle');
+  const detailEmptyDescription = !canCallLibraryEmpty
     ? t('library.importDialog.noSelectionDescription')
     : t('library.emptyState.emptyLibraryDescription');
-  const detailEmptySecondaryDescription = hasLibraryEntries ? (
+  const detailEmptySecondaryDescription = !canCallLibraryEmpty ? (
     <Trans
       t={t}
       i18nKey="library.importDialog.shareHint"
@@ -606,7 +611,7 @@ export function PublicCropLibraryDialog({
         const openFullLibraryButton = (
           <Button
             component={RouterLink}
-            to={FULL_LIBRARY_PATH}
+            to={fullLibraryPath}
             onClick={openFullLibrary}
             sx={isMobile ? { justifySelf: 'start', minWidth: 0, px: 1.5 } : { mr: 'auto' }}
           >

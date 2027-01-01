@@ -408,6 +408,19 @@ describe('usePublicCropLibrary import', () => {
   });
 });
 
+it('requests the library again for a search only when a lookup had narrowed it (#3456)', async () => {
+  const { result } = renderLibraryHook(vi.fn());
+  await act(async () => { await result.current.handleOpenPublicLibrary(); });
+  act(() => { result.current.searchPublicLibrary(); });
+  expect(listAllMock).toHaveBeenCalledExactlyOnceWith(undefined);
+
+  await act(async () => { await result.current.handleViewPublicLibraryMatch({ id: 1, name: 'Karotte', variety: 'Nantaise' }); });
+  expect(listAllMock).toHaveBeenLastCalledWith({ name: 'Karotte', variety: 'Nantaise' });
+  await act(async () => { result.current.searchPublicLibrary(); });
+  expect(listAllMock).toHaveBeenCalledTimes(3);
+  expect(listAllMock).toHaveBeenLastCalledWith(undefined);
+});
+
 it('offers existing import targets without mutating the project before confirmation', async () => {
   importPreviewMock.mockResolvedValueOnce({ data: { candidates: [{ id: 9, name: 'Tomate', variety: '', species_match: true }] } });
   importToProjectMock.mockClear();
@@ -420,7 +433,7 @@ it('offers existing import targets without mutating the project before confirmat
 });
 
 
-it('imports a new crop directly with a link and keeps the browser search', async () => {
+it('imports a new crop directly with a link and keeps the browser open', async () => {
   const entry = { id: 88, name: 'Carrot', variety: '', version: 4 };
   const crop = { id: 99, name: 'Carrot', source_public_crop: 88, source_public_version: 4,
     is_modified_from_source: false, public_update_available: false };
@@ -432,7 +445,7 @@ it('imports a new crop directly with a link and keeps the browser search', async
   linkPublicCropMock.mockClear();
   listAllMock.mockResolvedValueOnce({ results: [entry] });
   const { result } = renderLibraryHook(vi.fn());
-  await act(async () => { await result.current.fetchPublicCrops('Carr'); });
+  await act(async () => { await result.current.refreshPublicCrops(); });
   listAllMock.mockResolvedValue({ results: [{ ...entry, project_import_status: {
     crop_id: 99, is_up_to_date: true, is_modified_from_source: false,
   } }] });
@@ -444,7 +457,8 @@ it('imports a new crop directly with a link and keeps the browser search', async
   expect(result.current.importLink).toBeNull();
   expect(result.current.publicLibraryOpen).toBe(true);
   expect(result.current.publicCrops[0].project_import_status?.is_up_to_date).toBe(true);
-  expect(listAllMock).toHaveBeenLastCalledWith({ q: 'Carr' });
+  expect(listAllMock).toHaveBeenCalledTimes(2);
+  expect(listAllMock).toHaveBeenLastCalledWith(undefined);
   expect(publishPublicMock).not.toHaveBeenCalled();
   expect(publicSyncMock).not.toHaveBeenCalled();
   expect(linkPublicCropMock).not.toHaveBeenCalled();
@@ -512,18 +526,18 @@ it('does not mark a failed direct request as linked', async () => {
   listAllMock.mockResolvedValue({ results: [entry] });
   importToProjectMock.mockRejectedValueOnce(new Error('Network request failed'));
   const { result } = renderLibraryHook(vi.fn());
-  await act(async () => { await result.current.fetchPublicCrops('Carr'); });
+  await act(async () => { await result.current.refreshPublicCrops(); });
   await act(async () => { await result.current.handleImportPublicCrop(entry as never); });
   expect(result.current.publicCrops[0].project_import_status).toBeUndefined();
   expect(result.current.publicLibraryError).toBeTruthy();
   expect(result.current.publicLibraryImportingId).toBeNull();
 });
 
-it('keeps the browser and search while a stale pre-link response cannot replace the linked row', async () => {
+it('keeps the browser open while a stale pre-link response cannot replace the linked row', async () => {
   const entry = { id: 77, name: 'Tomate', version: 4 };
   listAllMock.mockResolvedValue({ results: [entry] });
   const { result } = renderLibraryHook(vi.fn());
-  await act(async () => { await result.current.fetchPublicCrops('Tom'); });
+  await act(async () => { await result.current.refreshPublicCrops(); });
   act(() => {
     result.current.setPublicLibraryOpen(true);
     result.current.setImportLink({ publicCrop: entry as never, candidates: [] });
@@ -531,7 +545,7 @@ it('keeps the browser and search while a stale pre-link response cannot replace 
   let resolveOld!: (response: { results: typeof entry[] }) => void;
   listAllMock.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }));
   let oldRequest!: Promise<void>;
-  act(() => { oldRequest = result.current.fetchPublicCrops('Tom'); });
+  act(() => { oldRequest = result.current.refreshPublicCrops(); });
   const linked = { ...entry, project_import_status: { crop_id: 9, is_up_to_date: true, is_modified_from_source: false } };
   listAllMock.mockResolvedValueOnce({ results: [linked] });
   await act(async () => { await result.current.handleImportLinkSuccess({
@@ -542,7 +556,7 @@ it('keeps the browser and search while a stale pre-link response cannot replace 
   expect(result.current.publicLibraryOpen).toBe(true);
   expect(result.current.importLink).toBeNull();
   expect(result.current.publicCrops[0].project_import_status?.is_up_to_date).toBe(true);
-  expect(listAllMock).toHaveBeenLastCalledWith({ q: 'Tom' });
+  expect(listAllMock).toHaveBeenLastCalledWith(undefined);
 });
 
 it('preserves cropId written to window.location earlier in the same commit when stripping library=true (#2944)', async () => {
@@ -634,7 +648,7 @@ describe('usePublicCropLibrary ?library=true URL lifecycle (#3315)', () => {
           initialSelectedId={library.publicLibraryInitialSelectedId}
           initialQuery={library.publicLibraryInitialQuery}
           onClose={() => library.setPublicLibraryOpen(false)}
-          onSearch={(query) => { void library.fetchPublicCrops(query); }}
+          onSearch={library.searchPublicLibrary}
           onImport={(crop) => { void library.handleImportPublicCrop(crop); }}
         />
       );

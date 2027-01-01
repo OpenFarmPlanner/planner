@@ -56,6 +56,7 @@ Elke herhaling wordt als eigen taak aangemaakt in het seizoen van de vervaldatum
 
 De gewassenbibliotheek bevat gewassen die de gemeenschap bijhoudt en die elk project kan gebruiken.
 
+- **Zoeken**: het importvenster en de gewassenbibliotheek vinden dezelfde gewassen, ook via een andere naam, plantenfamilie of EPPO-code. Accenten maken niet uit („rube” vindt „Rübe”). **Gewassenbibliotheek openen** neemt de zoektekst mee. Past een gewas alleen via een andere naam, dan staat die in de rij („Synoniem: …”).
 - **Importeren**: neem een gewas als eigen kopie in je project over. Een import met rassen wordt in één keer opgeslagen: bij een fout wordt niets geïmporteerd. Later gepubliceerde rassen worden niet automatisch toegevoegd.
 - **Uit bibliotheek overnemen**: verandert een geïmporteerd gewas in de bibliotheek, dan zie je dat bij je gewas en kies je welke waarden je overneemt.
 - **Meerdere gewassen importeren**: selecteer meerdere gewassen in de bibliotheek en kies **Importeren**. Het voorbeeld toont eerst wat een beslissing vraagt (**Beoordelen**), daarna de gewassen die gereed zijn en de al gekoppelde. Rassen staan ingeklapt onder hun gewas. **Voor alle** bepaalt de actie; per rij kun je **Koppelen**, **Eenmalig importeren** of **Overslaan** kiezen. Met **Waarden kiezen** bepaal je welke waarden uit de bibliotheek komen en met **Terug naar voorselectie** maak je dat ongedaan.

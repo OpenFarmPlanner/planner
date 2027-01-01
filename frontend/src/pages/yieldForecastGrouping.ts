@@ -1,6 +1,6 @@
 import type { YieldCalendarForecast, YieldCalendarWeek } from '../api/types';
 import { formatCropDisplayName, getCropDisplayName } from '../crops/cropDisplay';
-import { normalizeSearchText } from '../search/searchText';
+import { buildSearchText } from '../search/searchText';
 import { mergeCropYields, type YieldCropMeta } from './yieldOverviewUtils';
 
 export type YieldForecastGrouping = 'crop' | 'variety';
@@ -35,7 +35,7 @@ export function buildForecastCropIndex(
       keepColor: group.has_color_override || !group.crop_variety?.trim(),
       tags: group.tags ?? [],
       terms: [name, group.crop_name, group.general_crop_name, ...(group.search_names ?? [])]
-        .map(normalizeSearchText),
+        .map(buildSearchText),
     });
   }
   // Cached or older API responses can still display every row they provided.
@@ -44,7 +44,7 @@ export function buildForecastCropIndex(
       if (byId.has(crop.crop_id)) continue;
       const meta = { id: crop.crop_id, name: getCropDisplayName(crop), color: crop.color };
       byId.set(meta.id, {
-        ...meta, generalCrop: meta, keepColor: true, tags: [], terms: [normalizeSearchText(meta.name)],
+        ...meta, generalCrop: meta, keepColor: true, tags: [], terms: [buildSearchText(meta.name)],
       });
     }
   }
