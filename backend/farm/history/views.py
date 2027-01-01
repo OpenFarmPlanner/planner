@@ -1,5 +1,6 @@
 """API endpoints for project-wide and crop history listing and restore."""
 
+from collections.abc import Callable
 from datetime import timedelta
 
 from django.db import transaction
@@ -42,9 +43,11 @@ from farm.project_context import get_active_project_or_400, require_project_admi
 from farm.services.area_removal import AREA_REMOVAL_REDO, redo_area_removal, undo_area_removal
 from farm.services.crop_deletion import BulkCropDeletionConflict, recover_crop_deletion
 from farm.services.geometry_changes import (
+    BEDS_RESET_REDO,
     GRAPHIC_REDO,
     PLAN_SHORTENING_REDO,
     GeometryChangeConflict,
+    redo_beds_reset,
     redo_checked_measurement,
     undo_geometry_change,
 )
@@ -348,6 +351,12 @@ def _revert_other_batch(project, batch: BatchOperation, *, user_name: str) -> No
         revert_batch_operation(project, batch, user_name=user_name)
 
 
+def _geometry_redo(batch: BatchOperation) -> Callable[..., int] | None:
+    if GRAPHIC_REDO in batch.context or PLAN_SHORTENING_REDO in batch.context:
+        return redo_checked_measurement
+    return redo_beds_reset if BEDS_RESET_REDO in batch.context else None
+
+
 def _revert_checked_or_other_batch(project, batch, *, actor_id, actor_label):
     if batch.operation_type == BatchOperation.TYPE_REVERTED and AREA_REMOVAL_REDO in batch.context:
         return redo_area_removal(project, batch, user_id=actor_id, actor_label=actor_label)
@@ -371,9 +380,8 @@ def _revert_checked_or_other_batch(project, batch, *, actor_id, actor_label):
     if (batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
             and '_placement_undo' in batch.context):
         return undo_individual_placement(project, batch, actor_label=actor_label, actor_id=actor_id)
-    if (batch.operation_type == BatchOperation.TYPE_REVERTED
-            and (GRAPHIC_REDO in batch.context or PLAN_SHORTENING_REDO in batch.context)):
-        return redo_checked_measurement(project, batch, actor_id=actor_id, actor_label=actor_label)
+    if batch.operation_type == BatchOperation.TYPE_REVERTED and (redo := _geometry_redo(batch)):
+        return redo(project, batch, actor_id=actor_id, actor_label=actor_label)
     if handler := _CHECKED_UNDO.get(batch.operation_type):
         return handler(project, batch, actor_label=actor_label)
     _revert_other_batch(project, batch, user_name=actor_label)

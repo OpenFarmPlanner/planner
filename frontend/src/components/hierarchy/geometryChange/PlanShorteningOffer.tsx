@@ -8,9 +8,10 @@ import { AffectedPlanLabel } from './AffectedPlanList';
 
 const VISIBLE_PLANS = 5;
 
-/** Offers to save a shorter bed together with the listed plans; the server calculated every value (#3357). */
-export function PlanShorteningOffer({ offer, disabled, onAccept }: {
+/** Offers to save a shorter bed or parcel with the listed plans; the server calculated every value (#3357, #3358). */
+export function PlanShorteningOffer({ offer, withParcel = false, disabled, onAccept }: {
   offer: GeometryPlanShortening;
+  withParcel?: boolean;
   disabled: boolean;
   onAccept: () => void;
 }) {
@@ -52,7 +53,7 @@ export function PlanShorteningOffer({ offer, disabled, onAccept }: {
 
   return (
     <Stack spacing={1} sx={{ p: 1.5, borderRadius: 1, border: 1, borderColor: 'divider' }}>
-      <Typography variant="body2">{t('geometryChange.shortenPlans.hint', { count })}</Typography>
+      <Typography variant="body2">{t(withParcel ? 'geometryChange.shortenPlans.parcelHint' : 'geometryChange.shortenPlans.hint', { count })}</Typography>
       <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
         {visible.map(renderPlan)}
         {hidden.length > 0 && <Typography component="li" variant="body2">
@@ -65,7 +66,7 @@ export function PlanShorteningOffer({ offer, disabled, onAccept }: {
         </Typography>}
       </Box>
       <Button variant="outlined" size="small" sx={{ alignSelf: 'flex-start' }} disabled={disabled} onClick={onAccept}>
-        {t('geometryChange.shortenPlans.action', { count })}
+        {withParcel ? t('geometryChange.shortenPlans.parcelAction') : t('geometryChange.shortenPlans.action', { count })}
       </Button>
     </Stack>
   );

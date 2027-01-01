@@ -25,7 +25,9 @@ import { announceGeometryChange, type GeometryChangeResult } from './geometryCha
 import { AffectedPlanList } from './AffectedPlanList';
 import { PlanShorteningOffer } from './PlanShorteningOffer';
 import { SuggestedSeasonAlert } from './SuggestedSeasonAlert';
+import { useBedLengthFeedback } from './useBedLengthFeedback';
 
+const VISIBLE_CONFLICTS = 5;
 const STALE_CODES = new Set(['geometry_preview_stale', 'geometry_version_changed']);
 const PLAN_CONFLICTS = new Set([
   'geometry_capacity_exceeded', 'geometry_positions_outside', 'geometry_layouts_outside', 'geometry_physical_use',
@@ -101,15 +103,17 @@ function errorCode(error: unknown): string | null {
 }
 
 /** Continues the editor's Save through the checked preview and confirmation. */
-export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements = true }: {
+export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements = true, canUndo = false }: {
   request: GeometryPreviewRequired;
   onDone: (result: GeometryChangeResult) => void;
   canCorrectMeasurements?: boolean;
+  canUndo?: boolean;
 }) {
   const { t, i18n } = useTranslation(['hierarchy', 'common', 'fields']);
   const language = i18n.resolvedLanguage ?? i18n.language;
   const measurements = useMeasurements();
   const { locale } = measurements;
+  const { describeBeds, reportBeds } = useBedLengthFeedback(canUndo);
   const initialAction: MeasurementAction = request.measurement_action ?? (
     request.season && request.previous.parent_id === request.proposed.parent_id ? 'physical_change' : 'correction'
   );
@@ -210,14 +214,14 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
     try {
       const { data } = await growingAreaGeometryAPI.confirm(token, crypto.randomUUID());
       announceGeometryChange(data, request.graphic_resize?.view_season);
-      showGlobalSnackbar({
-        severity: 'success',
-        message: committedAction === 'physical_change'
-          ? t('hierarchy:geometryChange.savedFromSeason', {
-            date: date(proposal.effective_from), proposed: facts(proposal.proposed) })
-          : initialSetup ? t('fields:graphical.dimensions.saved', { name: request.name })
-            : t('hierarchy:geometryChange.savedCorrection'),
-      });
+      const message = committedAction === 'physical_change'
+        ? t('hierarchy:geometryChange.savedFromSeason', {
+          date: date(proposal.effective_from), proposed: facts(proposal.proposed) })
+        : initialSetup ? t('fields:graphical.dimensions.saved', { name: request.name })
+          : t('hierarchy:geometryChange.savedCorrection');
+      if (proposal.bed_lengths && typeof data.batch_id === 'number') {
+        reportBeds(proposal.bed_lengths, data.batch_id, message);
+      } else showGlobalSnackbar({ severity: 'success', message });
       onDone(season ? 'later_season' : true);
     } catch (error) {
       const code = errorCode(error);
@@ -281,6 +285,9 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
 
   const plans = preview?.affected_plans;
   const planShortening = preview?.plan_shortening;
+  // The offer already names the plans that no longer fit their bed.
+  const conflicts = preview?.conflicts.filter(item => !planShortening || item.bed_id === undefined) ?? [];
+  const hiddenConflicts = Math.max(0, conflicts.length - VISIBLE_CONFLICTS);
   const previous = preview?.previous ?? request.previous;
   const proposed = preview?.proposed ?? request.proposed;
   const isPhysicalUseBlocked = Boolean(
@@ -373,6 +380,9 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
       messageTypographyProps={{ component: 'div' }}
       message={<Stack spacing={1.5}>
         <Typography variant="body2">{summary}</Typography>
+        {preview?.bed_lengths && (
+          <Typography variant="body2">{describeBeds(preview.bed_lengths, 'pending')}</Typography>
+        )}
         {action === 'correction' && preview && (
           <Typography variant="body2">{preview.target_version.origin === 'legacy_observation'
             ? t('hierarchy:geometryChange.correctionLegacyHint')
@@ -429,8 +439,18 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
           {preview && !isPhysicalUseBlocked && <Stack spacing={1}>
             {plans && plans.count > 0 && <Typography variant="body2">{t('hierarchy:geometryChange.affectedPlans', {
               count: plans.count, formatted: formatLocalizedNumber(plans.count, locale) })}</Typography>}
-            {preview.conflicts.map(item => <Alert severity="error" key={`c-${item.code}`}>{finding(item)}</Alert>)}
+            {conflicts.slice(0, VISIBLE_CONFLICTS).map(item => (
+              <Alert severity="error" key={`c-${item.code}-${String(item.bed_id ?? '')}`}
+                sx={{ '& .MuiAlert-message': { overflowWrap: 'anywhere', minWidth: 0 } }}>
+                {typeof item.bed_name === 'string'
+                  ? t('hierarchy:geometryChange.beds.finding', { name: item.bed_name, reason: finding(item) })
+                  : finding(item)}
+              </Alert>
+            ))}
+            {hiddenConflicts > 0 && <Typography variant="body2">{t('hierarchy:removal.more', {
+              count: hiddenConflicts, formatted: formatLocalizedNumber(hiddenConflicts, locale) })}</Typography>}
             {planShortening && <PlanShorteningOffer offer={planShortening} disabled={busy}
+              withParcel={request.kind === 'field'}
               onAccept={() => void commit(preview, action, laterSeason, planShortening.token)} />}
             {preview.warnings.map(item => <Alert severity="warning" key={`w-${item.code}`}>{finding(item)}</Alert>)}
             {plans && !planShortening && <AffectedPlanList plans={plans} linked={hasPlanConflict} locale={locale} />}

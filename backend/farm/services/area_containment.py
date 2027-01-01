@@ -11,7 +11,7 @@ date of the change.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -149,8 +149,12 @@ def ensure_fits_parent(
 
 def largest_child_area(
     project: Project, kind: AreaKind, area_id: int, as_of: date,
+    new_areas: Mapping[int, Decimal] | None = None,
 ) -> Decimal | None:
-    """The largest area inside a parcel or location on ``as_of``, or None without known ones."""
+    """The largest area inside a parcel or location on ``as_of``, or None without known ones.
+
+    ``new_areas`` holds the areas of children that change in the same step.
+    """
     if kind == 'bed':
         return None
     child_kind: AreaKind = 'bed' if kind == 'field' else 'field'
@@ -168,6 +172,9 @@ def largest_child_area(
     )
     sizes = []
     for child_id, stored in present.items():
+        if new_areas and child_id in new_areas:
+            sizes.append(new_areas[child_id])
+            continue
         entry = resolution.get(child_kind, child_id)
         sizes.append(entry.area_sqm if entry is not None and entry.status == STATUS_ACTIVE
                      else stored)
@@ -185,11 +192,12 @@ def children_violation_code(
 
 def ensure_children_fit(
     project: Project, kind: AreaKind, area_id: int, area: Decimal | None, as_of: date,
+    new_areas: Mapping[int, Decimal] | None = None,
 ) -> None:
     """Reject shrinking a parcel or location below one of the areas inside it."""
     if kind == 'bed' or area is None:
         return
-    largest = largest_child_area(project, kind, area_id, as_of)
+    largest = largest_child_area(project, kind, area_id, as_of, new_areas)
     code = children_violation_code(kind, area, largest)
     if code is not None:
         raise AreaRuleError(code, area)
@@ -218,7 +226,7 @@ def ensure_new_areas_fit(
 
 def ensure_changed_area_fits(
     project: Project, instance: Any, kind: AreaKind, base: GeometryFacts,
-    proposed: GeometryFacts, as_of: date,
+    proposed: GeometryFacts, as_of: date, new_areas: Mapping[int, Decimal] | None = None,
 ) -> None:
     """The containment check of an update of the measurements or of the parent.
 
@@ -234,4 +242,4 @@ def ensure_changed_area_fits(
         proposed.area_sqm is not None and proposed.area_sqm < base.area_sqm
     ))
     if shrunk:
-        ensure_children_fit(project, kind, instance.pk, proposed.area_sqm, as_of)
+        ensure_children_fit(project, kind, instance.pk, proposed.area_sqm, as_of, new_areas)

@@ -528,6 +528,20 @@
     "laterSeasonConflict": "Not possible in season {{season}}: {{reason}}",
     "laterSeasonUsedByPlans": "Cultivation has already been recorded or the planting date has been reached in season {{season}} as well. Create a later season first.",
     "laterSeasonUsedByTasks": "Season {{season}} also already has started or completed tasks. Create a later season first.",
+    "beds": {
+      "pending_one": "{{formatted}} bed also changes from {{from}} to {{to}} {{unit}}.",
+      "pending_other": "{{formatted}} beds also change from {{from}} to {{to}} {{unit}}.",
+      "pendingTo_one": "{{formatted}} bed will also be {{to}} {{unit}} long.",
+      "pendingTo_other": "{{formatted}} beds will also be {{to}} {{unit}} long.",
+      "saved_one": "{{formatted}} bed also changed from {{from}} to {{to}} {{unit}}.",
+      "saved_other": "{{formatted}} beds also changed from {{from}} to {{to}} {{unit}}.",
+      "savedTo_one": "{{formatted}} bed is now also {{to}} {{unit}} long.",
+      "savedTo_other": "{{formatted}} beds are now also {{to}} {{unit}} long.",
+      "resetDone_one": "{{formatted}} bed is {{length}} {{unit}} long again.",
+      "resetDone_other": "{{formatted}} beds are {{length}} {{unit}} long again.",
+      "reset": "Set beds back to {{length}} {{unit}}",
+      "finding": "“{{name}}”: {{reason}}"
+    },
     "shortenPlans": {
       "hint_one": "The planting plan can be shortened with the bed:",
       "hint_other": "The planting plans can be shortened with the bed:",
@@ -537,7 +551,10 @@
       "area": "{{change}} {{unit}}",
       "rowLength": "Row length {{change}} {{unit}}",
       "rowCount": "Rows {{change}}",
-      "plantCount": "Plants {{change}}"
+      "plantCount": "Plants {{change}}",
+      "parcelHint_one": "The planting plan no longer fits and can be shortened with the bed:",
+      "parcelHint_other": "The planting plans no longer fit and can be shortened with the beds:",
+      "parcelAction": "Shorten all together"
     }
   },
   "plantCounts": {

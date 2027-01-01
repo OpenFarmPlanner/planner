@@ -828,6 +828,21 @@ def mirror_version(
     return current or queryset.order_by('effective_from', 'pk').first()
 
 
+def replaceable_setup(versions: list[Version], season: Season) -> Version | None:
+    """The setup record a physical change from this season replaces, if any."""
+    if not versions or versions[0].state != Version.STATE_ACTIVE:
+        return None
+    first = versions[0]
+    if (
+        first.origin == Version.ORIGIN_LEGACY_OBSERVATION
+        and season.start_date <= first.effective_from <= season.end_date
+    ):
+        return first
+    if first.origin == Version.ORIGIN_NEW_AREA and first.effective_from == season.start_date:
+        return first
+    return None
+
+
 def sync_saved_area(instance: Model, *, created: bool) -> None:
     """Keep the dated timeline consistent with a saved Location, Field or Bed.
 

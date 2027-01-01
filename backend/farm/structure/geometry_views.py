@@ -44,6 +44,7 @@ from farm.services.geometry_changes import (
     confirm_geometry_change,
     preview_geometry_change,
     proposed_base,
+    reset_following_beds,
 )
 from farm.services.graphic_area_moves import (
     GraphicInferredPositionSerializer,
@@ -384,6 +385,31 @@ class GrowingAreaGeometryConfirmView(ProjectHistoryActorMixin, APIView):
         try:
             result = confirm_geometry_change(
                 project, serializer.validated_data['token'],
+                serializer.validated_data['request_id'],
+                user_id=request.user.pk, actor_label=_current_actor_label(request),
+            )
+        except GeometryChangeConflict as error:
+            return _conflict_response(error)
+        return Response(result)
+
+
+class BedLengthResetSerializer(serializers.Serializer):
+    batch_id = serializers.IntegerField(min_value=1)
+    request_id = serializers.UUIDField()
+
+
+class ParcelBedLengthResetView(ProjectHistoryActorMixin, APIView):
+    """POST the change that lengthened a parcel to give only its beds their earlier length."""
+
+    def post(self, request: Request) -> Response:
+        project = get_active_project_or_400(request)
+        serializer = BedLengthResetSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self.bind_project_history_actor(project)
+        ensure_project_checkpoint(project, user_name=_current_actor_label(request))
+        try:
+            result = reset_following_beds(
+                project, serializer.validated_data['batch_id'],
                 serializer.validated_data['request_id'],
                 user_id=request.user.pk, actor_label=_current_actor_label(request),
             )

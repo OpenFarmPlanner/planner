@@ -528,6 +528,20 @@
     "laterSeasonConflict": "Inte möjligt under säsongen {{season}}: {{reason}}",
     "laterSeasonUsedByPlans": "Även i säsongen {{season}} har odling redan registrerats eller planteringsdatumet infallit. Skapa först en senare säsong.",
     "laterSeasonUsedByTasks": "Även säsongen {{season}} har påbörjade eller slutförda uppgifter. Skapa först en senare säsong.",
+    "beds": {
+      "pending_one": "{{formatted}} bädd ändras också från {{from}} till {{to}} {{unit}}.",
+      "pending_other": "{{formatted}} bäddar ändras också från {{from}} till {{to}} {{unit}}.",
+      "pendingTo_one": "{{formatted}} bädd blir också {{to}} {{unit}} lång.",
+      "pendingTo_other": "{{formatted}} bäddar blir också {{to}} {{unit}} långa.",
+      "saved_one": "{{formatted}} bädd har också ändrats från {{from}} till {{to}} {{unit}}.",
+      "saved_other": "{{formatted}} bäddar har också ändrats från {{from}} till {{to}} {{unit}}.",
+      "savedTo_one": "{{formatted}} bädd är nu också {{to}} {{unit}} lång.",
+      "savedTo_other": "{{formatted}} bäddar är nu också {{to}} {{unit}} långa.",
+      "resetDone_one": "{{formatted}} bädd är {{length}} {{unit}} lång igen.",
+      "resetDone_other": "{{formatted}} bäddar är {{length}} {{unit}} långa igen.",
+      "reset": "Återställ bäddarna till {{length}} {{unit}}",
+      "finding": "”{{name}}”: {{reason}}"
+    },
     "shortenPlans": {
       "hint_one": "Odlingsplanen kan kortas tillsammans med bädden:",
       "hint_other": "Odlingsplanerna kan kortas tillsammans med bädden:",
@@ -537,7 +551,10 @@
       "area": "{{change}} {{unit}}",
       "rowLength": "Radlängd {{change}} {{unit}}",
       "rowCount": "Rader {{change}}",
-      "plantCount": "Plantor {{change}}"
+      "plantCount": "Plantor {{change}}",
+      "parcelHint_one": "Odlingsplanen ryms inte längre och kan kortas tillsammans med bädden:",
+      "parcelHint_other": "Odlingsplanerna ryms inte längre och kan kortas tillsammans med bäddarna:",
+      "parcelAction": "Korta allt tillsammans"
     }
   },
   "plantCounts": {

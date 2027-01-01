@@ -1355,7 +1355,7 @@ class ChildAreaTest(GeometryChangeTestCase):
         self.field.save()
         version = Version.objects.get(field=self.field)
         body = {'kind': 'field', 'id': self.field.pk, 'action': 'correction',
-                'version_id': version.pk, 'length_m': 3, 'width_m': 3}
+                'version_id': version.pk, 'length_m': 10, 'width_m': 1}
         unused = self.client.post(PREVIEW_URL, body, format='json')
         self.assertTrue(unused.data['can_confirm'])
         self.assertEqual(unused.data['warnings'][0]['code'], 'geometry_children_exceed_area')
@@ -1393,7 +1393,7 @@ class ContainmentTest(GeometryChangeTestCase):
         self.assertTrue(fits.data['can_confirm'], fits.data)
 
     def test_a_parcel_cannot_shrink_below_one_of_its_beds(self):
-        shrunk = self.correction('field', self.field, length_m=3, width_m=3)
+        shrunk = self.correction('field', self.field, length_m=10, width_m=0.9)
         fits = self.correction('field', self.field, length_m=5, width_m=5)
 
         self.assertEqual(self.codes(shrunk), ['bed_larger_than_parcel'])
