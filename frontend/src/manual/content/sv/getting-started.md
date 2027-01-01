@@ -15,7 +15,7 @@ I ett nytt projekt visas checklistan ”Projektstart” under **Översikt**. Den
 1. **Lägg till skifte**. Se [Odlingsytor](manual:growing-areas).
 2. **Lägg till bädd**.
 3. **Lägg till gröda**. Se [Grödor](manual:crops).
-4. **Skapa säsong**. Se [Säsonger](manual:projects-and-seasons#sasonger).
+4. **Skapa säsong**. Se [Säsonger](manual:projects-and-seasons#sasonger). Dialogrutan föreslår den pågående säsongen, eller nästa under dess sista tre månader. Du kan ändra året.
 5. **Lägg till odlingsplan**. Se [Odlingsplaner](manual:planting-plans).
 
 Därefter visar översikten uppgifterna för den aktiva säsongen.

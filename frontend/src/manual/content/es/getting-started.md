@@ -15,7 +15,7 @@ En un proyecto nuevo, el **Resumen** muestra la lista «Inicio del proyecto». T
 1. **Añadir parcela**, consulta [Superficies de cultivo](manual:growing-areas).
 2. **Añadir bancal**.
 3. **Añadir cultivo**, consulta [Cultivos](manual:crops).
-4. **Crear temporada**, consulta [Temporadas](manual:projects-and-seasons#temporadas).
+4. **Crear temporada**, consulta [Temporadas](manual:projects-and-seasons#temporadas). El diálogo propone la temporada en curso o, durante sus tres últimos meses, la siguiente. Puedes cambiar el año.
 5. **Añadir serie**, consulta [Plan de cultivos](manual:planting-plans).
 
 Después, el Resumen muestra las tareas de la temporada activa.

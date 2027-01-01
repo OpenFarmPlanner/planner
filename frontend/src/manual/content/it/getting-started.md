@@ -15,7 +15,7 @@ In un nuovo progetto, la **Panoramica** mostra la lista «Avvio del progetto». 
 1. **Aggiungi appezzamento**, vedi [Superfici coltivate](manual:growing-areas).
 2. **Aggiungi aiuola**.
 3. **Aggiungi coltura**, vedi [Colture](manual:crops).
-4. **Crea stagione**, vedi [Stagioni](manual:projects-and-seasons#stagioni).
+4. **Crea stagione**, vedi [Stagioni](manual:projects-and-seasons#stagioni). La finestra di dialogo propone la stagione in corso o, negli ultimi tre mesi, quella successiva. Puoi modificare l’anno.
 5. **Aggiungi serie**, vedi [Piano colturale](manual:planting-plans).
 
 Dopo, la Panoramica mostra le attività della stagione attiva.
