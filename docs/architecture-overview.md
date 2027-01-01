@@ -1082,8 +1082,9 @@ a new one.
   unanswered check count as signed out, and the prerendered HTML is the
   signed-out page. "Zur App" links to `/login`, which checks the session and
   forwards as above; "Sign out" is the regular `AuthContext.logout`. The
-  switch must not move page content: the demo button stays in the hero as an
-  invisible placeholder.
+  switch must not move page content: the signed-in hero card drops the demo
+  button and shrinks, and invisible height keepers outside the card hold the
+  hero section's height.
 - **A stale request must not end a newer login.** Logging in rotates the
   session key and deletes the old session. Django's `SessionMiddleware`
   deletes the cookie on any response whose request's session came back

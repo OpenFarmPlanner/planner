@@ -1,0 +1,28 @@
+id = "3358-beds-follow-parcel-length"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Änderst du die Länge einer Parzelle, passen sich gleich lange Beete an. Kürzere Beete bleiben, solange sie noch hineinpassen."
+
+[text.en]
+summary = "When you change the length of a field, beds of the same length now change with it. Shorter beds stay as long as they still fit."
+
+[text.fr]
+summary = "Si vous modifiez la longueur d’une parcelle, les planches de même longueur suivent. Les plus courtes restent inchangées tant qu’elles tiennent."
+
+[text.es]
+summary = "Si cambias la longitud de una parcela, los bancales igual de largos cambian con ella. Los más cortos siguen igual mientras quepan."
+
+[text.it]
+summary = "Se modifichi la lunghezza di un appezzamento, cambiano anche le aiuole lunghe uguali. Quelle più corte restano così finché ci stanno."
+
+[text.pt]
+summary = "Se alterar o comprimento de uma parcela, os canteiros com o mesmo comprimento mudam com ela. Os mais curtos ficam como estão enquanto couberem."
+
+[text.nl]
+summary = "Wijzig je de lengte van een perceel, dan veranderen even lange bedden mee. Kortere bedden blijven zoals ze zijn zolang ze nog passen."
+
+[text.sv]
+summary = "Om du ändrar längden på ett skifte ändras även lika långa bäddar. Kortare bäddar behåller sin längd så länge de får plats."

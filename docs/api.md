@@ -337,8 +337,9 @@ as `growth_duration_days` or `distance_within_row_m`, only from the crop's
 plant-family / nutrient-demand fields never on a variety linked to its general
 crop). `GET /api/crops/{id}/public-sync/` reports per differing field whether it
 can be pinned (`pinnable`) and otherwise why (`pin_blocked_reason`: `identity`,
-`species_invariant` or `empty`), and likewise whether it can be shared
-(`pushable`, `push_blocked_reason`: `identity` or `empty`). A field without a
+`species_invariant`, `empty` or `own_names`), and likewise whether it can be shared
+(`pushable`, `push_blocked_reason`: `identity`, `empty` or `own_names`, a
+selection of only own pest names). A field without a
 local value only takes the library's value: `POST` rejects it under
 `push_fields` (`public_crop_sync_field_empty`) and `pin_fields`
 (`library_pin_field_empty`). A pinned field

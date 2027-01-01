@@ -1,5 +1,6 @@
 import type { Bed, PlantingPlan } from '../api/types';
 import { formatIsoDate, parseIsoDate } from '../utils/isoDate';
+import { capacityArea, footGridArea } from '../utils/measurementConversion';
 import { AREA_UNIT_NOISE, AREA_UNITS_PER_SQM, toAreaUnits, toCapacityUnits } from './areaUnits';
 
 const DAY_MS = 86_400_000;
@@ -45,14 +46,17 @@ const toDay = (value: string | null | undefined): number | null => {
 };
 const toIso = (day: number): string => formatIsoDate(new Date(day * DAY_MS));
 
-/** The bed area recorded for the view date; null when the bed has no recorded, active size. */
+/** The bed capacity area for the view date; null when the bed has no recorded, active size. */
 export function bedCapacityArea(bed: Bed | undefined): number | null {
   if (!bed || bed.geometry?.reference || (bed.geometry && bed.geometry.status !== 'active')) return null;
   const area = Number(bed.area_sqm);
-  if (area > 0) return area;
+  if (area > 0) return capacityArea(bed.area_sqm, bed.length_m, bed.width_m);
   const width = Number(bed.width_m);
   const length = Number(bed.length_m);
-  return width > 0 && length > 0 ? width * length : null;
+  if (Number.isFinite(width) && Number.isFinite(length) && width > 0 && length > 0) {
+    return footGridArea(length, width) ?? width * length;
+  }
+  return null;
 }
 
 /** A plan's exclusive bed area. Unknown areas and individual stems claim none, never a guessed one. */

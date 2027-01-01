@@ -352,7 +352,7 @@ class PrivatePlantHealthTests(ProjectApiTestCase):
     def test_unresolved_private_selections_are_never_published_automatically(self):
         self.crop.plant_health = selections("Unresolved private name")
         self.crop.save()
-        self.assertEqual(build_public_crop_payload(self.crop)["plant_health"], selections())
+        self.assertNotIn("plant_health", build_public_crop_payload(self.crop))
 
     def map_name(self, name="Local", **overrides):
         return self.client.post(
@@ -1197,3 +1197,170 @@ class PublicPlantHealthTests(ProjectApiTestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.public.refresh_from_db()
         self.assertEqual(self.public.plant_health, selections())
+
+    def use_only_own_names(self):
+        self.crop.plant_health = selections("Only private name")
+        self.crop.save()
+        self.crop.refresh_from_db()
+
+    def set_entry_health(self, public_value):
+        PublicCrop.objects.filter(pk=self.public.pk).update(plant_health=public_value)
+        self.public.refresh_from_db()
+
+    def preview_row(self):
+        response = self.client.get(
+            self.crop_url + "public-sync/", {"public_crop_id": self.public.pk}
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        return next(
+            (row for row in response.data["changes"] if row["field"] == "plant_health"), None
+        )
+
+    def publish(self, crop, **data):
+        return self.client.post(
+            f"{CROPS_URL}{crop.pk}/publish-public/",
+            {
+                "crop_species_id": self.species.pk,
+                "original_language_code": "de",
+                "accepted_public_library_terms": True,
+                **data,
+            },
+            format="json",
+        )
+
+    def test_only_own_names_are_compared_as_nothing_to_share(self):
+        self.use_only_own_names()
+        row = self.preview_row()
+        self.assertIsNone(row["local_value"])
+        self.assertFalse(row["pushable"])
+        self.assertEqual(row["push_blocked_reason"], "own_names")
+        self.assertFalse(row["pinnable"])
+        self.assertEqual(row["pin_blocked_reason"], "own_names")
+
+    def test_a_crop_without_any_selection_is_reported_as_empty(self):
+        self.crop.plant_health = None
+        self.crop.save()
+        self.crop.refresh_from_db()
+        row = self.preview_row()
+        self.assertIsNone(row["local_value"])
+        self.assertEqual(row["push_blocked_reason"], "empty")
+        self.assertEqual(row["pin_blocked_reason"], "empty")
+
+    def test_direct_push_of_only_own_names_keeps_the_entry(self):
+        published = {"entries": [self.official(self.entries[0])]}
+        for entry_value in (published, selections(), None):
+            with self.subTest(entry_value=entry_value):
+                self.set_entry_health(entry_value)
+                self.use_only_own_names()
+                response = self.sync(push_fields=["plant_health"])
+                self.assertEqual(response.status_code, 400, response.data)
+                self.assertEqual(response.data["code"], "public_crop_sync_field_empty")
+                self.public.refresh_from_db()
+                self.assertEqual(self.public.plant_health, entry_value)
+
+    def test_renewed_publication_of_only_own_names_keeps_the_entry(self):
+        self.use_only_own_names()
+        response = self.publish(self.crop, publish_as_general=True)
+        self.assertLess(response.status_code, 300, response.data)
+        self.public.refresh_from_db()
+        self.assertEqual(self.public.plant_health, {"entries": [self.official(self.entries[0])]})
+        self.crop.refresh_from_db()
+        self.assertEqual(self.crop.plant_health, selections("Only private name"))
+
+    def test_entry_without_catalogue_names_does_not_differ_from_only_own_names(self):
+        self.use_only_own_names()
+        for entry_value in (selections(), None):
+            with self.subTest(entry_value=entry_value):
+                self.set_entry_health(entry_value)
+                self.assertIsNone(self.preview_row())
+                self.assertFalse(any(
+                    field == "plant_health"
+                    for field, *_ in public_crop_field_changes(self.crop, self.public)
+                ))
+
+    def test_taking_the_library_value_adds_entries_next_to_only_own_names(self):
+        for mode, entry in (("full", self.entries[1]), ("selected", self.entries[2])):
+            with self.subTest(mode=mode):
+                self.use_only_own_names()
+                self.edit_public(entry)
+                preview = self.client.get(self.crop_url + "public-update/")
+                health = next(
+                    row for row in preview.data["changes"] if row["field"] == "plant_health"
+                )
+                self.assertIsNone(health["local_value"])
+                self.assertFalse(health["locally_changed"])
+                if mode == "full":
+                    _apply_public_crop_update(crop=self.crop, public_crop=self.public)
+                else:
+                    response = self.sync(pull_fields=["plant_health"])
+                    self.assertEqual(response.status_code, 200, response.data)
+                self.crop.refresh_from_db()
+                self.assertEqual(self.crop.plant_health, self.mixed(entry, "Only private name"))
+
+    def test_new_variety_with_only_own_names_inherits_the_general_entry(self):
+        variety = Crop.objects.create(
+            project=self.project,
+            name=self.species.name,
+            crop_species=self.species,
+            variety="Synthetic own names only",
+            plant_health=selections("Only private name"),
+            growth_duration_days=42,
+            harvest_duration_days=14,
+        )
+        response = self.publish(variety)
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertIsNone(response.data["public_crop"]["plant_health"])
+        variety.refresh_from_db()
+        self.assertEqual(variety.plant_health, selections("Only private name"))
+        self.assertFalse(any(
+            field == "plant_health"
+            for field, *_ in public_crop_field_changes(variety, variety.source_public_crop)
+        ))
+
+    def test_new_general_entry_from_only_own_names_leaves_the_field_unset(self):
+        self.crop.source_public_crop = None
+        self.crop.source_public_version = None
+        self.use_only_own_names()
+        self.public.delete()
+        response = self.publish(self.crop, publish_as_general=True)
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertIsNone(response.data["public_crop"]["plant_health"])
+
+    def bulk_health_values(self):
+        response = self.client.post(
+            f"{CROPS_URL}bulk-library-update/preview/",
+            {"expected_project_id": self.project.pk, "crop_ids": [self.crop.pk]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        return [
+            (change["local_value"], change["public_value"])
+            for item in response.data["items"]
+            for group in item["groups"]
+            for change in group["changes"]
+            if change["field"] == "plant_health"
+        ]
+
+    def test_bulk_update_reads_only_own_names_as_no_value(self):
+        self.use_only_own_names()
+        self.edit_public(self.entries[1])
+        self.assertEqual(
+            self.bulk_health_values(), [(None, {"entries": [self.official(self.entries[1])]})]
+        )
+
+    def test_only_own_names_are_no_contribution_to_an_entry_without_catalogue_names(self):
+        self.set_entry_health(selections())
+        self.use_only_own_names()
+        detail = self.client.get(self.crop_url)
+        self.assertEqual(detail.data["public_publish_blocked_reason"], "no_local_changes")
+
+    def test_queued_republication_of_only_own_names_proposes_no_removal(self):
+        self.use_only_own_names()
+        self.crop.notes = "Unrelated owner edit"
+        self.crop.save()
+        AccountTrustProfile.objects.filter(user=self.user).update(trust_level="new")
+        response = self.publish(self.crop, publish_as_general=True)
+        self.assertIn(response.status_code, (201, 202), response.data)
+        proposal = PublicCropChangeProposal.objects.get(public_crop=self.public)
+        self.assertNotIn("plant_health", proposal.proposed_data)
+        self.assertEqual(proposal.proposed_data["notes"], "Unrelated owner edit")

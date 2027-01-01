@@ -1,5 +1,6 @@
 import type { Bed, PlantingPlan } from '../api/types';
 import { parseIsoDate } from '../utils/isoDate';
+import { capacityArea } from '../utils/measurementConversion';
 import { AREA_UNIT_NOISE, AREA_UNITS_PER_SQM, toAreaUnits, toCapacityUnits } from '../planting-plans/areaUnits';
 
 const DAY_MS = 86_400_000;
@@ -111,7 +112,10 @@ export function buildBedCapacityTimelines(
   for (const bed of beds) {
     if (bed.id === undefined) continue;
     const events = eventsByBed.get(bed.id)!;
-    const total = countedArea(bed.area_sqm, toCapacityUnits) || null;
+    const bedCapacity = bed.area_sqm != null && Number(bed.area_sqm) > 0
+      ? capacityArea(bed.area_sqm, bed.length_m, bed.width_m)
+      : null;
+    const total = countedArea(bedCapacity, toCapacityUnits) || null;
     const intervals: BedCapacityInterval[] = [];
     let used = 0;
     let unknown = 0;

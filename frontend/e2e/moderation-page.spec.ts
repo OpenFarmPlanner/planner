@@ -1,8 +1,20 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
-  apiRequest, expectNoHorizontalPageOverflow, logInFixtureInvitee, loginWithDeterministicProject, resetE2EScenario,
-  waitForPageStable,
+  apiRequest, expectNoHorizontalPageOverflow, fillLoginForm, invokeE2EAction, logInFixtureInvitee,
+  loginWithDeterministicProject, resetE2EScenario, submitLoginFormAndAwaitApp, waitForPageStable,
 } from './utils';
+import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
+import en from '../src/i18n/locales/en/crops.json' with { type: 'json' };
+import es from '../src/i18n/locales/es/crops.json' with { type: 'json' };
+import fr from '../src/i18n/locales/fr/crops.json' with { type: 'json' };
+import it from '../src/i18n/locales/it/crops.json' with { type: 'json' };
+import nl from '../src/i18n/locales/nl/crops.json' with { type: 'json' };
+import pt from '../src/i18n/locales/pt/crops.json' with { type: 'json' };
+import sv from '../src/i18n/locales/sv/crops.json' with { type: 'json' };
+
+const MODERATION_TEXTS = Object.fromEntries(
+  Object.entries({ de, en, fr, es, it, pt, nl, sv }).map(([code, texts]) => [code, texts.library.moderation]),
+);
 
 /** The whole row checkbox lies in its cell, uncovered and on the axis of "select all". */
 async function expectWholeRowCheckbox(table: Locator, row: Locator): Promise<void> {
@@ -274,6 +286,136 @@ test('a removed entry says which one it is and when it can be restored (#3474)',
     for (const id of created) {
       await apiRequest(page, 'POST', `/crop-species/${id}/reject/`, {}).catch(() => undefined);
     }
+    await resetE2EScenario(request, scenario);
+  }
+});
+
+/** The whole element lies inside the viewport, give or take the pixel sub-pixel layout can cost. */
+async function expectInsideViewport(element: Locator): Promise<void> {
+  const box = (await element.boundingBox())!;
+  const viewport = element.page().viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(-1);
+  expect(box.y).toBeGreaterThanOrEqual(-1);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
+}
+
+test('the review button and the merge notice fit on phones in every app language (#3460, #3503)', async ({ page, browser, request }, testInfo) => {
+  test.setTimeout(240_000);
+  const LONGEST_ROW = 999_999;
+  const scenario = `moderation-phone-${Date.now()}`;
+  const memberContext = await browser.newContext({ locale: 'de-DE' });
+  const memberPage = await memberContext.newPage();
+  const entries = new Map<number, number>();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await invokeE2EAction(request, 'reset', { scenario_id: scenario });
+    const fixture = await invokeE2EAction(request, 'setup', {
+      scenario_id: scenario, invitation_state: 'pending', library_moderator: true, invitee_new_trust: true,
+    }) as { inviteUrl: string; admin: { email: string; password: string }; invitee: { email: string; password: string } };
+    await page.goto('/login');
+    await fillLoginForm(page, fixture.admin);
+    await submitLoginFormAndAwaitApp(page, fixture.admin);
+    const species = (await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/crop-species/?page_size=1')).results[0];
+    await logInFixtureInvitee(memberPage, fixture);
+    /** A contribution of the new account to an entry of the moderator. */
+    const contribute = async (variety: string): Promise<number> => {
+      const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+        name: species.name, variety, crop_species: species.id, cultivation_types: ['direct_sowing'],
+        growth_duration_days: 42, harvest_duration_days: 14,
+      });
+      const { public_crop: entry } = await apiRequest<{ public_crop: { id: number } }>(page, 'POST', `/crops/${crop.id}/publish-public/`, {
+        accepted_public_library_terms: true, crop_species_id: species.id, original_language_code: 'de',
+      });
+      const copy = await apiRequest<{ crop: { id: number } }>(memberPage, 'POST', `/public-crops/${entry.id}/import/`, { mode: 'new' });
+      await apiRequest(memberPage, 'PATCH', `/crops/${copy.crop.id}/`, { growth_duration_days: 58 });
+      await apiRequest(memberPage, 'POST', `/crops/${copy.crop.id}/public-sync/`, {
+        public_crop_id: entry.id, base_version: 1, pull_fields: [], push_fields: ['growth_duration_days'],
+        accepted_public_library_terms: true,
+      });
+      const pending = await apiRequest<{ results: { id: number; public_crop: number }[] }>(page, 'GET', '/public-crops/pending-change-proposals/');
+      const proposal = pending.results.find((row) => row.public_crop === entry.id)!;
+      entries.set(proposal.id, entry.id);
+      return proposal.id;
+    };
+    const open = await contribute(`Spätsommerfreiland ${scenario}`);
+    const rejected = await contribute(`Wintergewächshaus ${scenario}`);
+    await apiRequest(page, 'POST', `/public-crops/${entries.get(rejected)}/change-proposals/${rejected}/reject/`, { review_note: 'Test' });
+    // The longest row: a species correction with every marker.
+    await page.route(/\/public-crops\/pending-change-proposals\/(\?.*)?$/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json() as { results: { id: number }[] };
+      await route.fulfill({ response, json: { ...body, results: body.results.flatMap((row) => (row.id === open ? [row, {
+        ...row, id: LONGEST_ROW, kind: 'species_correction', message_state: 'reply_received', internal_note_count: 2,
+        ai_suggestion: { recommendation: 'approve', outdated: true },
+      }] : [row])) } });
+    });
+    // The server combines new contributions of one person, so only older ones still get this notice.
+    await page.route(`**/change-proposals/${open}/review/`, async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...await response.json(), merge_candidates: [{
+        proposal_id: 4711, can_merge: true, match_reason: 'same_contributor_duplicate', created_at: '2026-12-24T10:00:00Z',
+        public_crop_label: species.name, contributor: null, blocks_bulk_approval: false,
+      }] } });
+    });
+
+    for (const [code, { contributions: text }] of Object.entries(MODERATION_TEXTS)) {
+      await page.setViewportSize({ width: 375, height: 800 });
+      await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: code });
+      await page.evaluate((choice) => {
+        localStorage.setItem('ui.language', choice);
+        localStorage.setItem('ui.language.pendingChoice', choice);
+      }, code);
+      await page.goto('/app/public-library-moderation');
+      const list = page.getByRole('table', { name: text.title });
+      const frame = list.locator('xpath=..');
+      const row = (id: number) => list.locator(`[data-decision-row="proposal:${id}"]`);
+      /** The list does not scroll sideways, and the row's button lies inside it. */
+      const expectActionFits = async (id: number, name: string) => {
+        await waitForPageStable(page);
+        const action = row(id).getByRole('button', { name, exact: true });
+        await action.scrollIntoViewIfNeeded();
+        await expectInsideViewport(action);
+        expect(await frame.evaluate((element) => element.scrollWidth - element.clientWidth), `${code}: ${name}`).toBe(0);
+      };
+      await expectActionFits(open, text.review);
+      await expectActionFits(LONGEST_ROW, text.review);
+      await page.screenshot({ path: testInfo.outputPath(`list-${code}-375x800.png`), animations: 'disabled' });
+
+      await row(open).getByRole('button', { name: text.review, exact: true }).click();
+      const notice = page.getByRole('alert').filter({ hasText: '#4711' });
+      const message = notice.locator('.MuiAlert-message');
+      const merge = notice.getByRole('button', { name: text.mergeCandidates.mergeAction });
+      const boxes = async () => {
+        await waitForPageStable(page);
+        await merge.scrollIntoViewIfNeeded();
+        await expectInsideViewport(merge);
+        return Promise.all([notice, message, merge].map(async (part) => (await part.boundingBox())!));
+      };
+      for (const [width, height] of [[320, 700], [375, 800], [430, 900]] as const) {
+        await page.setViewportSize({ width, height });
+        const [outer, textBox, button] = await boxes();
+        // Only the icon and the padding of the notice are beside the text.
+        expect(textBox.width, `${code} at ${width}px`).toBeGreaterThan(outer.width - 70);
+        expect(button.y).toBeGreaterThanOrEqual(textBox.y + textBox.height - 1);
+        expect(button.x).toBeGreaterThanOrEqual(outer.x);
+        expect(button.x + button.width).toBeLessThanOrEqual(outer.x + outer.width);
+        await page.screenshot({ path: testInfo.outputPath(`notice-${code}-${width}x${height}.png`), animations: 'disabled' });
+      }
+      for (const [width, height] of [[800, 375], [768, 900]] as const) {
+        await page.setViewportSize({ width, height });
+        const [, textBox, button] = await boxes();
+        expect(button.x).toBeGreaterThanOrEqual(textBox.x + textBox.width);
+        expect(button.y).toBeLessThan(textBox.y + textBox.height);
+      }
+
+      await page.setViewportSize({ width: 375, height: 800 });
+      await page.goto('/app/public-library-moderation');
+      await page.getByRole('button', { name: text.statusFilter.rejected }).click();
+      await expectActionFits(rejected, text.reopen);
+    }
+  } finally {
+    await memberContext.close();
     await resetE2EScenario(request, scenario);
   }
 });

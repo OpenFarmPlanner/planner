@@ -199,6 +199,20 @@ def build_occupancy(
     )
 
 
+def planned_occupancies(
+    plans: Iterable[PlantingPlan], rule: SuccessionRule,
+) -> list[BedOccupancy]:
+    """Occupancies of dated plans annotated with ``occupied_until``."""
+    return [
+        build_occupancy(
+            rule=rule, start=plan.operational_start_date,
+            harvest_start=occupancy_harvest_start(plan),
+            end=plan.occupied_until, area_sqm=plan.area_usage_sqm, plan_id=plan.pk,
+        )
+        for plan in plans
+    ]
+
+
 def _peak_area(
     occupancies: Iterable[BedOccupancy],
     start: date,

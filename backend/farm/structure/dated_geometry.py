@@ -20,12 +20,15 @@ from django.db.models import Model
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException
 
-from farm.models import GrowingAreaGeometryVersion
+from farm.history.records import _current_actor_label
+from farm.models import GrowingAreaGeometryVersion, Project
 from farm.project_context import resolve_season_id_from_request
 from farm.services.area_containment import ensure_changed_area_fits
+from farm.services.beds_follow_parcel import ParcelLengthChange, beds_following
 from farm.services.geometry_changes import (
     ACTION_CORRECTION,
     ACTION_PHYSICAL_CHANGE,
+    GeometryChangeConflict,
     area_is_used,
     area_removal_preserves_records,
     can_change_from_season,
@@ -33,6 +36,7 @@ from farm.services.geometry_changes import (
     facts_as_dict,
     is_initial_measurement_setup,
     keeps_location,
+    save_parcel_with_beds,
 )
 from farm.services.graphic_area_moves import (
     GraphicAreaMoveConflict,
@@ -233,6 +237,44 @@ def _validate_direct_child_geometry(
         raise GraphicAreaMoveConflict(issue)
 
 
+def _following_bed_areas(
+    project: Project, parcel: Model, change: ParcelLengthChange | None, as_of: date,
+) -> dict[int, Decimal]:
+    """New areas of the beds that follow a shorter parcel, for the containment check."""
+    if change is None or not change.shortens:
+        return {}
+    return {
+        item.bed.pk: item.after.area_sqm
+        for item in beds_following(project, parcel.pk, change, start=as_of, end=as_of)
+    }
+
+
+def _save_unused_directly(
+    request: Any, instance: Model, kind: AreaKind, validated_data: dict[str, Any],
+    target: GrowingAreaGeometryVersion | None, proposed: GeometryFacts,
+    length_change: ParcelLengthChange | None,
+) -> bool:
+    """Save an unused area without a preview; False when its beds cannot follow it."""
+    if length_change is not None and target is not None:
+        try:
+            receipt = save_parcel_with_beds(
+                request.active_project, instance, target, proposed,
+                user_id=request.user.pk, actor_label=_current_actor_label(request),
+            )
+        except GeometryChangeConflict:
+            return False
+        if receipt is not None:
+            request.parcel_bed_receipt = receipt
+            _strip(kind, validated_data)
+            return True
+    mirrored = mirror_version(kind, instance.pk)
+    if target is None or mirrored is None or target.pk == mirrored.pk:
+        return True  # the save corrects the mirrored version
+    correct_version(target, proposed)
+    _strip(kind, validated_data)
+    return True
+
+
 def guard_geometry_update(
     request: Any, instance: Model, validated_data: dict[str, Any], *,
     graphic_position_edit=False, placement: dict[str, Any] | None = None,
@@ -275,13 +317,18 @@ def guard_geometry_update(
         )
         _strip(kind, validated_data)
         return
-    ensure_changed_area_fits(request.active_project, instance, kind, base, proposed, as_of)
+    from_graphic = graphic_position_edit or (match is not None and not is_correction)
+    follows = kind == 'field' and not from_graphic
+    length_change = ParcelLengthChange.between(base, proposed) if follows else None
+    ensure_changed_area_fits(
+        request.active_project, instance, kind, base, proposed, as_of,
+        _following_bed_areas(request.active_project, instance, length_change, as_of),
+    )
     if target is not None and target.state != GrowingAreaGeometryVersion.STATE_ACTIVE:
         raise GeometryPreviewRequired({
             'code': 'geometry_area_retired',
             'detail': 'A retired area keeps its last measurements.',
         })
-    mirrored = mirror_version(kind, instance.pk)
     new_setup = (
         target is not None and season is not None
         and target.origin == GrowingAreaGeometryVersion.ORIGIN_NEW_AREA
@@ -299,11 +346,10 @@ def guard_geometry_update(
             _validate_direct_child_geometry(
                 request.active_project, instance, kind, proposed, placement, versions, target,
             )
-            if target is None or mirrored is None or target.pk == mirrored.pk:
-                return  # the save corrects the mirrored version
-            correct_version(target, proposed)
-            _strip(kind, validated_data)
-            return
+            if _save_unused_directly(
+                request, instance, kind, validated_data, target, proposed, length_change,
+            ):
+                return
     physical_change = (
         not is_correction and season is not None and proposed.parent_id == base.parent_id
     )

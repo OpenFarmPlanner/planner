@@ -87,6 +87,7 @@ const PIN_BLOCKED_KEYS: Record<PublicCropSyncPinBlockedReason, string> = {
   identity: 'library.sync.notPinnableIdentity',
   species_invariant: 'library.sync.notPinnableSpeciesInvariant',
   empty: 'library.sync.emptyLocalValue',
+  own_names: 'plantHealth.officialHelper',
 };
 
 const DECISION_TO_PALETTE_CHOICE: Record<BulkLibraryGroupDecision, PublicCropSyncChoice> = {
