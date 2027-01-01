@@ -538,6 +538,10 @@ The public Crop Library follows an open-data model:
   the same `CropSerializer`, and
   `test_crops_list_carries_library_status_fields` pins that every row carries
   the library fields at the unchanged query count.
+  The phone list (`CropMobileSelectorDialog`, #3362) shows the same circle at
+  the right edge of each row with a crop of its own, also while selecting
+  several crops. There it only shows the state: a tap anywhere in the row
+  selects the crop, and the tooltip text is part of the row's accessible name.
 - Declining a public change is a third, explicit outcome next to applying and
   cancelling. `POST /api/crops/<id>/public-update/reject/` stores
   `Crop.rejected_public_version` and touches no library-sourced field, so the

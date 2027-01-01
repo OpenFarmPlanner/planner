@@ -1,0 +1,28 @@
+id = "3362-phone-crop-list-library-status"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Auf dem Handy zeigt die Liste „Kultur auswählen“ bei jeder Kultur ihren Stand zur Kulturbibliothek."
+
+[text.en]
+summary = "On phones, the “Select crop” list now shows each crop’s crop library status."
+
+[text.fr]
+summary = "Sur téléphone, la liste de sélection des cultures indique l’état de chaque culture par rapport à la bibliothèque."
+
+[text.es]
+summary = "En el móvil, la lista para seleccionar cultivo muestra el estado de cada cultivo respecto a la biblioteca."
+
+[text.it]
+summary = "Sul telefono, l’elenco di selezione delle colture mostra lo stato di ogni coltura rispetto alla biblioteca."
+
+[text.pt]
+summary = "No telemóvel, a lista de seleção de culturas mostra o estado de cada cultura face à biblioteca."
+
+[text.nl]
+summary = "Op de telefoon toont de lijst om een gewas te kiezen bij elk gewas de status in de gewassenbibliotheek."
+
+[text.sv]
+summary = "På mobilen visar listan för att välja gröda varje grödas status mot grödbiblioteket."

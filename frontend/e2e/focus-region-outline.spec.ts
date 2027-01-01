@@ -392,7 +392,7 @@ test.describe('keyboard traversal across layout regions', () => {
     const openPicker = page.getByRole('button', { name: 'Kultur auswählen', exact: true });
     await openPicker.click();
     const picker = page.getByRole('dialog', { name: 'Kultur auswählen', exact: true });
-    const phoneGroup = picker.getByRole('option', { name: 'Tastaturmangold', exact: true });
+    const phoneGroup = picker.getByRole('option', { name: /^Tastaturmangold(,|$)/ });
     await expect(picker.getByRole('button', { name: /^Weitere Aktionen/ })).toHaveCount(0);
     expect(await phoneGroup.evaluate(unusedRowWidth)).toBeLessThanOrEqual(1);
     await phoneGroup.focus();

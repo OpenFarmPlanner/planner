@@ -80,9 +80,9 @@ async function checkTagFilter(
   await expect(tags).toHaveText(text.filters.tagsSelected_other.replace('{{count}}', '2'));
   await page.screenshot({ path: testInfo.outputPath('tag-summary.png'), animations: 'disabled' });
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('option', { name: 'Both tags', exact: true })).toBeVisible();
-  await expect(page.getByRole('option', { name: 'First tag only', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('option', { name: 'Second tag only', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('option', { name: /^Both tags(,|$)/ })).toBeVisible();
+  await expect(page.getByRole('option', { name: /^First tag only(,|$)/ })).toHaveCount(0);
+  await expect(page.getByRole('option', { name: /^Second tag only(,|$)/ })).toHaveCount(0);
 
   await openTagMenu();
   await choose(tagB);
@@ -91,8 +91,8 @@ async function checkTagFilter(
   await expect(menu).toBeVisible();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('option', { name: 'First tag only', exact: true })).toBeVisible();
-  await expect(page.getByRole('option', { name: 'Second tag only', exact: true })).toBeVisible();
+  await expect(page.getByRole('option', { name: /^First tag only(,|$)/ })).toBeVisible();
+  await expect(page.getByRole('option', { name: /^Second tag only(,|$)/ })).toBeVisible();
 
   await openTagMenu();
   await choose(tagA);
@@ -101,8 +101,8 @@ async function checkTagFilter(
   const reset = page.getByRole('button', { name: text.filters.reset, exact: true });
   if (touch) await reset.tap();
   else await reset.click();
-  await expect(page.getByRole('option', { name: 'First tag only', exact: true })).toBeVisible();
-  await expect(page.getByRole('option', { name: 'Second tag only', exact: true })).toBeVisible();
+  await expect(page.getByRole('option', { name: /^First tag only(,|$)/ })).toBeVisible();
+  await expect(page.getByRole('option', { name: /^Second tag only(,|$)/ })).toBeVisible();
 }
 
 for (const [language, width, height] of [

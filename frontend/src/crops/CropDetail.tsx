@@ -1628,6 +1628,7 @@ const detailSectionGridSx = {
           highlightQuery={normalizedSearchQuery}
           matchedGroupRowIds={matchedGroupRowIds}
           bulkSelection={bulkSelection}
+          showLibraryStatus={Boolean(onPublishCrop)}
           onResetColors={onResetColors}
           bulkVisibleCropIds={bulkVisibleCropIds}
           onSelect={(crop, itemKind, speciesKey) => {

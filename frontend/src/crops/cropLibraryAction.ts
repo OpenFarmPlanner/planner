@@ -332,6 +332,16 @@ export function resolveCropLibraryTooltip(
   return pointer ? `${formatSpeciesChangePointer(pointer, t)} ${base}` : base;
 }
 
+/** What a crop list row shows and announces about a crop's library state. */
+export function resolveCropLibraryStatus(crop: Crop, t: TFunction<'crops'>) {
+  const action = resolveCropLibraryAction(crop);
+  return {
+    action,
+    visual: resolveCropLibraryStatusVisual(action),
+    tooltip: resolveCropLibraryTooltip(action, crop, t) || resolveCropLibraryLabel(action, t),
+  };
+}
+
 /** How the crop list's compact status icon presents a resolved action. */
 export type CropLibraryStatusVisual =
   | 'notLinked'
