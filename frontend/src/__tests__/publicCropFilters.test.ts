@@ -73,7 +73,7 @@ describe('getPublicCropFilterOptions', () => {
   it('has nothing to offer for an empty library', () => {
     expect(getPublicCropFilterOptions([])).toEqual({
       cropFamilyOptions: [], varietyOptions: [], nutrientOptions: [],
-      plantHealthOptions: [], plantHealthValues: new Map(),
+      plantHealthOptions: [], plantHealthValues: new Map(), harvestMethods: new Map(),
     });
   });
 });
@@ -183,9 +183,9 @@ describe('matchesPublicCropFilters', () => {
     });
 
     it('filters expected yield the same way', () => {
-      expect(matchesPublicCropFilters(crop({ expected_yield: 5 }), filters({ yieldMin: '2', yieldMax: '10' }), testMeasurements())).toBe(true);
-      expect(matchesPublicCropFilters(crop({ expected_yield: 1 }), filters({ yieldMin: '2' }), testMeasurements())).toBe(false);
-      expect(matchesPublicCropFilters(crop({ expected_yield: 20 }), filters({ yieldMax: '10' }), testMeasurements())).toBe(false);
+      expect(matchesPublicCropFilters(crop({ expected_yield: 5, harvest_method: 'per_sqm' }), filters({ yieldMin: '2', yieldMax: '10' }), testMeasurements())).toBe(true);
+      expect(matchesPublicCropFilters(crop({ expected_yield: 1, harvest_method: 'per_sqm' }), filters({ yieldMin: '2' }), testMeasurements())).toBe(false);
+      expect(matchesPublicCropFilters(crop({ expected_yield: 20, harvest_method: 'per_sqm' }), filters({ yieldMax: '10' }), testMeasurements())).toBe(false);
     });
 
     it('excludes a crop with no yield once a yield bound is set', () => {
@@ -194,10 +194,32 @@ describe('matchesPublicCropFilters', () => {
       expect(matchesPublicCropFilters(crop({}), filters({ yieldMax: '10' }), testMeasurements())).toBe(false);
     });
 
+    it('excludes a yield per plant or without a unit once a yield bound is set', () => {
+      for (const harvest_method of ['per_plant', ''] as const) {
+        const entry = crop({ expected_yield: 4, harvest_method });
+        expect(matchesPublicCropFilters(entry, filters({ yieldMin: '3' }), testMeasurements())).toBe(false);
+        expect(matchesPublicCropFilters(entry, filters({ yieldMax: '5' }), testMeasurements())).toBe(false);
+        expect(matchesPublicCropFilters(entry, EMPTY_PUBLIC_CROP_FILTERS, testMeasurements())).toBe(true);
+      }
+    });
+
+    it('judges a variety without its own harvest method by the species entry', () => {
+      const entries = [
+        crop({ id: 1, crop_species: 7, variety: '', harvest_method: 'per_sqm' }),
+        crop({ id: 2, crop_species: 7, variety: 'Fläche', expected_yield: 4 }),
+        crop({ id: 3, crop_species: 7, variety: 'Pflanze', expected_yield: 4, harvest_method: 'per_plant' }),
+      ];
+      const { harvestMethods } = getPublicCropFilterOptions(entries);
+
+      expect(entries.filter((entry) => matchesPublicCropFilters(
+        entry, filters({ yieldMin: '3' }), testMeasurements(), undefined, harvestMethods,
+      )).map((entry) => entry.id)).toEqual([2]);
+    });
+
     it('treats a zero bound as a real bound, not as "unset"', () => {
       // '0' is truthy as a string, so the filter applies.
-      expect(matchesPublicCropFilters(crop({ expected_yield: -1 } as Partial<PublicCrop>), filters({ yieldMin: '0' }), testMeasurements())).toBe(false);
-      expect(matchesPublicCropFilters(crop({ expected_yield: 0 }), filters({ yieldMin: '0' }), testMeasurements())).toBe(true);
+      expect(matchesPublicCropFilters(crop({ expected_yield: -1, harvest_method: 'per_sqm' } as Partial<PublicCrop>), filters({ yieldMin: '0' }), testMeasurements())).toBe(false);
+      expect(matchesPublicCropFilters(crop({ expected_yield: 0, harvest_method: 'per_sqm' }), filters({ yieldMin: '0' }), testMeasurements())).toBe(true);
     });
   });
 

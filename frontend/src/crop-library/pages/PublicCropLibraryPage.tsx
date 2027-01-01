@@ -674,8 +674,10 @@ export default function PublicCropLibraryPage() {
   const libraryFilterOptions = useMemo(() => getPublicCropFilterOptions(crops), [crops]);
   const normalizedSearchQuery = normalizePublicCropSearchQuery(query);
   const filterMatchingLibraryCrops = useMemo(
-    () => crops.filter((crop) => matchesPublicCropFilters(crop, libraryFilters, measurements, libraryFilterOptions.plantHealthValues)),
-    [crops, libraryFilters, measurements, libraryFilterOptions.plantHealthValues],
+    () => crops.filter((crop) => matchesPublicCropFilters(
+      crop, libraryFilters, measurements, libraryFilterOptions.plantHealthValues, libraryFilterOptions.harvestMethods,
+    )),
+    [crops, libraryFilters, measurements, libraryFilterOptions.plantHealthValues, libraryFilterOptions.harvestMethods],
   );
   const matchesLibrarySearchQuery = useCallback(
     (crop: PublicCrop, searchQuery: string) => publicCropMatchesSearchQuery(crop, searchQuery, {

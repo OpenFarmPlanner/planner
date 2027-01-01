@@ -157,10 +157,22 @@ describe('matchesYieldBounds', () => {
   it('compares the shown numbers', () => {
     // 1 lb/ft² is stored as 4.882 kg/m².
     const bounds = { yieldMin: '4.882', yieldMax: '' };
-    expect(matchesYieldBounds(4.88, bounds, us)).toBe(true);
-    expect(matchesYieldBounds(4.88, bounds, metric)).toBe(false);
-    expect(matchesYieldBounds(null, bounds, us)).toBe(false);
-    expect(matchesYieldBounds(null, { yieldMin: '', yieldMax: '' }, us)).toBe(true);
+    expect(matchesYieldBounds(4.88, 'per_sqm', bounds, us)).toBe(true);
+    expect(matchesYieldBounds(4.88, 'per_sqm', bounds, metric)).toBe(false);
+    expect(matchesYieldBounds(null, 'per_sqm', bounds, us)).toBe(false);
+    expect(matchesYieldBounds(null, '', { yieldMin: '', yieldMax: '' }, us)).toBe(true);
+  });
+
+  it('compares a yield sent as a decimal string', () => {
+    const bounds = { yieldMin: '3', yieldMax: '5' };
+    expect(matchesYieldBounds('4.000', 'per_sqm', bounds, metric)).toBe(true);
+    expect(matchesYieldBounds('6.000', 'per_sqm', bounds, metric)).toBe(false);
+  });
+
+  it.each(['per_plant', '', undefined])('matches no bound without a yield per area (%s)', (harvestMethod) => {
+    expect(matchesYieldBounds(4, harvestMethod, { yieldMin: '3', yieldMax: '' }, metric)).toBe(false);
+    expect(matchesYieldBounds(4, harvestMethod, { yieldMin: '', yieldMax: '5' }, metric)).toBe(false);
+    expect(matchesYieldBounds(4, harvestMethod, { yieldMin: '', yieldMax: '' }, metric)).toBe(true);
   });
 });
 

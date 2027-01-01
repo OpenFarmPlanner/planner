@@ -256,6 +256,9 @@ being rounded.
 - **A yield needs its harvest method.** A history entry or comparison that does
   not have it shows the stored number in kg.
 - **Yield filters** keep their bounds in kg/m² and compare the shown numbers.
+  With a bound set, only a yield per m² can match: a yield per plant or without
+  a harvest method is not listed. A library Sorte without its own method takes
+  the species entry's.
 - **Seed demand** shows ounces, and pounds from 16 oz. Packages stay in ounces,
   so that a 20 oz bag reads as on the order. `SeedDemand` copies to the clipboard
   what the screen shows.

@@ -386,7 +386,12 @@ const detailSectionGridSx = {
       );
       const nutrientMatches = filters.selectedNutrientFilter.length === 0
         || getEffectiveCropValue(crop, 'nutrient_demand') === filters.selectedNutrientFilter;
-      const yieldMatches = matchesYieldBounds(getEffectiveCropValue(crop, 'expected_yield'), filters, measurements);
+      const yieldMatches = matchesYieldBounds(
+        getEffectiveCropValue(crop, 'expected_yield'),
+        getEffectiveCropValue(crop, 'harvest_method'),
+        filters,
+        measurements,
+      );
       const supplierIds = [
         crop.supplier?.id,
         crop.selected_seed_demand_supplier,

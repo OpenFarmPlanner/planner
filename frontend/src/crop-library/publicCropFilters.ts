@@ -41,6 +41,8 @@ export interface PublicCropFilterOptions {
   nutrientOptions: string[];
   plantHealthOptions: PlantHealthSelection[];
   plantHealthValues: ReadonlyMap<number, PlantHealthSelections | null>;
+  /** Each entry's harvest method; a variety without one takes the species entry's. */
+  harvestMethods: ReadonlyMap<number, PublicCrop['harvest_method']>;
 }
 
 export function getPublicCropFilterOptions(crops: readonly PublicCrop[]): PublicCropFilterOptions {
@@ -52,8 +54,12 @@ export function getPublicCropFilterOptions(crops: readonly PublicCrop[]): Public
   const plantHealthValues = new Map(crops.map(crop => [crop.id,
     crop.plant_health ?? ((crop.variety || '').trim() ? general.get(getCropSpeciesKey(crop))?.plant_health : null) ?? null,
   ]));
+  const harvestMethods = new Map(crops.map(crop => [crop.id,
+    crop.harvest_method || ((crop.variety || '').trim() ? general.get(getCropSpeciesKey(crop))?.harvest_method : ''),
+  ]));
   return {
     plantHealthValues,
+    harvestMethods,
     plantHealthOptions: normalizePlantHealthSelections([...plantHealthValues.values()]
       .flatMap(value => value?.entries ?? []).filter(entry => entry.catalogue_identity)),
     cropFamilyOptions: Array.from(new Set(crops.map((entry) => entry.crop_family?.trim()).filter(Boolean) as string[])).sort((a, b) => a.localeCompare(b)),
@@ -64,7 +70,8 @@ export function getPublicCropFilterOptions(crops: readonly PublicCrop[]): Public
 
 /** Whether a single public crop entry matches the given attribute filters (text search is handled separately by each caller). */
 export function matchesPublicCropFilters(crop: PublicCrop, filters: PublicCropFilterState,
-  measurements: Measurements, plantHealthValues?: ReadonlyMap<number, PlantHealthSelections | null>): boolean {
+  measurements: Measurements, plantHealthValues?: ReadonlyMap<number, PlantHealthSelections | null>,
+  harvestMethods?: PublicCropFilterOptions['harvestMethods']): boolean {
   const parsedGrowthDaysMin = filters.growthDaysMin ? Number(filters.growthDaysMin) : null;
   const parsedGrowthDaysMax = filters.growthDaysMax ? Number(filters.growthDaysMax) : null;
 
@@ -88,7 +95,9 @@ export function matchesPublicCropFilters(crop: PublicCrop, filters: PublicCropFi
     && (parsedGrowthDaysMax === null || (growthValue !== null && growthValue <= parsedGrowthDaysMax))
   );
 
-  const yieldMatches = matchesYieldBounds(crop.expected_yield, filters, measurements);
+  const yieldMatches = matchesYieldBounds(
+    crop.expected_yield, harvestMethods?.get(crop.id) ?? crop.harvest_method, filters, measurements,
+  );
 
   const seedTypeMatches = matchesSeedTypeFilter(crop, filters.seedType);
 
