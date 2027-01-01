@@ -1,0 +1,33 @@
+{
+  "_comment": "Search rules of docs/search.md, shared by searchText.test.ts and farm/tests/test_search_text.py. Each pair is [record text, query].",
+  "found": [
+    ["Möhre", "Möhre"],
+    ["Möhre", "mohre"],
+    ["Möhre", "Moehre"],
+    ["MÖHRE", "moehre"],
+    ["Mo\u0308hre", "Moehre"],
+    ["Mo\u0308hre", "Möhre"],
+    ["Rüben", "Rueben"],
+    ["Rote Rübe", "ruebe"],
+    ["Grünkohl", "Gruenkohl"],
+    ["Äpfel", "aepfel"],
+    ["Möhre und Rüben", "moehre rueben"],
+    ["Möhre", "oeh"],
+    ["Cœur de bœuf", "coeur"],
+    ["Cœur de bœuf", "coeur de boeuf"],
+    ["Straße", "strasse"],
+    ["Strasse", "straße"],
+    ["Crème", "creme"],
+    ["Neue Rübe", "neue"]
+  ],
+  "notFound": [
+    ["Courgette", "coeur"],
+    ["cour", "coeur"],
+    ["Neu", "neue"],
+    ["Neu aus Möhren", "neue"],
+    ["Mohre", "moehre"],
+    ["Moehre", "mohre"],
+    ["Crème", "creeme"],
+    ["Citroën", "citroeen"]
+  ]
+}

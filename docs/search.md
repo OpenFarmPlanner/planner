@@ -41,12 +41,27 @@ Query and record text are compared in a normalized form:
 2. `ß` (and `ẞ`) becomes `ss`: "Straße" matches "strasse".
 3. Unicode NFD decomposition, then every combining mark is removed, so
    diacritics do not matter: "rube" finds "Rübe", "creme" finds "Crème".
-   Umlauts fold to their base letter (`ü` → `u`), **not** to `ue`.
-4. The ligatures `œ` and `æ`, which NFD leaves intact, become `oe` and `ae`:
-   "coeur de boeuf" finds "Cœur de bœuf". The backend helper
-   `farm.utils.normalize_search_text` applies the same rules; the crop
-   library's variety trade names are stored in that form
-   ([RFC](./rfc-variety-trade-names.md)).
+   Umlauts fold to their base letter (`ü` → `u`).
+4. A record text with `ä`, `ö` or `ü` (composed or decomposed) is searched in a
+   second form too, with each spelled out as `ae`, `oe`, `ue`: "Moehre",
+   "Möhre" and "mohre" all find "Möhre". Only record texts are spelled out,
+   never the query, and only real umlauts: "coeur" does not find "cour", "neue"
+   does not find "neu", and "Citroën" is not "Citroeen". All umlauts of a text
+   are spelled out together, so one term cannot mix "ue" for one umlaut with a
+   bare "u" for another of the same text.
+5. The ligatures `œ` and `æ`, which NFD leaves intact, become `oe` and `ae`:
+   "coeur de boeuf" finds "Cœur de bœuf".
+
+Searches use `buildSearchText` (`farm.utils.build_search_text`) on record texts;
+both sides run the examples of `tests/fixtures/search_text.json`. Identity and
+duplicate comparisons use `normalizeSearchText` / `normalize_search_text`, which
+covers rules 1–3 and 5 only; the crop library's variety trade names are stored
+in that form ([RFC](./rfc-variety-trade-names.md)).
+
+Community topics and the plant-health catalogue store only the normalized text,
+which has no umlauts left. For a term that could hit a spelled-out umlaut, the
+backend narrows by the stored text and checks the candidates' original text;
+nothing stored is rewritten.
 
 ## Terms and AND
 

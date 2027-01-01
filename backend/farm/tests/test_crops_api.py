@@ -123,6 +123,8 @@ class CropApiTest(ProjectApiTestCase):
         self.assertEqual(self._search_crops('strasse'), ['Straße Beet Cœur de bœuf'])
         self.assertEqual(self._search_crops('coeur de boeuf'), ['Straße Beet Cœur de bœuf'])
         self.assertEqual(self._search_crops('paradeiser harzfeuer'), ['Fleischtomate Harzfeuer'])
+        # Umlauts are also found spelled out, without touching "coeur".
+        self.assertEqual(self._search_crops('ruebe'), ['Rote Bete'])
         self.assertEqual(self._search_crops('paradeiser rote'), [])
         self.assertEqual(self._search_crops('no such crop'), [])
         self.assertEqual(len(self._search_crops('   ')), 4)

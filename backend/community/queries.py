@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from functools import reduce
-from operator import add, and_
+from operator import add, and_, or_
 from typing import Any
 
 from django.db.models import (
@@ -22,7 +22,7 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 
 from community.models import CommunityReply, CommunityTopic, CommunityVote
-from farm.utils import normalize_search_text
+from farm.utils import build_search_text, search_query_terms, spelled_out_umlaut_fragments
 
 SORT_ACTIVITY = 'activity'
 SORT_VOTES = 'votes'
@@ -74,6 +74,24 @@ def visible_topics(user_id: int | None) -> QuerySet[CommunityTopic]:
     )
 
 
+def _term_matches(
+    topics: QuerySet[CommunityTopic], term: str, fields: tuple[str, ...] = ('title', 'body'),
+) -> Q:
+    """Topics with ``term`` in one of ``fields``, umlauts also spelled out (docs/search.md)."""
+    condition = reduce(or_, [Q(**{f'search_{field}__contains': term}) for field in fields])
+    fragments = spelled_out_umlaut_fragments(term)
+    if not fragments:
+        return condition
+    candidates = topics.filter(reduce(or_, [
+        reduce(and_, [Q(**{f'search_{field}__contains': part}) for part in fragments])
+        for field in fields
+    ])).values_list('pk', *fields)
+    return condition | Q(pk__in=[
+        pk for pk, *texts in candidates
+        if any(term in build_search_text(text) for text in texts)
+    ])
+
+
 def list_topics(user_id: int | None, filters: dict[str, Any]) -> QuerySet[CommunityTopic]:
     """Values of one filter combine with OR, filters and search with AND (docs/search.md)."""
     topics = visible_topics(user_id)
@@ -81,8 +99,7 @@ def list_topics(user_id: int | None, filters: dict[str, Any]) -> QuerySet[Commun
         topics = topics.filter(category__in=filters['category'])
     if filters['status']:
         topics = topics.filter(status__in=filters['status'])
-    terms = dict.fromkeys(normalize_search_text(filters['q']).split())
-    matches = [Q(search_title__contains=term) | Q(search_body__contains=term) for term in terms]
+    matches = [_term_matches(topics, term) for term in search_query_terms(filters['q'])]
     if matches:
         topics = topics.filter(reduce(and_, matches))
     return topics.order_by(*_SORT_ORDER[filters['sort']])
@@ -91,17 +108,21 @@ def list_topics(user_id: int | None, filters: dict[str, Any]) -> QuerySet[Commun
 def similar_topics(user_id: int | None, title: str) -> QuerySet[CommunityTopic]:
     """Topics whose title shares at least half of the words of ``title``, best match first."""
     terms = [
-        term for term in dict.fromkeys(normalize_search_text(title).split())
+        term for term in search_query_terms(title)
         if len(term) >= _SIMILAR_MIN_TERM_LENGTH
     ][:SIMILAR_MAX_TERMS]
     if not terms:
         return CommunityTopic.objects.none()
+    topics = visible_topics(user_id)
     hits = reduce(add, [
-        Case(When(search_title__contains=term, then=1), default=0, output_field=IntegerField())
+        Case(
+            When(_term_matches(topics, term, ('title',)), then=1),
+            default=0, output_field=IntegerField(),
+        )
         for term in terms
     ])
     return (
-        visible_topics(user_id)
+        topics
         .annotate(hits=hits)
         .filter(hits__gte=(len(terms) + 1) // 2)
         .order_by('-hits', '-vote_count', '-pk')[:SIMILAR_LIMIT]

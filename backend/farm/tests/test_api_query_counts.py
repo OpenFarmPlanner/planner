@@ -539,6 +539,9 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         add_identity(0)
         self.client.get(entries_url)
         self.client.get(hosts_url)
+        spelled_out_url = f'{entries_url}?q=schaedling'
+        with CaptureQueriesContext(connection) as initial_search:
+            self.assertEqual(self.client.get(spelled_out_url).data['count'], 1)
         with CaptureQueriesContext(connection) as initial_entries:
             initial_entry_response = self.client.get(entries_url)
         with CaptureQueriesContext(connection) as initial_hosts:
@@ -549,6 +552,9 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             response = self.client.get(entries_url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['count'], initial_entry_response.data['count'] + ROW_COUNT)
+        with self.assertNumQueries(len(initial_search)):
+            response = self.client.get(spelled_out_url)
+        self.assertEqual(response.data['count'], ROW_COUNT + 1)
         with self.assertNumQueries(len(initial_hosts)):
             response = self.client.get(hosts_url)
         self.assertEqual(response.status_code, 200)
@@ -3650,6 +3656,28 @@ class CommunityBoardQueryCountTest(TestCase):
             '/openfarmplanner/api/community/topics/similar/?title=topic', self._add_topic,
             ROW_COUNT + 1,
         )
+
+    def test_search_for_a_spelled_out_umlaut(self) -> None:
+        def add(index: int) -> None:
+            topic = self._add_topic(100 + index)
+            CommunityTopic.objects.filter(pk=topic.pk).update(title='Äpfel', search_title='apfel')
+
+        urls = [
+            '/openfarmplanner/api/community/topics/?q=aepfel',
+            '/openfarmplanner/api/community/topics/similar/?title=aepfel',
+        ]
+        add(0)
+        expected = {}
+        for url in urls:
+            with CaptureQueriesContext(connection) as baseline:
+                self.assertEqual(len(self._get(url, None).data['results']), 1)
+            expected[url] = len(baseline)
+        for index in range(1, ROW_COUNT + 1):
+            add(index)
+        for url in urls:
+            with self.subTest(url=url), self.assertNumQueries(expected[url]):
+                response = self._get(url, None)
+            self.assertEqual(len(response.data['results']), ROW_COUNT + 1)
 
     def test_reply_list(self) -> None:
         self._assert_constant(

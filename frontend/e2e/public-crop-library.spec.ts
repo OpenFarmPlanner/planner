@@ -1822,6 +1822,12 @@ test('the import dialog and the library page find the same crops without accents
     const query = `suchrube fruhe ${stamp}`;
     await dialog.getByLabel('Kulturen suchen').fill(query);
     await expect.poll(() => rowNames(dialog.getByRole('listbox'))).toEqual(expected);
+    // The umlaut itself and the spelled-out form find the same rows (#3471).
+    for (const spelling of [`Suchrübe Frühe ${stamp}`, `Suchruebe Fruehe ${stamp}`]) {
+      await dialog.getByLabel('Kulturen suchen').fill(spelling);
+      await expect.poll(() => rowNames(dialog.getByRole('listbox'))).toEqual(expected);
+    }
+    await dialog.getByLabel('Kulturen suchen').fill(query);
 
     await dialog.getByRole('link', { name: 'Kulturbibliothek öffnen' }).click();
     await expect(page.getByRole('heading', { name: 'Kulturbibliothek', exact: true })).toBeVisible();

@@ -1,5 +1,5 @@
 import type { PublicCrop } from '../api/types';
-import { normalizeSearchText, tokenizeSearchQuery } from '../search/searchText';
+import { buildSearchText, normalizeSearchText, textContainsTerm, tokenizeSearchQuery } from '../search/searchText';
 import { normalizeCropGroupSearchQuery } from './cropGroupSearch';
 import { getCropSpeciesLabel, type CropHierarchyItem } from './cropHierarchy';
 
@@ -63,7 +63,7 @@ export function publicCropMatchesSearchQuery(
   if (terms.length === 0) {
     return searchableTexts.some((value) => value.toLowerCase().includes(normalizedQuery));
   }
-  const normalizedTexts = searchableTexts.map((value) => normalizeSearchText(value));
+  const normalizedTexts = searchableTexts.map((value) => buildSearchText(value));
   return terms.every((term) => normalizedTexts.some((text) => text.includes(term)));
 }
 
@@ -88,14 +88,14 @@ export function getPublicCropSynonymHints(
     else groups.set(item.speciesKey, [item]);
   });
   groups.forEach((group) => {
-    const visibleNames = group.map((item) => normalizeSearchText(item.label));
-    const unexplained = terms.filter((term) => !visibleNames.some((name) => name.includes(term)));
+    const visibleNames = group.map((item) => item.label);
+    const unexplained = terms.filter((term) => !visibleNames.some((name) => textContainsTerm(name, term)));
     if (unexplained.length === 0) {
       return;
     }
     const speciesNames = group.flatMap((item) => item.crop?.crop_species_search_names ?? []);
     const synonym = unexplained
-      .map((term) => speciesNames.find((name) => normalizeSearchText(name).includes(term)))
+      .map((term) => speciesNames.find((name) => textContainsTerm(name, term)))
       .find(Boolean);
     if (synonym) {
       group.filter((item) => item.kind === 'species').forEach((item) => hints.set(item.id, synonym));

@@ -1,5 +1,5 @@
 import type { Bed, Field, Location } from '../../api/types';
-import { normalizeSearchText } from '../../search/searchText';
+import { buildSearchText } from '../../search/searchText';
 import { toNumericValue } from '../../pages/plantingPlansUtils';
 
 interface PickerPath {
@@ -55,7 +55,7 @@ export function buildBedPickerResults(
     if (id === undefined || !isAssignable(location)) continue;
     locationsById.set(id, {
       kind: 'location', id, name, locationId: id, locationName: name, fieldId: null, fieldName: '',
-      searchText: normalizeSearchText(name),
+      searchText: buildSearchText(name),
     });
   }
 
@@ -66,7 +66,7 @@ export function buildBedPickerResults(
     if (id === undefined || !location || !isAssignable(field)) continue;
     fieldsById.set(id, {
       ...location, kind: 'field', id, name, fieldId: id, fieldName: name,
-      searchText: normalizeSearchText([location.name, name].join('\n')),
+      searchText: buildSearchText([location.name, name].join('\n')),
     });
   }
 
@@ -77,7 +77,7 @@ export function buildBedPickerResults(
     if (id === undefined || !field || !isAssignable(bed)) continue;
     results.push({
       ...field, kind: 'bed', id, name, areaSqm: toNumericValue(area_sqm),
-      searchText: normalizeSearchText([field.locationName, field.name, name].join('\n')),
+      searchText: buildSearchText([field.locationName, field.name, name].join('\n')),
     });
   }
 
@@ -114,7 +114,7 @@ export function buildHistoricalAreaOption(
   if (area.kind === 'location') {
     return {
       ...site, kind: 'location', id: location.id, name: location.name, fieldId: null, fieldName: '',
-      searchText: normalizeSearchText(location.name),
+      searchText: buildSearchText(location.name),
     };
   }
   if (field?.id === undefined) return undefined;
@@ -122,13 +122,13 @@ export function buildHistoricalAreaOption(
   if (area.kind === 'field') {
     return {
       ...parcel, kind: 'field', id: field.id, name: field.name,
-      searchText: normalizeSearchText([location.name, field.name].join('\n')),
+      searchText: buildSearchText([location.name, field.name].join('\n')),
     };
   }
   if (bed?.id === undefined) return undefined;
   return {
     ...parcel, kind: 'bed', id: bed.id, name: bed.name, areaSqm: toNumericValue(bed.area_sqm),
-    searchText: normalizeSearchText([location.name, field.name, bed.name].join('\n')),
+    searchText: buildSearchText([location.name, field.name, bed.name].join('\n')),
   };
 }
 

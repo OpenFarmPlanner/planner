@@ -4,7 +4,7 @@
  * `usePlantingPlanSearch`), so the same input always yields the same hits.
  * The rules are specified in `docs/search.md`.
  */
-import { normalizeSearchText } from '../search/searchText';
+import { buildSearchText, normalizeSearchText } from '../search/searchText';
 import type { PlantingPattern } from '../planting-plans/plantingPattern';
 import { formatCalendarDate } from '../utils/dateFormat';
 
@@ -190,7 +190,7 @@ export function createPlantingPlanSearchRecord(input: PlantingPlanSearchRecordIn
       continue;
     }
     seenSynonyms.add(normalized);
-    normalizedSynonyms.push({ name, normalized });
+    normalizedSynonyms.push({ name, normalized: buildSearchText(name) });
   }
   return {
     ...input,
@@ -208,8 +208,8 @@ export function createPlantingPlanSearchRecord(input: PlantingPlanSearchRecordIn
       ...buildDateSearchTexts(input.harvestEndDate, input.dateLanguage),
     ]
       .filter((text) => text.length > 0)
-      .map(normalizeSearchText),
-    normalizedNotes: normalizeSearchText(input.notesText),
+      .map(buildSearchText),
+    normalizedNotes: buildSearchText(input.notesText),
     normalizedSynonyms,
   };
 }

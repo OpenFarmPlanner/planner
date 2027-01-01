@@ -14,7 +14,7 @@ from django.db.models import QuerySet
 
 from crops.models import CropSpecies, PlantFamilyTranslation
 from farm.models import PublicCrop, PublicCropTradeName
-from farm.utils import all_terms_found, normalize_search_text, search_query_terms
+from farm.utils import all_terms_found, build_search_text, search_query_terms
 
 
 def matching_public_crop_ids(queryset: QuerySet[PublicCrop], query: str) -> list[int]:
@@ -39,9 +39,9 @@ def matching_public_crop_ids(queryset: QuerySet[PublicCrop], query: str) -> list
         pk
         for pk, name, variety, species_id, family_id in rows
         if all_terms_found(terms, [
-            normalize_search_text(name),
-            normalize_search_text(variety),
-            normalize_search_text(family_id),
+            build_search_text(name),
+            build_search_text(variety),
+            build_search_text(family_id),
             *species_texts.get(species_id, ()),
             *family_texts.get(family_id, ()),
             *trade_names.get(pk, ()),
@@ -53,7 +53,7 @@ def _species_texts(species_ids: set[int]) -> dict[int, list[str]]:
     species_list = CropSpecies.objects.filter(pk__in=species_ids).prefetch_related('translations')
     return {
         species.pk: [
-            normalize_search_text(name)
+            build_search_text(name)
             for name in (*species.search_names(), species.eppo_code)
         ]
         for species in species_list
@@ -64,7 +64,7 @@ def _family_texts(family_ids: set[str]) -> dict[str, list[str]]:
     texts: defaultdict[str, list[str]] = defaultdict(list)
     rows = PlantFamilyTranslation.objects.filter(family_id__in=family_ids)
     for family_id, name in rows.values_list('family_id', 'name'):
-        texts[family_id].append(normalize_search_text(name))
+        texts[family_id].append(build_search_text(name))
     return texts
 
 
@@ -72,5 +72,5 @@ def _trade_name_texts(entry_ids: list[int]) -> dict[int, list[str]]:
     texts: defaultdict[int, list[str]] = defaultdict(list)
     rows = PublicCropTradeName.objects.filter(public_crop_id__in=entry_ids)
     for entry_id, name in rows.values_list('public_crop_id', 'name'):
-        texts[entry_id].append(normalize_search_text(name))
+        texts[entry_id].append(build_search_text(name))
     return texts

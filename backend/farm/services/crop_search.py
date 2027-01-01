@@ -3,7 +3,7 @@
 The stored ``name_normalized`` columns only casefold, so a database lookup would
 not fold diacritics ("rube" finding "Rübe") as the page search does. A project
 holds a few hundred crops at most, so the candidates are matched in Python with
-``normalize_search_text``, the same folding the frontend applies.
+``build_search_text``, the same folding the frontend applies.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from __future__ import annotations
 from django.db.models import QuerySet
 
 from farm.models import Crop
-from farm.utils import all_terms_found, normalize_search_text, search_query_terms
+from farm.utils import all_terms_found, build_search_text, search_query_terms
 
 
 def _search_texts(crop: Crop) -> list[str]:
@@ -20,7 +20,7 @@ def _search_texts(crop: Crop) -> list[str]:
     texts = [label]
     if crop.crop_species_id:
         texts.extend(crop.crop_species.search_names())
-    return [normalize_search_text(text) for text in texts]
+    return [build_search_text(text) for text in texts]
 
 
 def matching_crop_ids(queryset: QuerySet[Crop], query: str) -> list[int]:

@@ -93,6 +93,42 @@ def normalize_search_text(value: str | None) -> str:
     return _COMBINING_MARKS.sub('', unicodedata.normalize('NFD', compacted))
 
 
+# An a, o or u followed by the combining diaeresis, as NFD writes ä, ö and ü.
+_DECOMPOSED_UMLAUT = re.compile('([aou])\u0308', re.IGNORECASE)
+# An "e" that may be the one added when an umlaut is spelled out.
+_SPELLED_OUT_E = re.compile(r'(?<=[aou])e')
+
+
+def build_search_text(value: str | None) -> str:
+    """The form of a record text that query terms are looked up in.
+
+    A text with umlauts holds a second line with each spelled out ("Möhre" →
+    "mohre" and "moehre"); other texts are only folded, so "coeur" never matches
+    "cour". Mirrors ``buildSearchText`` in the frontend. Not for identity or
+    duplicate comparisons.
+    """
+    folded = normalize_search_text(value)
+    decomposed = unicodedata.normalize('NFD', value or '')
+    if '\u0308' not in decomposed:
+        return folded
+    spelled_out = normalize_search_text(_DECOMPOSED_UMLAUT.sub(r'\1e', decomposed))
+    return folded if spelled_out == folded else f'{folded}\n{spelled_out}'
+
+
+def spelled_out_umlaut_fragments(term: str) -> list[str]:
+    """What stored folded text must hold for ``term`` to hit a spelled-out umlaut.
+
+    Stored search columns hold the folded text only, which lost its umlauts.
+    "moehre" → ["mo", "hre"]: candidates containing both are then checked against
+    their original text. Empty when ``term`` cannot hit a spelled-out umlaut.
+    """
+    rest = term.removeprefix('e')
+    fragments = _SPELLED_OUT_E.split(rest)
+    if rest == term and len(fragments) == 1:
+        return []
+    return [fragment for fragment in fragments if fragment]
+
+
 def search_query_terms(query: str | None) -> list[str]:
     """The folded, distinct terms of a search text (``docs/search.md`` §Terms and AND)."""
     return list(dict.fromkeys(normalize_search_text(query).split()))

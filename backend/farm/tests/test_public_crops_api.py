@@ -7891,6 +7891,9 @@ class PublicCropSearchApiTest(DRFAPITestCase):
         for query in ('fruhe', 'precoce doree', 'prufmohre nantaise', 'fruhe radix'):
             with self.subTest(query=query):
                 self.assertEqual(self._ids(query), {self.variety.pk})
+        for query in ('pruefmoehre', 'Pruefwurzel'):
+            with self.subTest(query=query):
+                self.assertEqual(self._ids(query), both)
         # The plant family is stored on the Kultur entry only.
         self.assertEqual(self._ids('apiacéae'), {self.general.pk})
         self.assertEqual(self._ids('gibtesnicht'), set())
