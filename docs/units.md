@@ -154,7 +154,8 @@ them.
 - **Free area in a plan:** a metric project takes it rounded down to 0.01 m²,
   unless it was measured in feet; a project with US units takes it exactly. An
   entry that reads like the free area means the free area: 107.64 ft² in a bed
-  of 10 m² is 10 m², not 10.00008 m².
+  of 10 m² is 10 m², not 10.00008 m². The table and the row editor of the plan
+  details (#3522) follow this.
 - **Requests:** `area_input_value` accepts 0.01 m² only and reports a finer
   entry. An area converted from ft², stored or calculated goes to
   `area_usage_sqm` when it has more decimals (`planAreaInput`).

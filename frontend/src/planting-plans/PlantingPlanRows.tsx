@@ -13,6 +13,7 @@ import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { useMeasurements } from '../hooks/useMeasurements';
 import { useRemainingAreaQuery } from '../components/planting-plans/rotation/useRotationQueries';
 import { useTranslation } from '../i18n';
+import { areaCapacityFromResponse, matchingFreeArea } from '../pages/useAreaValidationDialog';
 import { formatPlanArea } from '../pages/plantingPlansUtils';
 import { useCalculatedMarker } from '../pages/useCalculatedMarker';
 import { exceedsArea, isSameMeasurement, type MeasurementKind, type UnitSystem } from '../utils/measurementConversion';
@@ -604,8 +605,12 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const canReset = bedLength !== null || bedWidth !== null || cropInRowCm !== null || cropRowCm !== null;
   const normalizedDraftArea = draft ? planArea(draft.areaSqm, system) : null;
   const areaChanged = draft !== null && !isSameMeasurement(normalizedDraftArea, initial.areaSqm, 'area', system);
-  const areaEnlarged = areaChanged && normalizedDraftArea !== null
-    && (initial.areaSqm === null || normalizedDraftArea > initial.areaSqm);
+  // An entry in ft² that reads like the free area means exactly that area, as in the table (#3522).
+  const areaCapacity = capacity ? areaCapacityFromResponse(capacity) : null;
+  const requestedArea = (areaCapacity && normalizedDraftArea !== null
+    ? matchingFreeArea(areaCapacity, normalizedDraftArea, system) : null) ?? normalizedDraftArea;
+  const areaEnlarged = areaChanged && requestedArea !== null
+    && (initial.areaSqm === null || requestedArea > initial.areaSqm);
 
   const alongBedSideM = editor ? (editor.direction === 'along_length' ? bedLength : bedWidth) : null;
   const tooManyPlantsError = (() => {
@@ -697,7 +702,7 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     const payload: Partial<PlantingPlan> = {
       row_count: rowCount, row_length_m: rowLength, in_row_spacing_m: ownInRowM, row_spacing_m: ownRowM,
       ...(includePlantCount ? { row_plant_count: nextRowPlantCount } : {}),
-      ...(areaChanged && normalizedDraftArea !== null ? { area_usage_sqm: normalizedDraftArea } : {}),
+      ...(areaChanged && requestedArea !== null ? { area_usage_sqm: requestedArea } : {}),
       ...(markAreaExplicit ? { row_area_is_explicit: true }
         : clearAreaExplicit ? { row_area_is_explicit: false } : {}),
     };
@@ -786,7 +791,7 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
         from: areaValue(initial.areaSqm), to: areaValue(normalizedDraftArea), unit: measurements.unit('area'),
       })
       : '',
-    freeArea !== null && normalizedDraftArea !== null && exceedsArea(normalizedDraftArea, freeArea)
+    freeArea !== null && requestedArea !== null && exceedsArea(requestedArea, freeArea)
       ? t('rows.freeArea', { value: areaValue(freeArea), unit: measurements.unit('area') })
       : '',
   );

@@ -1311,3 +1311,43 @@ it('brings back the plan\'s area when emptied without a row spacing (#3545)', ()
   editor.expectFields({ area: '15' });
   expect(editor.field('area')).not.toHaveAccessibleDescription(AUTO);
 });
+
+const halfFreeAnswer = freeAreaAnswer(12, { bed_area_sqm: 24, overlapping_used_area_sqm: 12 });
+const openAreaEntry = async (entry: string, us: boolean) => {
+  api.remainingArea.mockResolvedValue({ data: halfFreeAnswer });
+  const onSaved = vi.fn();
+  const rows = <PlantingPlanRows plan={{ ...sharedBedPlan, area_usage_sqm: 10 }} editable locale="de-DE"
+    onSaved={onSaved} onDirtyChange={vi.fn()} />;
+  render(us ? <UsCustomaryProject>{rows}</UsCustomaryProject> : rows);
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  await answered();
+  const area = textbox(form, us ? 'Belegte Fläche (ft²)' : 'Belegte Fläche (m²)');
+  setValue(area, entry);
+  return { form, area, onSaved };
+};
+
+it('saves exactly the free area for the shown number in ft², without a hint (#3522)', async () => {
+  const { form, area, onSaved } = await openAreaEntry('129,17', true);
+  expect(area).not.toHaveAccessibleDescription(/frei/);
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(api.patch.mock.lastCall?.[1].area_usage_sqm).toBe(12);
+});
+
+it.each([
+  ['US customary', true, '129,2', 12.0031],
+  ['metric', false, '12,01', 12.01],
+])('keeps hint and entry for a larger area in a %s project (#3522)', async (_, us, entry, sent) => {
+  api.patch.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: { status: 409, data: {
+      code: 'bed_capacity_exceeded', capacity: { remaining_area_sqm: 12, requested_area_sqm: sent },
+    } },
+  });
+  const { form, area } = await openAreaEntry(entry, us);
+  expect(area).toHaveAccessibleDescription(/frei/);
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  expect(await form.findByRole('alert')).toHaveTextContent('Zu wenig freie Beetfläche');
+  expect(api.patch.mock.lastCall?.[1].area_usage_sqm).toBeCloseTo(sent, 3);
+});
