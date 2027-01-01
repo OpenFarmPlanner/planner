@@ -228,15 +228,21 @@ export interface YieldBounds {
   yieldMax: string;
 }
 
-/** Whether a yield lies within the bounds, judged by the numbers on screen. */
+/**
+ * Whether a yield lies within the bounds, judged by the numbers on screen.
+ * The bounds are per area, so a yield per plant or without a unit never matches one.
+ */
 export function matchesYieldBounds(
   value: unknown,
+  harvestMethod: unknown,
   { yieldMin, yieldMax }: YieldBounds,
   measurements: Measurements,
 ): boolean {
   if (!yieldMin && !yieldMax) return true;
-  if (typeof value !== 'number') return false;
+  // The API sends decimals as strings.
+  const stored = toFiniteNumber(value);
+  if (harvestMethod !== 'per_sqm' || stored === null) return false;
   const shown = (number: number) => measurements.toDisplay(number, 'yieldPerArea');
-  return (!yieldMin || shown(value) >= shown(Number(yieldMin)))
-    && (!yieldMax || shown(value) <= shown(Number(yieldMax)));
+  return (!yieldMin || shown(stored) >= shown(Number(yieldMin)))
+    && (!yieldMax || shown(stored) <= shown(Number(yieldMax)));
 }

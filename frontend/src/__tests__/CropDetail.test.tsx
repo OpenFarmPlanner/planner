@@ -224,6 +224,25 @@ describe('CropDetail Component', () => {
     expect(within(list).getByRole('option', { name: 'Inherited' })).toBeInTheDocument();
   });
 
+  it('lists only yields per m² while a yield bound is set', () => {
+    window.sessionStorage.setItem(CROP_FILTERS_STORAGE_KEY, JSON.stringify({ yieldMin: '3' }));
+    const crops = [
+      // The API sends decimals as strings.
+      { id: 51, name: 'Flächenertrag', variety: '', harvest_method: 'per_sqm', expected_yield: '4.000' },
+      { id: 52, name: 'Pflanzenertrag', variety: '', harvest_method: 'per_plant', expected_yield: 4 },
+      { id: 53, name: 'Ohne Einheit', variety: '', harvest_method: '', expected_yield: 4 },
+      { id: 54, name: 'Geerbt', variety: '',
+        effective_values: { harvest_method: 'per_sqm', expected_yield: 4 } },
+    ] as Crop[];
+    renderCropDetail(<CropDetail crops={crops} onCropSelect={vi.fn()} />);
+
+    const list = screen.getByRole('listbox', { name: translations.crops.title });
+    expect(within(list).getByText('Flächenertrag')).toBeInTheDocument();
+    expect(within(list).getByText('Geerbt')).toBeInTheDocument();
+    expect(within(list).queryByText('Pflanzenertrag')).not.toBeInTheDocument();
+    expect(within(list).queryByText('Ohne Einheit')).not.toBeInTheDocument();
+  });
+
   it('combines tags with other filters and clears all of them with Reset filters', async () => {
     window.sessionStorage.setItem(CROP_FILTERS_STORAGE_KEY, JSON.stringify({
       selectedTagFilter: ['Kräuter', 'Blumen'], selectedNutrientFilter: 'low',

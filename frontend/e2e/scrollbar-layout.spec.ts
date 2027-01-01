@@ -250,6 +250,112 @@ test('fits the crop split view without document scrolling and keeps both panes s
   await expect.poll(() => details.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
 });
 
+test('starts the crop details at the top for another crop and keeps the position for the same one', async ({ page, request }, testInfo) => {
+  test.setTimeout(90_000);
+  await loginWithDeterministicProject(page, request, `crop-scroll-selection-${testInfo.workerIndex}`);
+  const notes = Array.from({ length: 40 }, (_, index) => `Paragraph ${index}: synthetic notes.`).join('\n\n');
+  const imported = await apiRequest<{ created_count: number }>(page, 'POST', '/crops/import/apply/', {
+    items: Array.from({ length: 45 }, (_, index) => ({
+      name: `Scroll crop ${String(index).padStart(2, '0')}`, botanical_name: 'Scrollus primus', notes,
+    })),
+  });
+  expect(imported.created_count).toBe(45);
+  const parent = await apiRequest<{ id: number }>(page, 'POST', '/crops/', { name: 'Zz parent', notes });
+  await apiRequest(page, 'POST', '/crops/', { name: 'Zz parent', variety: 'Zz variety', general_crop: parent.id, notes });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/app/crops?cropId=${parent.id}`);
+  await waitForPageStable(page, /Kulturbibliothek/i);
+  const list = page.getByRole('listbox', { name: 'Kulturen', exact: true });
+  const header = page.getByTestId('crop-detail-header');
+  const details = header.locator('xpath=ancestor::div[contains(@class, "MuiCard-root")][1]');
+  const scrollTop = (pane: Locator) => pane.evaluate(element => element.scrollTop);
+  const scrollDetails = async (top: number) => {
+    await details.evaluate((element, value) => { element.scrollTop = value; }, top);
+    await expect.poll(() => scrollTop(details)).toBe(top);
+  };
+  const expectFromTop = async (name: string) => {
+    await expect(header.getByRole('heading', { name })).toBeInViewport();
+    await expect.poll(() => scrollTop(details)).toBe(0);
+  };
+
+  // From the "Sorten" table, which is still in view after a short scroll.
+  const varietyRow = page.getByTestId('varieties-comparison-table').getByRole('row', { name: /Zz variety/ });
+  await scrollDetails(40);
+  await varietyRow.click();
+  await expectFromTop('Zz parent');
+  await expect(header).toContainText('Zz variety');
+
+  // Between a Sorte and its Kultur, then another crop, from the list.
+  await scrollDetails(500);
+  await list.getByRole('option', { name: 'Zz parent', exact: false }).first().click();
+  await expectFromTop('Zz parent');
+  await list.evaluate(element => { element.scrollTop = element.scrollHeight / 2; });
+  const listTop = await scrollTop(list);
+  await scrollDetails(500);
+  await list.getByRole('option', { name: 'Scroll crop 30' }).click();
+  await expectFromTop('Scroll crop 30');
+  expect(await scrollTop(list)).toBe(listTop);
+
+  // With the arrow keys.
+  await scrollDetails(500);
+  await page.keyboard.press('ArrowDown');
+  await expectFromTop('Scroll crop 31');
+
+  // Editing the same crop: dispatched clicks, so that Playwright does not scroll
+  // the header's button into view itself.
+  await scrollDetails(500);
+  const edit = header.getByRole('button', { name: 'Bearbeiten', exact: true });
+  const dialog = page.getByRole('dialog');
+  await edit.dispatchEvent('click');
+  await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(await scrollTop(details)).toBe(500);
+  await edit.dispatchEvent('click');
+  await dialog.getByRole('textbox', { name: 'Lateinischer Name' }).fill('Scrollus testus');
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(details.getByText('Scrollus testus').first()).toBeAttached();
+  await waitForPageStable(page);
+  expect(await scrollTop(details)).toBe(500);
+});
+
+test('starts the library details at the top for another entry', async ({ page, request }, testInfo) => {
+  test.setTimeout(90_000);
+  const stamp = `${testInfo.workerIndex}-${Date.now()}`;
+  await loginWithDeterministicProject(page, request, `library-scroll-${stamp}`, { loginAsAdmin: true, libraryModerator: true });
+  const notes = Array.from({ length: 40 }, (_, index) => `Paragraph ${index}: synthetic notes.`).join('\n\n');
+  const entries: { id: number; name: string }[] = [];
+  for (const label of ['first', 'second']) {
+    const name = `Synthetic scroll ${label} ${stamp}`;
+    const species = await apiRequest<{ id: number }>(page, 'POST', '/crop-species/', { name });
+    await apiRequest(page, 'POST', `/crop-species/${species.id}/approve/`, {
+      translations: ['de', 'en', 'fr', 'es'].map((language_code) => ({ language_code, common_name: name })),
+    });
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name, variety: '', crop_species: species.id, growth_duration_days: 80, harvest_duration_days: 20, notes,
+    });
+    const published = await apiRequest<{ public_crop: { id: number } }>(page, 'POST', `/crops/${crop.id}/publish-public/`, {
+      accepted_public_library_terms: true, crop_species_id: species.id, publish_as_general: true, original_language_code: 'de',
+    });
+    entries.push({ id: published.public_crop.id, name });
+  }
+
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await page.goto(`/app/crop-library?cropId=${entries[0].id}`);
+  const header = page.getByTestId('public-crop-detail-header');
+  const details = header.locator('xpath=ancestor::div[contains(@class, "MuiCard-root")][1]');
+  await expect(details.getByText('Paragraph 39:', { exact: false })).toHaveCount(1);
+  await details.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect.poll(() => details.evaluate(element => element.scrollTop)).toBeGreaterThan(100);
+
+  await page.getByRole('option', { name: entries[1].name }).click();
+
+  await expect(header).toContainText(entries[1].name);
+  await expect(header.getByRole('heading').first()).toBeInViewport();
+  await expect.poll(() => details.evaluate(element => element.scrollTop)).toBe(0);
+});
+
 // The growing-areas list hides MUI's vertical scrollbar for its own track. Hidden
 // with display: none, MUI measured a 0px scrollbar and reserved no room for the
 // horizontal one, which then covered the last row once the columns overflowed.

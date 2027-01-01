@@ -19,6 +19,8 @@ interface UsePublicCropSuggestionsOptions {
   searchTerm: string;
   /** The Name field's current text, matched against the loaded species. */
   nameText: string | undefined;
+  /** A species the draft already carries; its entries load without a name search. */
+  knownSpeciesId: number | null;
 }
 
 interface PublicCropSuggestions {
@@ -41,14 +43,16 @@ interface PublicCropSuggestions {
 /**
  * Public crop library suggestions for the crop form's Name and Variety fields.
  *
- * The Variety field only gets suggestions once the Name text matches an
- * existing species exactly, so the two loads are chained: search → species
- * options → matched species → that species' entries.
+ * The Variety field gets suggestions for the species the draft already
+ * carries. Without one they wait until the Name text matches a species exactly,
+ * so the two loads are chained: search → species options → matched species →
+ * that species' entries.
  */
 export function usePublicCropSuggestions({
   enabled,
   searchTerm,
   nameText,
+  knownSpeciesId,
 }: UsePublicCropSuggestionsOptions): PublicCropSuggestions {
   const officialSearch = useCropSpeciesSearch(searchTerm, enabled);
   const [publicCropOptions, setPublicCropOptions] = useState<PublicCrop[]>([]);
@@ -58,6 +62,9 @@ export function usePublicCropSuggestions({
   const [loadedVarietySpeciesId, setLoadedVarietySpeciesId] = useState<number | null>(null);
   const [varietyOptionsLoading, setVarietyOptionsLoading] = useState(false);
   const searchSequenceRef = useRef(0);
+  // Typing in the Name field drops the species link before the search finds it
+  // again; entries loaded once are not requested a second time.
+  const speciesEntriesRef = useRef(new Map<number, PublicCrop[]>());
 
   useEffect(() => {
     if (!enabled) {
@@ -153,8 +160,10 @@ export function usePublicCropSuggestions({
     queueMicrotask(() => setMatchedCropSpeciesId(matchedNameOption?.cropSpeciesId ?? null));
   }, [enabled, matchedNameOption]);
 
+  const varietySpeciesId = knownSpeciesId ?? matchedCropSpeciesId;
+
   useEffect(() => {
-    if (!enabled || matchedCropSpeciesId === null) {
+    if (!enabled || varietySpeciesId === null) {
       queueMicrotask(() => {
         setVarietyPublicCrops([]);
         setLoadedVarietySpeciesId(null);
@@ -163,21 +172,32 @@ export function usePublicCropSuggestions({
       return undefined;
     }
 
+    const loadedEntries = speciesEntriesRef.current.get(varietySpeciesId);
+    if (loadedEntries) {
+      queueMicrotask(() => {
+        setVarietyPublicCrops(loadedEntries);
+        setLoadedVarietySpeciesId(varietySpeciesId);
+        setVarietyOptionsLoading(false);
+      });
+      return undefined;
+    }
+
     let cancelled = false;
     const abortController = new AbortController();
     queueMicrotask(() => setVarietyOptionsLoading(true));
-    publicCropAPI.list({ crop_species: matchedCropSpeciesId }, abortController.signal)
+    publicCropAPI.list({ crop_species: varietySpeciesId }, abortController.signal)
       .then((response) => {
         if (cancelled) return;
+        speciesEntriesRef.current.set(varietySpeciesId, response.data.results);
         setVarietyPublicCrops(response.data.results);
-        setLoadedVarietySpeciesId(matchedCropSpeciesId);
+        setLoadedVarietySpeciesId(varietySpeciesId);
       })
       .catch(() => {
         if (cancelled || abortController.signal.aborted) return;
         setVarietyPublicCrops([]);
         // Still mark the species as resolved so a pending prefill falls back
         // to "crop_species linked only" instead of waiting forever.
-        setLoadedVarietySpeciesId(matchedCropSpeciesId);
+        setLoadedVarietySpeciesId(varietySpeciesId);
       })
       .finally(() => {
         if (!cancelled) setVarietyOptionsLoading(false);
@@ -187,7 +207,7 @@ export function usePublicCropSuggestions({
       cancelled = true;
       abortController.abort();
     };
-  }, [enabled, matchedCropSpeciesId]);
+  }, [enabled, varietySpeciesId]);
 
   const varietyOptions = useMemo(() => dedupePublicCropVarieties(varietyPublicCrops), [varietyPublicCrops]);
 

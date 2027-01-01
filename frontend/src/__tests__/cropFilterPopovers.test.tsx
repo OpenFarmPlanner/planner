@@ -91,7 +91,7 @@ const renderPublic = (filters: Partial<PublicCropFilterState> = {}) => {
         cropFamilyOptions: ['Brassicaceae', 'Fabaceae'],
         varietyOptions: ['Nantaise', 'Rodelika'],
         nutrientOptions: ['high', 'low', 'medium'],
-        plantHealthOptions: [], plantHealthValues: new Map(),
+        plantHealthOptions: [], plantHealthValues: new Map(), harvestMethods: new Map(),
       }}
       onReset={onReset}
     />,
@@ -420,7 +420,7 @@ describe('PublicCropFiltersPopover', () => {
         onClose={vi.fn()}
         filters={emptyPublicFilters}
         onFilterChange={vi.fn()}
-        options={{ cropFamilyOptions: [], varietyOptions: [], nutrientOptions: ['very_high'], plantHealthOptions: [], plantHealthValues: new Map() }}
+        options={{ cropFamilyOptions: [], varietyOptions: [], nutrientOptions: ['very_high'], plantHealthOptions: [], plantHealthValues: new Map(), harvestMethods: new Map() }}
         onReset={vi.fn()}
       />,
     );

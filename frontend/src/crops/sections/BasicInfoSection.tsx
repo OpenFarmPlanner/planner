@@ -64,6 +64,7 @@ interface BasicInfoSectionProps {
   onVarietyCommit?: (variety: string, reason?: AutocompleteChangeReason) => void;
   /** Explicit "apply library values" offer for Variety free text matching a suggestion exactly. */
   varietyApplyHint?: ReactNode;
+  onVarietyFocus?: () => void;
   /** Optional control rendered directly below the Name/Sorte identity row. */
   identityRowControl?: ReactNode;
   getFieldHighlightSx?: GetVarietyFieldHighlightSx;
@@ -121,6 +122,7 @@ export function BasicInfoSection({
   varietyOptionsLoading = false,
   onVarietyCommit,
   varietyApplyHint,
+  onVarietyFocus,
   identityRowControl,
   getFieldHighlightSx,
   getFieldPinProps,
@@ -283,6 +285,7 @@ export function BasicInfoSection({
               value={formData.variety ?? ''}
               inputValue={formData.variety ?? ''}
               loading={varietyOptionsLoading}
+              onFocus={onVarietyFocus}
               groupBy={() => t('form.publicCropSuggestionsGroupLabel')}
               onInputChange={(_, value, reason) => {
                 if (reason === 'reset') {
