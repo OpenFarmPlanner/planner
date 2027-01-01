@@ -1802,3 +1802,38 @@ test('a moderator token prepares changes as a package that a moderator confirms 
     await resetE2EScenario(request, scenarioId);
   }
 });
+
+test('the import dialog and the library page find the same crops without accents (#3456)', async ({ page, request }) => {
+  const scenarioId = `library-search-${Date.now()}`;
+  try {
+    await loginWithDeterministicProject(page, request, scenarioId, { loginAsAdmin: true, libraryModerator: true });
+    const stamp = Date.now();
+    const species = await apiRequest<CropSpecies>(page, 'POST', '/crop-species/', { name: `Suchrübe ${stamp}` });
+    await publishUniquePublicCrop(page, `Frühe ${stamp}`, undefined, species);
+    await publishUniquePublicCrop(page, `Späte ${stamp}`, undefined, species);
+    const expected = [species.name, `${species.name} (Frühe ${stamp})`, `${species.name} (Späte ${stamp})`];
+    const rowNames = (list: Locator): Promise<(string | null)[]> => (
+      list.getByRole('option').evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label')))
+    );
+
+    await page.goto('/app/crops?library=true');
+    const dialog = quickImportDialog(page);
+    // Only one variety name matches; both places still list the whole crop.
+    const query = `suchrube fruhe ${stamp}`;
+    await dialog.getByLabel('Kulturen suchen').fill(query);
+    await expect.poll(() => rowNames(dialog.getByRole('listbox'))).toEqual(expected);
+    // The umlaut itself and the spelled-out form find the same rows (#3471).
+    for (const spelling of [`Suchrübe Frühe ${stamp}`, `Suchruebe Fruehe ${stamp}`]) {
+      await dialog.getByLabel('Kulturen suchen').fill(spelling);
+      await expect.poll(() => rowNames(dialog.getByRole('listbox'))).toEqual(expected);
+    }
+    await dialog.getByLabel('Kulturen suchen').fill(query);
+
+    await dialog.getByRole('link', { name: 'Kulturbibliothek öffnen' }).click();
+    await expect(page.getByRole('heading', { name: 'Kulturbibliothek', exact: true })).toBeVisible();
+    await expect(page.getByLabel('Kulturen suchen')).toHaveValue(query);
+    await expect.poll(() => rowNames(page.getByRole('listbox', { name: 'Kulturbibliothek' }))).toEqual(expected);
+  } finally {
+    await resetE2EScenario(request, scenarioId);
+  }
+});

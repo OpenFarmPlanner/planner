@@ -307,3 +307,40 @@ test('mobile plan form selects the chosen crop\'s cultivation type (#3311)', asy
   await expect(type).toContainText('Direktsaat');
   await expect(sowingDate).toBeEnabled();
 });
+
+test('mobile plan form saves a note of a plan with only an actual date (#3486)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await loginWithDeterministicProject(page, request, 'planting-plans-mobile-actual-only', {
+    loginAsAdmin: true,
+  });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Hofgarten' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name: 'Nordfeld', location: location.id });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', { name: 'Beet 1', field: field.id, area_sqm: 10 });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Karotte', cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing'],
+    growth_duration_days: 90, harvest_duration_days: 20,
+  });
+  // 1 January has been reached on every day of its year.
+  const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+    season: season.id, crop: crop.id, bed: bed.id, cultivation_type: 'direct_sowing',
+    planting_date: null, actual_sowing_date: `${year}-01-01`, area_input_value: 2, area_input_unit: 'M2',
+  });
+
+  await page.goto('/app/planting-plans');
+  await page.locator(`[data-mobile-card-id="${plan.id}"]`).getByRole('button', { name: /^Aktionen/ }).click();
+  await page.getByRole('menuitem', { name: /Bearbeiten/ }).click();
+  const editDialog = page.getByRole('dialog', { name: 'Anbauplan bearbeiten' });
+  await editDialog.getByRole('textbox', { name: 'Notizen' }).fill('Mulch ausbringen');
+  const updated = page.waitForResponse(
+    (res) => res.url().includes(`/api/planting-plans/${plan.id}/`) && ['PUT', 'PATCH'].includes(res.request().method()),
+  );
+  await editDialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  expect(await (await updated).json()).toMatchObject({
+    notes: 'Mulch ausbringen', planting_date: null, actual_sowing_date: `${year}-01-01`,
+  });
+  await expect(editDialog).toBeHidden();
+});

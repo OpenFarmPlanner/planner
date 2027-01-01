@@ -8,9 +8,9 @@ A planting plan sets which crop grows in which bed and when. You plan in three v
 4. Enter the planting date – for direct sowing the sowing date – and choose the bed.
 5. Enter the area used or the plant count. The other value is calculated from the spacing.
 
-Right-click to duplicate a planting plan, for example for a succession sowing. The search field and **Filter** find individual entries again.
+Right-click to duplicate a planting plan, for example for a succession sowing. The search field and **Filter** find individual entries again. Umlauts are also found as ae, oe, ue (“Moehre” finds “Möhre”).
 
-On a phone, the form for a new planting plan preselects the **cultivation type** along with the crop. A type you pick yourself stays when you change the crop, if the new crop offers it.
+On a phone, the form for a new planting plan preselects the **cultivation type** along with the crop. A type you pick yourself stays when you change the crop, if the new crop offers it. As in the table, the form offers only the crop's cultivation types; a plan's saved type stays, even if the crop no longer offers it, until you change it.
 
 Each planting plan has its own **Planning type**, initially that of its crop. Show the **Planning type** column through **Columns** to change it or filter by it; on a phone you choose it in the plan form. You can change it only in the season the plan was created in and as long as no harvest is recorded. When you choose a crop, the row shows its planning type; a type you pick yourself stays until you change the crop.
 
@@ -35,7 +35,7 @@ A planting plan placed in a bed in the Graphic view can also be moved to another
 
 ## Area and plant count
 
-Leaving the area blank or entering **max** uses the remaining area of the bed.
+Leaving the area blank or entering **max** uses the remaining area of the bed. If nothing is free, a dialog says so. In a new table row, choosing a bed suggests the free area with its plant count. The suggestion follows bed and dates until you enter an area or plant count yourself.
 
 Without rows, the plant count is estimated from the area and spacing (≈). If you set rows in the details, it is the number of rows × plants per row.
 

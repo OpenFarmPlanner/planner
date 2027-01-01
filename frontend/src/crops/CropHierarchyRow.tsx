@@ -4,6 +4,7 @@ import { Box, ListItemButton, ListItemText, Typography } from '@mui/material';
 import { alpha, type Theme } from '@mui/material/styles';
 import { CropHierarchyExpandToggle } from './CropHierarchyExpandToggle';
 import { HighlightedText } from '../components/HighlightedText';
+import { SynonymHintedName } from '../search/SynonymHintedName';
 import { compactCropChevronButtonSx, CROP_LIBRARY_STATUS_ICON_SLOT } from './cropHierarchyRowSx';
 import { handleCropHierarchyExpandKey, type CropListItemProps } from './useCropListKeyboardNavigation';
 
@@ -32,10 +33,12 @@ interface CropHierarchyRowProps {
   expandTabIndex?: number;
   keyboardExpand?: boolean;
   /**
-   * Lower-cased needle whose occurrences are marked inside `primary`. Left
-   * unset, the row renders plain text.
+   * What to mark inside `primary` (see `HighlightedText`). Left unset, the row
+   * renders plain text.
    */
-  highlightQuery?: string;
+  highlightQuery?: string | readonly string[];
+  /** The other name a search hit came through, shown below `primary` as a hint. */
+  synonym?: string;
   ariaLabel?: string;
   onClick: () => void;
   onDoubleClick: (event: MouseEvent) => void;
@@ -87,6 +90,7 @@ export function CropHierarchyRow({
   expandTabIndex,
   keyboardExpand = false,
   highlightQuery,
+  synonym,
   ariaLabel,
   onClick,
   onDoubleClick,
@@ -103,6 +107,7 @@ export function CropHierarchyRow({
   // that the click about to arrive came from the keyboard; any pointer
   // interaction clears it first, so a stale flag can never divert a real tap.
   const keyboardActivationRef = useRef(false);
+  const name = highlightQuery ? <HighlightedText text={primary} query={highlightQuery} /> : primary;
   const hasCount = typeof varietyCount === 'number' && (varietyCount > 0 || showZeroVarietyCount);
   const countLabel = hasCount ? (
     <Typography
@@ -176,7 +181,7 @@ export function CropHierarchyRow({
         sx={compactCropChevronButtonSx}
       />
       <ListItemText
-        primary={highlightQuery ? <HighlightedText text={primary} query={highlightQuery} /> : primary}
+        primary={synonym ? <SynonymHintedName synonym={synonym}>{name}</SynonymHintedName> : name}
         secondary={secondary}
         sx={{ my: 0 }}
         slotProps={{

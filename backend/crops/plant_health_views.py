@@ -16,7 +16,12 @@ from rest_framework.response import Response
 
 from accounts.demo_access import guest_demo_forbidden_response, is_active_guest_demo_user
 from farm.services.public_pseudonyms import number_anonymous_authors
-from farm.utils import normalize_search_text
+from farm.utils import (
+    all_terms_found,
+    build_search_text,
+    search_query_terms,
+    spelled_out_umlaut_fragments,
+)
 
 from .agent_api.permissions import CropLibraryTokenAccessPermission
 from .models import CropSpecies
@@ -28,6 +33,42 @@ from .plant_health_serializers import (
     PlantHealthRevisionSerializer,
 )
 from .plant_health_services import catalogue_queryset, write_entry, write_host
+
+
+def _names_condition(fragments: list[str]) -> Q:
+    """Entries holding all ``fragments`` in their own stored text or in one translation's."""
+    names = PlantHealthTranslation.objects.filter(
+        *[Q(search_text__contains=part) for part in fragments],
+        entry_id=OuterRef("pk"),
+    )
+    return Q(*[Q(search_text__contains=part) for part in fragments]) | Q(Exists(names))
+
+
+def _entry_names(entry: PlantHealthEntry) -> list[str]:
+    translated = [
+        name
+        for row in entry.translations.all()
+        for name in (row.preferred_name, *row.synonyms, *row.regional_names.values())
+    ]
+    return [entry.name, entry.scientific_name, entry.eppo_code, *translated]
+
+
+def _search_entries(
+    queryset: QuerySet[PlantHealthEntry], terms: list[str],
+) -> QuerySet[PlantHealthEntry]:
+    """Entries found under every term, umlauts also spelled out (docs/search.md)."""
+    matches = queryset
+    for term in terms:
+        matches = matches.filter(_names_condition(spelled_out_umlaut_fragments(term) or [term]))
+    if not any(spelled_out_umlaut_fragments(term) for term in terms):
+        return matches
+    # The stored text lost its umlauts, so the candidates are checked against the original names.
+    candidates = matches.prefetch_related(None).prefetch_related("translations")
+    return queryset.filter(pk__in=[
+        entry.pk
+        for entry in candidates
+        if all_terms_found(terms, [build_search_text(name) for name in _entry_names(entry)])
+    ])
 
 
 class CatalogueModeratorWritePermission(permissions.BasePermission):
@@ -76,15 +117,9 @@ class PlantHealthEntryViewSet(viewsets.ModelViewSet):
                 }) from error
             # Selection lookup narrows the ordinary permission-filtered queryset.
             queryset = queryset.filter(identity_key__in=keys)
-        query = normalize_search_text(self.request.query_params.get("q", "")[:200])
-        for term in dict.fromkeys(query.split()):
-            names = PlantHealthTranslation.objects.filter(
-                entry_id=OuterRef("pk"),
-                search_text__contains=term,
-            )
-            queryset = queryset.filter(
-                Q(search_text__contains=term) | Q(Exists(names)),
-            )
+        terms = search_query_terms(self.request.query_params.get("q", "")[:200])
+        if terms:
+            queryset = _search_entries(queryset, terms)
         return queryset.distinct()
 
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:

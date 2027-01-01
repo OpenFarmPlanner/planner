@@ -1,0 +1,28 @@
+id = "3470-crop-library-synonym-hint"
+category = "improved"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Findet die Suche in der Kulturbibliothek eine Kultur nur über einen anderen Namen, zeigt die Zeile ihn als „Synonym“."
+
+[text.en]
+summary = "When the crop library search finds a crop only through another name, its row now shows that name as a synonym."
+
+[text.fr]
+summary = "Quand la bibliothèque trouve une culture seulement par un autre nom, la ligne affiche ce nom comme synonyme."
+
+[text.es]
+summary = "Cuando la biblioteca halla un cultivo solo por otro nombre, su fila muestra ese nombre como sinónimo."
+
+[text.it]
+summary = "Quando la biblioteca trova una coltura solo tramite un altro nome, la riga mostra quel nome come sinonimo."
+
+[text.pt]
+summary = "Quando a biblioteca encontra uma cultura só por outro nome, a linha mostra esse nome como sinónimo."
+
+[text.nl]
+summary = "Vindt de gewassenbibliotheek een gewas alleen via een andere naam, dan toont de rij die naam als synoniem."
+
+[text.sv]
+summary = "När grödbiblioteket hittar en gröda bara via ett annat namn visar raden nu det namnet som synonym."

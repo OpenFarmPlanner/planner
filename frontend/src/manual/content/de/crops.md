@@ -57,6 +57,7 @@ Jede Wiederholung wird als eigene Aufgabe in der Saison ihres Fälligkeitsdatums
 
 Die Kulturbibliothek enthält gemeinschaftlich gepflegte Kulturen, die alle Projekte nutzen können.
 
+- **Suchen**: Der Import-Dialog und die Kulturbibliothek finden dieselben Kulturen, auch über andere Namen, Pflanzenfamilie oder EPPO-Code. Akzente und Umlautpunkte spielen keine Rolle („rube“ findet „Rübe“). **Kulturbibliothek öffnen** nimmt den Suchtext mit. Passt eine Kultur nur über einen anderen Namen, steht er in der Zeile („Synonym: …“).
 - **Importieren**: Übernimm eine Kultur als eigene Kopie in dein Projekt. Beim Import mit Sorten wird alles gemeinsam gespeichert: Bei einem Fehler wird nichts importiert. Später veröffentlichte Sorten kommen nicht automatisch hinzu.
 - **Aus Bibliothek übernehmen**: Ändert sich eine importierte Kultur in der Bibliothek, siehst du das bei deiner Kultur und entscheidest, welche Werte du übernimmst.
 - **Mehrere Kulturen importieren**: Wähle in der Kulturbibliothek mehrere Kulturen aus und wähle **Importieren**. Die Vorschau zeigt zuerst, was eine **Entscheidung** braucht (**Prüfen**), dann die bereiten und die bereits verknüpften Kulturen. Sorten stehen eingeklappt unter ihrer Kultur. **Für alle** legt die Aktion fest, pro Zeile kannst du **Verknüpfen**, **Einmalig importieren** oder **Überspringen** wählen. Mit **Werte auswählen** bestimmst du, welche Werte aus der Bibliothek übernommen werden, mit **Auf Vorauswahl zurücksetzen** nimmst du das zurück.

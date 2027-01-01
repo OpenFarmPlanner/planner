@@ -38,7 +38,9 @@ import { DisabledActionTooltip } from "../DisabledActionTooltip";
 import type { PlanFormFieldErrors } from "../../pages/planFormRules";
 import { isDirectSowingPlan } from "../../pages/planSowingDate";
 import type { MobileCreateFormState } from "../../pages/plantingPlansUtils";
-import { clearSupplementalPlannedDates, cultivationForNewPlan } from "../../pages/plantingPlansUtils";
+import {
+  clearSupplementalPlannedDates, cultivationForNewPlan, getAllowedCultivationTypesForCrop,
+} from "../../pages/plantingPlansUtils";
 import { PLAN_AREA_INPUT_FORMAT, readPlanArea } from "../../planting-plans/planAreaPlants";
 import type { CultivationTypeSelectOption } from "../../pages/usePlantingPlanHierarchy";
 import { TypeaheadSelect as Select } from "../inputs/TypeaheadSelect";
@@ -67,6 +69,7 @@ import {
   planCultivationOptions,
   planCultivationValue,
   planGrowingMethod,
+  planGrowingMethodOptions,
   toGrowingMethodId,
 } from "../../planting-plans/planGrowingMethod";
 
@@ -163,6 +166,8 @@ interface MobilePlanFormDialogProps {
   onSubmit: () => void;
   submitting?: boolean;
 }
+
+const wrappingOptionSx = { whiteSpace: "normal", overflowWrap: "anywhere" } as const;
 
 /** The bed or parcel whose growing environment selects the crop's timing windows. */
 function timingWindowCheckTarget(
@@ -284,7 +289,9 @@ export function MobilePlanFormDialog({
       target.focusTarget?.focus({ preventScroll: true });
       return;
     }
-    focusFirstInvalidField([target]);
+    // The marked box includes the messages below a field, which the field alone would leave out of view.
+    const markedBox = target.focusTarget?.closest<HTMLElement>("[data-invalid-scroll-target]");
+    focusFirstInvalidField([{ ...target, scrollTarget: markedBox ?? target.scrollTarget }]);
   }, [invalidFocusSeq, error, errorAction]);
 
   // Hands focus back to the date once the alert button that moved it has gone (#3205).
@@ -304,9 +311,16 @@ export function MobilePlanFormDialog({
   }
   const selectedCrop = findCrop?.(form.crop);
   const growingMethodId = toGrowingMethodId(form.growing_method);
+  // As in the table, only the crop's types; a stored one it no longer allows stays until changed (#3512).
+  const allowedTypes = getAllowedCultivationTypesForCrop(selectedCrop);
+  const cropTypeOptions = selectedCrop ? cultivationTypeOptions.filter((option) => (
+    allowedTypes.includes(option.value) || option.value === form.cultivation_type
+  )) : cultivationTypeOptions;
   // A crop's methods are part of its cultivation-type choice, as in the table (#2912).
   const cultivationOptions = planCultivationOptions(
-    selectedCrop, cultivationTypeOptions, cultivationTypeOptions, t("plantingPlans:growingMethod.without"),
+    selectedCrop,
+    planGrowingMethodOptions(selectedCrop).length ? cultivationTypeOptions : cropTypeOptions,
+    cultivationTypeOptions, t("plantingPlans:growingMethod.without"),
   );
   const cultivationValue = planCultivationValue(
     form.cultivation_type, planGrowingMethod(selectedCrop, form.growing_method)?.id ?? null,
@@ -535,14 +549,13 @@ export function MobilePlanFormDialog({
               }}
               value={form.bed}
               label={t("plantingPlans:columns.bed")}
-              // A long removed name yields to its suffix, which stays visible.
+              // Long entries wrap, so the closed field still ends with the bed's name (#3369).
+              sx={{ "& .MuiSelect-select": wrappingOptionSx }}
               renderValue={removedBed && (() => (
-                <Box component="span" sx={{ display: "flex", minWidth: 0 }}>
-                  <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis" }}>{removedBed.label}</Box>
-                  <Box component="span" sx={{ flexShrink: 0, ml: 0.5, color: "text.secondary" }}>
-                    {` ${removedBed.historicalSuffix}`}
-                  </Box>
-                </Box>
+                <>
+                  {removedBed.label}{" "}
+                  <Box component="span" sx={{ color: "text.secondary" }}>{removedBed.historicalSuffix}</Box>
+                </>
               ))}
               onChange={(event) => {
                 const bed = String(event.target.value);
@@ -553,7 +566,7 @@ export function MobilePlanFormDialog({
               }}
             >
               {bedOptions.map((option) => (
-                <MenuItem key={option.value} value={option.value}
+                <MenuItem key={option.value} value={option.value} sx={wrappingOptionSx}
                   disabled={Boolean(option.historicalSuffix)} divider={Boolean(option.historicalSuffix)}>
                   {option.historicalSuffix ? `${option.label} ${option.historicalSuffix}` : option.label}
                 </MenuItem>

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import cases from '../../../tests/fixtures/search_text.json';
 import {
   buildMatchExcerpt,
+  buildSearchText,
   findMatchRanges,
   normalizeSearchText,
   textContainsTerm,
@@ -110,5 +112,38 @@ describe('buildMatchExcerpt', () => {
     const excerpt = buildMatchExcerpt('x'.repeat(200), ['vlies'], 50);
     expect(excerpt.startsWith('x')).toBe(true);
     expect(excerpt.endsWith('…')).toBe(true);
+  });
+});
+
+describe('umlauts spelled out (shared with the backend)', () => {
+  const found = (text: string, query: string): boolean => (
+    tokenizeSearchQuery(query).every((term) => textContainsTerm(text, term))
+  );
+
+  it.each(cases.found)('finds "%s" by "%s"', (text, query) => {
+    expect(found(text, query)).toBe(true);
+  });
+
+  it.each(cases.notFound)('does not find "%s" by "%s"', (text, query) => {
+    expect(found(text, query)).toBe(false);
+  });
+
+  it('leaves the identity folding as it was', () => {
+    expect(normalizeSearchText('Möhre')).toBe('mohre');
+    expect(buildSearchText('Möhre')).toBe('mohre\nmoehre');
+    expect(buildSearchText('Cœur')).toBe('coeur');
+  });
+
+  it.each([
+    ['Möhre', 'moehre', 'Möhre'],
+    ['Möhre', 'oeh', 'öh'],
+    ['Möhre', 'ehr', 'öhr'],
+    ['Möhre', 'mohr', 'Möhr'],
+    ['Rote Rüben', 'rueben', 'Rüben'],
+    ['Gru\u0308nkohl', 'gruen', 'Gru\u0308n'],
+    ['Äpfel', 'aepf', 'Äpf'],
+    ['Grünkohl Möhre', 'oehre', 'öhre'],
+  ])('marks the characters of "%s" matched by "%s"', (text, term, marked) => {
+    expect(findMatchRanges(text, [term]).map((range) => text.slice(range.start, range.end))).toEqual([marked]);
   });
 });

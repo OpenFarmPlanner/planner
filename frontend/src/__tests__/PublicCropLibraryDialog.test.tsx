@@ -1001,10 +1001,10 @@ describe('PublicCropLibraryDialog', () => {
     const searchInput = await screen.findByLabelText('Kulturen suchen');
 
     for (const [term, expectedLabel] of [
-      ['Möhre', 'Karotte'],
-      ['Blumenkohl', 'Karfiol'],
-      ['Rote Bete', 'Rote Rübe'],
-      ['Porree', 'Lauch'],
+      ['Möhre', 'Karotte, Synonym: Möhre'],
+      ['Blumenkohl', 'Karfiol, Synonym: Blumenkohl'],
+      ['Rote Bete', 'Rote Rübe, Synonym: Rote Bete'],
+      ['Porree', 'Lauch, Synonym: Porree'],
       ['Apiaceae', 'Karotte'],
       ['Doldenblütler', 'Karotte'],
       ['DAUCA', 'Karotte'],
@@ -1013,7 +1013,7 @@ describe('PublicCropLibraryDialog', () => {
       await user.clear(searchInput);
       await user.type(searchInput, term);
       expect(await screen.findByRole('option', { name: expectedLabel })).toBeInTheDocument();
-      if (expectedLabel === 'Karotte') {
+      if (expectedLabel.startsWith('Karotte')) {
         expect(screen.getByRole('option', { name: 'Karotte (Nantaise)' })).toBeInTheDocument();
       }
       expect(screen.queryByText('Keine öffentlichen Kulturen gefunden.')).not.toBeInTheDocument();
@@ -1024,6 +1024,47 @@ describe('PublicCropLibraryDialog', () => {
     expect(screen.getByText('Keine öffentlichen Kulturen gefunden.')).toBeInTheDocument();
     expect(screen.queryByRole('option')).not.toBeInTheDocument();
   });
+
+  it('finds accented names without accents, marks them and hands the text to the full library (#3456)', async () => {
+    mockDesktopViewport();
+    const user = userEvent.setup();
+    const beetroot: PublicCrop = {
+      id: 104, status: 'published', name: 'Beetroot', variety: '', crop_species: 1003, display_name: 'Rote Rübe',
+      crop_species_name: 'Rote Rübe', crop_species_search_names: ['Rote Rübe', 'Beetroot'], version: 1,
+    };
+    renderDialog({
+      open: true, loading: false, error: null, crops: [beetroot, lettuceCrop], importingId: null,
+      onClose: vi.fn(), onSearch: vi.fn(), onImport: vi.fn(),
+    });
+    const link = await screen.findByRole('link', { name: 'Kulturbibliothek öffnen' });
+    expect(link).toHaveAttribute('href', '/app/crop-library');
+
+    await user.type(screen.getByLabelText('Kulturen suchen'), 'rube');
+
+    const row = screen.getByRole('option', { name: 'Rote Rübe' });
+    expect(within(row).getByText('Rübe').tagName).toBe('MARK');
+    expect(screen.queryByRole('option', { name: /Salat/ })).not.toBeInTheDocument();
+    expect(link).toHaveAttribute('href', '/app/crop-library?q=rube');
+  });
+
+  it.each([['desktop', mockDesktopViewport], ['phone', mockMobileViewport]])(
+    'does not call the library empty after a search without hits on %s (#3456)',
+    async (_name, mockViewport) => {
+      mockViewport();
+      const user = userEvent.setup();
+      renderDialog({
+        open: true, loading: false, error: null, crops: [], importingId: null,
+        onClose: vi.fn(), onSearch: vi.fn(), onImport: vi.fn(),
+      });
+      await screen.findByRole('dialog');
+      expect(screen.getAllByText('Noch keine öffentlichen Kulturen vorhanden').length).toBeGreaterThan(0);
+
+      await user.type(screen.getByLabelText('Kulturen suchen'), 'Gibtesnicht');
+
+      expect(screen.queryByText('Noch keine öffentlichen Kulturen vorhanden')).not.toBeInTheDocument();
+      expect(screen.getByText(/öffentlichen Kulturen gefunden\.$/)).toBeInTheDocument();
+    },
+  );
 
   it('returns from the phone detail step to the result list on a new search and keeps input focus (#3312)', async () => {
     const user = userEvent.setup();

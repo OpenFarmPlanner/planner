@@ -539,6 +539,9 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         add_identity(0)
         self.client.get(entries_url)
         self.client.get(hosts_url)
+        spelled_out_url = f'{entries_url}?q=schaedling'
+        with CaptureQueriesContext(connection) as initial_search:
+            self.assertEqual(self.client.get(spelled_out_url).data['count'], 1)
         with CaptureQueriesContext(connection) as initial_entries:
             initial_entry_response = self.client.get(entries_url)
         with CaptureQueriesContext(connection) as initial_hosts:
@@ -549,6 +552,10 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             response = self.client.get(entries_url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['count'], initial_entry_response.data['count'] + ROW_COUNT)
+        for url in (spelled_out_url, f'{spelled_out_url}+schaed+aedling'):
+            with self.subTest(url=url), self.assertNumQueries(len(initial_search)):
+                response = self.client.get(url)
+            self.assertEqual(response.data['count'], ROW_COUNT + 1)
         with self.assertNumQueries(len(initial_hosts)):
             response = self.client.get(hosts_url)
         self.assertEqual(response.status_code, 200)
@@ -893,6 +900,27 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         with self.assertNumQueries(19):
             response = self.client.get(url)
         self.assertEqual(len(response.data['results']), ROW_COUNT * 2)
+
+    def test_public_crops_search_query_count_is_flat(self) -> None:
+        """The accented ``q`` is only found by the folded match, which reads the entries,
+        their species, family and trade names in a fixed number of queries."""
+        url = '/openfarmplanner/api/public-crops/?compact=true&q=públic'
+        with CaptureQueriesContext(connection) as baseline:
+            first = self.client.get(url)
+        self.assertEqual(len(first.data['results']), ROW_COUNT)
+
+        for index in range(ROW_COUNT):
+            entry = PublicCrop.objects.create(
+                name=f'Public crop {index}', variety=f'Search sibling {index}',
+                status=PublicCrop.STATUS_PUBLISHED, created_by=self.user,
+                crop_species=self.public_crops[index].crop_species,
+                crop_family_id=PLANT_FAMILY_KEYS[index],
+            )
+            PublicCropTradeName.objects.create(
+                public_crop=entry, language_code='fr', name=f'Autre {index}',
+            )
+
+        self.assert_list_query_count(url, len(baseline), ROW_COUNT * 2)
 
     def test_compact_planting_plans_list_query_count_is_flat(self) -> None:
         def add_rows() -> None:
@@ -3665,6 +3693,33 @@ class CommunityBoardQueryCountTest(TestCase):
             '/openfarmplanner/api/community/topics/similar/?title=topic', self._add_topic,
             ROW_COUNT + 1,
         )
+
+    def test_search_for_a_spelled_out_umlaut(self) -> None:
+        def add(index: int) -> None:
+            topic = self._add_topic(100 + index)
+            CommunityTopic.objects.filter(pk=topic.pk).update(title='Äpfel', search_title='apfel')
+
+        urls = [
+            '/openfarmplanner/api/community/topics/?q=aepfel',
+            '/openfarmplanner/api/community/topics/similar/?title=aepfel',
+        ]
+        add(0)
+        expected = {}
+        for url in urls:
+            with CaptureQueriesContext(connection) as baseline:
+                self.assertEqual(len(self._get(url, None).data['results']), 1)
+            expected[url] = len(baseline)
+        for index in range(1, ROW_COUNT + 1):
+            add(index)
+        for url in urls:
+            with self.subTest(url=url), self.assertNumQueries(expected[url]):
+                response = self._get(url, None)
+            self.assertEqual(len(response.data['results']), ROW_COUNT + 1)
+        # Nor does the count grow with the number of words.
+        for url in urls:
+            with self.subTest(url=url, words=3), self.assertNumQueries(expected[url]):
+                response = self._get(f'{url}+aepfe+aepf', None)
+            self.assertEqual(len(response.data['results']), ROW_COUNT + 1)
 
     def test_reply_list(self) -> None:
         self._assert_constant(

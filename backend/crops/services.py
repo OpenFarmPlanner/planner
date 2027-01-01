@@ -44,6 +44,7 @@ from django.utils.dateparse import parse_datetime
 
 from config.languages import explicit_ui_language
 from farm.models import PublicCrop
+from farm.services.public_crop_search import matching_public_crop_ids
 from farm.services.public_crop_trade_names import variety_identity_query, variety_search_query
 from farm.utils import normalize_search_text, normalize_text
 
@@ -153,6 +154,20 @@ def build_public_crop_search_query(value: str, *, include_variety: bool = True) 
             | Q(crop_species__translations__search_text_normalized__icontains=term)
         )
     return query
+
+
+def filter_public_crops_by_search(
+    queryset: QuerySet[PublicCrop], value: str, *, candidates: QuerySet[PublicCrop],
+) -> QuerySet[PublicCrop]:
+    """The ``q`` search over ``queryset``: the column lookup plus the accent-folded match.
+
+    ``candidates`` are the entries the folded match looks at: the same rows as
+    ``queryset``, without its annotations.
+    """
+    return queryset.filter(
+        build_public_crop_search_query(value)
+        | Q(pk__in=matching_public_crop_ids(candidates, value)),
+    ).distinct()
 
 
 def build_exact_species_identity_query(normalized_name: str) -> Q:
@@ -560,7 +575,7 @@ def list_published_crops(
     variety = variety.strip()
 
     if query:
-        queryset = queryset.filter(build_public_crop_search_query(query)).distinct()
+        queryset = filter_public_crops_by_search(queryset, query, candidates=queryset)
     if name:
         queryset = queryset.filter(
             build_public_crop_search_query(name, include_variety=False),

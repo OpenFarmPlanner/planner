@@ -8,9 +8,9 @@ Uma série define que cultura cresce em que canteiro e quando. Planeia em três 
 4. Introduza a data de transplantação (na sementeira direta, a data de sementeira) e escolha o canteiro.
 5. Introduza a área ocupada ou o número de plantas. O outro valor é calculado a partir dos espaçamentos.
 
-Com o botão direito, duplica uma série, por exemplo para uma sementeira escalonada. O campo de pesquisa e **Filtrar** voltam a encontrar registos individuais.
+Com o botão direito, duplica uma série, por exemplo para uma sementeira escalonada. O campo de pesquisa e **Filtrar** voltam a encontrar registos individuais. As vogais alemãs com trema também se encontram como ae, oe, ue («Moehre» encontra «Möhre»).
 
-No telemóvel, o formulário de uma série nova pré-seleciona o **tipo de cultivo** juntamente com a cultura. Um tipo escolhido manualmente mantém-se ao mudar de cultura, se a nova cultura o oferecer.
+No telemóvel, o formulário de uma série nova pré-seleciona o **tipo de cultivo** juntamente com a cultura. Um tipo escolhido manualmente mantém-se ao mudar de cultura, se a nova cultura o oferecer. Tal como na tabela, o formulário só oferece os tipos de cultivo da cultura; o tipo guardado de uma série mantém-se, mesmo que a cultura já não o ofereça, até ser alterado.
 
 Cada série tem o seu próprio **Tipo de planeamento**, inicialmente o da sua cultura. A coluna **Tipo de planeamento** é apresentada através de **Colunas** para o alterar ou filtrar; no telemóvel, é escolhido no formulário da série. Só pode ser alterado na época em que a série foi criada e enquanto não houver colheitas registadas. Ao escolher uma cultura, a linha mostra o respetivo tipo de planeamento; um tipo escolhido manualmente mantém-se até a cultura mudar.
 
@@ -35,7 +35,7 @@ Uma série posicionada num canteiro na vista gráfica também pode ser movida pa
 
 ## Área e número de plantas
 
-Deixar a área em branco ou introduzir **max** usa a área restante do canteiro.
+Deixar a área em branco ou introduzir **max** usa a área restante do canteiro. Se não houver área livre, uma caixa de diálogo indica-o. Numa nova linha da tabela, a escolha de um canteiro propõe a área livre com o número de plantas. A proposta acompanha o canteiro e as datas até introduzir uma área ou um número de plantas.
 
 Sem linhas, o número de plantas é estimado a partir da área e dos espaçamentos (≈). Se definir linhas nos detalhes, é o número de linhas × plantas por linha.
 

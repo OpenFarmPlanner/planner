@@ -8,9 +8,9 @@ Ein Anbauplan legt fest, welche Kultur wann auf welchem Beet wächst. Du planst 
 4. Trage den Pflanztermin ein – bei Direktsaat den Aussaattermin – und wähle das Beet.
 5. Gib die genutzte Fläche oder die Pflanzenanzahl ein. Der jeweils andere Wert wird aus den Pflanzabständen berechnet.
 
-Per Rechtsklick duplizierst du einen Anbauplan, zum Beispiel für eine Folgesaat. Über das Suchfeld und **Filter** findest du einzelne Einträge wieder.
+Per Rechtsklick duplizierst du einen Anbauplan, zum Beispiel für eine Folgesaat. Über das Suchfeld und **Filter** findest du einzelne Einträge wieder. Umlaute findest du auch als ae, oe, ue („Moehre“ findet „Möhre“).
 
-Auf dem Handy wählt das Formular eines neuen Anbauplans mit der Kultur auch deren **Anbauart** vor. Eine selbst gewählte Anbauart bleibt beim Kulturwechsel, wenn die neue Kultur sie anbietet.
+Auf dem Handy wählt das Formular eines neuen Anbauplans mit der Kultur auch deren **Anbauart** vor. Eine selbst gewählte Anbauart bleibt beim Kulturwechsel, wenn die neue Kultur sie anbietet. Zur Auswahl stehen dort wie in der Tabelle nur die Anbauarten der Kultur; die gespeicherte Anbauart eines Anbauplans bleibt, auch wenn die Kultur sie nicht mehr anbietet, bis du sie änderst.
 
 Jeder Anbauplan hat seine eigene **Planungsart**, anfangs die seiner Kultur. Blende die Spalte **Planungsart** über **Spalten** ein, um sie zu ändern oder danach zu filtern; auf dem Handy wählst du sie im Formular des Anbauplans. Ändern kannst du sie nur in der Saison, in der der Anbauplan angelegt wurde, und solange keine Ernte erfasst ist. Wählst du eine Kultur, zeigt die Zeile deren Planungsart; eine selbst gewählte bleibt, bis du die Kultur wechselst.
 
@@ -35,7 +35,7 @@ Auch ein in der Grafik in einem Beet platzierter Anbauplan lässt sich in der Ta
 
 ## Fläche und Pflanzenanzahl
 
-Ein leeres Flächenfeld oder **max** verwendet die verfügbare Restfläche des Beets.
+Ein leeres Flächenfeld oder **max** verwendet die verfügbare Restfläche des Beets. Ist nichts mehr frei, erklärt das ein Dialog. In einer neuen Tabellenzeile schlägt die Beetauswahl die freie Fläche samt Pflanzenanzahl vor. Der Vorschlag folgt Beet und Terminen, bis du selbst eine Fläche oder Pflanzenanzahl eingibst.
 
 Ohne Reihen wird die Pflanzenanzahl aus Fläche und Pflanzabständen geschätzt (≈). Legst du in den Details Reihen fest, ergibt sie sich aus Reihenanzahl × Pflanzen pro Reihe.
 

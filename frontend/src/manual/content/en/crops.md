@@ -57,6 +57,7 @@ Each occurrence is created as its own task in the season containing its due date
 
 The crop library contains community-maintained crops that every project can use.
 
+- **Search**: the import dialog and the crop library find the same crops, also by other names, plant family or EPPO code. Accents do not matter (“rube” finds “Rübe”). **Open crop library** takes the search text with it. When a crop matches only through another name, its row shows it (“Synonym: …”).
 - **Import**: take a crop into your project as your own copy. An import with varieties is saved as a whole: if anything fails, nothing is imported. Varieties published later are not added automatically.
 - **Take from library**: when an imported crop changes in the library, you see it on your crop and decide which values to take over.
 - **Import several crops**: select several crops in the crop library and choose **Import**. The preview lists what needs a decision first (**Review**), then the ready crops and the already linked ones. Varieties are collapsed below their crop. **For all** sets the action; in each row you can choose **Link**, **Import once** or **Skip**. **Choose values** decides which values come from the library, and **Reset to preselection** undoes that.

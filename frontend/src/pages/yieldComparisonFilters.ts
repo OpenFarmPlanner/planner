@@ -1,6 +1,6 @@
 import type { YieldComparisonFilterOptions, YieldComparisonFilters } from '../api/types';
 import { getCropSpeciesKey, getCropSpeciesLabel } from '../crops/cropHierarchy';
-import { normalizeSearchText } from '../search/searchText';
+import { buildSearchText } from '../search/searchText';
 
 export const DEFAULT_YIELD_COMPARISON_FILTERS: YieldComparisonFilters = {
   cropKeys: [],
@@ -26,7 +26,7 @@ export function groupYieldComparisonCrops(crops: YieldComparisonFilterOptions['c
     const name = getCropSpeciesLabel(species);
     const group = groups.get(key) ?? { key, name, cropIds: [], terms: [] };
     group.cropIds.push(crop.id);
-    group.terms.push(...[crop.name, crop.culture, ...crop.search_names].map(normalizeSearchText));
+    group.terms.push(...[crop.name, crop.culture, ...crop.search_names].map(buildSearchText));
     groups.set(key, group);
   }
   return [...groups.values()].sort((left, right) => left.name.localeCompare(right.name, locale));

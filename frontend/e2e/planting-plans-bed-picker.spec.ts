@@ -47,7 +47,8 @@ async function seedBeds(
 
   const { id: crop } = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
     name: 'Salat', propagation_duration_days: 21,
-    cultivation_type: 'pre_cultivation', cultivation_types: ['pre_cultivation'], plants_per_m2: 4,
+    cultivation_type: 'pre_cultivation', cultivation_types: ['pre_cultivation'],
+    row_spacing_m: 0.5, distance_within_row_m: 0.5, growth_duration_days: 60, harvest_duration_days: 14,
     crop_family: 'Asteraceae', rotation_break_years: 3,
   });
   const { id: plan } = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
@@ -62,6 +63,82 @@ async function seedBeds(
 test.describe('inline bed picker', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
+  });
+
+  /** A new table row with the crop chosen first, as from left to right. */
+  async function addRow(page: Page) {
+    await page.getByRole('button', { name: /^Anbauplan hinzufügen/ }).first().click();
+    const row = page.locator('.MuiDataGrid-row--editing');
+    await row.locator('[data-field="crop"] input').fill('Salat');
+    await page.getByRole('option', { name: /Salat/ }).click();
+    return {
+      row,
+      input: (field: string) => row.locator(`[data-field="${field}"] input[type="text"]`),
+      async chooseBed(name: string) {
+        await row.locator('[data-field="bed"]').dblclick();
+        await picker(page).fill(name);
+        await beds(page).getByRole('option', { name: new RegExp(name) }).first().click();
+        await expect(picker(page)).toHaveCount(0);
+      },
+    };
+  }
+
+  test('a new row suggests area and plants for its bed and date (#3348, #3353)', async ({ page, request }, testInfo) => {
+    const { original } = await seedBeds(page, request, 'bed-picker-suggestion');
+    const { row, input, chooseBed } = await addRow(page);
+    const area = input('area_m2');
+    const plants = input('plants_count');
+
+    // 4 plants per m² on the whole bed, while no date says what is free.
+    await chooseBed('Salat 1');
+    await expect(area).toHaveValue('18,8');
+    await expect(plants).toHaveValue('75');
+
+    // The other plan takes 2 m² from 10 April on.
+    await input('planting_date').fill('20.04.2026');
+    await expect(area).toHaveValue('16,8');
+    await expect(plants).toHaveValue('67');
+    await page.screenshot({ path: testInfo.outputPath('suggested-area-1440.png'), animations: 'disabled' });
+
+    await chooseBed('Salat 2');
+    await expect(area).toHaveValue('18,8');
+    await expect(plants).toHaveValue('75');
+    await chooseBed('Salat 1');
+    await expect(area).toHaveValue('16,8');
+
+    const created = page.waitForResponse(response => response.request().method() === 'POST'
+      && new URL(response.url()).pathname === '/api/planting-plans/');
+    await input('planting_date').press('Enter');
+    const saved = await (await created).json();
+    expect([saved.bed, Number(saved.area_usage_sqm), saved.plants_count]).toEqual([original, 16.8, 67]);
+    await expect(row).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('saving a new row on a full bed explains it and returns to the area (#3457)', async ({ page, request }, testInfo) => {
+    await seedBeds(page, request, 'bed-picker-full', false, 2);
+    const { row, input, chooseBed } = await addRow(page);
+    await chooseBed('Salat 1');
+    await input('planting_date').fill('20.04.2026');
+    await expect(input('area_m2')).toHaveValue('');
+
+    for (const area of ['', 'max']) {
+      await input('area_m2').fill(area);
+      const dialog = page.getByRole('dialog');
+      // Right after a dialog closed, a save is held back for a moment.
+      await expect(async () => {
+        await input('area_m2').press('Enter');
+        await expect(dialog).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      await expect(dialog).toContainText('Für dieses Beet ist im gewählten Zeitraum keine freie Fläche verfügbar.');
+      await expect(dialog).toContainText(/Bereits belegt:\s*2,00\s*m²/);
+      if (!area) await page.screenshot({ path: testInfo.outputPath('full-bed-1440.png'), animations: 'disabled' });
+      await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+      await expect(input('area_m2')).toBeFocused();
+      await expect(input('area_m2')).toHaveValue(area);
+      await expect(input('planting_date')).toHaveValue('20.04.2026');
+      await expect(row).toHaveCount(1);
+    }
   });
 
   test('opens by double click, Enter, F2 and typing, with focus returned on cancel', async ({ page, request }) => {

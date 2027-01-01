@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
 import type { Crop } from '../api/types';
 import { areaPlanInput, planFormAreaIntent, planFormHarvestStart, planFormIssue, planFormProblem, planFormStartDates, plantingDateFromHarvestStart, plantsPerSqmOf, validatePlanForm } from '../pages/planFormRules';
+import { isActualOnlyPlan } from '../planting-plans/plantingPlanActualDates';
 import { createEmptyMobileCreateForm, type MobileCreateFormState } from '../pages/plantingPlansUtils';
 import { testMeasurements } from './helpers/measurements';
 
@@ -218,6 +219,28 @@ describe('a planted date before the season (#2772)', () => {
     expect(planFormStartDates(form({}), undefined)).toEqual({ planting_date: '2026-05-15' });
     expect(planFormStartDates(form({ records_actual_start: true }), undefined))
       .toEqual({ planting_date: null, actual_sowing_date: '2026-05-15' });
+  });
+});
+
+describe('a plan with only actual dates (#3486)', () => {
+  const plantingError = (planting_date: string) => validatePlanForm(
+    form({ planting_date }), undefined, anySeason, 'de-DE', t, { plannedDateOptional: true },
+  ).fieldErrors.planting_date;
+
+  it('needs no planned date, but a valid one once entered', () => {
+    expect(plantingError('')).toBeUndefined();
+    expect(plantingError('31.2.2026')).toBe('plantingPlans:validation.plantingDateRequired');
+  });
+
+  it('leaves the empty planned date out of the request', () => {
+    expect(planFormStartDates(form({ planting_date: '' }), undefined)).toEqual({});
+  });
+
+  it('means actual dates and no planned start', () => {
+    expect(isActualOnlyPlan({ planting_date: null, actual_sowing_date: '2026-05-01' })).toBe(true);
+    expect(isActualOnlyPlan({ planting_date: null, actual_transplanting_date: '2026-05-01' })).toBe(true);
+    expect(isActualOnlyPlan({ planting_date: '2026-05-01', actual_sowing_date: '2026-05-01' })).toBe(false);
+    expect(isActualOnlyPlan({ planting_date: null })).toBe(false);
   });
 });
 

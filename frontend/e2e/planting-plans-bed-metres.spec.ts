@@ -532,3 +532,35 @@ test('bed metres keep the last readable date while a date is being typed (#3376)
     await expect(metres).toHaveText('—');
   }
 });
+
+test('the keyboard shows why bed metres are empty, from both sides (#3347)', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'plan-bed-metres-keys', { loginAsAdmin: true });
+  const plans = await seedPlans(page);
+  await page.goto('/app/planting-plans');
+  await expect(cell(page, plans.narrow, 'area_m2')).toBeVisible();
+  await toggleColumn(page, 'Beetmeter', true);
+
+  const tooltip = page.getByRole('tooltip');
+  const empty = cell(page, plans.unmeasured, 'bed_metres');
+  await expect(empty).toHaveText('—');
+  // Bed metres sit between the plant count and the notes; walk in from either side.
+  for (const [forward, back] of [['ArrowRight', 'ArrowLeft'], ['Tab', 'Shift+Tab']]) {
+    for (const [neighbor, into] of [['plants_count', forward], ['notes', back]]) {
+      await cell(page, plans.unmeasured, 'bed_metres').click();
+      await page.keyboard.press(neighbor === 'notes' ? forward : back);
+      await expect.poll(() => cell(page, plans.unmeasured, neighbor)
+        .evaluate(element => element.contains(document.activeElement))).toBe(true);
+      await expect(tooltip).toHaveCount(0);
+      await page.keyboard.press(into);
+      await expect.poll(() => empty.evaluate(element => element.contains(document.activeElement))).toBe(true);
+      await expect(tooltip).toHaveText('Für dieses Beet ist keine Breite erfasst.');
+    }
+  }
+  await page.screenshot({ path: testInfo.outputPath('bed-metres-keyboard-1440.png'), animations: 'disabled' });
+  // One key press leaves the cell, and a cell with a value says nothing.
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(() => cell(page, plans.narrow, 'bed_metres')
+    .evaluate(element => element.contains(document.activeElement))).toBe(true);
+  await expect(tooltip).toHaveCount(0);
+});

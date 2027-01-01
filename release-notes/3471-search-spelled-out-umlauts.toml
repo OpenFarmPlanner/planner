@@ -1,0 +1,27 @@
+id = "3471-search-spelled-out-umlauts"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Die Suche findet Umlaute auch als ae, oe und ue: „Moehre“ findet „Möhre“, „Rueben“ findet „Rüben“."
+
+[text.en]
+summary = "Search also finds umlauts typed as ae, oe and ue: “Moehre” finds “Möhre”, “Rueben” finds “Rüben”."
+
+[text.fr]
+summary = "La recherche trouve aussi les trémas allemands tapés ae, oe, ue : « Moehre » trouve « Möhre »."
+
+[text.es]
+summary = "La búsqueda también encuentra las diéresis alemanas escritas ae, oe, ue: «Moehre» encuentra «Möhre»."
+
+[text.it]
+summary = "La ricerca trova anche le dieresi tedesche scritte ae, oe, ue: «Moehre» trova «Möhre»."
+
+[text.pt]
+summary = "A pesquisa também encontra os tremas alemães escritos ae, oe, ue: «Moehre» encontra «Möhre»."
+
+[text.nl]
+summary = "Zoeken vindt umlauten nu ook als ae, oe en ue: „Moehre” vindt „Möhre”, „Rueben” vindt „Rüben”."
+
+[text.sv]
+summary = "Sökningen hittar nu också tyska omljud skrivna ae, oe, ue: ”Moehre” hittar ”Möhre”."

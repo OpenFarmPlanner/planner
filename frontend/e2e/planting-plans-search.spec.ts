@@ -67,6 +67,10 @@ for (const viewport of VIEWPORTS) {
       await expect(results(page)).toHaveCount(2);
       await expect(results(page).locator('mark').first()).toHaveText('Tomatenreihe');
 
+      // An umlaut typed as "ue" is found and marked (#3471).
+      await searchBox(page).fill('pfluecksalat');
+      await expect(results(page).locator('mark').first()).toHaveText('Pflücksalat');
+
       await searchBox(page).press('Escape');
       await expect(searchBox(page)).toHaveValue('');
       await expectAllResults(page, total);

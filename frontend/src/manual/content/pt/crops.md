@@ -57,6 +57,7 @@ Cada repetição é criada como uma tarefa separada na época da sua data limite
 
 A biblioteca de culturas contém culturas mantidas pela comunidade, que qualquer projeto pode usar.
 
+- **Pesquisar**: o diálogo de importação e a biblioteca encontram as mesmas culturas, também por outro nome, família botânica ou código EPPO. Os acentos não contam («rube» encontra «Rübe»). **Abrir biblioteca de culturas** leva consigo o texto pesquisado. Se uma cultura só corresponder por outro nome, a linha mostra-o («Sinónimo: …»).
 - **Importar**: copia uma cultura para o projeto como cópia própria. Uma importação com variedades é guardada de uma só vez: em caso de erro, nada é importado. As variedades publicadas mais tarde não são adicionadas automaticamente.
 - **Obter da biblioteca**: quando uma cultura importada muda na biblioteca, a alteração aparece na sua cultura e pode decidir que valores adotar.
 - **Importar várias culturas**: selecione várias culturas na biblioteca e escolha **Importar**. A pré-visualização mostra primeiro o que exige uma decisão (**Rever**), depois as culturas prontas e as já ligadas. As variedades ficam recolhidas sob a respetiva cultura. **Para todas** define a ação; em cada linha pode escolher **Associar**, **Importar uma vez** ou **Ignorar**. **Escolher valores** define que valores vêm da biblioteca e **Repor a pré-seleção** anula essa escolha.

@@ -178,6 +178,14 @@ describe('planting plan search', () => {
     expect(search('mohre')).toEqual([3]);
   });
 
+  it('finds umlauts typed as ae, oe and ue in names, notes and synonyms (#3471)', () => {
+    expect(search('ruebe')).toEqual([2]);
+    expect(search('suedfeld')).toEqual([2]);
+    expect(search('frueh saeen')).toEqual([3]);
+    expect(matchPlantingPlan(carrot, ['moehre'], EMPTY_PLANTING_PLAN_FILTERS).synonym).toBe('Möhre');
+    expect(search('neue')).toEqual([]);
+  });
+
   it('does not report the visible crop name as a synonym hit', () => {
     expect(matchPlantingPlan(tomato, ['tomat'], EMPTY_PLANTING_PLAN_FILTERS).synonym).toBeNull();
   });

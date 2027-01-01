@@ -1,0 +1,27 @@
+id = "3353-suggested-area-follows"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Die vorgeschlagene Fläche einer neuen Tabellenzeile folgt jetzt Beet und Termin. Selbst eingegebene Werte bleiben."
+
+[text.en]
+summary = "The suggested area of a new table row now follows its bed and date. Values you typed yourself stay."
+
+[text.fr]
+summary = "La surface proposée d’une nouvelle ligne suit désormais la planche et la date. Les valeurs saisies par vous restent."
+
+[text.es]
+summary = "La superficie propuesta de una fila nueva sigue ahora al bancal y a la fecha. Los valores que escribes se mantienen."
+
+[text.it]
+summary = "La superficie proposta di una nuova riga ora segue aiuola e data. I valori inseriti da te restano."
+
+[text.pt]
+summary = "A área proposta de uma nova linha acompanha agora o canteiro e a data. Os valores que introduzir mantêm-se."
+
+[text.nl]
+summary = "De voorgestelde oppervlakte van een nieuwe rij volgt nu bed en datum. Zelf ingevoerde waarden blijven staan."
+
+[text.sv]
+summary = "Den föreslagna ytan på en ny rad följer nu bädd och datum. Värden du själv anger ligger kvar."

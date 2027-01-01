@@ -1,4 +1,4 @@
-import { buildMatchExcerpt, normalizeSearchText, textContainsTerm, tokenizeSearchQuery } from '../search/searchText';
+import { buildMatchExcerpt, buildSearchText, textContainsTerm, tokenizeSearchQuery } from '../search/searchText';
 import { MANUAL_CHAPTER_IDS, type ManualChapterId } from './manualChapters';
 import { splitManualSections, type ManualSection } from './manualMarkdown';
 
@@ -30,7 +30,7 @@ const WORD_CHAR = /[\p{L}\p{N}]/u;
 
 function textContainsWordStart(text: string | null | undefined, term: string): boolean {
   if (!text || !term) return false;
-  const normalized = normalizeSearchText(text);
+  const normalized = buildSearchText(text);
   let index = normalized.indexOf(term);
   while (index !== -1) {
     if (index === 0 || !WORD_CHAR.test(normalized[index - 1])) return true;

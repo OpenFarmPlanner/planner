@@ -6,7 +6,7 @@ import type {
   PublicCrop,
 } from '../api/types';
 import type { SupportedLanguage } from '../i18n/languages';
-import { normalizeSearchText } from '../search/searchText';
+import { buildSearchText, normalizeSearchText, textContainsTerm } from '../search/searchText';
 
 export const normalizeCropSpeciesSearchValue = (value: string | undefined | null): string => (
   (value || '').split(/\s+/).filter(Boolean).join(' ').toLocaleLowerCase('de')
@@ -243,13 +243,14 @@ export const getCropSpeciesSearchMatch = (
   const officialKey = normalizeSearchText(officialName);
   const scientificKey = normalizeSearchText(option.scientific_name ?? '');
   const eppoKey = normalizeSearchText(option.eppo_code ?? '');
-  if (officialKey.includes(query)) return { source: 'name', synonym: '' };
+  if (textContainsTerm(officialName, query)) return { source: 'name', synonym: '' };
 
   const searchNames = getCropSpeciesSearchNames(option);
   const synonyms = searchNames
-    .map((name) => ({ name, key: normalizeSearchText(name) }))
+    .map((name) => ({ name, key: normalizeSearchText(name), spellings: buildSearchText(name) }))
     .filter(({ key }) => key && key !== officialKey && key !== scientificKey);
-  const synonym = synonyms.find(({ key }) => key === query) ?? synonyms.find(({ key }) => key.includes(query));
+  const synonym = synonyms.find(({ spellings }) => spellings.split('\n').includes(query))
+    ?? synonyms.find(({ spellings }) => spellings.includes(query));
   if (synonym) return { source: 'synonym', synonym: synonym.name };
   if (eppoKey && eppoKey === query) return { source: 'eppo', synonym: '' };
   if (scientificKey.includes(query)) return { source: 'botanical', synonym: '' };

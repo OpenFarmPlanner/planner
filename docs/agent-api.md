@@ -193,8 +193,8 @@ send `compact=true` (see [mcp.md](./mcp.md#list-responses-2747)).
 `GET /api/crops/` also takes `q`, a free-text search over the crop name,
 variety and every name of the linked crop species in every language, following
 [search.md](./search.md) (whitespace-separated terms combine with AND,
-diacritics fold). It works with and without `compact`, and with
-`include_deleted`.
+diacritics fold, umlauts are also found as `ae`, `oe`, `ue`). It works with and
+without `compact`, and with `include_deleted`.
 
 ### Seasons
 
@@ -261,7 +261,8 @@ The library endpoints:
 
 - `GET /api/public-crops/` searches with `q` (free text over names, varieties
   and species names in every language, so "Tomate" and "Tomato" both find the
-  tomato entry), `name`, `variety` and `crop_species` (species ID), paginated.
+  tomato entry; accents fold and umlauts are also found as `ae`, `oe`, `ue`,
+  see [search.md](./search.md#crop-library)), `name`, `variety` and `crop_species` (species ID), paginated.
   `GET /api/public-crops/{id}/` returns one entry. Drafts, withdrawn and
   removed entries are never returned and answer a plain 404, even when the
   token's owner is a library moderator and sends `status=removed`: the

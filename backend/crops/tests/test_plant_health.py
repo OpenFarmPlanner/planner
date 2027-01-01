@@ -390,6 +390,28 @@ class PlantHealthApiTests(TestCase):
         response = self.client.get(ENTRIES, {"include_proposed": "true", "q": "oedeme"})
         self.assertEqual(response.data["count"], 0)
 
+    def test_search_finds_umlauts_spelled_out(self) -> None:
+        entry_id = self.create_entry(
+            name="Möhrenfliege",
+            translations=[
+                {"language_code": "de", "preferred_name": "Rüsselkäfer", "synonyms": ["Öhrling"]},
+            ],
+        )
+        other = self.create_entry(name="Cour", scientific_name="Syntheticus neu")
+        for query, expected in [
+            ("moehrenfliege", [entry_id]),
+            ("ruesselkaefer", [entry_id]),
+            ("oehrling moehren", [entry_id]),
+            ("mohrenfliege", [entry_id]),
+            ("coeur", []),
+            ("neue", []),
+            ("cour", [other]),
+        ]:
+            with self.subTest(query=query):
+                response = self.client.get(ENTRIES, {"include_proposed": "true", "q": query})
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertEqual([row["id"] for row in response.data["results"]], expected)
+
     def test_search_folding_does_not_merge_distinct_scientific_identity_keys(self) -> None:
         first = self.create_entry(scientific_name="Syntheticus cœur")
         self.assertEqual(self.approve(first).status_code, 200)

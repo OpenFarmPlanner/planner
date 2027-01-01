@@ -8,9 +8,9 @@ Una serie stabilisce quale coltura cresce in quale aiuola e quando. Pianifichi i
 4. Inserisci la data di trapianto (per la semina diretta, la data di semina) e scegli l’aiuola.
 5. Inserisci la superficie usata o il numero di piante. L’altro valore viene calcolato dalle distanze.
 
-Con il clic destro duplichi una serie, ad esempio per una semina scalare. Il campo di ricerca e **Filtra** ritrovano ogni voce.
+Con il clic destro duplichi una serie, ad esempio per una semina scalare. Il campo di ricerca e **Filtra** ritrovano ogni voce. Le vocali tedesche con dieresi si trovano anche come ae, oe, ue («Moehre» trova «Möhre»).
 
-Sul telefono, il modulo di una nuova serie preseleziona il **tipo di coltivazione** insieme alla coltura. Il tipo che scegli tu resta quando cambi coltura, se la nuova coltura lo offre.
+Sul telefono, il modulo di una nuova serie preseleziona il **tipo di coltivazione** insieme alla coltura. Il tipo che scegli tu resta quando cambi coltura, se la nuova coltura lo offre. Come nella tabella, il modulo offre solo i tipi di coltivazione della coltura; il tipo salvato di una serie resta, anche se la coltura non lo offre più, finché non lo cambi.
 
 Ogni serie ha il proprio **Tipo di pianificazione**, inizialmente quello della sua coltura. Mostra la colonna **Tipo di pianificazione** da **Colonne** per modificarlo o filtrare; sul telefono lo scegli nel modulo della serie. Puoi modificarlo solo nella stagione in cui è stata creata la serie e finché non sono registrati raccolti. Quando scegli una coltura, la riga mostra il suo tipo di pianificazione; quello che scegli tu resta finché non cambi coltura.
 
@@ -35,7 +35,7 @@ Anche una serie posizionata in un’aiuola nella vista grafica può essere spost
 
 ## Superficie e numero di piante
 
-Una superficie vuota o **max** usa la superficie ancora libera dell’aiuola.
+Una superficie vuota o **max** usa la superficie ancora libera dell’aiuola. Se non resta nulla di libero, una finestra di dialogo lo segnala. In una nuova riga della tabella, la scelta di un’aiuola propone la superficie libera con il numero di piante. La proposta segue aiuola e date finché non inserisci tu una superficie o un numero di piante.
 
 Senza file, il numero di piante viene stimato dalla superficie e dalle distanze (≈). Se imposti le file nei dettagli, è il numero di file × piante per fila.
 

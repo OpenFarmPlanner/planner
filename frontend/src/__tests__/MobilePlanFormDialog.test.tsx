@@ -57,7 +57,10 @@ const lettuceCrop: Crop = {
     { ...methodFields, id: 61, name: "Gesät", cultivation_type: "direct_sowing", growth_duration_days: 75 },
   ],
 };
-const crops: Crop[] = [anzuchtCrop, anzuchtCropWithoutDuration, directCrop, onionCrop, inheritingVariety, lettuceCrop];
+const eitherWayCrop: Crop = { id: 7, name: "Rettich", cultivation_types: ["direct_sowing", "pre_cultivation"] };
+const crops: Crop[] = [
+  anzuchtCrop, anzuchtCropWithoutDuration, directCrop, onionCrop, inheritingVariety, lettuceCrop, eitherWayCrop,
+];
 
 const findCrop = (form: MobileCreateFormState): Crop | undefined =>
   crops.find((item) => item.id === Number(form.crop));
@@ -244,6 +247,22 @@ describe("MobilePlanFormDialog", () => {
     expect(screen.getAllByRole("option").some((option) => option.textContent?.includes("·"))).toBe(false);
   });
 
+  const offeredTypes = async (form: MobileCreateFormState): Promise<(string | null)[]> => {
+    renderDialog(form);
+    await userEvent.setup().click(screen.getByRole("combobox", { name: "Anbauart" }));
+    return screen.getAllByRole("option").map((option) => option.textContent);
+  };
+
+  it.each([
+    ["a direct-sown crop", { crop: "3", cultivation_type: "direct_sowing" as const }, ["Direktsaat"]],
+    ["a variety inheriting direct sowing", { crop: "5", cultivation_type: "direct_sowing" as const }, ["Direktsaat"]],
+    ["a transplanted crop", { crop: "1", cultivation_type: "pre_cultivation" as const }, ["Vorkultur", "Pflanzung mit gekauften Pflanzen"]],
+    ["a stored type the crop no longer allows", { crop: "3", cultivation_type: "pre_cultivation" as const }, ["Vorkultur", "Direktsaat"]],
+    ["no crop yet", { crop: "", cultivation_type: "" as const }, ["Vorkultur", "Direktsaat", "Pflanzung mit gekauften Pflanzen"]],
+  ])("offers the cultivation types of %s (#3512)", async (_case, values, expected) => {
+    expect((await offeredTypes({ ...initialForm, ...values })).sort()).toEqual([...expected].sort());
+  });
+
   it("shows one date field for a direct sowing and both for a home-raised transplant (#3208)", async () => {
     const user = userEvent.setup();
     renderDialog({
@@ -385,6 +404,19 @@ describe("MobilePlanFormDialog", () => {
       .toHaveAttribute("aria-disabled", "true");
     await user.click(screen.getByRole("option", { name: "Parzelle | Beet" }));
     expect(bed).toHaveTextContent(/^Parzelle \| Beet$/);
+  });
+
+  it("wraps long bed entries, also in the closed field (#3369)", async () => {
+    const user = userEvent.setup();
+    const label = "Einzelpflanzen im Beet · Hofgemeinschaft › Gewächshausparzelle › Hochbeet 5";
+    renderDialog({ ...initialForm, bed: "individual:bed:105" }, {
+      bedOptions: [{ value: "individual:bed:105", label }],
+    });
+
+    const bed = screen.getAllByRole("combobox").find((select) => select.textContent === label)!;
+    expect(bed).toHaveStyle({ whiteSpace: "normal" });
+    await user.click(bed);
+    expect(screen.getByRole("option", { name: label })).toHaveStyle({ whiteSpace: "normal" });
   });
 
   it("shows the crop's planning type until one is chosen and resets it with another crop", async () => {
@@ -579,7 +611,7 @@ describe("MobilePlanFormDialog", () => {
 
   it("keeps a direct sowing's date when the cultivation type changes (#3208)", async () => {
     const user = userEvent.setup();
-    renderDialog({ ...initialForm, crop: "3", cultivation_type: "direct_sowing" });
+    renderDialog({ ...initialForm, crop: "7", cultivation_type: "direct_sowing" });
 
     fireEvent.change(screen.getByRole("textbox", { name: "Aussaattermin" }), { target: { value: "10.09.2026" } });
     await user.click(screen.getByRole("combobox", { name: "Anbauart" }));

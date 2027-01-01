@@ -12,7 +12,7 @@ import type { BedMetresWidth } from './bedMetres';
 /** A bed-metres value whose width needs explaining: assumed, or not known. */
 export function BedMetresHint({ title, value, hasFocus }: { title: string; value: string; hasFocus: boolean }) {
   return (
-    <AppTooltip title={title} describeChild explanatory>
+    <AppTooltip title={title} describeChild explanatory cellHasFocus={hasFocus}>
       <Typography component="span" variant="inherit" noWrap tabIndex={hasFocus ? 0 : -1}
         data-testid="cell-hint" sx={cellHintUnderlineSx}>
         {value}

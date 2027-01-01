@@ -18,8 +18,9 @@ from accounts.consent import record_acceptance
 from accounts.guest_demo import create_guest_demo_session
 from accounts.models import AccountTrustProfile, DocumentConsent, PublicProfile
 from accounts.trust import grant_established_trust, resolve_trust_level
-from crops.models import CropSpecies, CropSpeciesTranslation
+from crops.models import CropSpecies, CropSpeciesTranslation, PlantFamily
 from crops.permissions import grant_public_library_moderator_access
+from crops.services import list_published_crops
 from farm.models import (
     BatchOperation,
     Crop,
@@ -36,6 +37,7 @@ from farm.models import (
     PublicCropRevision,
     PublicCropSpeciesRelinkRequest,
     PublicCropStatusEvent,
+    PublicCropTradeName,
     PublicCropTranslation,
     SeedPackage,
 )
@@ -7840,6 +7842,71 @@ class CompactPublicCropListTest(DRFAPITestCase):
         detail = self.client.get(f'{self.url}{self.entry.pk}/', {'compact': 'true'})
 
         self.assertIn('notes', detail.data)
+
+
+class PublicCropSearchApiTest(DRFAPITestCase):
+    """The ``q`` search follows docs/search.md: accents aside, every term (#3456)."""
+
+    url = '/openfarmplanner/api/public-crops/'
+
+    def setUp(self) -> None:
+        user = User.objects.create_user(
+            username='library-search', email='library-search@example.com', password='testpass',
+            is_active=True,
+        )
+        self.client.force_authenticate(user=user)
+        family = PlantFamily.objects.get(botanical_name='Apiaceae')
+        species = CropSpecies.objects.create(
+            name='Prüfwurzel', scientific_name='Radix probans', eppo_code='RADPR',
+        )
+        CropSpeciesTranslation.objects.create(
+            species=species, language_code='de', common_name='Prüfwurzel',
+            synonyms=['Prüfmöhre'],
+        )
+        self.general = PublicCrop.objects.create(
+            name='Prüfwurzel', crop_species=species, crop_family=family,
+            status=PublicCrop.STATUS_PUBLISHED, created_by=user,
+        )
+        self.variety = PublicCrop.objects.create(
+            name='Prüfwurzel', variety='Frühe Nantaise', crop_species=species,
+            status=PublicCrop.STATUS_PUBLISHED, created_by=user,
+        )
+        PublicCropTradeName.objects.create(
+            public_crop=self.variety, language_code='fr', name='Précoce dorée',
+        )
+        PublicCrop.objects.create(
+            name='Draft', variety='Frühe', status=PublicCrop.STATUS_DRAFT, created_by=user,
+        )
+
+    def _ids(self, query: str) -> set[int]:
+        response = self.client.get(self.url, {'q': query})
+        self.assertEqual(response.status_code, 200)
+        return {row['id'] for row in response.data['results']}
+
+    def test_search_ignores_accents(self) -> None:
+        both = {self.general.pk, self.variety.pk}
+        for query in ('prufwurzel', 'PRÜFMOHRE', 'radix', 'radpr', 'prüf'):
+            with self.subTest(query=query):
+                self.assertEqual(self._ids(query), both)
+        for query in ('fruhe', 'precoce doree', 'prufmohre nantaise', 'fruhe radix'):
+            with self.subTest(query=query):
+                self.assertEqual(self._ids(query), {self.variety.pk})
+        for query in ('pruefmoehre', 'Pruefwurzel'):
+            with self.subTest(query=query):
+                self.assertEqual(self._ids(query), both)
+        # The plant family is stored on the Kultur entry only.
+        self.assertEqual(self._ids('apiacéae'), {self.general.pk})
+        self.assertEqual(self._ids('gibtesnicht'), set())
+        self.assertEqual(
+            {entry.pk for entry in list_published_crops(query='fruhe radix')}, {self.variety.pk},
+        )
+
+    def test_what_the_column_search_found_is_still_found(self) -> None:
+        # Naive plural stripping and "any word of an EPPO code" are not part of
+        # the folded match; API and MCP clients keep both.
+        both = {self.general.pk, self.variety.pk}
+        self.assertEqual(self._ids('Prüfwurzeln'), both)
+        self.assertEqual(self._ids('RADPR unknown'), both)
 
 
 class PublicCropPendingSpeciesApiTest(DRFAPITestCase):

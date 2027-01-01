@@ -57,6 +57,7 @@ Ogni ripetizione viene creata come attività separata nella stagione della sua s
 
 La biblioteca delle colture contiene colture curate dalla comunità che tutti i progetti possono usare.
 
+- **Cercare**: la finestra di importazione e la biblioteca trovano le stesse colture, anche con un altro nome, la famiglia botanica o il codice EPPO. Gli accenti non contano («rube» trova «Rübe»). **Apri biblioteca delle colture** porta con sé il testo cercato. Se una coltura corrisponde solo tramite un altro nome, la riga lo mostra («Sinonimo: …»).
 - **Importare**: portare una coltura nel tuo progetto come copia propria. Un’importazione con varietà viene salvata tutta insieme: in caso di errore non viene importato nulla. Le varietà pubblicate in seguito non vengono aggiunte automaticamente.
 - **Prendere dalla biblioteca**: quando una coltura importata cambia nella biblioteca, lo vedi sulla tua coltura e decidi quali valori adottare.
 - **Importare più colture**: seleziona più colture nella libreria e scegli **Importa**. L’anteprima mostra prima ciò che richiede una decisione (**Esamina**), poi le colture pronte e quelle già collegate. Le varietà sono chiuse sotto la loro coltura. **Per tutte** stabilisce l’azione; in ogni riga puoi scegliere **Collega**, **Importa una volta** o **Salta**. **Scegli i valori** decide quali valori arrivano dalla libreria e **Ripristina la preselezione** annulla la scelta.

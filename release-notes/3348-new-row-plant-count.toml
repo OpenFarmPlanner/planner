@@ -1,0 +1,27 @@
+id = "3348-new-row-plant-count"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "In einer neuen Tabellenzeile erscheint bei der Beetauswahl die Pflanzenanzahl zusammen mit der Fläche, nicht erst nach dem Speichern."
+
+[text.en]
+summary = "In a new table row, choosing a bed now fills in the plant count together with the area, not only after saving."
+
+[text.fr]
+summary = "Dans une nouvelle ligne du tableau, le choix d’une planche remplit le nombre de plants avec la surface, sans attendre l’enregistrement."
+
+[text.es]
+summary = "En una fila nueva de la tabla, al elegir un bancal aparece el número de plantas junto con la superficie, sin esperar a guardar."
+
+[text.it]
+summary = "In una nuova riga della tabella, la scelta dell’aiuola riporta subito il numero di piante con la superficie, senza attendere il salvataggio."
+
+[text.pt]
+summary = "Numa nova linha da tabela, a escolha do canteiro preenche o número de plantas juntamente com a área, sem esperar por guardar."
+
+[text.nl]
+summary = "In een nieuwe tabelrij vult de bedkeuze het aantal planten samen met de oppervlakte in, niet pas na het opslaan."
+
+[text.sv]
+summary = "På en ny tabellrad fylls antalet plantor i tillsammans med ytan när du väljer bädd, inte först när du sparat."

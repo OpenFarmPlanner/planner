@@ -8,9 +8,9 @@ Une série définit quelle culture pousse sur quelle planche, et quand. Vous pla
 4. Saisissez la date de plantation – pour un semis direct, la date de semis – et choisissez la planche.
 5. Saisissez la surface occupée ou le nombre de plants. L’autre valeur est calculée à partir de l’espacement.
 
-Un clic droit duplique une série, par exemple pour un semis échelonné. Le champ de recherche et **Filtrer** retrouvent une entrée.
+Un clic droit duplique une série, par exemple pour un semis échelonné. Le champ de recherche et **Filtrer** retrouvent une entrée. Les trémas allemands se tapent aussi ae, oe, ue (« Moehre » trouve « Möhre »).
 
-Sur mobile, le formulaire d’une nouvelle série présélectionne le **mode de culture** avec la culture. Un mode que vous choisissez vous-même reste quand vous changez de culture, si la nouvelle culture le propose.
+Sur mobile, le formulaire d’une nouvelle série présélectionne le **mode de culture** avec la culture. Un mode que vous choisissez vous-même reste quand vous changez de culture, si la nouvelle culture le propose. Comme dans le tableau, le formulaire ne propose que les modes de culture de la culture ; le mode enregistré d’une série reste, même si la culture ne le propose plus, jusqu’à ce que vous le changiez.
 
 Chaque série a son propre **Type de planification**, au départ celui de sa culture. Affichez la colonne **Type de planification** via **Colonnes** pour le modifier ou filtrer ; sur mobile, vous le choisissez dans le formulaire de la série. Vous ne pouvez le modifier que dans la saison où la série a été créée et tant qu’aucune récolte n’est enregistrée. Lorsque vous choisissez une culture, la ligne affiche son type de planification ; celui que vous choisissez vous-même reste jusqu’à ce que vous changiez de culture.
 
@@ -35,7 +35,7 @@ Une série placée dans une planche en vue graphique peut aussi être déplacée
 
 ## Surface et nombre de plants
 
-Une surface vide ou **max** utilise la surface encore disponible sur la planche.
+Une surface vide ou **max** utilise la surface encore disponible sur la planche. S’il ne reste rien de libre, une boîte de dialogue l’indique. Dans une nouvelle ligne du tableau, le choix d’une planche propose la surface libre avec le nombre de plants. La proposition suit la planche et les dates jusqu’à ce que vous saisissiez vous-même une surface ou un nombre de plants.
 
 Sans rangs, le nombre de plants est estimé à partir de la surface et de l’espacement (≈). Si vous définissez des rangs dans les détails, il correspond au nombre de rangs × plants par rang.
 

@@ -68,7 +68,8 @@ describe("PlantingPlans hierarchy normalization", () => {
 
     expect(options.find((bed) => bed.id === 200)).toMatchObject({
       locationName: "Außenacker", fieldName: "Parzelle Süd",
-      searchText: "aussenacker\nparzelle sud\nbeet 1", areaSqm: 5,
+      // Both spellings, so "sued" finds "Süd" as well (#3471).
+      searchText: "aussenacker\nparzelle sud\nbeet 1\naussenacker\nparzelle sued\nbeet 1", areaSqm: 5,
     });
     expect(options.filter((bed) => isBedInScope(bed, { locationId: 2, fieldId: null })).map((bed) => bed.id))
       .toEqual([200]);

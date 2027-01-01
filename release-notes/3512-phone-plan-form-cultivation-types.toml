@@ -1,0 +1,28 @@
+id = "3512-phone-plan-form-cultivation-types"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Das Anbauplan-Formular auf dem Handy bietet wie die Tabelle nur noch die Anbauarten an, die die Kultur erlaubt."
+
+[text.en]
+summary = "The planting-plan form on phones now offers only the cultivation types the crop allows, as the table does."
+
+[text.fr]
+summary = "Sur téléphone, le formulaire de planification ne propose plus que les modes de culture permis par la culture, comme le tableau."
+
+[text.es]
+summary = "El formulario del plan de cultivo en el móvil ya solo ofrece los tipos de cultivo que permite el cultivo, como la tabla."
+
+[text.it]
+summary = "Il modulo del piano di coltivazione su telefono ora offre solo i tipi di coltivazione ammessi dalla coltura, come la tabella."
+
+[text.pt]
+summary = "O formulário do plano de cultivo no telemóvel passa a oferecer só os tipos de cultivo que a cultura permite, como a tabela."
+
+[text.nl]
+summary = "Het teeltplanformulier op de telefoon biedt nu, net als de tabel, alleen de teeltwijzen aan die het gewas toestaat."
+
+[text.sv]
+summary = "Odlingsplanformuläret på mobilen erbjuder nu bara de odlingsmetoder som grödan tillåter, precis som tabellen."

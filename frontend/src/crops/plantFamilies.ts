@@ -4,7 +4,7 @@ import { plantFamilyAPI } from '../api/api';
 import type { PlantFamily } from '../api/types';
 import { useTranslation } from '../i18n';
 import { normalizeLanguageTag } from '../i18n/languages';
-import { normalizeSearchText, tokenizeSearchQuery } from '../search/searchText';
+import { buildSearchText, tokenizeSearchQuery } from '../search/searchText';
 
 /**
  * Fallback set of common horticultural families used when mocked/older API
@@ -165,10 +165,10 @@ export function filterPlantFamilyOptions(
   const scored: Array<{ family: PlantFamily; tier: number; commonRank: number; label: string }> = [];
   for (const family of options) {
     const activeLabel = catalog.getName(family.botanical_name);
-    const normalizedActive = normalizeSearchText(activeLabel);
-    const normalizedBotanical = normalizeSearchText(family.botanical_name);
+    const normalizedActive = buildSearchText(activeLabel);
+    const normalizedBotanical = buildSearchText(family.botanical_name);
     const otherTranslations = Object.values(family.translations ?? {})
-      .map((name) => normalizeSearchText(name))
+      .map((name) => buildSearchText(name))
       .filter(Boolean);
 
     const primaryTexts = [normalizedActive, normalizedBotanical];
@@ -179,7 +179,7 @@ export function filterPlantFamilyOptions(
     }
 
     const matchesPrimary = terms.every((term) => primaryTexts.some((text) => text.includes(term)));
-    const startsPrimary = terms.every((term) => primaryTexts.some((text) => text.startsWith(term)));
+    const startsPrimary = terms.every((term) => primaryTexts.some((text) => text.split('\n').some((line) => line.startsWith(term))));
     const tier = startsPrimary ? 0 : matchesPrimary ? 1 : 2;
     scored.push({
       family,
