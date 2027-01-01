@@ -5,7 +5,7 @@ Under **Inköp** ser du vad du behöver köpa till den aktiva säsongen. Alla m�
 **Utsädesbehov** visar hur mycket utsäde du behöver för direktsådd och för plantor som du själv drar upp.
 
 - Mängden beräknas utifrån grödans utsädesmängd per ytenhet och den planerade ytan. I planer med rader används den planerade radlängden om utsädesmängden anges per meter.
-- Ange en leverantör för varje gröda. På sidan får du förslag på lämpliga kombinationer av förpackningar.
+- Ange en leverantör för varje gröda. På sidan får du förslag på lämpliga kombinationer av förpackningar. Finns det flera tar **Ingen leverantör** bort valet igen.
 - I [odlingskalenderns](manual:planting-plans#odlingskalender) vy för förkultivering ser du när du ska så.
 
 Här räknas inte utplantering av inköpta plantor med.

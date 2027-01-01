@@ -5,7 +5,7 @@ En **Aprovisionamiento** ves lo que tienes que comprar para la temporada activa.
 La **necesidad de semillas** muestra cuántas semillas necesitas para la siembra directa y para el plantel propio.
 
 - La cantidad resulta de la dosis de siembra del cultivo y de la superficie planificada. En las series con filas, las dosis por metro usan la longitud de fila prevista.
-- Fija un proveedor por cultivo. La página propone combinaciones de envases adecuadas.
+- Fija un proveedor por cultivo. La página propone combinaciones de envases adecuadas. Si hay varios, **Sin proveedor** anula la elección.
 - La vista de semillero del [calendario de cultivos](manual:planting-plans#calendario-de-cultivos) muestra cuándo sembrar.
 
 Los trasplantes de plantel comprado no se incluyen aquí.

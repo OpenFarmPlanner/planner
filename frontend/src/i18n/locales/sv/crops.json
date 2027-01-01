@@ -468,6 +468,7 @@
       }
     },
     "selectSupplier": "Välj leverantör",
+    "clearSupplier": "Ingen leverantör",
     "createSupplierAction": "Skapa leverantör",
     "noSupplierData": "Inga leverantörsuppgifter tillgängliga",
     "noSupplierAvailable": "Inga leverantörsuppgifter registrerade",

@@ -480,6 +480,7 @@
       }
     },
     "selectSupplier": "Selecionar fornecedor",
+    "clearSupplier": "Sem fornecedor",
     "createSupplierAction": "Criar fornecedor",
     "noSupplierData": "Sem dados de fornecedor disponíveis",
     "noSupplierAvailable": "Sem dados de fornecedor registados",

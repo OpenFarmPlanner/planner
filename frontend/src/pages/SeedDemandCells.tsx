@@ -132,7 +132,10 @@ export function SeedDemandSupplier({ row, onChange, onOpenOffer }: SeedDemandSup
         }}
         displayEmpty
       >
-        {selectValue === '' ? <MenuItem value="">{t('seedDemand.selectSupplier')}</MenuItem> : null}
+        {/* Prompts for a choice first; once chosen, the same entry clears it. */}
+        <MenuItem value="">
+          {t(selectValue === '' ? 'seedDemand.selectSupplier' : 'seedDemand.clearSupplier')}
+        </MenuItem>
         {supplierOptions.map((option) => (
           <MenuItem key={option.supplier_id} value={String(option.supplier_id)}>
             {option.supplier_name}

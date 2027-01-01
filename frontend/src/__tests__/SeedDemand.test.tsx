@@ -1137,7 +1137,7 @@ describe('SeedDemandPage', () => {
     expect(screen.getByTestId('seed-demand-supplier-5')).toHaveTextContent('Reinsaat');
   });
 
-  it('shows placeholder only for rows with multiple suppliers and no selected supplier', async () => {
+  it('labels the empty entry as a prompt while no supplier is selected', async () => {
     listMock.mockResolvedValue({
       data: {
         count: 1,
@@ -1177,6 +1177,48 @@ describe('SeedDemandPage', () => {
 
     fireEvent.mouseDown(screen.getByRole('combobox'));
     expect(screen.getByRole('option', { name: 'seedDemand.selectSupplier' })).toBeInTheDocument();
+  });
+
+  it('clears a chosen supplier through the empty entry at the top of the list', async () => {
+    const row = {
+      crop_id: 7,
+      crop_name: 'Buschbohne',
+      supplier_options: [
+        { supplier_id: 30, supplier_name: 'Supplier A' },
+        { supplier_id: 31, supplier_name: 'Supplier B' },
+      ],
+      required_amount_value: 18,
+      required_amount_unit: 'g',
+      total_grams: 18,
+      warning: null,
+    };
+    const page = (result: object) => ({ data: { count: 1, next: null, previous: null, results: [result] } });
+    listMock
+      .mockResolvedValueOnce(page({
+        ...row,
+        selected_supplier_id: 31,
+        package_suggestion: {
+          selection: [{ size_value: 25, size_unit: 'g', count: 1 }], total_amount: 25, overage: 7, pack_count: 1,
+        },
+      }))
+      .mockResolvedValue(page({ ...row, selected_supplier_id: null, package_suggestion: null }));
+
+    render(
+      <MemoryRouter>
+        <FocusManagerProvider><CommandProvider>
+          <SeedDemandPage />
+        </CommandProvider></FocusManagerProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.mouseDown(await screen.findByRole('combobox'));
+    const options = screen.getAllByRole('option');
+    expect(options[0]).toHaveTextContent('seedDemand.clearSupplier');
+    fireEvent.click(options[0]);
+
+    await waitFor(() => expect(saveSelectionMock).toHaveBeenCalledWith(7, null));
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('seedDemand.selectSupplier'));
+    expect(screen.queryByText(/25/)).not.toBeInTheDocument();
   });
 
   it('renders exactly one row per crop in seed demand table', async () => {
