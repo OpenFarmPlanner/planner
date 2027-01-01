@@ -2978,6 +2978,7 @@
       "detailTitle": "Beitragsdetails",
       "detailLoadError": "Beitragsdetails konnten nicht geladen werden.",
       "submittedAt": "Eingereicht am {{date}}",
+      "updatedAt": "Aktualisiert am {{date}}",
       "submittedBy": "Eingereicht von {{name}}",
       "reviewedAt": "Entschieden am {{date}}",
       "reviewedAtBy": "Entschieden am {{date}} von {{name}}",

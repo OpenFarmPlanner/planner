@@ -3084,6 +3084,7 @@
       "detailTitle": "Détails de la contribution",
       "detailLoadError": "Impossible de charger les détails de la contribution.",
       "submittedAt": "Soumise le {{date}}",
+      "updatedAt": "Mise à jour le {{date}}",
       "submittedBy": "Soumise par {{name}}",
       "reviewedAt": "Décidée le {{date}}",
       "reviewedAtBy": "Décidée le {{date}} par {{name}}",

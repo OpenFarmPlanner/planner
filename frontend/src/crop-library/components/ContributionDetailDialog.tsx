@@ -188,6 +188,13 @@ export function ContributionDetailDialog({
                   date: formatDate(detail.created_at),
                 })}
               </Typography>
+              {detail.values_updated_at ? (
+                <Typography variant="body2" color="text.secondary">
+                  {t('library.contributions.updatedAt', {
+                    date: formatDate(detail.values_updated_at),
+                  })}
+                </Typography>
+              ) : null}
               {isProjectView ? (
                 <Typography variant="body2" color="text.secondary">
                   {t('library.contributions.submittedBy', {

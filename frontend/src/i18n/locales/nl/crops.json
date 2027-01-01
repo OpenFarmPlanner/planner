@@ -2978,6 +2978,7 @@
       "detailTitle": "Details van bijdrage",
       "detailLoadError": "Details van de bijdrage konden niet worden geladen.",
       "submittedAt": "Ingediend op {{date}}",
+      "updatedAt": "Bijgewerkt op {{date}}",
       "submittedBy": "Ingediend door {{name}}",
       "reviewedAt": "Beoordeeld op {{date}}",
       "reviewedAtBy": "Beoordeeld op {{date}} door {{name}}",

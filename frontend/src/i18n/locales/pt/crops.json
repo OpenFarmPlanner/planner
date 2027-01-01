@@ -3084,6 +3084,7 @@
       "detailTitle": "Detalhes da contribuição",
       "detailLoadError": "Não foi possível carregar os detalhes da contribuição.",
       "submittedAt": "Submetida em {{date}}",
+      "updatedAt": "Atualizada em {{date}}",
       "submittedBy": "Submetida por {{name}}",
       "reviewedAt": "Decidida em {{date}}",
       "reviewedAtBy": "Decidida em {{date}} por {{name}}",

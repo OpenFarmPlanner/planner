@@ -2978,6 +2978,7 @@
       "detailTitle": "Uppgifter om bidraget",
       "detailLoadError": "Det gick inte att läsa in uppgifterna om bidraget.",
       "submittedAt": "Inskickat {{date}}",
+      "updatedAt": "Uppdaterat {{date}}",
       "submittedBy": "Inskickat av {{name}}",
       "reviewedAt": "Beslut fattat {{date}}",
       "reviewedAtBy": "Beslut fattat {{date}} av {{name}}",

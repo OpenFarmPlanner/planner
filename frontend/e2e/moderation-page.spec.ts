@@ -16,6 +16,10 @@ const MODERATION_TEXTS = Object.fromEntries(
   Object.entries({ de, en, fr, es, it, pt, nl, sv }).map(([code, texts]) => [code, texts.library.moderation]),
 );
 
+const CONTRIBUTION_TEXTS = Object.fromEntries(
+  Object.entries({ de, en, fr, es, it, pt, nl, sv }).map(([code, texts]) => [code, texts.library.contributions]),
+);
+
 /** The whole row checkbox lies in its cell, uncovered and on the axis of "select all". */
 async function expectWholeRowCheckbox(table: Locator, row: Locator): Promise<void> {
   const cell = row.locator('td').first();
@@ -410,7 +414,7 @@ test('the review button and the merge notice fit on phones in every app language
   }
 });
 
-test('the review dialog on a phone keeps its input after a failed decision, under a readable label (#3510, #3494)', async ({ page, browser, request }, testInfo) => {
+test('the review dialog on a phone keeps its input after a failed decision, under a readable label, and both dialogs show the last update (#3510, #3494, #3495)', async ({ page, browser, request }, testInfo) => {
   test.setTimeout(180_000);
   const scenario = `moderation-review-dialog-${Date.now()}`;
   const memberContext = await browser.newContext({ locale: 'de-DE' });
@@ -434,22 +438,42 @@ test('the review dialog on a phone keeps its input after a failed decision, unde
       accepted_public_library_terms: true, crop_species_id: species.id, original_language_code: 'de',
     });
     const copy = await apiRequest<{ crop: { id: number } }>(memberPage, 'POST', `/public-crops/${entry.id}/import/`, { mode: 'new' });
-    await apiRequest(memberPage, 'PATCH', `/crops/${copy.crop.id}/`, { growth_duration_days: 58 });
-    await apiRequest(memberPage, 'POST', `/crops/${copy.crop.id}/public-sync/`, {
-      public_crop_id: entry.id, base_version: 1, pull_fields: [], push_fields: ['growth_duration_days'],
-      accepted_public_library_terms: true,
-    });
+    // The second submission updates the open contribution.
+    for (const days of [58, 59]) {
+      await apiRequest(memberPage, 'PATCH', `/crops/${copy.crop.id}/`, { growth_duration_days: days });
+      await apiRequest(memberPage, 'POST', `/crops/${copy.crop.id}/public-sync/`, {
+        public_crop_id: entry.id, base_version: 1, pull_fields: [], push_fields: ['growth_duration_days'],
+        accepted_public_library_terms: true,
+      });
+    }
+    const pending = await apiRequest<{ results: { id: number; public_crop: number }[] }>(page, 'GET', '/public-crops/pending-change-proposals/');
+    const proposalId = pending.results.find((row) => row.public_crop === entry.id)!.id;
+    const SIZES = [[375, 800], [800, 375], [768, 900], [1440, 900]] as const;
 
     await page.setViewportSize({ width: 375, height: 800 });
     for (const [code, { contributions: text, reject }] of Object.entries(MODERATION_TEXTS)) {
+      const updatedLine = new RegExp(`^${CONTRIBUTION_TEXTS[code].updatedAt.replace('{{date}}', '\\d')}`);
       await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: code });
       await page.evaluate((choice) => {
         localStorage.setItem('ui.language', choice);
         localStorage.setItem('ui.language.pendingChoice', choice);
       }, code);
       await page.goto('/app/public-library-moderation');
-      await page.getByRole('table', { name: text.title }).getByRole('button', { name: text.review, exact: true }).click();
+      // Other runs leave contributions in the shared queue.
+      await page.locator(`[data-decision-row="proposal:${proposalId}"]`)
+        .getByRole('button', { name: text.review, exact: true }).click();
       const dialog = page.getByRole('dialog', { name: text.dialogTitle });
+      await expect(dialog.getByText(updatedLine)).toBeVisible();
+      if (code === 'de' || code === 'fr') {
+        for (const [width, height] of SIZES) {
+          await page.setViewportSize({ width, height });
+          await waitForPageStable(page);
+          await dialog.getByText(updatedLine).scrollIntoViewIfNeeded();
+          await expectNoHorizontalPageOverflow(page);
+          await page.screenshot({ path: testInfo.outputPath(`review-updated-${code}-${width}x${height}.png`), animations: 'disabled' });
+        }
+        await page.setViewportSize({ width: 375, height: 800 });
+      }
       const field = dialog.getByRole('textbox', { name: text.reviewNote });
       const label = dialog.locator('label').filter({ hasText: text.reviewNote });
       /** A cut-off MUI label is wider than its box. */
@@ -471,7 +495,7 @@ test('the review dialog on a phone keeps its input after a failed decision, unde
       await page.route('**/change-proposals/*/reject/', (route) => route.abort('internetdisconnected'));
       await dialog.getByRole('button', { name: reject, exact: true }).click();
       const alert = dialog.getByRole('alert').filter({ hasText: /\S/ }).last();
-      for (const [width, height] of [[375, 800], [800, 375], [768, 900], [1440, 900]] as const) {
+      for (const [width, height] of SIZES) {
         await page.setViewportSize({ width, height });
         await waitForPageStable(page);
         await expect(alert).toBeInViewport();
@@ -484,6 +508,26 @@ test('the review dialog on a phone keeps its input after a failed decision, unde
       await expect(field).toHaveValue('Bitte Quelle nennen');
       await page.setViewportSize({ width: 375, height: 800 });
       await page.unroute('**/change-proposals/*/reject/');
+    }
+
+    for (const code of ['de', 'fr']) {
+      await apiRequest(memberPage, 'PUT', '/auth/account/language/', { ui_language: code });
+      await memberPage.evaluate((choice) => {
+        localStorage.setItem('ui.language', choice);
+        localStorage.setItem('ui.language.pendingChoice', choice);
+      }, code);
+      await memberPage.setViewportSize({ width: 375, height: 800 });
+      await memberPage.goto('/app/crop-library?view=contributions');
+      await memberPage.getByTestId(`contribution-open-${proposalId}`).click();
+      const detail = memberPage.getByTestId('contribution-detail-dialog');
+      const updated = detail.getByText(new RegExp(`^${CONTRIBUTION_TEXTS[code].updatedAt.replace('{{date}}', '\\d')}`));
+      for (const [width, height] of SIZES) {
+        await memberPage.setViewportSize({ width, height });
+        await waitForPageStable(memberPage);
+        await expect(updated).toBeVisible();
+        await expectNoHorizontalPageOverflow(memberPage);
+        await memberPage.screenshot({ path: testInfo.outputPath(`detail-updated-${code}-${width}x${height}.png`), animations: 'disabled' });
+      }
     }
   } finally {
     await memberContext.close();

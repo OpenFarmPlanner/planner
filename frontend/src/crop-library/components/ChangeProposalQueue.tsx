@@ -1118,12 +1118,19 @@ function ChangeProposalQueue({
                 ) : null}
               </Typography>
               <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
-                <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-                  {t('library.moderation.contributions.proposedBy', {
-                    name: formatModeratedContributorLabel(t, reviewing.proposed_by_label, reviewing.contributor_id),
-                    date: formatDate(reviewing.created_at),
-                  })}
-                </Typography>
+                <Box>
+                  <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                    {t('library.moderation.contributions.proposedBy', {
+                      name: formatModeratedContributorLabel(t, reviewing.proposed_by_label, reviewing.contributor_id),
+                      date: formatDate(reviewing.created_at),
+                    })}
+                  </Typography>
+                  {reviewing.values_updated_at ? (
+                    <Typography variant="body2" color="text.secondary">
+                      {t('library.contributions.updatedAt', { date: formatDate(reviewing.values_updated_at) })}
+                    </Typography>
+                  ) : null}
+                </Box>
                 {onManageContributor && typeof reviewing.contributor_id === 'number' ? (
                   <Button
                     size="small"

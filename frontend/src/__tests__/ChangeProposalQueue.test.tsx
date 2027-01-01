@@ -395,6 +395,18 @@ describe('ChangeProposalQueue', () => {
       ).toBeInTheDocument();
     });
 
+    it.each([
+      ['2026-03-24T09:00:00Z', 1],
+      [null, 0],
+    ])('shows when an updated contribution was last changed (%s, #3495)', async (updatedAt, lines) => {
+      const user = userEvent.setup();
+      renderQueue({ proposals: [proposal({ values_updated_at: updatedAt })] });
+
+      await openReview(user);
+
+      expect(within(dialog()).queryAllByText(/^Aktualisiert am 2[34]\.03\.2026/)).toHaveLength(lines);
+    });
+
     it('repeats who submitted it and when', async () => {
       const user = userEvent.setup();
       renderQueue();

@@ -270,6 +270,20 @@ describe('MyContributionsView', () => {
     expect(within(dialog).queryByTestId('contribution-detail-withdraw')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['2026-12-11T09:30:00Z', 1],
+    [null, 0],
+  ])('shows when an updated contribution was last changed (%s, #3495)', async (updatedAt, lines) => {
+    apiMocks.myContribution.mockResolvedValue({ data: { ...PARTIAL_DETAIL, values_updated_at: updatedAt } });
+    const user = userEvent.setup();
+    renderView();
+    await user.click(await screen.findByTestId('contribution-open-102'));
+
+    const dialog = await screen.findByTestId('contribution-detail-dialog');
+    await within(dialog).findByText(/^Eingereicht am 10\.12\.2026/);
+    expect(within(dialog).queryAllByText(/^Aktualisiert am 11\.12\.2026/)).toHaveLength(lines);
+  });
+
   it('withdraws a pending contribution only after explicit confirmation', async () => {
     const user = userEvent.setup();
     renderView();

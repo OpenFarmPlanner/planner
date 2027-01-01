@@ -2978,6 +2978,7 @@
       "detailTitle": "Contribution details",
       "detailLoadError": "Could not load contribution details.",
       "submittedAt": "Submitted on {{date}}",
+      "updatedAt": "Updated on {{date}}",
       "submittedBy": "Submitted by {{name}}",
       "reviewedAt": "Decided on {{date}}",
       "reviewedAtBy": "Decided on {{date}} by {{name}}",

@@ -803,6 +803,76 @@ class ProposalDeduplicationTests(DRFAPITestCase):
             self.assertEqual(s2.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
             self.assertEqual(s2.data['code'], 'pending_proposal_limit_exceeded')
 
+    def _values_updated_at(self, proposal: PublicCropChangeProposal) -> tuple[str | None, str | None]:
+        """The field as the contributor and as the moderation queue get it."""
+        detail = self.contrib_client.get(
+            f'{PUBLIC_CROPS_URL}my-contributions/{proposal.pk}/',
+        )
+        self.assertEqual(detail.status_code, status.HTTP_200_OK, detail.data)
+        view = 'rejected' if detail.data['status'] == 'rejected' else 'pending'
+        queue = self.mod_client.get(
+            f'{PUBLIC_CROPS_URL}pending-change-proposals/?status={view}',
+        )
+        self.assertEqual(queue.status_code, status.HTTP_200_OK, queue.data)
+        rows = queue.data['results'] if isinstance(queue.data, dict) else queue.data
+        row = next((item for item in rows if item['id'] == proposal.pk), None)
+        return detail.data['values_updated_at'], row and row['values_updated_at']
+
+    def test_values_updated_at_follows_value_updates_only(self) -> None:
+        """Set by each update, never by a rejection or a reopening (#3495)."""
+        entry = self._public_entry(variety='UpdateDate')
+        untouched = submit_edit_proposal(
+            public_crop=self._public_entry(variety='Untouched'),
+            user=self.contributor,
+            data={'growth_duration_days': 60},
+            summary='Initial',
+        ).proposal
+        assert untouched is not None
+        first = submit_edit_proposal(
+            public_crop=entry, user=self.contributor,
+            data={'growth_duration_days': 60}, summary='Initial',
+        ).proposal
+        assert first is not None
+        self.assertEqual(self._values_updated_at(first), (None, None))
+
+        seen: list[str] = []
+        for days in (61, 62):
+            updated = submit_edit_proposal(
+                public_crop=entry, user=self.contributor,
+                data={'growth_duration_days': days}, summary='Refined',
+            ).proposal
+            assert updated is not None
+            at = updated.consolidation_events[-1]['at']
+            self.assertEqual(self._values_updated_at(updated), (at, at))
+            seen.append(at)
+        self.assertLess(seen[0], seen[1])
+
+        for proposal in (first, untouched):
+            proposal.refresh_from_db()
+            url = f'{PUBLIC_CROPS_URL}{proposal.public_crop_id}/change-proposals/{proposal.pk}/'
+            rejected = self.mod_client.post(f'{url}reject/', {}, format='json')
+            self.assertEqual(rejected.status_code, status.HTTP_200_OK, rejected.data)
+        self.assertEqual(self._values_updated_at(first)[0], seen[1])
+        self.assertIsNone(self._values_updated_at(untouched)[0])
+        reopened = self.mod_client.post(f'{url}reopen/', {}, format='json')
+        self.assertEqual(reopened.status_code, status.HTTP_200_OK, reopened.data)
+        self.assertIsNone(reopened.data['values_updated_at'])
+        self.assertEqual(self._values_updated_at(untouched), (None, None))
+
+    def test_values_updated_at_stays_empty_after_approval(self) -> None:
+        entry = self._public_entry(variety='ApprovedUntouched')
+        proposal = submit_edit_proposal(
+            public_crop=entry, user=self.contributor,
+            data={'growth_duration_days': 60}, summary='Initial',
+        ).proposal
+        assert proposal is not None
+        approved = self.mod_client.post(
+            f'{PUBLIC_CROPS_URL}{entry.pk}/change-proposals/{proposal.pk}/approve/',
+            self._merge_reviewed_payload(entry, proposal), format='json',
+        )
+        self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
+        self.assertEqual(self._values_updated_at(proposal)[0], None)
+
     def test_safe_moderator_merge_and_my_contributions_and_moderation_queue_parity(self) -> None:
         """Moderator can safely merge legacy same-contributor duplicates, never across users."""
         entry = self._public_entry(variety='LegacyMerge')
@@ -902,6 +972,10 @@ class ProposalDeduplicationTests(DRFAPITestCase):
         )
         self.assertEqual(good_merge.status_code, status.HTTP_200_OK, good_merge.data)
         self.assertEqual(good_merge.data['revision'], 2)
+        target.refresh_from_db()
+        self.assertEqual(
+            good_merge.data['values_updated_at'], target.consolidation_events[-1]['at'],
+        )
         self.assertEqual(good_merge.data['proposed_data']['growth_duration_days'], 55)
         self.assertEqual(good_merge.data['proposed_data']['notes'], 'Legacy note')
 
