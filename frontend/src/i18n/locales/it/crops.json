@@ -2889,7 +2889,7 @@
       "title": "Scegli le varietà",
       "parentIncluded": "La coltura generale è inclusa in questa importazione.",
       "parentLinked": "La coltura generale è già collegata e rimane invariata.",
-      "atomicHelp": "La selezione e i confronti non vengono salvati finché non confermi l’ultimo confronto. In caso di errore non viene importato nulla. Le varietà pubblicate in seguito non vengono mai importate automaticamente.",
+      "comparisonNote": "Prima confronti alcune voci con le colture del tuo progetto. Nulla viene salvato prima dell’ultimo confronto.",
       "importParent": "Importa coltura",
       "importWithVarieties_one": "Importa coltura e {{count}} varietà",
       "importWithVarieties_other": "Importa coltura e {{count}} varietà",

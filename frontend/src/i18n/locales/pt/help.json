@@ -157,7 +157,8 @@
             "Partilhe culturas através de «Partilhar na biblioteca» na cultura ou do ícone ao lado da cultura na lista. Na biblioteca encontram-se culturas de outras pessoas que podem ser importadas para o projeto.",
             "A duração da colheita conta os dias entre o início e o fim da colheita de uma série. Os períodos sazonais indicam os meses ou semanas habituais do ano.",
             "Podes limitar um período a um ambiente de cultivo: ar livre, túnel ou estufa. As séries em parcelas com esse ambiente usam então esses períodos; caso contrário, os gerais.",
-            "Em «Métodos de cultivo» descreve diferentes formas de cultivar uma cultura, cada uma com as suas próprias durações, distâncias e períodos. As variedades usam os métodos da sua cultura."
+            "Em «Métodos de cultivo» descreve diferentes formas de cultivar uma cultura, cada uma com as suas próprias durações, distâncias e períodos. As variedades usam os métodos da sua cultura.",
+            "Uma importação com variedades é guardada de uma só vez: em caso de erro, nada é importado. As variedades publicadas mais tarde não são adicionadas automaticamente."
           ]
         },
         {
@@ -239,7 +240,8 @@
           "points": [
             "Importe culturas úteis como cópia para o projeto atual.",
             "Quando uma cultura importada é alterada na biblioteca, a alteração é apresentada na cultura do projeto e é possível decidir quais os valores a aplicar.",
-            "É possível fixar valores próprios localmente. Estes deixam de ser substituídos por atualizações da biblioteca de culturas."
+            "É possível fixar valores próprios localmente. Estes deixam de ser substituídos por atualizações da biblioteca de culturas.",
+            "Uma importação com variedades é guardada de uma só vez: em caso de erro, nada é importado. As variedades publicadas mais tarde não são adicionadas automaticamente."
           ]
         },
         {

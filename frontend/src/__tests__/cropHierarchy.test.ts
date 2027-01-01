@@ -160,3 +160,41 @@ describe('withGroupSiblingCrops', () => {
     expect(withGroupSiblingCrops([], allCrops)).toEqual([]);
   });
 });
+
+describe('buildCropHierarchy sort order (#3318)', () => {
+  // Load order as the API delivers it: by the contributed name and variety.
+  const entry = (id: number, name: string, shown: string, species: number, variety = '') => (
+    { id, name, display_name: shown, crop_species: species, variety }
+  );
+  const loaded = [
+    entry(1, 'Buschbohne', 'Buschbohne', 1),
+    entry(2, 'Carrot', 'Karotte', 2, 'Sorte 10'),
+    entry(3, 'Carrot', 'Karotte', 2, 'Sorte 2'),
+    entry(4, 'Kartoffel', 'Kartoffel', 3),
+    entry(5, 'Karfiol', 'Karfiol', 4),
+    entry(6, 'Ui', 'Zwiebel', 5),
+    entry(7, 'Weißkraut', 'Weißkraut', 6),
+    entry(8, 'Ölrettich', 'Ölrettich', 7),
+  ];
+  const labels = (rows: ReturnType<typeof buildCropHierarchy>) => rows.map((row) => row.label);
+
+  it('sorts species by the displayed name and varieties by their name', () => {
+    expect(labels(buildCropHierarchy(loaded, 'de'))).toEqual([
+      'Buschbohne', 'Karfiol', 'Karotte', 'Sorte 2', 'Sorte 10', 'Kartoffel', 'Ölrettich',
+      'Weißkraut', 'Zwiebel',
+    ]);
+  });
+
+  it('uses the rules of the given language', () => {
+    const crops = [entry(1, 'a', 'Zucchini', 1), entry(2, 'b', 'Ärt', 2)];
+    expect(labels(buildCropHierarchy(crops, 'de'))).toEqual(['Ärt', 'Zucchini']);
+    expect(labels(buildCropHierarchy(crops, 'sv'))).toEqual(['Zucchini', 'Ärt']);
+  });
+
+  it('keeps the load order without a language, as My crops uses it', () => {
+    expect(labels(buildCropHierarchy(loaded))).toEqual([
+      'Buschbohne', 'Karotte', 'Sorte 10', 'Sorte 2', 'Kartoffel', 'Karfiol', 'Zwiebel',
+      'Weißkraut', 'Ölrettich',
+    ]);
+  });
+});

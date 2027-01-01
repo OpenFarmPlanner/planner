@@ -124,7 +124,7 @@ describe('crop form UI sections', () => {
       />
     );
 
-    const distanceWithinRowInput = screen.getByLabelText('Abstand in der Reihe (cm)');
+    const distanceWithinRowInput = screen.getByLabelText('Pflanzabstand (cm)');
     const rowSpacingInput = screen.getByLabelText('Reihenabstand (cm)');
     const sowingDepthInput = screen.getByLabelText('Saattiefe von (cm)');
     const sowingDepthMaxInput = screen.getByLabelText('Saattiefe bis (cm)');

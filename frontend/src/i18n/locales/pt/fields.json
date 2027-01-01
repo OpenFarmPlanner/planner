@@ -634,7 +634,7 @@
       "orientation": "Direção das linhas",
       "length": "Ao longo do comprimento",
       "width": "Ao longo da largura",
-      "plantSpacing": "Espaçamento entre plantas na linha ({{unit}})",
+      "plantSpacing": "Distância entre plantas ({{unit}})",
       "rowSpacing": "Espaçamento entre linhas ({{unit}})",
       "marginWidth": "Margem lateral ({{unit}})",
       "marginLength": "Margem nas extremidades ({{unit}})",

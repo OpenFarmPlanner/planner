@@ -726,7 +726,7 @@
     "rowMetres": "Totale rijlengte",
     "metres": "{{value}} {{unit}}",
     "centimetres": "{{value}} {{unit}}",
-    "inRowSpacing": "Plantafstand in de rij",
+    "inRowSpacing": "Plantafstand",
     "rowSpacing": "Rijafstand",
     "autoMarker": "auto",
     "autoDescription": "Wordt automatisch berekend",
@@ -739,7 +739,7 @@
     "plants": "Planten",
     "estimate": "≈ {{value}}",
     "missing": {
-      "inRowSpacing": "Ontbreekt: plantafstand in de rij",
+      "inRowSpacing": "Ontbreekt: plantafstand",
       "rowLength": "Ontbreekt: rijlengte"
     },
     "add": "Rijen instellen",
@@ -750,7 +750,7 @@
     "fields": {
       "rowCount": "Aantal rijen",
       "rowLength": "Rijlengte ({{unit}})",
-      "inRowSpacing": "Plantafstand in de rij ({{unit}})",
+      "inRowSpacing": "Plantafstand ({{unit}})",
       "rowSpacing": "Rijafstand ({{unit}})",
       "areaSqm": "Bezet oppervlak ({{unit}})"
     },

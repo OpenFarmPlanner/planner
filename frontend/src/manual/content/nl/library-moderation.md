@@ -63,7 +63,7 @@ Je hoeft niet meteen alles te weten. Navragen mag altijd, en een bijdrage verloo
 
 Vergelijk met wat je uit de teelt kent en met de huidige waarde. Let op de eenheid achter het getal of in de veldnaam.
 
-- Kropsla met 300 cm afstand in de rij: waarschijnlijk millimeters in plaats van centimeters.
+- Kropsla met 300 cm plantafstand: waarschijnlijk millimeters in plaats van centimeters.
 - Wortels met een groeiduur van 12 dagen: waarschijnlijk weken in plaats van dagen.
 - Een opbrengst die veel te hoog is voor één plant kan kloppen per m²: controleer waar ze op slaat.
 

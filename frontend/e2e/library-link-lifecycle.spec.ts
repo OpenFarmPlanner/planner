@@ -913,7 +913,7 @@ for (const surface of ['page', 'dialog'] as const) {
       expect([unchanged.version, unchanged.notes, unchanged.growth_duration_days]).toEqual([
         entry.version, entry.notes, entry.growth_duration_days,
       ]);
-      if (surface === 'dialog') await browser.getByRole('button', { name: germanCrops.form.cancel, exact: true }).click();
+      if (surface === 'dialog') await browser.getByRole('button', { name: 'Schließen', exact: true }).click();
       await page.goto(`/app/crops?cropId=${cropId}`);
       await page.getByRole('button', { name: 'Weitere Aktionen', exact: true }).first().click();
       await page.getByRole('menuitem', { name: 'Verknüpfung aufheben', exact: true }).click();

@@ -63,7 +63,7 @@ Não é preciso saber tudo de imediato. Perguntar é sempre possível e uma cont
 
 Comparar com o que se conhece do cultivo e com o valor atual. Reparar na unidade depois do número ou no nome do campo.
 
-- Uma alface repolhuda com 300 cm entre plantas na linha: provavelmente milímetros em vez de centímetros.
+- Uma alface repolhuda com 300 cm de distância entre plantas: provavelmente milímetros em vez de centímetros.
 - Cenouras com 12 dias de crescimento: provavelmente semanas em vez de dias.
 - Um rendimento demasiado alto para uma planta pode estar certo por m²: verificar a que se refere.
 

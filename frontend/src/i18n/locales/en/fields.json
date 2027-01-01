@@ -615,7 +615,7 @@
       "orientation": "Row direction",
       "length": "Along the length",
       "width": "Along the width",
-      "plantSpacing": "In-row plant spacing ({{unit}})",
+      "plantSpacing": "In-row spacing ({{unit}})",
       "rowSpacing": "Row spacing ({{unit}})",
       "marginWidth": "Side margin ({{unit}})",
       "marginLength": "End margin ({{unit}})",

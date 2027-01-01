@@ -43,14 +43,14 @@ it('shows an area plan as an estimate and sets rows with a live result', async (
   fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
   const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
   expect(form.queryByText('Ganze Zahl ab 1')).not.toBeInTheDocument();
-  expect(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' })).toHaveValue('5');
+  expect(form.getByRole('textbox', { name: 'Pflanzabstand (cm)' })).toHaveValue('5');
   expect(form.getByRole('textbox', { name: 'Reihenabstand (cm)' })).toHaveValue('25');
   expect(form.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('');
   expect(form.queryByRole('button', { name: 'Reihenrichtung wechseln' })).not.toBeInTheDocument();
   fireEvent.change(form.getByRole('textbox', { name: 'Reihenanzahl' }), { target: { value: '3' } });
   fireEvent.change(form.getByRole('textbox', { name: 'Reihenlänge (m)' }), { target: { value: '5' } });
   expect(form.getByRole('status')).toHaveTextContent('15 m Reihen · 300 Pflanzen · bisher ≈ 320');
-  fireEvent.change(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' }), { target: { value: '25' } });
+  fireEvent.change(form.getByRole('textbox', { name: 'Pflanzabstand (cm)' }), { target: { value: '25' } });
   expect(form.getByRole('status')).toHaveTextContent('15 m Reihen · 60 Pflanzen · bisher ≈ 320');
   expect(form.getByText('Übernommene Abstände folgen der Kultur.')).toBeInTheDocument();
   expect(onDirtyChange).toHaveBeenLastCalledWith(true);
@@ -133,7 +133,7 @@ it('keeps a saved millimetre-precise row length when editing another field', asy
   fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
   const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
   expect(form.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('2,015');
-  expect(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' })).toHaveValue('2,51');
+  expect(form.getByRole('textbox', { name: 'Pflanzabstand (cm)' })).toHaveValue('2,51');
   fireEvent.change(form.getByRole('textbox', { name: 'Reihenanzahl' }), { target: { value: '2' } });
   expect(form.getByRole('status')).toHaveTextContent('4,03 m Reihen · 160 Pflanzen');
   fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
@@ -152,7 +152,7 @@ it('fits suggestions to the allocated area and saves inherited distances as null
   const field = (name: string) => form.getByRole('textbox', { name });
   expect(field('Reihenanzahl')).toHaveValue('7');
   expect(field('Reihenlänge (m)')).toHaveValue('8,51');
-  expect(field('Abstand in der Reihe (cm)')).toHaveValue('4');
+  expect(field('Pflanzabstand (cm)')).toHaveValue('4');
   expect(field('Reihenabstand (cm)')).toHaveValue('25');
   expect(form.getByRole('status')).toHaveTextContent('59,57 m Reihen · 1.484 Pflanzen');
   expect(api.patch).not.toHaveBeenCalled();
@@ -160,12 +160,12 @@ it('fits suggestions to the allocated area and saves inherited distances as null
   fireEvent.click(form.getByRole('button', { name: 'Reihenrichtung wechseln' }));
   expect(field('Reihenlänge (m)')).toHaveValue('1,88');
   expect(field('Reihenanzahl')).toHaveValue('34');
-  expect(field('Abstand in der Reihe (cm)')).toHaveValue('4');
+  expect(field('Pflanzabstand (cm)')).toHaveValue('4');
   expect(field('Reihenabstand (cm)')).toHaveValue('25');
-  fireEvent.change(field('Abstand in der Reihe (cm)'), { target: { value: '8' } });
-  fireEvent.blur(field('Abstand in der Reihe (cm)'));
+  fireEvent.change(field('Pflanzabstand (cm)'), { target: { value: '8' } });
+  fireEvent.blur(field('Pflanzabstand (cm)'));
   fireEvent.click(form.getByRole('button', { name: 'Standardwerte wiederherstellen' }));
-  expect(field('Abstand in der Reihe (cm)')).toHaveValue('4');
+  expect(field('Pflanzabstand (cm)')).toHaveValue('4');
   expect(field('Reihenanzahl')).toHaveValue('7');
   fireEvent.click(form.getByRole('button', { name: 'Abbrechen' }));
   expect(api.patch).not.toHaveBeenCalled();
@@ -234,7 +234,7 @@ it('opens saved rows unchanged and keeps placed rows under the Graphic operation
   const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
   expect(form.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('5');
   expect(form.getByRole('textbox', { name: 'Reihenanzahl' })).toHaveValue('3');
-  expect(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' })).toHaveValue('30');
+  expect(form.getByRole('textbox', { name: 'Pflanzabstand (cm)' })).toHaveValue('30');
   expect(form.getByRole('button', { name: 'Speichern' })).toBeDisabled();
   expect(api.patch).not.toHaveBeenCalled();
   unmount();
@@ -246,7 +246,7 @@ it('opens saved rows unchanged and keeps placed rows under the Graphic operation
 
 it('marks a missing in-row spacing instead of guessing a count', () => {
   renderRows({ ...rowPlan, in_row_spacing_m: null, crop_in_row_spacing_m: null, plants_count: null });
-  expect(screen.getByText('Fehlt: Abstand in der Reihe')).toBeInTheDocument();
+  expect(screen.getByText('Fehlt: Pflanzabstand')).toBeInTheDocument();
   expect(screen.getByTestId('plan-plants-count')).toHaveTextContent('—');
 });
 
@@ -327,8 +327,8 @@ it('treats plan-only row spacing the same as crop spacing and leaves area alone 
   });
   fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
   const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
-  fireEvent.change(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' }), { target: { value: '25' } });
-  fireEvent.blur(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' }));
+  fireEvent.change(form.getByRole('textbox', { name: 'Pflanzabstand (cm)' }), { target: { value: '25' } });
+  fireEvent.blur(form.getByRole('textbox', { name: 'Pflanzabstand (cm)' }));
   expect(form.getByRole('textbox', { name: 'Belegte Fläche (m²)' })).toHaveValue('24');
 
   fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
@@ -372,7 +372,7 @@ it('lets a manual area override win until row count, length, or row spacing chan
   expect(form.getByText('24 → 15 m²')).toBeInTheDocument();
 
   // In-row spacing does not override manual area.
-  fireEvent.change(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' }), { target: { value: '20' } });
+  fireEvent.change(form.getByRole('textbox', { name: 'Pflanzabstand (cm)' }), { target: { value: '20' } });
   expect(area).toHaveValue('15');
 
   // Changing row count recalculates again.
@@ -486,7 +486,7 @@ it('shows, accepts and saves rows in feet and inches in a project with US custom
   fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
   const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
   expect(form.getByRole('textbox', { name: 'Reihenlänge (ft)' })).toHaveValue('20');
-  expect(form.getByRole('textbox', { name: 'Abstand in der Reihe (in)' })).toHaveValue('2,5');
+  expect(form.getByRole('textbox', { name: 'Pflanzabstand (in)' })).toHaveValue('2,5');
   expect(form.getByRole('textbox', { name: 'Reihenabstand (in)' })).toHaveValue('10');
   expect(form.getByRole('textbox', { name: 'Belegte Fläche (ft²)' })).toHaveValue('50');
   expect(form.getByRole('status')).toHaveTextContent('60 ft Reihen');
@@ -589,7 +589,7 @@ it('adapts in-row spacing when row length is entered after plant count, then row
   const plants = form.getByRole('textbox', { name: 'Pflanzen' });
   const rows = form.getByRole('textbox', { name: 'Reihenanzahl' });
   const length = form.getByRole('textbox', { name: 'Reihenlänge (m)' });
-  const inRow = form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' });
+  const inRow = form.getByRole('textbox', { name: 'Pflanzabstand (cm)' });
 
   expect(plants).toHaveValue('500');
   expect(length).toHaveAccessibleDescription('Wird automatisch berechnet');
@@ -671,7 +671,7 @@ it('rejects too many plants on a measured bed, clears back to auto, and allows a
   fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
   const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
   const plants = form.getByRole('textbox', { name: 'Pflanzen' });
-  const inRow = form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' });
+  const inRow = form.getByRole('textbox', { name: 'Pflanzabstand (cm)' });
 
   // Enter 700 plants -> spacing is NOT reduced, saving fails with field error naming 600.
   fireEvent.change(plants, { target: { value: '700' } });
@@ -739,7 +739,7 @@ it('formats too-many-plants error in inches and adapts in-row spacing to 0.01 in
   const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
   const plants = form.getByRole('textbox', { name: 'Pflanzen' });
   const length = form.getByRole('textbox', { name: 'Reihenlänge (ft)' });
-  const inRow = form.getByRole('textbox', { name: 'Abstand in der Reihe (in)' });
+  const inRow = form.getByRole('textbox', { name: 'Pflanzabstand (in)' });
 
   fireEvent.change(plants, { target: { value: '500' } });
   fireEvent.blur(plants);
@@ -816,8 +816,8 @@ it('resets the deliberate mark when row count, length or spacing changes, unless
   expect(screen.queryByTestId('rows-area-mismatch-notice')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
   let form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
-  fireEvent.change(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' }), { target: { value: '25' } });
-  fireEvent.blur(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' }));
+  fireEvent.change(form.getByRole('textbox', { name: 'Pflanzabstand (cm)' }), { target: { value: '25' } });
+  fireEvent.blur(form.getByRole('textbox', { name: 'Pflanzabstand (cm)' }));
   expect(form.getByRole('textbox', { name: 'Belegte Fläche (m²)' })).toHaveValue('15');
   fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
   await waitFor(() => expect(first.onSaved).toHaveBeenCalled());
@@ -875,7 +875,7 @@ const fixedBedPlan: PlantingPlanDetail = {
 };
 
 const FIELD_NAMES = {
-  rows: 'Reihenanzahl', length: 'Reihenlänge (m)', inRow: 'Abstand in der Reihe (cm)',
+  rows: 'Reihenanzahl', length: 'Reihenlänge (m)', inRow: 'Pflanzabstand (cm)',
   rowSpacing: 'Reihenabstand (cm)', plants: 'Pflanzen', area: 'Belegte Fläche (m²)',
 } as const;
 type FieldName = keyof typeof FIELD_NAMES;
@@ -1028,7 +1028,7 @@ it('returns to the opened values in feet and inches (#3467)', () => {
   const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
   const plants = form.getByRole('textbox', { name: 'Pflanzen' });
   const length = form.getByRole('textbox', { name: 'Reihenlänge (ft)' });
-  const inRow = form.getByRole('textbox', { name: 'Abstand in der Reihe (in)' });
+  const inRow = form.getByRole('textbox', { name: 'Pflanzabstand (in)' });
   const enter = (field: HTMLElement, value: string) => {
     fireEvent.change(field, { target: { value } });
     fireEvent.blur(field);

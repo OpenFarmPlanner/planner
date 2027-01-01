@@ -416,7 +416,7 @@ test.describe('quick import dialog on touch phones', () => {
 
   // The touch itself dismisses the message, which must not slide over the button
   // on its way out and swallow the click that follows.
-  test('one tap on Abbrechen closes the dialog while the import message is shown', async ({ page, request }) => {
+  test('one tap on Schließen closes the dialog while the import message is shown', async ({ page, request }) => {
     const scenarioId = `public-crop-library-message-${Date.now()}`;
     try {
       await page.setViewportSize({ width: 375, height: 800 });
@@ -427,7 +427,7 @@ test.describe('quick import dialog on touch phones', () => {
       await openLibraryEntry(page, entry.variety);
       await importOpenLibraryEntry(page, entry);
       await expect(page.getByRole('alert').filter({ hasText: 'wurde in dieses Projekt importiert' })).toBeVisible();
-      await quickImportDialog(page).getByRole('button', { name: 'Abbrechen', exact: true }).tap();
+      await quickImportDialog(page).getByRole('button', { name: 'Schließen', exact: true }).tap();
       await expect(quickImportDialog(page)).toBeHidden();
     } finally {
       await resetE2EScenario(request, scenarioId);
@@ -497,7 +497,7 @@ test.describe('quick import dialog on touch phones', () => {
         await openQuickImportDialog(page, label);
         await openLibraryEntry(page, first.variety);
         const importedCropId = await importOpenLibraryEntry(page, first);
-        await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).tap();
+        await dialog.getByRole('button', { name: 'Schließen', exact: true }).tap();
         await expect(dialog).toBeHidden();
         await expect(page).toHaveURL(new RegExp(`/app/crops\\?cropId=${importedCropId}$`));
         await expect.poll(() => libraryHistoryKeys(page)).toEqual([]);
