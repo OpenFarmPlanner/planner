@@ -281,7 +281,8 @@
       "symbolsTitle": "Ikoner och reglage",
       "symbols": {
         "supplierSelect": "Välj leverantör för varje gröda",
-        "packageInfo": "Granska rekommenderade förpackningskombinationer"
+        "packageInfo": "Granska rekommenderade förpackningskombinationer",
+        "search": "Sök och filtrera grödor; sortera efter gröda eller leverantör"
       }
     },
     "youngPlantDemand": {

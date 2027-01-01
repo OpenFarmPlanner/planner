@@ -281,7 +281,8 @@
       "symbolsTitle": "Symbole und Bedienelemente",
       "symbols": {
         "supplierSelect": "Lieferant pro Kultur festlegen",
-        "packageInfo": "Empfohlene Verpackungskombinationen einsehen"
+        "packageInfo": "Empfohlene Verpackungskombinationen einsehen",
+        "search": "Kulturen suchen und filtern; nach Kultur oder Lieferant sortieren"
       }
     },
     "youngPlantDemand": {

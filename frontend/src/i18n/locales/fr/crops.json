@@ -230,6 +230,8 @@
     "discardSupplierEntryNamed": "Abandonner l’entrée : {{supplier}}",
     "addAnotherSupplier": "Associer un autre fournisseur",
     "supplierEntryUnselected": "Aucun fournisseur choisi",
+    "supplierEditExisting": "Modifier les données existantes",
+    "supplierOfferOpened": "Données existantes de {{supplier}} ouvertes",
     "packageSizesGroup": "Conditionnements",
     "supplierSeedGroup": "Semences",
     "supplierMoreGroup": "Autres informations",
@@ -429,6 +431,31 @@
     "inheritedValuesChange_other": "Les variétés hériteront ensuite de « {{name}} ». Leurs valeurs héritées changent."
   },
   "seedDemand": {
+    "search": {
+      "ariaLabel": "Rechercher dans les besoins en semences",
+      "withoutSupplier": "Sans fournisseur",
+      "incompleteOnly": "Incomplètes uniquement",
+      "sortOptions": {
+        "cropAsc": "Culture, de A à Z",
+        "cropDesc": "Culture, de Z à A",
+        "supplierAsc": "Fournisseur, de A à Z",
+        "supplierDesc": "Fournisseur, de Z à A"
+      },
+      "count_one": "{{count}} culture",
+      "count_many": "{{count}} cultures",
+      "count_other": "{{count}} cultures",
+      "filteredCount_one": "{{shown}} sur {{count}} culture",
+      "filteredCount_many": "{{shown}} sur {{count}} cultures",
+      "filteredCount_other": "{{shown}} sur {{count}} cultures",
+      "showResults_one": "Afficher {{count}} culture",
+      "showResults_many": "Afficher {{count}} cultures",
+      "showResults_other": "Afficher {{count}} cultures",
+      "empty": {
+        "titleWithQuery": "Aucune culture trouvée pour « {{query}} »",
+        "title": "Aucune culture trouvée",
+        "hint": "Modifiez la recherche ou les filtres."
+      }
+    },
     "title": "Besoin en semences",
     "loadError": "Le besoin en semences n'a pas pu être chargé.",
     "saveError": "Le choix du fournisseur n'a pas pu être enregistré.",

@@ -281,7 +281,8 @@
       "symbolsTitle": "Icons and controls",
       "symbols": {
         "supplierSelect": "Set supplier per crop",
-        "packageInfo": "Review recommended package combinations"
+        "packageInfo": "Review recommended package combinations",
+        "search": "Search and filter crops; sort by crop or supplier"
       }
     },
     "youngPlantDemand": {

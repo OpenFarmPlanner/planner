@@ -281,7 +281,8 @@
       "symbolsTitle": "Icone e comandi",
       "symbols": {
         "supplierSelect": "Imposta il fornitore per coltura",
-        "packageInfo": "Esamina le combinazioni consigliate di confezioni"
+        "packageInfo": "Esamina le combinazioni consigliate di confezioni",
+        "search": "Cerca e filtra le colture; ordina per coltura o fornitore"
       }
     },
     "youngPlantDemand": {

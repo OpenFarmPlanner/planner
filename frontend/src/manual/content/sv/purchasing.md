@@ -6,6 +6,7 @@ Under **Inköp** ser du vad du behöver köpa till den aktiva säsongen. Alla m�
 
 - Mängden beräknas utifrån grödans utsädesmängd per ytenhet och den planerade ytan. I planer med rader används den planerade radlängden om utsädesmängden anges per meter.
 - Ange en leverantör för varje gröda. På sidan får du förslag på lämpliga kombinationer av förpackningar. Finns det flera tar **Ingen leverantör** bort valet igen.
+- Sök på gröda, sort eller synonym, filtrera på **Leverantör** eller **Endast ofullständiga** och sortera efter gröda eller leverantör. En rad som du redigerar ligger kvar tills du ändrar sökningen, ett filter eller sorteringen.
 - I [odlingskalenderns](manual:planting-plans#odlingskalender) vy för förkultivering ser du när du ska så.
 
 Här räknas inte utplantering av inköpta plantor med.

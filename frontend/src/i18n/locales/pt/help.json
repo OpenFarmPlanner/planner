@@ -281,7 +281,8 @@
       "symbolsTitle": "Ícones e controlos",
       "symbols": {
         "supplierSelect": "Definir fornecedor por cultura",
-        "packageInfo": "Rever combinações de embalagens recomendadas"
+        "packageInfo": "Rever combinações de embalagens recomendadas",
+        "search": "Pesquisar e filtrar culturas; ordenar por cultura ou fornecedor"
       }
     },
     "youngPlantDemand": {

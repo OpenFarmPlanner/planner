@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
@@ -18,6 +18,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import { visuallyHidden } from '@mui/utils';
 import type { CropSupplierData, SeedStatus, Supplier, SupplierSeedPackage } from '../../api/types';
 import { AppTooltip } from '../../components/AppTooltip';
 import { CurrencyField } from '../../components/inputs/CurrencyField';
@@ -32,6 +33,15 @@ import {
   type SupplierEntryIssues,
   type SupplierOfferEntries,
 } from '../supplierOfferEntries';
+import {
+  findSavedSupplierOffer,
+  hasUnsavedEntryInput,
+  isOnlySupplierChoice,
+  toOfferDraftRow,
+  type OpenedSupplierOffer,
+  type SavedSupplierOffer,
+} from '../supplierOfferSwitch';
+import { offerSupplierId } from '../supplierDataRows';
 import { CROP_DECIMAL_INPUT_FORMAT_OPTIONS } from '../validation';
 import { useMeasurements } from '../../hooks/useMeasurements';
 import { MeasurementField } from '../../components/inputs/MeasurementField';
@@ -54,6 +64,14 @@ const span = (columns: number) => ({
   minWidth: 0,
   [WIDE_ENTRY]: { gridColumn: `span ${columns}` },
 });
+
+// The germination error takes a grid row of its own, so it does not move the
+// bottom-aligned controls beside the field. Taking back the grid gap above it
+// leaves the helper text its usual distance to the field.
+const germinationErrorSx = {
+  mt: -1.5,
+  [WIDE_ENTRY]: { gridColumn: '5 / span 2' },
+} as const;
 
 const subtleBoxSx = {
   border: '1px solid',
@@ -83,7 +101,7 @@ const packageRowSx = {
 
 const SEED_STATUSES: SeedStatus[] = ['organic', 'in_conversion', 'conventional', 'unknown'];
 
-type FocusTarget = { key: string; target: 'package' | 'addPackage' } | 'newEntry' | 'addEntry';
+type FocusTarget = { key: string; target: 'package' | 'addPackage' | 'supplier' } | 'newEntry' | 'addEntry';
 
 const SUPPLIER_FIELD_SELECTOR = '[data-entry-focus="supplier"] [role="combobox"], [data-entry-focus="supplier"] button';
 
@@ -91,7 +109,13 @@ interface SupplierOffersSectionProps {
   rows: CropSupplierData[];
   /** Other saved offers of the same crop, used to catch duplicate suppliers before saving. */
   otherSupplierOffers?: readonly CropSupplierData[];
+  /** The saved offers the rows currently edit. */
+  openedOffers?: readonly OpenedSupplierOffer[];
   onRowsChange: (rows: CropSupplierData[]) => void;
+  /** Rows after an entry was replaced by another offer or back by a new draft. */
+  onOffersSwitch: (rows: CropSupplierData[], opened: OpenedSupplierOffer[]) => void;
+  /** Runs `discard` after the user confirmed that unsaved input is lost. */
+  onConfirmDiscard: (discard: () => void) => void;
   entries: SupplierOfferEntries;
   supplierOptions: Supplier[];
   suppliersLoading?: boolean;
@@ -101,6 +125,13 @@ interface SupplierOffersSectionProps {
   onCreateSupplier: (index: number) => void;
   registerCreateSupplierButton: (index: number, element: HTMLButtonElement | null) => void;
 }
+
+const hasSupplierError = (issues: SupplierEntryIssues): boolean => (
+  issues.missingSupplier || issues.duplicateSupplier
+);
+
+const NO_OFFERS: readonly CropSupplierData[] = [];
+const NO_OPENED_OFFERS: readonly OpenedSupplierOffer[] = [];
 
 const packageKind = (unit: SupplierSeedPackage['size_unit']) => (unit === 'g' ? 'smallWeight' as const : null);
 
@@ -114,8 +145,11 @@ function GroupHeading({ children }: { children: ReactNode }) {
  */
 export function SupplierOffersSection({
   rows,
-  otherSupplierOffers,
+  otherSupplierOffers = NO_OFFERS,
+  openedOffers = NO_OPENED_OFFERS,
   onRowsChange,
+  onOffersSwitch,
+  onConfirmDiscard,
   entries,
   supplierOptions,
   suppliersLoading = false,
@@ -130,6 +164,8 @@ export function SupplierOffersSection({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const pendingFocusRef = useRef<FocusTarget | null>(null);
   const handledRevealRef = useRef(entries.revealRequest.count);
+  // Names the offer that just replaced an entry, for the status region.
+  const [openedSupplierName, setOpenedSupplierName] = useState('');
   const hasSupplierOptions = supplierOptions.length > 0;
   const availableSupplierIds = new Set(supplierOptions.map((supplier) => supplier.id));
   const entryIssues = getAllSupplierEntryIssues(rows, otherSupplierOffers);
@@ -153,7 +189,9 @@ export function SupplierOffersSection({
       return;
     }
     const entry = entryElement(pending.key);
-    if (pending.target === 'addPackage') {
+    if (pending.target === 'supplier') {
+      entry?.querySelector<HTMLElement>(SUPPLIER_FIELD_SELECTOR)?.focus();
+    } else if (pending.target === 'addPackage') {
       entry?.querySelector<HTMLElement>('[data-entry-action="add-package"]')?.focus();
     } else {
       Array.from(entry?.querySelectorAll<HTMLElement>('[data-package-amount] input') ?? []).at(-1)?.focus();
@@ -197,6 +235,75 @@ export function SupplierOffersSection({
       ?? row.supplier?.name ?? (row.supplier_name || null);
   };
 
+  const releaseOffer = (offerId: number | undefined) => openedOffers.filter((item) => item.offer.id !== offerId);
+
+  /** Replaces the entry at `index` by the saved offer, or moves to the entry that already shows it. */
+  const showSavedOffer = (index: number, saved: SavedSupplierOffer, bySupplierChoice: boolean) => {
+    const opened = releaseOffer(rows[index].id);
+    const openIndex = saved.openIndex;
+    const key = entries.entries[openIndex ?? index]?.key;
+    if (openIndex === undefined) {
+      const loaded = toOfferDraftRow(saved.offer, defaultOfferCurrency);
+      onOffersSwitch(
+        rows.map((row, rowIndex) => (rowIndex === index ? loaded : row)),
+        [...opened, { offer: saved.offer, loaded, bySupplierChoice }],
+      );
+    } else {
+      entries.setExpanded(openIndex, true);
+      entries.remove(index);
+      onOffersSwitch(rows.filter((_row, rowIndex) => rowIndex !== index), opened);
+    }
+    if (key) pendingFocusRef.current = { key, target: 'supplier' };
+    setOpenedSupplierName(saved.offer.supplier?.name ?? saved.offer.supplier_name ?? '');
+  };
+
+  const chooseSupplier = (index: number, supplier: Supplier) => {
+    const row = rows[index];
+    const patch = {
+      supplier_id: supplier.id,
+      supplier,
+      supplier_name_input: undefined,
+      supplier_name: supplier.name,
+    };
+    setOpenedSupplierName('');
+    if (supplier.id === undefined || !isOnlySupplierChoice(row, openedOffers, defaultOfferCurrency)) {
+      updateRow(index, patch);
+      return;
+    }
+    const saved = findSavedSupplierOffer(rows, index, supplier.id, otherSupplierOffers, openedOffers);
+    if (saved) {
+      showSavedOffer(index, saved, true);
+    } else if (row.id !== undefined) {
+      // A wrong pick: the opened offer keeps its supplier, the entry is new again.
+      const draft = {
+        ...patch,
+        packaging_sizes: [],
+        ...(defaultOfferCurrency ? { package_currency: defaultOfferCurrency } : {}),
+      };
+      onOffersSwitch(rows.map((item, rowIndex) => (rowIndex === index ? draft : item)), releaseOffer(row.id));
+    } else {
+      updateRow(index, patch);
+    }
+  };
+
+  const savedOfferInConflict = (row: CropSupplierData, index: number): SavedSupplierOffer | null => {
+    const supplierId = offerSupplierId(row);
+    return supplierId === undefined
+      ? null
+      : findSavedSupplierOffer(rows, index, supplierId, otherSupplierOffers, openedOffers);
+  };
+
+  const editSavedOffer = (index: number, saved: SavedSupplierOffer) => {
+    const show = () => showSavedOffer(index, saved, false);
+    if (hasUnsavedEntryInput(rows[index], openedOffers, defaultOfferCurrency)) onConfirmDiscard(show);
+    else show();
+  };
+
+  const isOpenedByChoice = (row: CropSupplierData) => (
+    openedOffers.some((item) => item.bySupplierChoice && item.offer.id === row.id)
+    && isOnlySupplierChoice(row, openedOffers, defaultOfferCurrency)
+  );
+
   const renderSupplierField = (row: CropSupplierData, index: number, issues: SupplierEntryIssues) => {
     if (!hasSupplierOptions && suppliersLoading) {
       const labelId = `supplier-label-${entries.entries[index]?.key ?? index}`;
@@ -230,7 +337,10 @@ export function SupplierOffersSection({
     const selectedId = row.supplier_id ?? row.supplier?.id ?? null;
     const selectValue = typeof selectedId === 'number' && availableSupplierIds.has(selectedId) ? String(selectedId) : '';
     const labelId = `supplier-label-${entries.entries[index]?.key ?? index}`;
-    const showError = showIssues && (issues.missingSupplier || issues.duplicateSupplier);
+    const helpId = `${labelId}-help`;
+    const showError = showIssues && hasSupplierError(issues);
+    const savedInConflict = showError && issues.duplicateSupplier ? savedOfferInConflict(row, index) : null;
+    const openedByChoice = !showError && isOpenedByChoice(row);
     const errorMessage = issues.missingSupplier
       ? t('form.supplierRequired')
       : t('errors.supplierDataDuplicate');
@@ -242,6 +352,7 @@ export function SupplierOffersSection({
         labelId={labelId}
         value={selectValue}
         label={t('form.supplier')}
+        aria-describedby={showError || openedByChoice ? helpId : undefined}
         displayEmpty
         renderValue={(selected) => (selected
           ? supplierOptions.find((supplier) => String(supplier.id) === String(selected))?.name ?? ''
@@ -249,19 +360,22 @@ export function SupplierOffersSection({
         onChange={(event) => {
           const parsedSupplierId = Number(String(event.target.value ?? ''));
           const selectedSupplier = supplierOptions.find((supplier) => supplier.id === parsedSupplierId);
-          updateRow(index, {
-            supplier_id: parsedSupplierId,
-            supplier: selectedSupplier,
-            supplier_name_input: selectedSupplier ? undefined : row.supplier_name_input,
-            supplier_name: selectedSupplier?.name ?? row.supplier_name,
-          });
+          if (selectedSupplier) chooseSupplier(index, selectedSupplier);
         }}
       >
         {supplierOptions.map((supplier) => (
           <MenuItem key={supplier.id} value={String(supplier.id)}>{supplier.name}</MenuItem>
         ))}
       </Select>
-      {showError && <FormHelperText>{errorMessage}</FormHelperText>}
+      {showError && <FormHelperText id={helpId}>{errorMessage}</FormHelperText>}
+      {openedByChoice && <FormHelperText id={helpId}>
+        {t('form.supplierOfferOpened', { supplier: supplierName(row) })}
+      </FormHelperText>}
+      {savedInConflict && <Box>
+        <Button size="small" onClick={() => editSavedOffer(index, savedInConflict)}>
+          {t('form.supplierEditExisting')}
+        </Button>
+      </Box>}
     </FormControl>;
   };
 
@@ -375,6 +489,9 @@ export function SupplierOffersSection({
 
   return <Box ref={rootRef} data-testid="crop-supplier-data-section"
     sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mt: 1 }}>
+    <Box role="status" sx={visuallyHidden}>
+      {openedSupplierName && t('form.supplierOfferOpened', { supplier: openedSupplierName })}
+    </Box>
     {rows.length === 0 && <Typography variant="body2" color="text.secondary">{t('form.noSupplierDataRows')}</Typography>}
     {rows.map((row, index) => {
       const entry = entries.entries[index];
@@ -386,6 +503,7 @@ export function SupplierOffersSection({
       const displayName = name ?? t('form.supplierEntryUnselected');
       const packageCount = row.packaging_sizes?.length ?? 0;
       const headerId = `${entryKey}-header`;
+      const germinationErrorId = `${entryKey}-germination-error`;
       const regionId = `${entryKey}-content`;
       return <Accordion
         key={entryKey}
@@ -411,7 +529,9 @@ export function SupplierOffersSection({
           </Box>
         </SupplierEntryHeader>
         <AccordionDetails sx={{ containerType: 'inline-size', display: 'flex', flexDirection: 'column', gap: 2.5, pt: 0.5, minWidth: 0 }}>
-          <Box sx={entryGridSx}>
+          {/* A text under the supplier makes its cell taller: top-aligned, its neighbor stays level. */}
+          <Box sx={[entryGridSx, ((showIssues && hasSupplierError(issues)) || isOpenedByChoice(row))
+            && { alignItems: 'start' }]}>
             {renderSupplierField(row, index, issues)}
             {hasSupplierOptions && !showFields && <Box data-testid="crop-supplier-data-hint" sx={[subtleBoxSx, span(3)]}>
               <Typography variant="body2" color="text.secondary">{t('form.supplierDataSelectSupplierHint')}</Typography>
@@ -443,9 +563,18 @@ export function SupplierOffersSection({
                   onValueChange={(value) => updateRow(index, { germination_rate: value })}
                   formatOptions={CROP_DECIMAL_INPUT_FORMAT_OPTIONS}
                   error={issues.germinationRateInvalid}
-                  helperText={issues.germinationRateInvalid ? t('form.germinationRateError') : undefined}
+                  slotProps={{ htmlInput: {
+                    'aria-describedby': issues.germinationRateInvalid ? germinationErrorId : undefined,
+                  } }}
                   sx={span(2)}
                 />
+                {issues.germinationRateInvalid && (
+                  <Box sx={germinationErrorSx}>
+                    <FormHelperText id={germinationErrorId} error variant="outlined">
+                      {t('form.germinationRateError')}
+                    </FormHelperText>
+                  </Box>
+                )}
               </Box>
             </Box>
             <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>

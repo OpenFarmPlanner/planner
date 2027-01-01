@@ -25,10 +25,11 @@ import type { SxProps, Theme } from '@mui/material/styles';
 import type { SystemStyleObject } from '@mui/system';
 import EditIcon from '@mui/icons-material/Edit';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import { bedAPI, cropAPI, fieldAPI, locationAPI, plantingPlanAPI, seedDemandAPI } from '../api/api';
+import { bedAPI, cropAPI, fieldAPI, locationAPI, plantingPlanAPI } from '../api/api';
 import type { Crop, CropSupplierData, SeedDemand } from '../api/types';
 import { useTranslation } from '../i18n';
 import { ContextMenuActionItem } from '../components/contextMenu/ContextMenuActionItem';
+import { AlertSnackbar } from '../components/feedback/AlertSnackbar';
 import { ContextMenuIndicator } from '../components/contextMenu/ContextMenuIndicator';
 import {
   contextMenuActionsCellSx,
@@ -39,7 +40,12 @@ import {
 import { CustomContextMenu } from '../components/contextMenu/CustomContextMenu';
 import { useRowContextMenuState } from '../components/contextMenu/useRowContextMenuState';
 import { ROW_LONG_PRESS_MS, useLongPressTimer } from '../components/contextMenu/useLongPressTimer';
-import { useCommandContextTag } from '../commands/useCommandContext';
+import { useCommandContextTag, useRegisterCommands } from '../commands/useCommandContext';
+import { keywordList } from '../commands/keywordList';
+import type { CommandSpec } from '../commands/types';
+import SortableTableCell from '../crop-library/components/SortableTableCell';
+import { SearchHighlightedText } from '../search/SearchHighlightedText';
+import { SynonymHintedName } from '../search/SynonymHintedName';
 import PageContainer from '../components/layout/PageContainer';
 import PageSurface from '../components/layout/PageSurface';
 import TableSurface from '../components/layout/TableSurface';
@@ -57,6 +63,19 @@ import {
   type SeedDemandOfferTarget,
 } from './seedDemandDiagnostics';
 import { formatPackageSelection, formatSeedDemandAmount } from './seedDemandFormat';
+import {
+  DEFAULT_SEED_DEMAND_SORT,
+  pickSeedDemandRows,
+  sortSeedDemandRows,
+} from './seedDemandSearch';
+import {
+  SeedDemandMobileSearch,
+  SeedDemandSearchEmptyState,
+  SeedDemandSearchToolbar,
+} from './SeedDemandSearchControls';
+import { useHeldTableWidth } from './useHeldTableWidth';
+import { useSeedDemandRows } from './useSeedDemandRows';
+import { useSeedDemandSearch } from './useSeedDemandSearch';
 import {
   SeedDemandAmount,
   SeedDemandBlockers,
@@ -164,13 +183,16 @@ export default function SeedDemandPage() {
   const measurements = useMeasurements();
   const navigate = useNavigate();
   const { activeProjectId, shouldShowProjectRequiredState, missingProjectReason } = useProjectRequirement();
-  const [loadedRows, setRows] = useState<SeedDemand[]>([]);
+  const { rows: loadedRows, fetchRows, saveSupplier, pendingSuppliers } = useSeedDemandRows();
   const [isFetching, setIsLoading] = useState(true);
   const [fetchError, setError] = useState<string | null>(null);
   const [setupCounts, setSetupCounts] = useState<ProjectSetupCounts>(NO_PROJECT_SETUP);
   const [cropLabels, setCropLabels] = useState<ReadonlyMap<number, string>>(() => new Map());
   const [offerEditor, setOfferEditor] = useState<OfferEditorState | null>(null);
   const [offerNotice, setOfferNotice] = useState<OfferNotice | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [speciesNamesByCropId, setSpeciesNames] = useState<ReadonlyMap<number, readonly string[]>>(() => new Map());
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const isOpeningOfferRef = useRef(false);
   // After a save, the row whose refreshed content may no longer contain the link the editor was opened from.
   const focusAfterRefreshRef = useRef<{ cropId: number; rowsBefore: SeedDemand[] } | null>(null);
@@ -188,6 +210,11 @@ export default function SeedDemandPage() {
   const isLoading = shouldShowProjectRequiredState ? false : isFetching;
   const error = shouldShowProjectRequiredState ? null : fetchError;
   const fieldCount = shouldShowProjectRequiredState ? 0 : setupCounts.fields;
+  const search = useSeedDemandSearch({
+    rows, speciesNamesByCropId, projectId: activeProjectId, locale: measurements.locale,
+  });
+  const { visibleRows } = search;
+  const { tableRef, heldSx } = useHeldTableWidth(search.isActive);
 
   const hasPlans = setupCounts.plans > 0;
   const hasSeedData = setupCounts.cropsWithSeedData;
@@ -261,9 +288,10 @@ export default function SeedDemandPage() {
   const loadRows = async () => {
     setIsLoading(true);
     setError(null);
+    setSaveFailed(false);
+    search.unpin();
     try {
-      const response = await seedDemandAPI.list();
-      setRows(response.data.results ?? []);
+      await fetchRows();
       const [cropsResponse, plansResponse, locationsResponse, fieldsResponse, bedsResponse] = await Promise.all([
         cropAPI.listAll(),
         plantingPlanAPI.list(),
@@ -274,6 +302,9 @@ export default function SeedDemandPage() {
       const crops = cropsResponse.results;
       setCropLabels(new Map(crops.flatMap((crop) => (
         crop.id === undefined ? [] : [[crop.id, formatCropDisplayName(crop)] as const]
+      ))));
+      setSpeciesNames(new Map(crops.flatMap((crop) => (
+        crop.id === undefined ? [] : [[crop.id, crop.crop_species_search_names ?? []] as const]
       ))));
       setSetupCounts({
         crops: crops.length,
@@ -296,9 +327,9 @@ export default function SeedDemandPage() {
 
   // Reloads the rows without replacing the table by a spinner, so scroll and focus stay.
   const refreshRows = async () => {
+    search.pinView();
     try {
-      const response = await seedDemandAPI.list();
-      setRows(response.data.results ?? []);
+      await fetchRows();
     } catch {
       setError(t('seedDemand.loadError'));
     }
@@ -337,15 +368,11 @@ export default function SeedDemandPage() {
   }, [loadedRows, offerEditor]);
 
   const handleSupplierChange = async (cropId: number, supplierId: number | null) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      await seedDemandAPI.saveSupplierSelection(cropId, supplierId);
-      await loadRows();
-    } catch {
-      setError(t('seedDemand.saveError'));
-      setIsLoading(false);
-    }
+    search.pinView();
+    setSaveFailed(false);
+    const result = await saveSupplier(cropId, supplierId);
+    if (result === 'saveFailed') setSaveFailed(true);
+    if (result === 'reloadFailed') setError(t('seedDemand.loadError'));
   };
 
   const getCropLabel = useCallback((row: SeedDemand): string => (
@@ -538,6 +565,59 @@ export default function SeedDemandPage() {
     void loadRows();
   }, [shouldShowProjectRequiredState]);
 
+  const commands = useMemo<CommandSpec[]>(() => [{
+    id: 'seedDemand.focusSearch',
+    label: t('navigation:commandPalette.allPageShortcuts.seedDemand.search'),
+    group: 'navigation',
+    keywords: keywordList(t as TFunction, 'crops:commands.keywords.search'),
+    shortcutHint: '/',
+    keys: { key: '/' },
+    contextTags: ['seedDemand'],
+    isEnabled: () => searchInputRef.current !== null,
+    action: () => searchInputRef.current?.focus(),
+  }], [t]);
+  useRegisterCommands('seed-demand-page', commands);
+
+  const showSearch = !isLoading && !error && canCalculateSeedDemand && rows.length > 0;
+  // The search row sticks under the phone app bar, so the app bar has to stick too.
+  const hasStickySearch = showSearch && isCompactLayout;
+  useEffect(() => {
+    if (!hasStickySearch) return undefined;
+    document.body.classList.add('sticky-app-bar');
+    return () => document.body.classList.remove('sticky-app-bar');
+  }, [hasStickySearch]);
+
+  const exportAction = (
+    <TableExportAction projectId={activeProjectId} title={t('seedDemand.title')}
+      load={async ({ scope, list }) => {
+        const fresh = await list<SeedDemand>('/seed-demand/');
+        // "Current view" follows the shown rows, "All records" the default order.
+        const records = scope === 'view'
+          ? pickSeedDemandRows(fresh, visibleRows.map((row) => row.crop_id))
+          : sortSeedDemandRows(fresh, DEFAULT_SEED_DEMAND_SORT, measurements.locale);
+        return getTableClipboardRows(records, createMeasurements('metric', measurements.locale, t as TFunction));
+      }} />
+  );
+
+  const renderCropName = (row: SeedDemand) => {
+    const synonym = search.matches.get(row.crop_id)?.synonym;
+    const link = (
+      <Link component={RouterLink} to={`/app/crops?cropId=${row.crop_id}`} underline="hover">
+        <SearchHighlightedText text={getCropLabel(row)} terms={search.terms} />
+      </Link>
+    );
+    return synonym ? <SynonymHintedName synonym={synonym}>{link}</SynonymHintedName> : link;
+  };
+
+  const renderSupplier = (row: SeedDemand) => (
+    <SeedDemandSupplier
+      row={row}
+      onChange={handleSupplierSelection}
+      onOpenOffer={handleOpenOffer}
+      savingSupplierId={pendingSuppliers.has(row.crop_id) ? pendingSuppliers.get(row.crop_id) : undefined}
+    />
+  );
+
   const noResults = (
     <EmptyStateCard
       title={t('seedDemand.emptyStates.noResultsTitle')}
@@ -560,13 +640,18 @@ export default function SeedDemandPage() {
       {/* Cards use the full width; the table keeps its content width. */}
       <PageSurface variant={isCompactLayout ? 'standardCenteredPage' : 'contentFit'}>
 
-        {!isLoading && !error && <Box sx={{ width: '100%', textAlign: 'right' }}>
-          <TableExportAction projectId={activeProjectId} title={t('seedDemand.title')}
-            load={async ({ list }) => getTableClipboardRows(
-              await list<SeedDemand>('/seed-demand/'),
-              createMeasurements('metric', measurements.locale, t as TFunction),
-            )} />
-        </Box>}
+        {showSearch && isCompactLayout && (
+          <SeedDemandMobileSearch search={search} searchInputRef={searchInputRef} exportAction={exportAction} />
+        )}
+        {!isLoading && !error && !showSearch && (
+          <Box sx={{ width: '100%', textAlign: 'right' }}>{exportAction}</Box>
+        )}
+        <AlertSnackbar
+          open={saveFailed}
+          onClose={() => setSaveFailed(false)}
+          severity="error"
+          message={t('seedDemand.saveError')}
+        />
         {offerNotice && (
           <Alert severity={offerNotice === 'loadError' ? 'error' : 'info'} onClose={() => setOfferNotice(null)} sx={{ mb: 1.25 }}>
             {offerNotice === 'loadError' ? t('seedDemand.offerLoadError') : t('seedDemand.offerUnavailable')}
@@ -602,9 +687,9 @@ export default function SeedDemandPage() {
         ) : null}
 
         {!isLoading && !error && canCalculateSeedDemand && isCompactLayout && (
-          rows.length === 0 ? noResults : (
+          rows.length === 0 ? noResults : visibleRows.length === 0 ? <SeedDemandSearchEmptyState search={search} /> : (
             <Stack component="ul" spacing={1} sx={{ listStyle: 'none', m: 0, p: 0 }}>
-              {rows.map((row) => {
+              {visibleRows.map((row) => {
                 const amount = formatSeedDemandAmount(row, t, measurements);
                 return (
                   <Card
@@ -617,10 +702,8 @@ export default function SeedDemandPage() {
                     <CardContent sx={{ px: 1.5, py: 1.25, '&:last-child': { pb: 1.25 } }}>
                       <Stack spacing={1}>
                         <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
-                          <Typography variant="subtitle1" sx={{ flex: 1, minWidth: 0, fontWeight: 600, lineHeight: 1.3, overflowWrap: 'break-word' }}>
-                            <Link component={RouterLink} to={`/app/crops?cropId=${row.crop_id}`} underline="hover">
-                              {getCropLabel(row)}
-                            </Link>
+                          <Typography component="div" variant="subtitle1" sx={{ flex: 1, minWidth: 0, fontWeight: 600, lineHeight: 1.3, overflowWrap: 'break-word' }}>
+                            {renderCropName(row)}
                           </Typography>
                           {amount !== null && (
                             <SeedDemandAmount row={row} sx={{ typography: 'subtitle1', fontWeight: 600, lineHeight: 1.3 }} />
@@ -634,7 +717,7 @@ export default function SeedDemandPage() {
                         <SeedDemandBlockers row={row} labelContext={inputLabelContext} onOpenOffer={handleOpenOffer} />
                         <Box sx={seedDemandCardFieldsSx}>
                           <SeedDemandCardField label={t('seedDemand.columns.supplier')}>
-                            <SeedDemandSupplier row={row} onChange={handleSupplierSelection} onOpenOffer={handleOpenOffer} />
+                            {renderSupplier(row)}
                           </SeedDemandCardField>
                           {hasPackageInformation(row) && (
                             <SeedDemandCardField label={t('seedDemand.columns.packages')}>
@@ -652,19 +735,27 @@ export default function SeedDemandPage() {
         )}
 
         {!isLoading && !error && canCalculateSeedDemand && !isCompactLayout && (
+          <>
+          {showSearch && (
+            <SeedDemandSearchToolbar search={search} searchInputRef={searchInputRef} exportAction={exportAction} />
+          )}
           <TableSurface sizingMode="contentFit">
           <TableContainer>
-            <Table sx={seedDemandTableSx}>
+            <Table ref={tableRef} sx={[seedDemandTableSx as SystemStyleObject<Theme>, heldSx]}>
             <TableHead>
               <TableRow>
-                <TableCell>{t('seedDemand.columns.crop')}</TableCell>
+                <SortableTableCell column="crop" sort={search.sort} onSortChange={search.setSort}>
+                  {t('seedDemand.columns.crop')}
+                </SortableTableCell>
                 <TableCell align="right">{t('seedDemand.columns.requiredAmount')}</TableCell>
-                <TableCell>{t('seedDemand.columns.supplier')}</TableCell>
+                <SortableTableCell column="supplier" sort={search.sort} onSortChange={search.setSort}>
+                  {t('seedDemand.columns.supplier')}
+                </SortableTableCell>
                 <TableCell>{t('seedDemand.columns.packages')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {rows.map((row) => {
+              {visibleRows.map((row) => {
                 const hasAmount = formatSeedDemandAmount(row, t, measurements) !== null;
                 return (
                   <TableRow
@@ -676,9 +767,7 @@ export default function SeedDemandPage() {
                     <TableCell sx={seedDemandCropCellSx}>
                       <Box sx={contextMenuActionsCellSx}>
                         <Box sx={seedDemandCropTextSx}>
-                          <Link component={RouterLink} to={`/app/crops?cropId=${row.crop_id}`} underline="hover">
-                            {getCropLabel(row)}
-                          </Link>
+                          {renderCropName(row)}
                         </Box>
                         <Box
                           className="seed-demand-row-actions"
@@ -699,7 +788,7 @@ export default function SeedDemandPage() {
                       )}
                     </TableCell>
                     <TableCell sx={seedDemandSupplierCellSx}>
-                      <SeedDemandSupplier row={row} onChange={handleSupplierSelection} onOpenOffer={handleOpenOffer} />
+                      {renderSupplier(row)}
                     </TableCell>
                     <TableCell sx={{ position: 'relative' }}>
                       <SeedDemandPackages row={row} onOpenOffer={handleOpenOffer} />
@@ -710,8 +799,10 @@ export default function SeedDemandPage() {
             </TableBody>
             </Table>
             {rows.length === 0 ? <Box sx={{ p: 2 }}>{noResults}</Box> : null}
+            {rows.length > 0 && visibleRows.length === 0 ? <SeedDemandSearchEmptyState search={search} /> : null}
           </TableContainer>
           </TableSurface>
+          </>
         )}
       </PageSurface>
 
@@ -735,7 +826,7 @@ export default function SeedDemandPage() {
         />
         <TableCopyMenuItems
           rowValues={contextMenuState ? getRowClipboardValues(contextMenuState.key) : null}
-          tableRows={getTableClipboardRows()}
+          tableRows={getTableClipboardRows(visibleRows)}
           includeDivider
           onClose={closeContextMenu}
         />

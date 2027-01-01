@@ -281,7 +281,8 @@
       "symbolsTitle": "Iconos y controles",
       "symbols": {
         "supplierSelect": "Definir el proveedor por cultivo",
-        "packageInfo": "Revisar las combinaciones de envases recomendadas"
+        "packageInfo": "Revisar las combinaciones de envases recomendadas",
+        "search": "Buscar y filtrar cultivos; ordenar por cultivo o proveedor"
       }
     },
     "youngPlantDemand": {
