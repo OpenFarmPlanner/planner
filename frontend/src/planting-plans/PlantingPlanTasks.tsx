@@ -37,7 +37,8 @@ export function PlantingPlanTasks({ plan, projectId, recordSeasonId, editableSea
       if (!controller.signal.aborted) setLoadFailed(true);
     });
     return () => controller.abort();
-  }, [attempt, planId, recordSeasonId]);
+    // A saved date of the plan moves its automatic tasks (#3455).
+  }, [attempt, planId, plan.updated_at, recordSeasonId]);
 
   const refresh = () => {
     taskLoad.current?.abort();

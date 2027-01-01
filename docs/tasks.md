@@ -282,9 +282,9 @@ If the harvest becomes unknown (duration cleared), the task keeps its last date;
 it is not cancelled, because a cancelled task never reopens. Template tasks follow
 their existing rules above. Rows of the one-time tasks and of templates are loaded
 and written per batch of 100 plans, so queries do not grow with each plan (plans
-with an annual harvest window are still reconciled one by one). Tasks that were
-already stale before this change are corrected by the next planning change of the
-plan or the next timing change of its crop.
+with an annual harvest window are still reconciled one by one). Migration 0240
+moved the open tasks that were already stale, by the same rule and without a
+revision; reversing it changes nothing.
 
 ## Supplier details (#898)
 
