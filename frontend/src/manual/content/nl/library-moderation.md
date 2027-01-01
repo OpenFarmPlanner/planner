@@ -32,7 +32,7 @@ In de **Accountinstellingen** kies je **Moderatorrol neerleggen** en bevestig je
 2. **Kies een bijdrage:** de kolom **Type** laat zien waar het om gaat: **Bewerken** van een item, een **Nieuw item** of een **Gewassoortcorrectie**. Kies **Beoordelen**.
 3. **Vergelijk de waarden:** waarden die bij elkaar horen vormen een groep. **Huidig** staat nu in de bibliotheek, **Voorgesteld** is wat de inzender wil. Bovenaan staan nuttige aanwijzingen, zoals **Ter beoordeling omdat:** of **Mogelijke dubbelen op basis van naamovereenkomst**.
 4. **Beslis per groep:** **Toepassen** of **Niet toepassen**. Pas je een groep niet toe, dan kun je een **Reden (optioneel)** schrijven. De waarden zelf kun je in dit venster niet wijzigen.
-5. **Schrijf feedback:** het veld **Feedback voor de indiener (optioneel)**.
+5. **Schrijf feedback:** het veld **Feedback (optioneel)**.
 6. **Rond af:** **Goedkeuren**, **Gedeeltelijk goedkeuren** (als je groepen niet toepast) of **Afwijzen**. **Annuleren** laat de bijdrage open voor later.
 
 Om goed te keuren moet minstens één groep worden toegepast. Bij een nieuw item worden naam en gewassoort altijd overgenomen; kloppen die niet, wijs dan de hele bijdrage af.

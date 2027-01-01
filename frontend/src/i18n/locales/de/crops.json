@@ -1567,8 +1567,8 @@
           "rejectedAt": "Abgelehnt am"
         },
         "noFieldChanges": "Keine Feldänderungen enthalten.",
-        "reviewNote": "Rückmeldung an die einreichende Person (optional)",
-        "reviewNoteHint": "Wird mit der Entscheidung angezeigt. Nenne bei einer Ablehnung kurz den Grund.",
+        "reviewNote": "Rückmeldung (optional)",
+        "reviewNoteHint": "Wird der einreichenden Person mit der Entscheidung angezeigt. Nenne bei einer Ablehnung kurz den Grund.",
         "approveSuccess": "Der Beitrag wurde angenommen und ist jetzt in der Bibliothek.",
         "rejectSuccess": "Der Beitrag wurde abgelehnt.",
         "undoReject": "Rückgängig",

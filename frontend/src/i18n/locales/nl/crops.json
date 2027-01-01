@@ -1567,8 +1567,8 @@
           "rejectedAt": "Afgewezen op"
         },
         "noFieldChanges": "Geen veldwijzigingen opgenomen.",
-        "reviewNote": "Feedback voor de indiener (optioneel)",
-        "reviewNoteHint": "Wordt getoond bij de beslissing. Geef bij een afwijzing kort de reden.",
+        "reviewNote": "Feedback (optioneel)",
+        "reviewNoteHint": "De indiener ziet dit bij de beslissing. Geef bij een afwijzing kort de reden.",
         "approveSuccess": "De bijdrage is goedgekeurd en staat nu in de bibliotheek.",
         "rejectSuccess": "De bijdrage is afgewezen.",
         "undoReject": "Ongedaan maken",

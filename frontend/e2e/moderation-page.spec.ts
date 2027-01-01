@@ -409,3 +409,84 @@ test('the review button and the merge notice fit on phones in every app language
     await resetE2EScenario(request, scenario);
   }
 });
+
+test('the review dialog on a phone keeps its input after a failed decision, under a readable label (#3510, #3494)', async ({ page, browser, request }, testInfo) => {
+  test.setTimeout(180_000);
+  const scenario = `moderation-review-dialog-${Date.now()}`;
+  const memberContext = await browser.newContext({ locale: 'de-DE' });
+  const memberPage = await memberContext.newPage();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await invokeE2EAction(request, 'reset', { scenario_id: scenario });
+    const fixture = await invokeE2EAction(request, 'setup', {
+      scenario_id: scenario, invitation_state: 'pending', library_moderator: true, invitee_new_trust: true,
+    }) as { inviteUrl: string; admin: { email: string; password: string }; invitee: { email: string; password: string } };
+    await page.goto('/login');
+    await fillLoginForm(page, fixture.admin);
+    await submitLoginFormAndAwaitApp(page, fixture.admin);
+    const species = (await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/crop-species/?page_size=1')).results[0];
+    await logInFixtureInvitee(memberPage, fixture);
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name: species.name, variety: `Prüfdialog ${scenario}`, crop_species: species.id,
+      cultivation_types: ['direct_sowing'], growth_duration_days: 42, harvest_duration_days: 14,
+    });
+    const { public_crop: entry } = await apiRequest<{ public_crop: { id: number } }>(page, 'POST', `/crops/${crop.id}/publish-public/`, {
+      accepted_public_library_terms: true, crop_species_id: species.id, original_language_code: 'de',
+    });
+    const copy = await apiRequest<{ crop: { id: number } }>(memberPage, 'POST', `/public-crops/${entry.id}/import/`, { mode: 'new' });
+    await apiRequest(memberPage, 'PATCH', `/crops/${copy.crop.id}/`, { growth_duration_days: 58 });
+    await apiRequest(memberPage, 'POST', `/crops/${copy.crop.id}/public-sync/`, {
+      public_crop_id: entry.id, base_version: 1, pull_fields: [], push_fields: ['growth_duration_days'],
+      accepted_public_library_terms: true,
+    });
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    for (const [code, { contributions: text, reject }] of Object.entries(MODERATION_TEXTS)) {
+      await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: code });
+      await page.evaluate((choice) => {
+        localStorage.setItem('ui.language', choice);
+        localStorage.setItem('ui.language.pendingChoice', choice);
+      }, code);
+      await page.goto('/app/public-library-moderation');
+      await page.getByRole('table', { name: text.title }).getByRole('button', { name: text.review, exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: text.dialogTitle });
+      const field = dialog.getByRole('textbox', { name: text.reviewNote });
+      const label = dialog.locator('label').filter({ hasText: text.reviewNote });
+      /** A cut-off MUI label is wider than its box. */
+      const expectWholeLabel = async (state: string) => {
+        await waitForPageStable(page);
+        expect(await label.evaluate((element) => element.scrollWidth - element.clientWidth), `${code}: ${state}`)
+          .toBeLessThanOrEqual(0);
+      };
+      await field.scrollIntoViewIfNeeded();
+      await expect(field).toHaveAccessibleDescription(new RegExp(`^${text.reviewNoteHint.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+      await expectWholeLabel('empty');
+      await page.screenshot({ path: testInfo.outputPath(`label-empty-${code}-375x800.png`), animations: 'disabled' });
+      await field.fill('Bitte Quelle nennen');
+      await field.focus();
+      await expectWholeLabel('focused');
+      await page.screenshot({ path: testInfo.outputPath(`label-focused-${code}-375x800.png`), animations: 'disabled' });
+
+      if (code !== 'de' && code !== 'fr') continue;
+      await page.route('**/change-proposals/*/reject/', (route) => route.abort('internetdisconnected'));
+      await dialog.getByRole('button', { name: reject, exact: true }).click();
+      const alert = dialog.getByRole('alert').filter({ hasText: /\S/ }).last();
+      for (const [width, height] of [[375, 800], [800, 375], [768, 900], [1440, 900]] as const) {
+        await page.setViewportSize({ width, height });
+        await waitForPageStable(page);
+        await expect(alert).toBeInViewport();
+        await expect(dialog.getByRole('button', { name: reject, exact: true })).toBeInViewport();
+        await expectNoHorizontalPageOverflow(page);
+        await page.screenshot({ path: testInfo.outputPath(`error-${code}-${width}x${height}.png`), animations: 'disabled' });
+        await field.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: testInfo.outputPath(`error-field-${code}-${width}x${height}.png`), animations: 'disabled' });
+      }
+      await expect(field).toHaveValue('Bitte Quelle nennen');
+      await page.setViewportSize({ width: 375, height: 800 });
+      await page.unroute('**/change-proposals/*/reject/');
+    }
+  } finally {
+    await memberContext.close();
+    await resetE2EScenario(request, scenario);
+  }
+});

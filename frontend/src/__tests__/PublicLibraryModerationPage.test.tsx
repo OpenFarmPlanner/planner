@@ -384,7 +384,7 @@ describe('PublicLibraryModerationPage', () => {
     expect(group).toHaveTextContent('55');
     expect(group).toHaveTextContent('50');
     expect(apiMocks.changeProposalReview).toHaveBeenCalledWith(42, 11);
-    await user.type(within(dialog).getByLabelText(/Rückmeldung an die einreichende Person/), 'Plausibel.');
+    await user.type(within(dialog).getByLabelText(/^Rückmeldung \(optional\)/), 'Plausibel.');
     await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
 
     // The approval confirms the entry version and proposal revision that were reviewed (#2414).
@@ -602,7 +602,7 @@ describe('PublicLibraryModerationPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
     const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
     await within(dialog).findByRole('region');
-    const field = within(dialog).getByLabelText(/Rückmeldung/);
+    const field = within(dialog).getByLabelText(/^Rückmeldung \(optional\)/);
     await user.type(field, 'Bitte Quelle nennen');
 
     await user.click(within(dialog).getByRole('button', { name: label }));
