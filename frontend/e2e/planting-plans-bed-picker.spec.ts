@@ -83,14 +83,36 @@ test.describe('inline bed picker', () => {
     };
   }
 
-  test('a new row takes area and plants from the chosen bed (#3348)', async ({ page, request }) => {
-    await seedBeds(page, request, 'bed-picker-suggestion');
-    const { input, chooseBed } = await addRow(page);
+  test('a new row suggests area and plants for its bed and date (#3348, #3353)', async ({ page, request }, testInfo) => {
+    const { original } = await seedBeds(page, request, 'bed-picker-suggestion');
+    const { row, input, chooseBed } = await addRow(page);
+    const area = input('area_m2');
+    const plants = input('plants_count');
 
-    // 4 plants per m² on the whole bed.
+    // 4 plants per m² on the whole bed, while no date says what is free.
     await chooseBed('Salat 1');
-    await expect(input('area_m2')).toHaveValue('18,8');
-    await expect(input('plants_count')).toHaveValue('75');
+    await expect(area).toHaveValue('18,8');
+    await expect(plants).toHaveValue('75');
+
+    // The other plan takes 2 m² from 10 April on.
+    await input('planting_date').fill('20.04.2026');
+    await expect(area).toHaveValue('16,8');
+    await expect(plants).toHaveValue('67');
+    await page.screenshot({ path: testInfo.outputPath('suggested-area-1440.png'), animations: 'disabled' });
+
+    await chooseBed('Salat 2');
+    await expect(area).toHaveValue('18,8');
+    await expect(plants).toHaveValue('75');
+    await chooseBed('Salat 1');
+    await expect(area).toHaveValue('16,8');
+
+    const created = page.waitForResponse(response => response.request().method() === 'POST'
+      && new URL(response.url()).pathname === '/api/planting-plans/');
+    await input('planting_date').press('Enter');
+    const saved = await (await created).json();
+    expect([saved.bed, Number(saved.area_usage_sqm), saved.plants_count]).toEqual([original, 16.8, 67]);
+    await expect(row).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
   test('opens by double click, Enter, F2 and typing, with focus returned on cancel', async ({ page, request }) => {

@@ -35,7 +35,7 @@ Una serie colocada en un bancal en la vista gráfica también se puede mover a o
 
 ## Superficie y número de plantas
 
-Una superficie vacía o **max** usa la superficie que aún queda libre en el bancal.
+Una superficie vacía o **max** usa la superficie que aún queda libre en el bancal. En una fila nueva de la tabla, al elegir un bancal se propone la superficie libre con su número de plantas. La propuesta sigue al bancal y a las fechas hasta que introduces tú una superficie o un número de plantas.
 
 Sin filas, el número de plantas se estima a partir de la superficie y las distancias (≈). Si defines filas en los detalles, es el número de filas × plantas por fila.
 

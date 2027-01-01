@@ -247,7 +247,11 @@ harmless and is reset on the next move.
   Conflicting beds can be selected without opening the conflict popover.
   The existing batch capacity check supplies the free area and disables beds
   with insufficient room. Selecting a bed saves a view-mode row immediately.
-  For a new row it fills the draft with the bed and the free area if known.
+  For a new row it fills the draft with the bed, the free area if known (else
+  the bed's size) and the plant count of that area (#3348). While neither has
+  been typed, the area stays a suggestion (`useAreaSuggestion`): it follows
+  bed and period, is empty when nothing is free, is taken as free again by the
+  save check and rules no bed out in the picker (#3353).
   A plan that keeps a removed bed, parcel or site as recorded history sees it
   once, marked as its current value and not selectable, above the active results;
   the picker then opens with no result highlighted, so Enter assigns nothing

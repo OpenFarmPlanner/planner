@@ -4,7 +4,7 @@
  * module mock the other PlantingPlans suites use, because the bug they guard
  * lives in what the picker writes back into the grid's own edit state.
  */
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +18,8 @@ const apiMocks = vi.hoisted(() => ({
   bedList: vi.fn(),
   planList: vi.fn(),
   planUpdate: vi.fn(),
+  planCreate: vi.fn(),
+  remainingArea: vi.fn(),
 }));
 
 vi.mock("../hooks/useProjectRequirement", () => ({
@@ -71,6 +73,8 @@ vi.mock("../api/api", async () => {
       list: apiMocks.planList,
       listAll: async () => (await apiMocks.planList()).data,
       update: apiMocks.planUpdate,
+      create: apiMocks.planCreate,
+      remainingArea: apiMocks.remainingArea,
       bedSuggestions: vi.fn().mockResolvedValue({ data: { results: [] } }),
     },
   };
@@ -208,10 +212,24 @@ describe("PlantingPlans growing-area change", () => {
   });
 });
 
+/** Beet B is 12 m²; a plan from April to June 2026 takes `takenSqm` of it. */
+const occupyBedBInSpring = (takenSqm: number, capacityKnown = true): void => {
+  apiMocks.remainingArea.mockImplementation(async ({ start_date }: { start_date: string }) => {
+    const occupied = start_date >= "2026-04-01" && start_date < "2026-07-01" ? takenSqm : 0;
+    return { data: {
+      has_bed_area: true, bed_area_sqm: 12, overlapping_used_area_sqm: occupied,
+      remaining_area_sqm: 12 - occupied, area_capacity_known: capacityKnown,
+    } };
+  });
+};
+
 const editingCell = (field: string): HTMLElement =>
   document.querySelector<HTMLElement>(`.MuiDataGrid-row--editing [data-field="${field}"]`)!;
 const inputOf = (field: string): HTMLInputElement =>
   editingCell(field).querySelector<HTMLInputElement>('input:not([type="date"])')!;
+const plantOn = (date: string): void => {
+  fireEvent.change(inputOf("planting_date"), { target: { value: date } });
+};
 const expectAreaAndPlants = async (area: string, plants: string): Promise<void> => {
   await waitFor(() => expect(inputOf("area_m2")).toHaveValue(area));
   expect(inputOf("plants_count")).toHaveValue(plants);
@@ -235,21 +253,60 @@ describe("PlantingPlans suggested area of a new row", () => {
       { id: 102, name: "Beet B", field: 11, area_sqm: 12 },
     ] } });
     apiMocks.planList.mockResolvedValue({ data: { results: [] } });
+    apiMocks.planCreate.mockImplementation(async (data: Record<string, unknown>) => ({
+      data: { id: 9, ...data, area_usage_sqm: data.area_input_value },
+    }));
+    occupyBedBInSpring(6);
   });
 
-  const openNewRow = async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
+  const openNewRow = async (user: ReturnType<typeof userEvent.setup>, pickBed = true): Promise<void> => {
     render(<MemoryRouter initialEntries={["/?cropId=2"]}><PlantingPlans /></MemoryRouter>);
     await waitFor(() => expect(cellOf("crop")).toBeTruthy());
     await waitFor(() => expect(inputOf("planting_date")).toBeTruthy());
     // The row is ready once its crop is named; a double click before that can be lost.
     await waitFor(() => expect(inputOf("crop").value).toContain("Salat"));
-    await changeGrowingAreaToBedB(user);
+    if (pickBed) await changeGrowingAreaToBedB(user);
   };
 
-  it("fills in the plant count together with the suggested area", async () => {
+  it("suggests the area with its plant count and follows the period", async () => {
     const user = userEvent.setup();
     await openNewRow(user);
     await expectAreaAndPlants("12", "120");
+
+    plantOn("10.04.2026");
+    await expectAreaAndPlants("6", "60");
+
+    plantOn("10.08.2026");
+    await expectAreaAndPlants("12", "120");
+  });
+
+  it("asks the new bed when the bed is chosen after the date", async () => {
+    const user = userEvent.setup();
+    await openNewRow(user, false);
+    plantOn("10.08.2026");
+    await changeGrowingAreaToBedB(user);
+    await expectAreaAndPlants("12", "120");
+
+    await user.dblClick(editingCell("bed"));
+    await chooseBed(user, /Beet A/);
+    await expectAreaAndPlants("10", "100");
+  });
+
+  it.each([["area_m2", "5"], ["plants_count", "50"]])("keeps a typed %s", async (field, value) => {
+    const user = userEvent.setup();
+    await openNewRow(user);
+    await user.click(inputOf(field));
+    await user.clear(inputOf(field));
+    await user.type(inputOf(field), value);
+
+    plantOn("10.04.2026");
+    await new Promise((resolve) => window.setTimeout(resolve, 100));
+    await expectAreaAndPlants("5", "50");
+
+    await user.dblClick(editingCell("bed"));
+    await chooseBed(user, /Beet A/);
+    await waitFor(() => expect(editingCell("bed").textContent).toContain("Beet A"));
+    await expectAreaAndPlants("5", "50");
   });
 
   it("takes the suggested plant count away with an emptied area", async () => {
@@ -259,5 +316,45 @@ describe("PlantingPlans suggested area of a new row", () => {
     await user.clear(inputOf("area_m2"));
 
     await waitFor(() => expect(inputOf("plants_count")).toHaveValue(""));
+    plantOn("10.04.2026");
+    await expectAreaAndPlants("6", "60");
+  });
+
+  it("keeps following after the area editor was only opened", async () => {
+    const user = userEvent.setup();
+    await openNewRow(user);
+    await user.click(inputOf("area_m2"));
+    await user.tab();
+
+    plantOn("10.04.2026");
+    await expectAreaAndPlants("6", "60");
+  });
+
+  it("saves the free area when Enter follows the date at once", async () => {
+    const user = userEvent.setup();
+    await openNewRow(user);
+    plantOn("10.04.2026");
+    fireEvent.keyDown(inputOf("planting_date"), { key: "Enter", code: "Enter" });
+
+    await waitFor(() => expect(apiMocks.planCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ bed: 102, area_input_value: 6 }),
+    ));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("still asks for an area on a bed with individual plants", async () => {
+    occupyBedBInSpring(0, false);
+    const user = userEvent.setup();
+    await openNewRow(user, false);
+    plantOn("10.04.2026");
+    await changeGrowingAreaToBedB(user);
+    await user.clear(inputOf("area_m2"));
+    await user.click(inputOf("area_m2"));
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(apiMocks.remainingArea).toHaveBeenCalled());
+    await new Promise((resolve) => window.setTimeout(resolve, 100));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(apiMocks.planCreate).not.toHaveBeenCalled();
   });
 });

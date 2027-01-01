@@ -35,7 +35,7 @@ Om du byter gröda, odlingsmetod eller odlingssätt på en rad uppdateras sådat
 
 ## Yta och antal plantor
 
-Lämna ytan tom eller ange **max** för att använda bäddens återstående yta.
+Lämna ytan tom eller ange **max** för att använda bäddens återstående yta. På en ny tabellrad föreslår valet av bädd den lediga ytan med antalet plantor. Förslaget följer bädd och datum tills du själv anger en yta eller ett antal plantor.
 
 Utan angivna rader uppskattas antalet plantor utifrån ytan och avstånden (≈). Om du anger rader i detaljvyn blir antalet plantor lika med antalet rader × antalet plantor per rad.
 

@@ -870,6 +870,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     { rowId: GridRowId; fields: readonly string[] } | null
   >(null);
   const areaSuggestion = useAreaSuggestion(measurements.system);
+  // Assigned below, where the bed's capacity can be asked for.
+  const followAreaSuggestionRef = useRef<(rowId: GridRowId) => void>(() => {});
   const {
     areaValidationDialog,
     setAreaValidationDialog,
@@ -1049,9 +1051,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         });
       }
       const suggestsArea = Boolean(draft.isNew)
-        && (draft.area_m2 === undefined || draft.area_m2 === null);
+        && (draft.area_m2 === undefined || draft.area_m2 === null || areaSuggestion.isSuggestion(draft));
       const changingFromIndividual = Boolean(draft.isNew && isIndividualPlacement(draft));
       if (changingFromIndividual) lastEditedFieldRef.current = null;
+      // A recalculation still under way belongs to the previous bed.
+      areaSuggestion.startRequest(rowId);
       // Only the hierarchy fields the selection actually changes are written
       // back. `normalizeSelectionAfterBedChange` returns a whole row, and
       // handing that to the grid would push every other field of a
@@ -1193,6 +1197,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       } finally {
         linkedPartnerUpdateInProgressRef.current = false;
       }
+      // Another crop or method can bring another growing period.
+      followAreaSuggestionRef.current(before.id);
     }, 0);
   }, [cropById, getPlantingDateToSave, numberLocale]);
 
@@ -1930,7 +1936,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 endDate: getPlanOccupancyEndIso(
                   isEditing ? withLinkedHarvestDates(draft, cropById.get(draft.crop ?? undefined)) : draft,
                 ),
-                areaSqm: toAreaNumericValue(draft.area_m2 ?? draft.area_usage_sqm, numberLocale),
+                // A suggested area follows the chosen bed, so it rules none out (#3353).
+                areaSqm: areaSuggestion.isSuggestion(draft)
+                  ? null : toAreaNumericValue(draft.area_m2 ?? draft.area_usage_sqm, numberLocale),
                 planId: row.isNew ? null : row.id,
                 cultivationType: draft.cultivation_type,
                 growingMethodId: toGrowingMethodId(draft.growing_method),
@@ -2002,6 +2010,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           }
           if (params.hasChanged && !linkedPartnerUpdateInProgressRef.current) {
             lastEditedDateFieldRef.current = { rowId: params.row.id, field: "sowing_date" };
+            followAreaSuggestionRef.current(params.id);
           }
           const isoValue = toIsoDateString(toGridDateValue(params.props.value, uiLanguage));
           if (!isoValue || !ISO_DATE_RE.test(isoValue)) {
@@ -2055,6 +2064,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         preProcessEditCellProps: (params) => {
           if (params.hasChanged && !linkedPartnerUpdateInProgressRef.current) {
             lastEditedDateFieldRef.current = { rowId: params.row.id, field: "planting_date" };
+            followAreaSuggestionRef.current(params.id);
           }
           const isoValue = toIsoDateString(toGridDateValue(params.props.value, uiLanguage));
           const hasError =
@@ -2091,6 +2101,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         preProcessEditCellProps: (params) => {
           if (params.hasChanged && !linkedPartnerUpdateInProgressRef.current) {
             lastEditedDateFieldRef.current = { rowId: params.row.id, field: "harvest_date" };
+            followAreaSuggestionRef.current(params.id);
           }
           return { ...params.props, error: hasInvalidDateText(params.props.value, uiLanguage) };
         },
@@ -2129,6 +2140,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         preProcessEditCellProps: (params) => {
           if (params.hasChanged && !linkedPartnerUpdateInProgressRef.current) {
             lastEditedFieldRef.current = "area_m2";
+            areaSuggestion.keepEntry(params.id, "area_m2");
           }
           return params.props;
         },
@@ -2141,6 +2153,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
           return (
             <AreaM2EditCell
+              key={areaSuggestion.revision(params.id)}
               {...params}
               fallbackValue={derivedArea}
               locale={numberLocale}
@@ -2184,7 +2197,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         preProcessEditCellProps: (params) => {
           if (params.hasChanged && !linkedPartnerUpdateInProgressRef.current) {
             lastEditedFieldRef.current = "plants_count";
-            areaSuggestion.keepCount(params.id);
+            areaSuggestion.keepEntry(params.id, "plants_count");
             setAreaNotice(null);
           }
           return params.props;
@@ -2192,6 +2205,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         renderEditCell: (params) => {
           const individual = isIndividualPlacement(params.row);
           return <PlantsCountEditCell
+            key={areaSuggestion.revision(params.id)}
             {...params}
             crops={crops}
             placeholder={t(individual ? 'fields:individualPlants.countOrMax' : 'plantingPlans:placeholders.plantsCount')}
@@ -2549,6 +2563,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     }
     const areaInput = areaFromBedMetres(metres, width.widthM, measurements.system);
     lastEditedFieldRef.current = "area_m2";
+    areaSuggestion.keepEntry(params.id, "area_m2");
     linkedPartnerUpdateInProgressRef.current = true;
     try {
       await params.api.setEditCellValue({ id: params.id, field: "area_m2", value: areaInput });
@@ -3289,6 +3304,43 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     }
 
     return buildAreaAndPlantsDraft(row, fittingPlanArea(capacity.availableArea, measurements.system));
+  };
+
+  /** Asks the bed again for a row whose area is still the suggested one (#3353). */
+  const followAreaSuggestion = async (rowId: GridRowId): Promise<void> => {
+    const isLatest = areaSuggestion.startRequest(rowId);
+    const readRow = async (): Promise<PlantingPlanRow | undefined> => {
+      let row: PlantingPlanRow | undefined;
+      await gridCommandApiRef.current?.setEditCellValues?.(rowId, (current) => {
+        row = current as PlantingPlanRow;
+        return {};
+      });
+      return row;
+    };
+    const row = await readRow();
+    if (!row || !getPlanBedId(row) || !areaSuggestion.isSuggestion(row)) return;
+    // A half-typed date leads to no period yet.
+    if ([row.planting_date, row.sowing_date, row.harvest_date].some((date) => hasInvalidDateText(date, uiLanguage))) return;
+    const plantingDate = getPlantingDateToSave(row, cropById.get(row.crop ?? undefined));
+    if (plantingDate && !isPlantingDateWithinSeason(plantingDate)) return;
+    const capacity = await fetchCapacityForRow({ ...row, planting_date: plantingDate ?? "" });
+    if (!capacity?.areaCapacityKnown || !isLatest()) return;
+    const current = await readRow();
+    if (!current || !isLatest() || getPlanBedId(current) !== getPlanBedId(row)
+      || !areaSuggestion.isSuggestion(current)) return;
+    const suggestion = areaSuggestion.suggest(
+      current, capacity.availableArea, getPlantDensityForCrop(String(current.crop ?? ""), current.growing_method),
+    );
+    linkedPartnerUpdateInProgressRef.current = true;
+    try {
+      await gridCommandApiRef.current?.setEditCellValues?.(rowId, () => suggestion);
+    } finally {
+      linkedPartnerUpdateInProgressRef.current = false;
+    }
+  };
+  // After the change that asked for it has reached the row.
+  followAreaSuggestionRef.current = (rowId) => {
+    window.setTimeout(() => void followAreaSuggestion(rowId), 0);
   };
 
   // The edited plan's own removed bed stays its current value, shown but not selectable.
@@ -4809,16 +4861,20 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               return true;
             }
             const maxKeyword = t("plantingPlans:placeholders.maxKeyword");
-            if (isAutoAreaRequest(row.area_m2, maxKeyword)) {
+            const autoArea = isAutoAreaRequest(row.area_m2, maxKeyword);
+            // A suggested area is taken as free now, even if its recalculation is still under way.
+            if (autoArea || (capacity.areaCapacityKnown && areaSuggestion.isSuggestion(row))) {
               if (!capacity.areaCapacityKnown) {
                 setAreaNotice({ severity: "warning", message: t("plantingPlans:areaValidation.maxAreaUnknown") });
                 return false;
               }
               if (capacity.availableArea > 0) {
-                setAreaNotice({
-                  severity: "info",
-                  message: t("plantingPlans:areaValidation.maxAreaApplied", { area: formatPlanArea(capacity.availableArea, measurements) }),
-                });
+                if (autoArea) {
+                  setAreaNotice({
+                    severity: "info",
+                    message: t("plantingPlans:areaValidation.maxAreaApplied", { area: formatPlanArea(capacity.availableArea, measurements) }),
+                  });
+                }
                 lastEditedFieldRef.current = "area_m2";
                 return buildAreaAndPlantsDraft(row, fittingPlanArea(capacity.availableArea, measurements.system));
               }
