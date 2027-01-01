@@ -53,6 +53,7 @@ export function usePublicCropLibrary({
   const [publicLibraryImportingId, setPublicLibraryImportingId] = useState<number | null>(null);
   const [publicLibraryInitialSelectedId, setPublicLibraryInitialSelectedId] = useState<number | null>(null);
   const [publicLibraryInitialQuery, setPublicLibraryInitialQuery] = useState('');
+  const [publicLibraryHasImported, setPublicLibraryHasImported] = useState(false);
   const [publishingCropId, setPublishingCropId] = useState<number | null>(null);
   const libraryRequestId = useRef(0);
   const importInFlight = useRef(false);
@@ -85,6 +86,7 @@ export function usePublicCropLibrary({
   const handleOpenPublicLibrary = useCallback(async () => {
     setPublicLibraryInitialSelectedId(null);
     setPublicLibraryInitialQuery('');
+    setPublicLibraryHasImported(false);
     setPublicLibraryOpen(true);
     await fetchPublicCrops();
   }, [fetchPublicCrops]);
@@ -93,6 +95,7 @@ export function usePublicCropLibrary({
     onClearForm();
     setPublicLibraryInitialSelectedId(match.id);
     setPublicLibraryInitialQuery(`${match.name} ${match.variety || ''}`.trim());
+    setPublicLibraryHasImported(false);
     setPublicLibraryOpen(true);
     await fetchPublicCrops('', { name: match.name, variety: match.variety });
   }, [fetchPublicCrops, onClearForm]);
@@ -139,6 +142,7 @@ export function usePublicCropLibrary({
         return;
       }
       const importedCrop = response.data.crop;
+      if (response.data.operation !== 'unchanged') setPublicLibraryHasImported(true);
       markProjectImport(publicCrop.id, importedCrop);
       await onImportSuccess(importedCrop);
       if (initialImport) {
@@ -546,6 +550,7 @@ export function usePublicCropLibrary({
     setVarietyImport,
     refreshPublicCrops: () => fetchPublicCrops(librarySearch.current.query, librarySearch.current.exactMatch),
     handleVarietyImportSuccess: async (result: import('../api/types').PublicCropSelectionImportResult) => {
+      setPublicLibraryHasImported(true);
       showSnackbar(t('library.varietyImport.success', { count: result.entries.filter(entry => entry.operation !== 'unchanged').length }), 'success');
       const response = await cropAPI.get(result.entries[0].crop_id);
       await onImportSuccess(response.data);
@@ -554,11 +559,18 @@ export function usePublicCropLibrary({
     },
     importLink,
     setImportLink,
+    publicLibraryHasImported,
+    noteBatchImport: (result: import('../api/types').PublicCropBatchImportResult) => {
+      if (result.groups.some(group => 'entries' in group && group.entries.some(entry => entry.operation !== 'unchanged'))) {
+        setPublicLibraryHasImported(true);
+      }
+    },
     handleImportLinkSuccess: async (crop: Crop) => {
       if (importLink) {
         markProjectImport(importLink.publicCrop.id, crop);
       }
       setImportLink(null);
+      setPublicLibraryHasImported(true);
       await onImportSuccess(crop);
       await fetchPublicCrops(librarySearch.current.query, librarySearch.current.exactMatch);
       showSnackbar(t('library.importDecision.success'), 'success');

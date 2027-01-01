@@ -2796,7 +2796,7 @@
       "title": "Select varieties",
       "parentIncluded": "The general culture is included in this import.",
       "parentLinked": "The general culture is already linked and stays unchanged.",
-      "atomicHelp": "Selection and comparison steps stay unsaved until you confirm the last comparison. If any step fails, nothing is imported. Varieties published later are never imported automatically.",
+      "comparisonNote": "You first compare entries with crops in your project. Nothing is saved until the last comparison.",
       "importParent": "Import culture",
       "importWithVarieties_one": "Import culture and {{count}} variety",
       "importWithVarieties_other": "Import culture and {{count}} varieties",

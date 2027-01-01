@@ -157,7 +157,8 @@
             "Partagez vos propres cultures avec « Partager dans la bibliothèque » dans la culture, ou avec l'icône à côté de la culture dans la liste des cultures. Dans la bibliothèque de cultures, vous trouvez les cultures des autres et les importez dans votre projet.",
             "La durée de récolte compte les jours entre le début et la fin de récolte d’une série. Les périodes saisonnières indiquent les mois ou semaines habituels de l’année.",
             "Vous pouvez limiter une période à un environnement de culture : plein champ, tunnel ou serre. Les séries sur les parcelles de cet environnement utilisent alors ces périodes, sinon les périodes générales.",
-            "Sous « Méthodes de culture », vous décrivez différentes façons de cultiver une culture, chacune avec ses propres durées, espacements et périodes. Les variétés reprennent les méthodes de leur culture."
+            "Sous « Méthodes de culture », vous décrivez différentes façons de cultiver une culture, chacune avec ses propres durées, espacements et périodes. Les variétés reprennent les méthodes de leur culture.",
+            "Un import avec variétés est enregistré en une fois : en cas d’erreur, rien n’est importé. Les variétés publiées ultérieurement ne sont pas ajoutées automatiquement."
           ]
         },
         {
@@ -239,7 +240,8 @@
           "points": [
             "Importez des cultures utiles dans le projet actuel sous forme de copie propre au projet.",
             "Lorsqu'une culture importée change dans la bibliothèque de cultures, vous le voyez sur votre culture et décidez quelles valeurs reprendre.",
-            "Vous pouvez figer localement vos propres valeurs. Elles ne sont alors pas écrasées par les mises à jour de la bibliothèque de cultures."
+            "Vous pouvez figer localement vos propres valeurs. Elles ne sont alors pas écrasées par les mises à jour de la bibliothèque de cultures.",
+            "Un import avec variétés est enregistré en une fois : en cas d’erreur, rien n’est importé. Les variétés publiées ultérieurement ne sont pas ajoutées automatiquement."
           ]
         },
         {

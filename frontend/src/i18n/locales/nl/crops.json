@@ -2796,7 +2796,7 @@
       "title": "Rassen kiezen",
       "parentIncluded": "Het algemene gewas wordt ook geïmporteerd.",
       "parentLinked": "Het algemene gewas is al gekoppeld en blijft ongewijzigd.",
-      "atomicHelp": "De selectie en vergelijkingen worden pas opgeslagen zodra je de laatste vergelijking bevestigt. Bij een fout wordt niets geïmporteerd. Later gepubliceerde rassen worden nooit automatisch geïmporteerd.",
+      "comparisonNote": "Eerst vergelijk je items met gewassen in je project. Er wordt pas na de laatste vergelijking opgeslagen.",
       "importParent": "Gewas importeren",
       "importWithVarieties_one": "Gewas en {{count}} ras importeren",
       "importWithVarieties_other": "Gewas en {{count}} rassen importeren",

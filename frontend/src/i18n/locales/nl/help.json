@@ -157,7 +157,8 @@
             "Deel je eigen gewassen via ‘Delen met de bibliotheek’ bij het gewas, of met het pictogram naast het gewas in de gewassenlijst. In de gewassenbibliotheek vind je gewassen van anderen die je in je project kunt importeren.",
             "De oogstduur telt de dagen van begin tot einde van de oogst van één teelt. De seizoensperioden geven de gebruikelijke maanden of weken van het jaar aan.",
             "Je kunt een periode beperken tot één teeltomgeving: vollegrond, foliekas of kas. Teelten op percelen met die teeltomgeving gebruiken dan deze perioden, anders de algemene.",
-            "Onder ‘Teeltmethoden’ beschrijf je verschillende manieren om een gewas te telen, elk met eigen duren, afstanden en perioden. Rassen gebruiken de methoden van hun gewas."
+            "Onder ‘Teeltmethoden’ beschrijf je verschillende manieren om een gewas te telen, elk met eigen duren, afstanden en perioden. Rassen gebruiken de methoden van hun gewas.",
+            "Een import met rassen wordt in één keer opgeslagen: bij een fout wordt niets geïmporteerd. Later gepubliceerde rassen worden niet automatisch toegevoegd."
           ]
         },
         {
@@ -239,7 +240,8 @@
           "points": [
             "Importeer bruikbare gewassen als je eigen projectkopie in het huidige project.",
             "Als een geïmporteerd gewas in de gewassenbibliotheek verandert, zie je dat bij je gewas en beslis je welke waarden je overneemt.",
-            "Je kunt je eigen waarden lokaal vastzetten. Ze worden dan niet overschreven door updates uit de gewassenbibliotheek."
+            "Je kunt je eigen waarden lokaal vastzetten. Ze worden dan niet overschreven door updates uit de gewassenbibliotheek.",
+            "Een import met rassen wordt in één keer opgeslagen: bij een fout wordt niets geïmporteerd. Later gepubliceerde rassen worden niet automatisch toegevoegd."
           ]
         },
         {

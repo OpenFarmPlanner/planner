@@ -2796,7 +2796,7 @@
       "title": "Välj sorter",
       "parentIncluded": "Den övergripande grödan ingår i importen.",
       "parentLinked": "Den övergripande grödan är redan kopplad och ändras inte.",
-      "atomicHelp": "Urval och jämförelser sparas först när du bekräftar den sista jämförelsen. Om något steg misslyckas importeras ingenting. Sorter som publiceras senare importeras aldrig automatiskt.",
+      "comparisonNote": "Först jämför du poster med grödor i ditt projekt. Inget sparas före den sista jämförelsen.",
       "importParent": "Importera gröda",
       "importWithVarieties_one": "Importera gröda och {{count}} sort",
       "importWithVarieties_other": "Importera gröda och {{count}} sorter",

@@ -1,0 +1,28 @@
+id = "3332-library-import-dialog-texts"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Die Sortenauswahl erwähnt Vergleiche nur noch, wenn wirklich einer folgt. Nach einem Import heißt die Schaltfläche „Schließen“."
+
+[text.en]
+summary = "Choosing varieties mentions comparisons only when one follows. After an import, the library dialog's button says “Close”."
+
+[text.fr]
+summary = "Le choix des variétés n’évoque les comparaisons que s’il y en a. Après un import, le bouton de la bibliothèque indique « Fermer »."
+
+[text.es]
+summary = "La selección de variedades solo menciona comparaciones si habrá alguna. Tras importar, el botón de la biblioteca dice «Cerrar»."
+
+[text.it]
+summary = "La scelta delle varietà cita i confronti solo se ce ne sono. Dopo un’importazione, il pulsante della libreria dice «Chiudi»."
+
+[text.pt]
+summary = "A escolha de variedades só menciona comparações quando há alguma. Depois de importar, o botão da biblioteca diz «Fechar»."
+
+[text.nl]
+summary = "De rassenkeuze noemt vergelijkingen alleen als er een volgt. Na een import heet de knop in de bibliotheek „Sluiten”."
+
+[text.sv]
+summary = "Sortvalet nämner jämförelser bara när en sådan följer. Efter en import står det ”Stäng” på bibliotekets knapp."

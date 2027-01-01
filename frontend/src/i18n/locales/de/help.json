@@ -157,7 +157,8 @@
             "Teile eigene Kulturen mit „In Bibliothek teilen“ in der Kultur oder mit dem Symbol neben der Kultur in der Kulturliste. In der Kulturbibliothek findest du Kulturen anderer und importierst sie in dein Projekt.",
             "Die Erntedauer zählt die Tage vom Erntebeginn bis zum Ernteende eines Anbauplans. Die saisonalen Zeiträume geben die üblichen Monate oder Kalenderwochen im Jahr an.",
             "Einen Zeitraum kannst du auf eine Anbauumgebung beschränken: Freiland, Folientunnel oder Gewächshaus. Anbaupläne auf Parzellen mit dieser Anbauumgebung nutzen dann diese Zeiträume, sonst die allgemeinen.",
-            "Unter „Anbauverfahren“ beschreibst du verschiedene Arten, eine Kultur anzubauen, jeweils mit eigenen Dauern, Abständen und Zeiträumen. Sorten übernehmen die Verfahren ihrer Kultur."
+            "Unter „Anbauverfahren“ beschreibst du verschiedene Arten, eine Kultur anzubauen, jeweils mit eigenen Dauern, Abständen und Zeiträumen. Sorten übernehmen die Verfahren ihrer Kultur.",
+            "Beim Import mit Sorten wird alles gemeinsam gespeichert: Bei einem Fehler wird nichts importiert. Später veröffentlichte Sorten kommen nicht automatisch hinzu."
           ]
         },
         {
@@ -239,7 +240,8 @@
           "points": [
             "Importiere passende Kulturen als eigene Projektkopie in dein aktuelles Projekt.",
             "Ändert sich eine importierte Kultur in der Kulturbibliothek, siehst du das bei deiner Kultur und entscheidest, welche Werte du übernimmst.",
-            "Eigene Werte kannst du lokal fixieren. Sie werden dann bei Updates aus der Kulturbibliothek nicht überschrieben."
+            "Eigene Werte kannst du lokal fixieren. Sie werden dann bei Updates aus der Kulturbibliothek nicht überschrieben.",
+            "Beim Import mit Sorten wird alles gemeinsam gespeichert: Bei einem Fehler wird nichts importiert. Später veröffentlichte Sorten kommen nicht automatisch hinzu."
           ]
         },
         {

@@ -2796,7 +2796,7 @@
       "title": "Sorten auswählen",
       "parentIncluded": "Die allgemeine Kultur wird mit importiert.",
       "parentLinked": "Die allgemeine Kultur ist bereits verknüpft und bleibt unverändert.",
-      "atomicHelp": "Alle Auswahl- und Vergleichsschritte bleiben ungespeichert, bis du den letzten Vergleich bestätigst. Bei einem Fehler wird nichts importiert. Später veröffentlichte Sorten werden nicht automatisch übernommen.",
+      "comparisonNote": "Vor dem Import vergleichst du Einträge mit Kulturen in deinem Projekt. Gespeichert wird erst nach dem letzten Vergleich.",
       "importParent": "Kultur importieren",
       "importWithVarieties_one": "Kultur und {{count}} Sorte importieren",
       "importWithVarieties_other": "Kultur und {{count}} Sorten importieren",
