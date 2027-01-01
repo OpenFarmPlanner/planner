@@ -75,6 +75,14 @@ Standort/Parzelle rows currently show a **meta-text summary** in place of bars (
 
 The filter bar (`GanttChart.tsx`, occupancy mode only) has: free-text search, a Standort `<Select>`, a Parzelle `<Select>` (populated from the selected Standort's fields, disabled until one is chosen), and a "Nur belegte Beete" checkbox (defaults to checked, matching the old always-hide-empty-beds behavior). Search matches a bed's own name, its field's name, its location's name, or any of its planting plans' crop names, case-insensitively.
 
+Both search texts survive leaving the page and reloading within the same
+browser tab (`useCalendarSearchText`, `sessionStorage` key
+`calendarSearch.<projectId>`), like the Growing Areas search. A new tab or
+another project starts empty; they are never stored permanently. On narrow
+screens a non-empty search keeps the search field expanded, so a restored
+search is visible. The calendar has no deep link to a bed, plan or season (only
+`?view=`), so a restored search cannot hide a link target.
+
 On desktop, the search field is 280 px wide and the three hierarchy filters
 sit next to it. Below the desktop breakpoint the Filter button opens the
 same three filters. Its count includes each selected location, selected field

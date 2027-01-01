@@ -2329,6 +2329,27 @@ describe('GanttChartPage', () => {
         restoreViewport();
       }
     });
+
+    it('restores the search and its rows after leaving the page, also on narrow screens', async () => {
+      setUpMultiLocationFixture();
+      const first = renderWithAuth();
+      fireEvent.change(await screen.findByPlaceholderText('Suche nach Kultur, Beet, Parzelle oder Standort…'), {
+        target: { value: 'Karotte' },
+      });
+      await waitFor(() => expect(screen.queryByText('Tomatenbeet')).not.toBeInTheDocument());
+      first.unmount();
+
+      const restoreViewport = withMobileCalendarViewport();
+      try {
+        renderWithAuth();
+
+        expect(await screen.findByText('Karottenbeet')).toBeInTheDocument();
+        expect(screen.getByPlaceholderText('Suche nach Kultur, Beet, Parzelle oder Standort…')).toHaveValue('Karotte');
+        expect(screen.queryByText('Tomatenbeet')).not.toBeInTheDocument();
+      } finally {
+        restoreViewport();
+      }
+    });
   });
 
   describe('context navigation, double-click, and compact row heights', () => {
