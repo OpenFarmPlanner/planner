@@ -107,6 +107,23 @@ export function normalizeCultivationType(
   return undefined;
 }
 
+/**
+ * The type a new plan has with `crop` (#3311): the picked one if the crop allows
+ * it, else the crop's default, else none without a crop.
+ */
+export function cultivationForNewPlan(
+  crop: Crop | null | undefined, picked?: PlanCultivationType,
+): Pick<MobileCreateFormState, 'cultivation_type' | 'picked_cultivation_type'> {
+  const allowed = getAllowedCultivationTypesForCrop(crop);
+  if (picked && (!crop || allowed.includes(picked))) {
+    return { cultivation_type: picked, picked_cultivation_type: picked };
+  }
+  const stored = normalizeCultivationType(getEffectiveCropValue(crop, 'cultivation_type'));
+  const fallback = allowed.includes('pre_cultivation') ? 'pre_cultivation' : allowed[0];
+  const cropDefault = stored && allowed.includes(stored) ? stored : fallback;
+  return { cultivation_type: crop ? cropDefault : '', picked_cultivation_type: undefined };
+}
+
 export function resolveCultivationTypeForAllowedOptions(
   allowedTypes: PlanCultivationType[],
   currentValue?: unknown,
@@ -172,6 +189,8 @@ export interface MobileCreateFormState extends SupplementalPlannedDates {
   crop: string;
   bed: string;
   cultivation_type: PlanCultivationType | "";
+  /** The type a new plan's user chose; absent while it follows the crop (#3311). */
+  picked_cultivation_type?: PlanCultivationType;
   /** Id of one of the crop's growing methods, or blank for none (#2912). */
   growing_method?: string;
   /** Blank follows the crop's default planning type (#2395). */
@@ -465,6 +484,7 @@ export const areRowsSemanticallyEqual = (
 
 export const buildMobileCreateForm = (
   prefill?: { cropId?: number | null; bedId?: number | null },
+  crop?: Crop,
 ): MobileCreateFormState => {
   const baseForm = createEmptyMobileCreateForm();
 
@@ -473,7 +493,7 @@ export const buildMobileCreateForm = (
     crop:
       typeof prefill?.cropId === "number" ? String(prefill.cropId) : "",
     bed: typeof prefill?.bedId === "number" ? String(prefill.bedId) : "",
-    cultivation_type: "pre_cultivation",
+    ...cultivationForNewPlan(crop),
   };
 };
 

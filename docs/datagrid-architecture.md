@@ -611,6 +611,18 @@ The plan form recalculates area and plants through the same function
 (`planFormAreaAndPlants`). `tests/fixtures/plan_method_change.json` pins the
 browser preview and the saved result to the same cases.
 
+### Preselected cultivation type of a new plan (#3311)
+
+The phone form for a new plan takes the cultivation type from the chosen crop,
+also when it is opened from a crop: `cultivationForNewPlan()` in
+`frontend/src/pages/plantingPlansUtils.ts` gives the crop's effective default
+(a Sorte its Kultur's), never bought-in plants. A type the user picked (kept as
+`picked_cultivation_type` in the form state; a duplicate counts as picked)
+stays while the new crop allows it (`getAllowedCultivationTypesForCrop()`):
+bought-in plants only with a crop that can be transplanted. Without a crop the
+type is empty and the sowing date is disabled without a message. Editing a plan
+never changes its type by itself, and the table does not fill in a type.
+
 ### Direct sowing: one date, one column (#3208)
 
 A direct sowing stores its date as `planting_date` (actual:
