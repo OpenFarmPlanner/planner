@@ -10,7 +10,7 @@ En odlingsplan anger vilken gröda som växer i vilken bädd och när. Under **O
 
 Högerklicka för att kopiera en odlingsplan, till exempel för att så en ny omgång. Använd sökfältet och **Filter** för att hitta enskilda poster. Tyska omljud hittas även som ae, oe, ue (”Moehre” hittar ”Möhre”).
 
-På telefonen förväljer formuläret för en ny odlingsplan **odlingsmetoden** när du väljer gröda. En metod som du själv väljer behålls när du byter gröda, om den nya grödan erbjuder den.
+På telefonen förväljer formuläret för en ny odlingsplan **odlingsmetoden** när du väljer gröda. En metod som du själv väljer behålls när du byter gröda, om den nya grödan erbjuder den. Precis som i tabellen erbjuder formuläret bara grödans odlingsmetoder; en plans sparade metod står kvar, även om grödan inte längre erbjuder den, tills du ändrar den.
 
 Varje odlingsplan har en egen **planeringstyp**, från början samma som grödans. Visa kolumnen **Planeringstyp** via **Kolumner** för att ändra typen eller filtrera efter den. På telefonen väljer du den i odlingsplanens formulär. Du kan bara ändra planeringstypen under den säsong då planen skapades och så länge ingen skörd har registrerats. När du väljer en gröda visar raden grödans planeringstyp. En typ som du själv väljer behålls tills du byter gröda.
 
@@ -35,7 +35,7 @@ Om du byter gröda, odlingsmetod eller odlingssätt på en rad uppdateras sådat
 
 ## Yta och antal plantor
 
-Lämna ytan tom eller ange **max** för att använda bäddens återstående yta.
+Lämna ytan tom eller ange **max** för att använda bäddens återstående yta. Finns inget ledigt förklarar en dialogruta det. På en ny tabellrad föreslår valet av bädd den lediga ytan med antalet plantor. Förslaget följer bädd och datum tills du själv anger en yta eller ett antal plantor.
 
 Utan angivna rader uppskattas antalet plantor utifrån ytan och avstånden (≈). Om du anger rader i detaljvyn blir antalet plantor lika med antalet rader × antalet plantor per rad.
 

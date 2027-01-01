@@ -10,7 +10,7 @@ Una serie define qué cultivo crece en qué bancal y cuándo. Planificas en tres
 
 Con el clic derecho duplicas una serie, por ejemplo para una siembra escalonada. El campo de búsqueda y **Filtrar** encuentran de nuevo cada entrada. Las vocales con diéresis alemanas también se encuentran como ae, oe, ue («Moehre» encuentra «Möhre»).
 
-En el móvil, el formulario de una serie nueva preselecciona el **tipo de cultivo** junto con el cultivo. El tipo que elijas tú se mantiene al cambiar de cultivo, si el nuevo cultivo lo ofrece.
+En el móvil, el formulario de una serie nueva preselecciona el **tipo de cultivo** junto con el cultivo. El tipo que elijas tú se mantiene al cambiar de cultivo, si el nuevo cultivo lo ofrece. Como en la tabla, el formulario solo ofrece los tipos de cultivo del cultivo; el tipo guardado de una serie se mantiene, aunque el cultivo ya no lo ofrezca, hasta que lo cambies.
 
 Cada serie tiene su propio **Tipo de planificación**, al principio el de su cultivo. Muestra la columna **Tipo de planificación** desde **Columnas** para cambiarlo o filtrar por él; en el móvil lo eliges en el formulario de la serie. Solo puedes cambiarlo en la temporada en la que se creó la serie y mientras no haya cosechas registradas. Al elegir un cultivo, la fila muestra su tipo de planificación; el que elijas tú se mantiene hasta que cambies de cultivo.
 
@@ -35,7 +35,7 @@ Una serie colocada en un bancal en la vista gráfica también se puede mover a o
 
 ## Superficie y número de plantas
 
-Una superficie vacía o **max** usa la superficie que aún queda libre en el bancal.
+Una superficie vacía o **max** usa la superficie que aún queda libre en el bancal. Si no queda superficie libre, un diálogo lo indica. En una fila nueva de la tabla, al elegir un bancal se propone la superficie libre con su número de plantas. La propuesta sigue al bancal y a las fechas hasta que introduces tú una superficie o un número de plantas.
 
 Sin filas, el número de plantas se estima a partir de la superficie y las distancias (≈). Si defines filas en los detalles, es el número de filas × plantas por fila.
 

@@ -2585,7 +2585,8 @@ export function EditableDataGrid<T extends EditableRow>({
     rowId: GridRowId, values: Partial<T>, focusField: string,
   ): Promise<boolean> => {
     const editing = gridApiRef.current?.getRowMode(rowId) === GridRowModes.Edit;
-    if (editing) await applyDraftValues(rowId, values);
+    // Without values it only moves the focus.
+    if (editing && Object.keys(values).length > 0) await applyDraftValues(rowId, values);
     // Focus once the dialog that declined the change has closed.
     window.setTimeout(() => focusDataGridKeyboardNavigableCell<T>({
       api: gridApiRef.current, cell: { id: rowId, field: focusField },

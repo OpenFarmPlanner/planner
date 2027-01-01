@@ -32,6 +32,11 @@ export const ACTUAL_DATE_FIELDS = {
   harvestEnd: 'recorded_harvest_end_date',
 } as const satisfies Record<string, keyof PlantingPlanActualDates>;
 
+/** Whether a plan was only recorded: actual dates, and no planned start. */
+export const isActualOnlyPlan = (
+  plan: Partial<PlantingPlanActualDates> & { planting_date?: unknown },
+): boolean => !plan.planting_date && Object.values(ACTUAL_DATE_FIELDS).some((field) => Boolean(plan[field]));
+
 export type PlantingPlanActivity = keyof typeof ACTUAL_DATE_FIELDS;
 export const PLANTING_PLAN_DATE_COLUMNS = ['sowing_date', 'planting_date', 'harvest_date', 'harvest_end_date'] as const;
 export type PlantingPlanDateColumn = (typeof PLANTING_PLAN_DATE_COLUMNS)[number];

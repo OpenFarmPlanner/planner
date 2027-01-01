@@ -1,0 +1,27 @@
+id = "3347-bed-metres-keyboard-reason"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Die Spalte Beetmeter zeigt den Grund für einen fehlenden Wert jetzt auch, wenn du die Zelle mit der Tastatur erreichst."
+
+[text.en]
+summary = "The bed-metres column now shows why a value is missing when you reach the cell with the keyboard, too."
+
+[text.fr]
+summary = "La colonne des mètres de planche indique aussi au clavier pourquoi une valeur manque."
+
+[text.es]
+summary = "La columna de metros de bancal muestra ahora también con el teclado por qué falta un valor."
+
+[text.it]
+summary = "La colonna dei metri di aiuola ora spiega perché manca un valore anche quando raggiungi la cella da tastiera."
+
+[text.pt]
+summary = "A coluna dos metros de canteiro mostra agora também com o teclado porque falta um valor."
+
+[text.nl]
+summary = "De kolom Bedmeters toont nu ook met het toetsenbord waarom een waarde ontbreekt."
+
+[text.sv]
+summary = "Kolumnen för bäddmeter visar nu även med tangentbordet varför ett värde saknas."
