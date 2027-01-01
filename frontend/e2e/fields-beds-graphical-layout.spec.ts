@@ -210,7 +210,10 @@ test('fits unsaved plots together and shows readable beds in the schematic view'
   await expect(locationPreview).not.toContainText('m²');
   await expect(locationPreview).not.toContainText(' × ');
   await page.keyboard.press('Escape');
-  await page.evaluate(() => localStorage.setItem('ui.language', 'fr'));
+  await page.evaluate(() => {
+    localStorage.setItem('ui.language', 'fr');
+    localStorage.setItem('ui.language.pendingChoice', 'fr');
+  });
   await page.setViewportSize({ width: 375, height: 800 });
   await page.reload();
   await page.getByRole('button', { name: 'Autres outils du plan', exact: true }).click();

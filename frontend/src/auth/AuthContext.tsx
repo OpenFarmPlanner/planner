@@ -25,6 +25,7 @@ import { AuthContext, type AuthContextValue } from "./authContextShared";
 import { findPublicPageVariant } from "../seo/seoConfig";
 import { toAppRelativePathname } from "../i18n/routeLanguage";
 import { clearApiResponseCache } from "../api/responseCache";
+import { applyAccountLanguage } from "../i18n/useLanguagePreference";
 import { AccountHintsProvider } from "./AccountHintsProvider";
 import { WhatsNewProvider } from "../whatsNew/WhatsNewProvider";
 import { resolveUnitSystem } from "../hooks/useUnitSystem";
@@ -194,7 +195,11 @@ export function AuthProvider({
         return;
       }
       try {
-        await refreshUser();
+        const me = await refreshUser();
+        // Before the first screen, so it never shows a remembered old language.
+        if (me) {
+          await applyAccountLanguage(me.ui_language);
+        }
       } catch {
         clearAuthenticatedUser();
       } finally {

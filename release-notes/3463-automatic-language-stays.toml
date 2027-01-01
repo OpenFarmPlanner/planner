@@ -1,0 +1,28 @@
+id = "3463-automatic-language-stays"
+category = "fixed"
+highlight = false
+link = "/app/account-settings"
+
+[text.de]
+summary = "Die Spracheinstellung „Automatisch“ bleibt erhalten, auch wenn sich ein anderer Browser noch eine frühere Sprache merkt."
+
+[text.en]
+summary = "The “Automatic” language setting now stays, even if another browser still remembers an earlier language."
+
+[text.fr]
+summary = "Le réglage de langue « Automatique » est conservé, même si un autre navigateur se souvient encore d’une ancienne langue."
+
+[text.es]
+summary = "El ajuste de idioma «Automático» se mantiene, aunque otro navegador aún recuerde un idioma anterior."
+
+[text.it]
+summary = "L’impostazione della lingua «Automatico» resta, anche se un altro browser ricorda ancora una lingua precedente."
+
+[text.pt]
+summary = "A definição de idioma «Automático» mantém-se, mesmo que outro navegador ainda se lembre de um idioma anterior."
+
+[text.nl]
+summary = "De taalinstelling ‘Automatisch’ blijft nu behouden, ook als een andere browser nog een eerdere taal onthoudt."
+
+[text.sv]
+summary = "Språkinställningen ”Automatiskt” finns nu kvar, även om en annan webbläsare fortfarande minns ett tidigare språk."
