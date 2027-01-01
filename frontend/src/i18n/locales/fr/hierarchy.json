@@ -529,7 +529,7 @@
       "geometry_request_changed": "Cette modification a déjà été enregistrée autrement. Rechargez la page.",
       "geometry_season_required": "Choisissez une saison pour la modification physique.",
       "geometry_undo_done": "Cette modification a déjà été annulée.",
-      "geometry_undo_changed": "Les dimensions ont été modifiées à nouveau depuis et ne peuvent plus être rétablies.",
+      "geometry_undo_changed": "Les dimensions ou une série ont été modifiées à nouveau depuis et ne peuvent plus être rétablies.",
       "geometry_undo_blocked": "Les séries existantes ne correspondent plus aux dimensions précédentes.",
       "not_found": "Cette surface n’existe plus."
     },
@@ -555,7 +555,20 @@
     "continuingCultivationPerennial": "{{plan}} est encore en cours. Enregistrez d’abord la date de fin de culture.",
     "laterSeasonConflict": "Impossible pour la saison {{season}} : {{reason}}",
     "laterSeasonUsedByPlans": "Pour la saison {{season}} également, une culture est déjà enregistrée ou la date de plantation est atteinte. Créez d’abord une saison ultérieure.",
-    "laterSeasonUsedByTasks": "La saison {{season}} comporte déjà aussi des tâches commencées ou terminées. Créez d’abord une saison ultérieure."
+    "laterSeasonUsedByTasks": "La saison {{season}} comporte déjà aussi des tâches commencées ou terminées. Créez d’abord une saison ultérieure.",
+    "shortenPlans": {
+      "hint_one": "La série peut être raccourcie avec la planche :",
+      "hint_many": "Les séries peuvent être raccourcies avec la planche :",
+      "hint_other": "Les séries peuvent être raccourcies avec la planche :",
+      "action_one": "Raccourcir la planche et la série",
+      "action_many": "Raccourcir la planche et les séries",
+      "action_other": "Raccourcir la planche et les séries",
+      "change": "{{from}} → {{to}}",
+      "area": "{{change}} {{unit}}",
+      "rowLength": "Longueur des rangs {{change}} {{unit}}",
+      "rowCount": "Rangs {{change}}",
+      "plantCount": "Plants {{change}}"
+    }
   },
   "plantCounts": {
     "crop": "Culture",

@@ -272,7 +272,10 @@ are saved together in one request, and enlargements send `check_bed_area=true`
 so the bed capacity check rejects over-allocation without saving. Existing
 plans are never recalculated automatically; when a saved row plan's stored area
 differs from this rule, the plan details offer a neutral one-click suggestion
-that saves only the calculated area.
+that saves only the calculated area. The one other place that applies the rule
+to saved plans is the offer to
+[shorten plans together with their bed](growing-area-geometry-history.md#implementation-status)
+(#3357).
 
 ## UI
 

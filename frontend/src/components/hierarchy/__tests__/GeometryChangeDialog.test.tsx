@@ -4,7 +4,8 @@ import { AxiosError, AxiosHeaders } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 
-import type { AreaRemovalEntries, AreaRemovalPreview, GeometryChangePreview, GeometryPreviewRequired } from '../../../api/types';
+import type { AreaRemovalEntries, AreaRemovalPreview, GeometryChangePreview, GeometryPreviewRequired, GeometryShortenedPlan } from '../../../api/types';
+import type { UnitSystem } from '../../../utils/measurementConversion';
 import { AffectedPlanList } from '../geometryChange/AffectedPlanList';
 import { AreaRemovalDialog } from '../geometryChange/AreaRemovalDialog';
 import { GeometryChangeDialog } from '../geometryChange/GeometryChangeDialog';
@@ -23,6 +24,9 @@ vi.mock('../../../api/api', () => ({
   growingAreaGeometryAPI: { preview: previewMock, confirm: confirmMock },
   growingAreaRemovalAPI: { preview: removalPreviewMock, confirm: removalConfirmMock },
 }));
+
+const { unitSystem } = vi.hoisted(() => ({ unitSystem: { current: 'metric' as UnitSystem } }));
+vi.mock('../../../hooks/useUnitSystem', () => ({ useUnitSystem: () => unitSystem.current }));
 
 const facts = (width: number) => ({
   length_m: 10, width_m: width, area_sqm: 10 * width, measurement_basis: 'dimensions' as const,
@@ -86,6 +90,103 @@ describe('GeometryChangeDialog', () => {
     render(<MemoryRouter><GeometryChangeDialog request={request} onDone={vi.fn()} /></MemoryRouter>);
     expect(await screen.findByText(/bis zu 12 m²/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Maße speichern' })).toBeDisabled();
+  });
+
+  describe('shortening the plans with their bed (#3357)', () => {
+    const shortened = (id: number, overrides: Partial<GeometryShortenedPlan> = {}): GeometryShortenedPlan => ({
+      id, label: `Kultur ${id} / Beet 42`, start: '2026-10-05', season: null, linkable: true,
+      area_sqm: { old: 24, new: 21.6 }, row_count: null, row_length_m: null, plant_count: null, ...overrides,
+    });
+    const blocked = (plans: GeometryShortenedPlan[] | null) => preview({
+      can_confirm: false, token: null,
+      conflicts: [{ code: 'geometry_capacity_exceeded', used_area_sqm: 24, area_sqm: 21.6 }],
+      plan_shortening: plans && { plans, token: 'signed-with-plans' },
+    });
+    const open = (onDone = vi.fn()) => {
+      render(<MemoryRouter><GeometryChangeDialog request={request} onDone={onDone} /></MemoryRouter>);
+      return onDone;
+    };
+
+    it('lists every new value and saves the bed and its plans with the keyboard', async () => {
+      previewMock.mockResolvedValue({ data: blocked([
+        shortened(5, { row_length_m: { old: 20, new: 18 }, plant_count: { old: 790, new: 720 } }),
+        shortened(6, { row_count: { old: 66, new: 60 } }),
+      ]) });
+      confirmMock.mockResolvedValue({ data: {} });
+      const onDone = open();
+      const action = await screen.findByRole('button', { name: 'Beet und Anbaupläne kürzen' });
+      const rows = screen.getAllByRole('listitem').map(item => item.textContent?.replaceAll('\u00a0', ' '));
+      expect(rows).toEqual([
+        'Kultur 5 / Beet 42: 24 → 21,6 m² · Reihenlänge 20 → 18 m · Pflanzen 790 → 720',
+        'Kultur 6 / Beet 42: 24 → 21,6 m² · Reihen 66 → 60',
+      ]);
+      expect(screen.getByRole('button', { name: 'Maße speichern' })).toBeDisabled();
+      expect(confirmMock).not.toHaveBeenCalled();
+
+      action.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => expect(onDone).toHaveBeenCalledWith(true));
+      expect(confirmMock).toHaveBeenCalledExactlyOnceWith('signed-with-plans', expect.any(String));
+    });
+
+    it('shows feet and square feet in US projects', async () => {
+      unitSystem.current = 'us_customary';
+      try {
+        previewMock.mockResolvedValue({ data: blocked([shortened(5, {
+          area_sqm: { old: 18.580608, new: 13.935456 }, row_length_m: { old: 15.24, new: 11.43 },
+        })]) });
+        open();
+        const item = await screen.findByRole('listitem');
+        expect(item.textContent?.replaceAll('\u00a0', ' ')).toBe(
+          'Kultur 5 / Beet 42: 200 → 150 ft² · Reihenlänge 50 → 37,5 ft',
+        );
+      } finally {
+        unitSystem.current = 'metric';
+      }
+    });
+
+    it('changes nothing on cancel', async () => {
+      previewMock.mockResolvedValue({ data: blocked([shortened(5)]) });
+      const onDone = open();
+      expect(await screen.findByRole('button', { name: 'Beet und Anbauplan kürzen' })).toBeEnabled();
+      await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+      expect(onDone).toHaveBeenCalledWith(false);
+      expect(confirmMock).not.toHaveBeenCalled();
+    });
+
+    it('keeps the refusal with its plan list when nothing is offered', async () => {
+      previewMock.mockResolvedValue({ data: blocked(null) });
+      open();
+      expect(await screen.findByRole('link', { name: 'Salat / Beet 42' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: /kürzen/ })).not.toBeInTheDocument();
+    });
+
+    it('collapses many plans and tells plans of the same crop apart', async () => {
+      previewMock.mockResolvedValue({ data: blocked(Array.from({ length: 8 }, (_, index) => (
+        shortened(index + 1, { label: 'Salat / Beet 42', start: `2026-10-0${index + 1}` })
+      ))) });
+      open();
+      expect(await screen.findByRole('link', { name: /^Salat \/ Beet 42 · 0?1\.10\.2026$/ })).toBeVisible();
+      const more = screen.getByText('und 3 weitere');
+      expect(more.closest('details')).not.toHaveAttribute('open');
+      await userEvent.click(more);
+      expect(more.closest('details')).toHaveAttribute('open');
+      expect(screen.getAllByRole('link')).toHaveLength(8);
+    });
+
+    it('checks again after a stale offer and keeps the focus in the dialog', async () => {
+      previewMock.mockResolvedValueOnce({ data: blocked([shortened(5)]) })
+        .mockResolvedValueOnce({ data: blocked([shortened(5, { area_sqm: { old: 22, new: 19.8 } })]) });
+      confirmMock.mockRejectedValue(new AxiosError('stale', '409', undefined, undefined, {
+        status: 409, data: { code: 'geometry_preview_stale' }, statusText: '', headers: {}, config: { headers: new AxiosHeaders() },
+      }));
+      const onDone = open();
+      await userEvent.click(await screen.findByRole('button', { name: 'Beet und Anbauplan kürzen' }));
+      expect(await screen.findByText(/22 → 19,8 m²/)).toBeInTheDocument();
+      expect(screen.getByText(/haben sich inzwischen geändert/)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Maße von/ })).toHaveFocus();
+      expect(onDone).not.toHaveBeenCalled();
+    });
   });
 
   it('lets the grower preview and confirm a later season without changing the original selection', async () => {

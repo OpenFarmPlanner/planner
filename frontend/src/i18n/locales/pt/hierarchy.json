@@ -529,7 +529,7 @@
       "geometry_request_changed": "Esta alteração já foi guardada de outra forma. Recarregue a página.",
       "geometry_season_required": "Escolha uma época para a alteração física.",
       "geometry_undo_done": "Esta alteração já foi anulada.",
-      "geometry_undo_changed": "As medidas foram alteradas novamente depois e já não podem ser repostas.",
+      "geometry_undo_changed": "As medidas ou uma série foram alteradas novamente depois e já não podem ser repostas.",
       "geometry_undo_blocked": "As séries existentes já não são compatíveis com as medidas anteriores.",
       "not_found": "Esta área já não existe."
     },
@@ -555,7 +555,20 @@
     "continuingCultivationPerennial": "{{plan}} ainda está em curso. Registe primeiro a data de fim da cultura.",
     "laterSeasonConflict": "Não é possível na época {{season}}: {{reason}}",
     "laterSeasonUsedByPlans": "Na época {{season}} também já foi registado cultivo ou a data de plantação foi atingida. Crie primeiro uma época posterior.",
-    "laterSeasonUsedByTasks": "A época {{season}} também já tem tarefas iniciadas ou concluídas. Crie primeiro uma época posterior."
+    "laterSeasonUsedByTasks": "A época {{season}} também já tem tarefas iniciadas ou concluídas. Crie primeiro uma época posterior.",
+    "shortenPlans": {
+      "hint_one": "A série pode ser encurtada com o canteiro:",
+      "hint_many": "As séries podem ser encurtadas com o canteiro:",
+      "hint_other": "As séries podem ser encurtadas com o canteiro:",
+      "action_one": "Encurtar canteiro e série",
+      "action_many": "Encurtar canteiro e séries",
+      "action_other": "Encurtar canteiro e séries",
+      "change": "{{from}} → {{to}}",
+      "area": "{{change}} {{unit}}",
+      "rowLength": "Comprimento das linhas {{change}} {{unit}}",
+      "rowCount": "Linhas {{change}}",
+      "plantCount": "Plantas {{change}}"
+    }
   },
   "plantCounts": {
     "crop": "Cultura",
