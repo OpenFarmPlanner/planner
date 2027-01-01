@@ -19,11 +19,21 @@ interface UseOccupancyHierarchyFilterParams {
   plantingPlans: PlantingPlan[];
   crops: Crop[];
   activeProjectId: number | null;
+  activeSeasonId?: number;
   searchText?: string;
 }
 
-/** The in-memory choice about empty beds, tied to the project it was read for. */
-function readOccupiedBedsChoice(key: string | null): { key: string | null; value: boolean | undefined } {
+/**
+ * The in-memory choice about empty beds, tied to the project it was read for.
+ * Hiding them applies to the season it was chosen in, showing them to all.
+ */
+interface OccupiedBedsChoice {
+  key: string | null;
+  value: boolean | undefined;
+  seasonId?: number;
+}
+
+function readOccupiedBedsChoice(key: string | null): OccupiedBedsChoice {
   return { key, value: getStoredGanttState(key)?.onlyOccupiedBeds };
 }
 
@@ -43,6 +53,7 @@ export function useOccupancyHierarchyFilter({
   plantingPlans,
   crops,
   activeProjectId,
+  activeSeasonId,
   searchText = '',
 }: UseOccupancyHierarchyFilterParams) {
   const { t } = useTranslation('ganttChart');
@@ -54,12 +65,14 @@ export function useOccupancyHierarchyFilter({
     setOccupiedBedsChoice(readOccupiedBedsChoice(stateStorageKey));
   }
   // An unplanned season opens with all beds available for inspection.
-  const onlyOccupiedBeds = occupiedBedsChoice.value ?? (plantingPlans.length > 0);
+  const occupiedBedsPreference = occupiedBedsChoice.value && occupiedBedsChoice.seasonId !== activeSeasonId
+    ? undefined : occupiedBedsChoice.value;
+  const onlyOccupiedBeds = occupiedBedsPreference ?? (plantingPlans.length > 0);
   // Only unchecking is remembered; checking again returns to the default.
   const setOnlyOccupiedBeds = useCallback((checked: boolean) => {
-    setOccupiedBedsChoice({ key: stateStorageKey, value: checked });
+    setOccupiedBedsChoice({ key: stateStorageKey, value: checked, seasonId: activeSeasonId });
     storeGanttState(stateStorageKey, { onlyOccupiedBeds: checked ? undefined : false });
-  }, [stateStorageKey]);
+  }, [activeSeasonId, stateStorageKey]);
 
   const occupancyTreeStorageKey = activeProjectId
     ? `occupancyTree.${activeProjectId}`

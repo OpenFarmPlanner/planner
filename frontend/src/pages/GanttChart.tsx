@@ -459,6 +459,7 @@ function GanttChartPage() {
     plantingPlans: occupancyPlans,
     crops,
     activeProjectId,
+    activeSeasonId,
     searchText: occupancySearchText,
   });
 

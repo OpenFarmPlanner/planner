@@ -185,6 +185,27 @@ describe('useOccupancyHierarchyFilter — remembered "hide empty beds" choice', 
     expect(window.localStorage.getItem(GANTT_STATE_KEY(1))).toBe(stored);
   });
 
+  it('shows every bed in a season without plans after the box was checked in another season', () => {
+    const planned: PlantingPlan[] = [{ id: 1, crop: 1, bed: 1, planting_date: '2026-03-01' }];
+    buildHierarchyMock.mockReturnValue([]);
+    const { result, rerender } = renderHook(
+      (props: { activeSeasonId: number; plantingPlans: PlantingPlan[] }) => useOccupancyHierarchyFilter({
+        ...EMPTY_DATA, activeProjectId: 1, ...props,
+      }),
+      { initialProps: { activeSeasonId: 1, plantingPlans: planned } },
+    );
+    act(() => result.current.setOnlyOccupiedBeds(false));
+    act(() => result.current.setOnlyOccupiedBeds(true));
+
+    rerender({ activeSeasonId: 2, plantingPlans: [] });
+    expect(result.current.onlyOccupiedBeds).toBe(false);
+
+    act(() => result.current.setOnlyOccupiedBeds(true));
+    expect(result.current.onlyOccupiedBeds).toBe(true);
+    rerender({ activeSeasonId: 3, plantingPlans: [] });
+    expect(result.current.onlyOccupiedBeds).toBe(false);
+  });
+
   it.each(['{broken', JSON.stringify({ onlyOccupiedBeds: 'no' })])(
     'falls back to the default for an unusable stored value %s',
     (raw) => {
