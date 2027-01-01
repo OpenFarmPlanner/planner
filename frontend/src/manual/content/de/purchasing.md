@@ -6,6 +6,7 @@ Der **Saatgutbedarf** zeigt, wie viel Saatgut du für Direktsaat und für Pflanz
 
 - Die Menge ergibt sich aus der Aussaatmenge der Kultur und der geplanten Fläche. Bei Plänen mit Reihen zählt für Mengen pro Meter die geplante Reihenlänge.
 - Lege pro Kultur einen Lieferanten fest. Die Seite schlägt passende Verpackungskombinationen vor. Bei mehreren nimmt **Kein Lieferant** die Auswahl wieder zurück.
+- Suche nach Kultur, Sorte oder Synonym, filtere nach **Lieferant** oder **Nur unvollständige** und sortiere nach Kultur oder Lieferant. Eine bearbeitete Zeile bleibt an ihrem Platz, bis du Suche, Filter oder Sortierung änderst.
 - Wann du aussäen musst, zeigt die Anzuchtansicht im [Anbaukalender](manual:planting-plans#anbaukalender).
 
 Pflanzungen mit gekauften Pflanzen sind hier nicht enthalten.

@@ -6,6 +6,7 @@ As **necessidades de sementes** mostram quanta semente é necessária para a sem
 
 - A quantidade resulta da densidade de sementeira da cultura e da área planeada. Nos planos com linhas, as densidades por metro usam o comprimento de linhas planeado.
 - Defina um fornecedor por cultura. A página sugere combinações de embalagens adequadas. Havendo vários, **Sem fornecedor** anula a escolha.
+- Pesquise por cultura, variedade ou sinónimo, filtre por **Fornecedor** ou **Apenas incompletas** e ordene por cultura ou fornecedor. Uma linha editada mantém-se no lugar até alterar a pesquisa, um filtro ou a ordenação.
 - A vista de viveiro do [calendário de cultivo](manual:planting-plans#calendario-de-cultivo) mostra quando semear.
 
 A transplantação com plantas compradas não entra aqui.

@@ -432,6 +432,31 @@
     "inheritedValuesChange_other": "Depois, as variedades herdam de «{{name}}». Os seus valores herdados mudam."
   },
   "seedDemand": {
+    "search": {
+      "ariaLabel": "Pesquisar nas necessidades de sementes",
+      "withoutSupplier": "Sem fornecedor",
+      "incompleteOnly": "Apenas incompletas",
+      "sortOptions": {
+        "cropAsc": "Cultura, de A a Z",
+        "cropDesc": "Cultura, de Z a A",
+        "supplierAsc": "Fornecedor, de A a Z",
+        "supplierDesc": "Fornecedor, de Z a A"
+      },
+      "count_one": "{{count}} cultura",
+      "count_many": "{{count}} culturas",
+      "count_other": "{{count}} culturas",
+      "filteredCount_one": "{{shown}} de {{count}} cultura",
+      "filteredCount_many": "{{shown}} de {{count}} culturas",
+      "filteredCount_other": "{{shown}} de {{count}} culturas",
+      "showResults_one": "Mostrar {{count}} cultura",
+      "showResults_many": "Mostrar {{count}} culturas",
+      "showResults_other": "Mostrar {{count}} culturas",
+      "empty": {
+        "titleWithQuery": "Nenhuma cultura encontrada para «{{query}}»",
+        "title": "Nenhuma cultura encontrada",
+        "hint": "Altere a pesquisa ou os filtros."
+      }
+    },
     "title": "Sementes",
     "loadError": "Não foi possível carregar as necessidades de sementes.",
     "saveError": "Não foi possível guardar a seleção do fornecedor.",

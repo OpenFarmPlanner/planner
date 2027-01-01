@@ -432,6 +432,31 @@
     "inheritedValuesChange_other": "In seguito le varietà ereditano da «{{name}}». I loro valori ereditati cambiano."
   },
   "seedDemand": {
+    "search": {
+      "ariaLabel": "Cerca nel fabbisogno di sementi",
+      "withoutSupplier": "Senza fornitore",
+      "incompleteOnly": "Solo incomplete",
+      "sortOptions": {
+        "cropAsc": "Coltura, dalla A alla Z",
+        "cropDesc": "Coltura, dalla Z alla A",
+        "supplierAsc": "Fornitore, dalla A alla Z",
+        "supplierDesc": "Fornitore, dalla Z alla A"
+      },
+      "count_one": "{{count}} coltura",
+      "count_many": "{{count}} colture",
+      "count_other": "{{count}} colture",
+      "filteredCount_one": "{{shown}} di {{count}} coltura",
+      "filteredCount_many": "{{shown}} di {{count}} colture",
+      "filteredCount_other": "{{shown}} di {{count}} colture",
+      "showResults_one": "Mostra {{count}} coltura",
+      "showResults_many": "Mostra {{count}} colture",
+      "showResults_other": "Mostra {{count}} colture",
+      "empty": {
+        "titleWithQuery": "Nessuna coltura trovata per «{{query}}»",
+        "title": "Nessuna coltura trovata",
+        "hint": "Modifica la ricerca o i filtri."
+      }
+    },
     "title": "Fabbisogno di sementi",
     "loadError": "Impossibile caricare il fabbisogno di sementi.",
     "saveError": "Impossibile salvare la selezione del fornitore.",

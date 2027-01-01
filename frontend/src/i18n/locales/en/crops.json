@@ -420,6 +420,28 @@
     "inheritedValuesChange_other": "The varieties then inherit from \"{{name}}\". Their inherited values change."
   },
   "seedDemand": {
+    "search": {
+      "ariaLabel": "Search seed demand",
+      "withoutSupplier": "No supplier",
+      "incompleteOnly": "Incomplete only",
+      "sortOptions": {
+        "cropAsc": "Crop, A to Z",
+        "cropDesc": "Crop, Z to A",
+        "supplierAsc": "Supplier, A to Z",
+        "supplierDesc": "Supplier, Z to A"
+      },
+      "count_one": "{{count}} crop",
+      "count_other": "{{count}} crops",
+      "filteredCount_one": "{{shown}} of {{count}} crop",
+      "filteredCount_other": "{{shown}} of {{count}} crops",
+      "showResults_one": "Show {{count}} crop",
+      "showResults_other": "Show {{count}} crops",
+      "empty": {
+        "titleWithQuery": "No crops found for “{{query}}”",
+        "title": "No crops found",
+        "hint": "Change the search or the filters."
+      }
+    },
     "title": "Seed demand",
     "loadError": "The seed demand could not be loaded.",
     "saveError": "The supplier selection could not be saved.",

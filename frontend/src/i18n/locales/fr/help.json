@@ -281,7 +281,8 @@
       "symbolsTitle": "Icônes et commandes",
       "symbols": {
         "supplierSelect": "Définir le fournisseur par culture",
-        "packageInfo": "Vérifier les combinaisons de conditionnements recommandées"
+        "packageInfo": "Vérifier les combinaisons de conditionnements recommandées",
+        "search": "Rechercher et filtrer les cultures ; trier par culture ou fournisseur"
       }
     },
     "youngPlantDemand": {

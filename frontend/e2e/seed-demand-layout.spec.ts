@@ -236,6 +236,108 @@ test.describe('seed demand layout', () => {
     await expectNoHorizontalPageOverflow(page);
   });
 
+  test('search, filters and sorting keep a changed row in place', async ({ page, request }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithDeterministicProject(page, request, `seed-demand-search-${testInfo.workerIndex}`, { loginAsAdmin: true });
+    await seedDemandFixture(page);
+    await openSeedDemand(page);
+    const table = page.getByRole('table');
+    const crops = table.locator('tbody tr td:first-child a');
+    const header = (name: string) => table.getByRole('columnheader', { name });
+    await expect(crops).toHaveText(['Erbse', 'Karotte', 'Kresse', 'Salat']);
+    await expect(header('Kultur')).toHaveAttribute('aria-sort', 'ascending');
+    await header('Kultur').getByRole('button').click();
+    await expect(header('Kultur')).toHaveAttribute('aria-sort', 'descending');
+    await expect(crops).toHaveText(['Salat', 'Kresse', 'Karotte', 'Erbse']);
+    await header('Kultur').getByRole('button').click();
+
+    // "/" reaches the search; a hit is marked and the rest hidden.
+    await page.keyboard.press('/');
+    const searchField = page.getByRole('searchbox', { name: 'Saatgutbedarf durchsuchen' });
+    await expect(searchField).toBeFocused();
+    const tableWidth = (await table.boundingBox())?.width;
+    await searchField.fill('res');
+    // The highlighted name carries a hidden copy for screen readers, so compare accessible names.
+    await expect(crops).toHaveCount(1);
+    await expect(crops).toHaveAccessibleName('Kresse');
+    await expect(table.locator('mark')).toHaveText('res');
+    await searchField.fill('nichts');
+    await expect(page.getByTestId('seed-demand-search-empty')).toBeVisible();
+    // Hiding rows does not narrow the table, which would move the search field.
+    expect((await table.boundingBox())?.width).toBeCloseTo(tableWidth ?? 0, 0);
+    await page.getByTestId('seed-demand-search-empty').getByRole('button', { name: 'Suche löschen' }).click();
+    await expect(crops).toHaveCount(4);
+
+    const filter = page.getByRole('button', { name: /^Filter($|,)/ });
+    await filter.click();
+    const panel = page.getByRole('dialog', { name: 'Filter' });
+    await panel.getByRole('button', { name: 'Ohne Lieferant' }).click();
+    await page.keyboard.press('Escape');
+    await expect(crops).toHaveText(['Karotte', 'Kresse', 'Salat']);
+    await expect(page.getByRole('group', { name: 'Aktive Filter' })).toContainText('Lieferant: Ohne Lieferant');
+
+    // Choosing a supplier keeps the row, although it no longer matches the filter.
+    const kresse = table.getByRole('row', { name: /^Kresse/ });
+    const supplier = kresse.getByRole('combobox', { name: 'Lieferant' });
+    await supplier.click();
+    await page.getByRole('option', { name: /^Saatgut Süd/ }).click();
+    await expect(kresse.getByRole('cell').nth(3)).toHaveText('5 g');
+    await expect(supplier).toBeFocused();
+    await expect(crops).toHaveText(['Karotte', 'Kresse', 'Salat']);
+
+    // The export icon sits in the toolbar; "current view" is its default scope.
+    const download = page.waitForEvent('download');
+    await page.getByTestId('seed-demand-search-toolbar').getByRole('button', { name: 'Tabelle exportieren' }).click();
+    await page.getByRole('radio', { name: 'CSV (.csv)' }).check();
+    await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+    const csv = await (await download).createReadStream().then(async (stream) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of stream) chunks.push(chunk as Buffer);
+      return Buffer.concat(chunks).toString('utf8');
+    });
+    expect(csv).toContain('Kresse');
+    expect(csv).not.toContain('Erbse');
+
+    // A new sort order applies the filter again.
+    await header('Kultur').getByRole('button').click();
+    await expect(crops).toHaveText(['Salat', 'Karotte']);
+    await filter.click();
+    await panel.getByRole('button', { name: 'Zurücksetzen' }).click();
+    await page.keyboard.press('Escape');
+    await expect(crops).toHaveCount(4);
+  });
+
+  test('phone sheet filters and sorts the cards', async ({ page, request }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await loginWithDeterministicProject(page, request, `seed-demand-sheet-${testInfo.workerIndex}`, { loginAsAdmin: true });
+    await seedDemandFixture(page);
+    await openSeedDemand(page);
+    const crops = page.locator('main li a').filter({ hasText: /^(Erbse|Karotte|Kresse|Salat)$/ });
+    await expect(crops).toHaveText(['Erbse', 'Karotte', 'Kresse', 'Salat']);
+
+    await page.getByRole('button', { name: /^Sortierung/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filter und Sortierung' });
+    await sheet.getByRole('combobox', { name: 'Sortierung' }).click();
+    await page.getByRole('option', { name: 'Lieferant, A bis Z' }).click();
+    await sheet.getByRole('checkbox', { name: 'Nur unvollständige' }).check();
+    await expectNoHorizontalElementOverflow(sheet);
+    await sheet.getByRole('button', { name: /anzeigen$/ }).click();
+    await expect(sheet).toBeHidden();
+    // Erbse has the only effective supplier, so it comes first.
+    await expect(crops.first()).toHaveText('Erbse');
+    await expect(page.getByRole('group', { name: 'Aktive Filter' })).toContainText('Nur unvollständige');
+
+    const searchField = page.getByRole('searchbox', { name: 'Saatgutbedarf durchsuchen' });
+    await searchField.fill('sal');
+    await expect(page.locator('main li')).toHaveCount(1);
+    await expect(page.locator('main li').getByRole('link', { name: 'Salat', exact: true })).toBeVisible();
+    // The search row stays under the app bar while the cards scroll.
+    await searchField.fill('');
+    await page.mouse.wheel(0, 2000);
+    await expect(searchField).toBeInViewport({ ratio: 1 });
+    await expectNoHorizontalPageOverflow(page);
+  });
+
   for (const viewport of [
     { key: '320', width: 320, height: 720 },
     { key: '375', width: 375, height: 800 },
@@ -259,7 +361,7 @@ test.describe('seed demand layout', () => {
         await expect(carrot.getByRole('link', { name: /^Beetfläche ergänzen\s· Testbeet/ })).toHaveCount(2);
         await expect(carrot.getByRole('link', { name: 'Reihenabstand ergänzen' })).toBeVisible();
         await expect(carrot.getByRole('link', { name: 'Lieferant zuordnen' })).toBeVisible();
-        await expect(page.locator('main button[aria-expanded]')).toHaveCount(0);
+        await expect(page.locator('main li button[aria-expanded]')).toHaveCount(0);
         const cress = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Kresse', exact: true }) });
         await expect(cress.getByText('4,00 g', { exact: true })).toBeVisible();
         const supplier = cress.getByRole('combobox', { name: 'Lieferant' });

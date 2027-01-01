@@ -1,0 +1,28 @@
+id = "3134-seed-demand-search-filter-sort"
+category = "new"
+highlight = false
+link = "/app/seed-demand"
+
+[text.de]
+summary = "Der Saatgutbedarf lässt sich durchsuchen, nach Lieferant oder Unvollständigem filtern und nach Kultur oder Lieferant sortieren."
+
+[text.en]
+summary = "Seed demand can now be searched, filtered by supplier or incomplete rows, and sorted by crop or supplier."
+
+[text.fr]
+summary = "Les besoins en semences peuvent être recherchés, filtrés par fournisseur ou lignes incomplètes et triés."
+
+[text.es]
+summary = "La necesidad de semillas se puede buscar, filtrar por proveedor o filas incompletas y ordenar."
+
+[text.it]
+summary = "Il fabbisogno di sementi si può cercare, filtrare per fornitore o righe incomplete e ordinare."
+
+[text.pt]
+summary = "Pode pesquisar as necessidades de sementes, filtrar por fornecedor ou linhas incompletas e ordenar."
+
+[text.nl]
+summary = "Je kunt de zaadbehoefte doorzoeken, filteren op leverancier of onvolledige regels en sorteren."
+
+[text.sv]
+summary = "Utsädesbehovet går nu att söka i, filtrera på leverantör eller ofullständiga rader och sortera."

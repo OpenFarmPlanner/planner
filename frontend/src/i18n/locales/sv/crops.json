@@ -420,6 +420,28 @@
     "inheritedValuesChange_other": "Sorterna ärver sedan från ”{{name}}”. Deras ärvda värden ändras."
   },
   "seedDemand": {
+    "search": {
+      "ariaLabel": "Sök i utsädesbehovet",
+      "withoutSupplier": "Utan leverantör",
+      "incompleteOnly": "Endast ofullständiga",
+      "sortOptions": {
+        "cropAsc": "Gröda, A till Ö",
+        "cropDesc": "Gröda, Ö till A",
+        "supplierAsc": "Leverantör, A till Ö",
+        "supplierDesc": "Leverantör, Ö till A"
+      },
+      "count_one": "{{count}} gröda",
+      "count_other": "{{count}} grödor",
+      "filteredCount_one": "{{shown}} av {{count}} gröda",
+      "filteredCount_other": "{{shown}} av {{count}} grödor",
+      "showResults_one": "Visa {{count}} gröda",
+      "showResults_other": "Visa {{count}} grödor",
+      "empty": {
+        "titleWithQuery": "Inga grödor hittades för ”{{query}}”",
+        "title": "Inga grödor hittades",
+        "hint": "Ändra sökningen eller filtren."
+      }
+    },
     "title": "Utsädesbehov",
     "loadError": "Det gick inte att läsa in utsädesbehovet.",
     "saveError": "Det gick inte att spara valet av leverantör.",

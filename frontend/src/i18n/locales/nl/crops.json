@@ -420,6 +420,28 @@
     "inheritedValuesChange_other": "De rassen erven daarna van ‘{{name}}’. Hun overgeërfde waarden veranderen."
   },
   "seedDemand": {
+    "search": {
+      "ariaLabel": "Zaadbehoefte doorzoeken",
+      "withoutSupplier": "Zonder leverancier",
+      "incompleteOnly": "Alleen onvolledige",
+      "sortOptions": {
+        "cropAsc": "Gewas, A tot Z",
+        "cropDesc": "Gewas, Z tot A",
+        "supplierAsc": "Leverancier, A tot Z",
+        "supplierDesc": "Leverancier, Z tot A"
+      },
+      "count_one": "{{count}} gewas",
+      "count_other": "{{count}} gewassen",
+      "filteredCount_one": "{{shown}} van {{count}} gewas",
+      "filteredCount_other": "{{shown}} van {{count}} gewassen",
+      "showResults_one": "{{count}} gewas tonen",
+      "showResults_other": "{{count}} gewassen tonen",
+      "empty": {
+        "titleWithQuery": "Geen gewassen gevonden voor “{{query}}”",
+        "title": "Geen gewassen gevonden",
+        "hint": "Pas de zoekopdracht of de filters aan."
+      }
+    },
     "title": "Zaad",
     "loadError": "De zaadbehoefte kon niet worden geladen.",
     "saveError": "De leverancierskeuze kon niet worden opgeslagen.",
