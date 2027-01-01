@@ -59,6 +59,7 @@ import {
   IconButton,
 } from '@mui/material';
 import type { Crop } from '../api/api';
+import { useScrollTopOnSelection } from '../hooks/useScrollTopOnSelection';
 import EmptyStateCard from '../components/project/EmptyStateCard';
 import { useCropListKeyboardNavigation } from './useCropListKeyboardNavigation';
 import { useSearchExpandedGroups } from './useSearchExpandedGroups';
@@ -385,7 +386,12 @@ const detailSectionGridSx = {
       );
       const nutrientMatches = filters.selectedNutrientFilter.length === 0
         || getEffectiveCropValue(crop, 'nutrient_demand') === filters.selectedNutrientFilter;
-      const yieldMatches = matchesYieldBounds(getEffectiveCropValue(crop, 'expected_yield'), filters, measurements);
+      const yieldMatches = matchesYieldBounds(
+        getEffectiveCropValue(crop, 'expected_yield'),
+        getEffectiveCropValue(crop, 'harvest_method'),
+        filters,
+        measurements,
+      );
       const supplierIds = [
         crop.supplier?.id,
         crop.selected_seed_demand_supplier,
@@ -467,6 +473,7 @@ const detailSectionGridSx = {
   // The variety is published, but under a species a moderator has not
   // confirmed yet — visible as a chip, and the library sync waits for it
   // (the badge-row action button disables itself in that case).
+  const detailPaneRef = useScrollTopOnSelection(selectedCrop?.id);
   const isPublishedUnderPendingSpecies = Boolean(selectedCrop?.public_crop_species_pending);
   const cropsById = useMemo(() => indexCropsById(crops), [crops]);
   const selectedCropColor = getCropDisplayColor(selectedCrop);
@@ -1033,6 +1040,7 @@ const detailSectionGridSx = {
           >
             {selectedCrop ? (
               <Card
+                ref={detailPaneRef}
                 sx={{
                   width: '100%',
                   maxWidth: useUnifiedMobileLayout ? '100%' : { sm: 920, lg: 980, xl: 1040 },

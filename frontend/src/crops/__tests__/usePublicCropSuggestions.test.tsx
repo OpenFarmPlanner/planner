@@ -26,6 +26,7 @@ interface Props {
   enabled?: boolean;
   searchTerm?: string;
   nameText?: string | undefined;
+  knownSpeciesId?: number | null;
 }
 
 const setup = (initialProps: Props = {}) => renderHook(
@@ -33,6 +34,7 @@ const setup = (initialProps: Props = {}) => renderHook(
     enabled: props.enabled ?? true,
     searchTerm: props.searchTerm ?? '',
     nameText: props.nameText,
+    knownSpeciesId: props.knownSpeciesId ?? null,
   }),
   { initialProps },
 );
@@ -601,6 +603,37 @@ describe('the variety suggestions', () => {
     await settle();
 
     expect(signals[0]?.aborted).toBe(true);
+  });
+});
+
+describe('a species the draft already carries', () => {
+  const NANTAISE = [crop({ id: 2, variety: 'Nantaise' })];
+
+  it('loads its entries without a name search', async () => {
+    listMock.mockResolvedValue(results(NANTAISE));
+    const { result } = setup({ knownSpeciesId: 7 });
+
+    await settleSearch();
+    await settle();
+
+    expect(result.current.varietyOptions).toEqual(['Nantaise']);
+    expect(searchCalls()).toHaveLength(0);
+  });
+
+  it('does not request them again after the name was typed', async () => {
+    listMock.mockImplementation((params: Record<string, unknown>) => Promise.resolve(
+      'crop_species' in params ? results(NANTAISE) : results([crop()]),
+    ));
+    const { result, rerender } = setup({ knownSpeciesId: 7 });
+    await settle();
+
+    // Typing drops the draft's species link; the search then finds it again.
+    rerender({ searchTerm: 'Möhre', nameText: 'Möhre' });
+    await settleSearch();
+    await settle();
+
+    expect(result.current.varietyOptions).toEqual(['Nantaise']);
+    expect(speciesCalls()).toHaveLength(1);
   });
 });
 

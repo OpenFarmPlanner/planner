@@ -224,8 +224,10 @@ export function PublicCropLibraryDialog({
   const normalizedSearchQuery = normalizePublicCropSearchQuery(query);
   const filterOptions = useMemo(() => getPublicCropFilterOptions(crops), [crops]);
   const filterMatchingCrops = useMemo(
-    () => crops.filter((entry) => matchesPublicCropFilters(entry, filters, measurements, filterOptions.plantHealthValues)),
-    [crops, filters, filterOptions.plantHealthValues, measurements],
+    () => crops.filter((entry) => matchesPublicCropFilters(
+      entry, filters, measurements, filterOptions.plantHealthValues, filterOptions.harvestMethods,
+    )),
+    [crops, filters, filterOptions.plantHealthValues, filterOptions.harvestMethods, measurements],
   );
   const matchesSearchQuery = useCallback(
     (entry: PublicCrop, searchQuery: string) => publicCropMatchesSearchQuery(entry, searchQuery, {
