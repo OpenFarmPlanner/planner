@@ -38,7 +38,7 @@ import { DisabledActionTooltip } from "../DisabledActionTooltip";
 import type { PlanFormFieldErrors } from "../../pages/planFormRules";
 import { isDirectSowingPlan } from "../../pages/planSowingDate";
 import type { MobileCreateFormState } from "../../pages/plantingPlansUtils";
-import { clearSupplementalPlannedDates } from "../../pages/plantingPlansUtils";
+import { clearSupplementalPlannedDates, cultivationForNewPlan } from "../../pages/plantingPlansUtils";
 import { PLAN_AREA_INPUT_FORMAT, readPlanArea } from "../../planting-plans/planAreaPlants";
 import type { CultivationTypeSelectOption } from "../../pages/usePlantingPlanHierarchy";
 import { TypeaheadSelect as Select } from "../inputs/TypeaheadSelect";
@@ -116,7 +116,6 @@ interface MobilePlanFormDialogProps {
   /** Replaces the planting date label, e.g. once the date is recorded as an actual one (#2772). */
   plantingDateLabel?: string;
   getPlantDensity: (cropId: string, growingMethod?: string) => PlantDensity | null;
-  cultivationForCrop?: (cropId: string, value: MobileCreateFormState['cultivation_type']) => MobileCreateFormState['cultivation_type'];
   onCultivationChange?: (method: PlanCultivationType) => void;
   /**
    * Why the Aussaattermin field cannot be computed at all for the form's
@@ -218,7 +217,6 @@ export function MobilePlanFormDialog({
   plantsFromRows = false,
   placement,
   draftActions,
-  cultivationForCrop,
   onCultivationChange,
   placementAreaSqm = null,
   knownAreasSqm = [],
@@ -351,8 +349,10 @@ export function MobilePlanFormDialog({
     pickerInput.click();
   };
 
-  const sowingDateDisabledReason = form.records_actual_start ? null : getSowingDateDisabledReason(form);
-  const sowingDateDisabled = sowingDateDisabledReason !== null || Boolean(form.records_actual_start);
+  // Without a crop there is nothing to compute a sowing date from, nor to report (#3311).
+  const awaitingCrop = !form.crop;
+  const sowingDateDisabledReason = form.records_actual_start || awaitingCrop ? null : getSowingDateDisabledReason(form);
+  const sowingDateDisabled = awaitingCrop || sowingDateDisabledReason !== null || Boolean(form.records_actual_start);
   // A direct sowing has one date: the field below, named as its sowing date (#3208).
   const directSowing = isDirectSowingPlan(form);
   // Planned dates only: a recorded start is in the past, a disabled field is not being entered.
@@ -489,14 +489,16 @@ export function MobilePlanFormDialog({
               onChange={(event) =>
                 setForm((previous) => {
                   const crop = String(event.target.value);
-                  const cultivationType = cultivationForCrop?.(crop, previous.cultivation_type) ?? previous.cultivation_type;
+                  // A plan being edited keeps its stored type.
+                  const cultivation = isEdit ? { cultivation_type: previous.cultivation_type }
+                    : cultivationForNewPlan(findCrop?.(crop), previous.picked_cultivation_type);
                   const next = {
                     ...previous,
                     ...(crop !== previous.crop ? clearSupplementalPlannedDates : {}),
                     crop,
-                    cultivation_type: cultivationType,
+                    ...cultivation,
                     // A method the new crop does not offer is cleared (#2912).
-                    growing_method: String(keptGrowingMethodId(findCrop?.(crop), previous.growing_method, cultivationType) ?? ""),
+                    growing_method: String(keptGrowingMethodId(findCrop?.(crop), previous.growing_method, cultivation.cultivation_type) ?? ""),
                     // Another crop brings its own default planning type.
                     ...(crop !== previous.crop ? { planning_type: "" as const } : {}),
                   };
@@ -596,6 +598,7 @@ export function MobilePlanFormDialog({
                     ...previous,
                     ...(cultivationType !== previous.cultivation_type ? clearSupplementalPlannedDates : {}),
                     cultivation_type: cultivationType,
+                    picked_cultivation_type: cultivationType,
                     growing_method: String(chosen.methodId ?? ""),
                   };
                   return withChosenCrop(next);
@@ -634,7 +637,7 @@ export function MobilePlanFormDialog({
               type="text"
               label={t("plantingPlans:columns.sowingDate")}
               placeholder={getDatePlaceholder(t('common:dateFormatPlaceholder'), language)}
-              value={form.sowing_date}
+              value={awaitingCrop ? "" : form.sowing_date}
               disabled={sowingDateDisabled}
               error={Boolean(fieldErrors.sowing_date)}
               onChange={(event) =>

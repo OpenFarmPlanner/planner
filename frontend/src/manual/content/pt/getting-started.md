@@ -10,12 +10,13 @@ Na página inicial pode iniciar a **Demonstração** sem registo. Trabalha num p
 
 ## A lista «Início do projeto»
 
-Num projeto novo, a **Visão geral** mostra a lista «Início do projeto». Esta orienta os primeiros quatro passos:
+Num projeto novo, a **Visão geral** mostra a lista «Início do projeto». Esta orienta os primeiros cinco passos:
 
 1. **Adicionar parcela**, ver [Áreas de cultivo](manual:growing-areas).
 2. **Adicionar canteiro**.
 3. **Adicionar cultura**, ver [Culturas](manual:crops).
-4. **Adicionar série**, ver [Plano de cultivo](manual:planting-plans).
+4. **Criar época**, ver [Épocas](manual:projects-and-seasons#epocas).
+5. **Adicionar série**, ver [Plano de cultivo](manual:planting-plans).
 
 Depois disso, a Visão geral mostra as tarefas da época ativa.
 

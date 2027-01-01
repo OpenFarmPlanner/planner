@@ -1,0 +1,36 @@
+id = "phone-plan-form-cultivation-type"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+title = "Anbauart im Handy-Formular"
+summary = "Im Handy-Formular ist mit der Kultur jetzt auch ihre Anbauart vorgewählt, etwa Direktsaat statt immer Pflanzung."
+
+[text.en]
+title = "Cultivation type in the phone form"
+summary = "The phone form now preselects the chosen crop's cultivation type, for example direct sowing instead of always transplant."
+
+[text.fr]
+title = "Mode de culture sur mobile"
+summary = "Sur mobile, le formulaire présélectionne le mode de culture de la culture choisie, par exemple le semis direct."
+
+[text.es]
+title = "Tipo de cultivo en el móvil"
+summary = "En el móvil, el formulario preselecciona el tipo de cultivo del cultivo elegido, por ejemplo la siembra directa."
+
+[text.it]
+title = "Tipo di coltivazione sul telefono"
+summary = "Sul telefono il modulo preseleziona il tipo di coltivazione della coltura scelta, ad esempio la semina diretta."
+
+[text.pt]
+title = "Tipo de cultivo no telemóvel"
+summary = "No telemóvel, o formulário pré-seleciona o tipo de cultivo da cultura escolhida, por exemplo a sementeira direta."
+
+[text.nl]
+title = "Teeltwijze op de telefoon"
+summary = "Op de telefoon selecteert het formulier nu de teeltwijze van het gekozen gewas voor, bijvoorbeeld directe zaai."
+
+[text.sv]
+title = "Odlingsmetod på telefonen"
+summary = "På telefonen förväljer formuläret nu den valda grödans odlingsmetod, till exempel direktsådd i stället för alltid utplantering."
