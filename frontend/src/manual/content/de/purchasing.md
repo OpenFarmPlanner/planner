@@ -5,7 +5,7 @@ Unter **Beschaffung** siehst du, was du für die aktive Saison einkaufen musst. 
 Der **Saatgutbedarf** zeigt, wie viel Saatgut du für Direktsaat und für Pflanzungen aus eigener Anzucht brauchst.
 
 - Die Menge ergibt sich aus der Aussaatmenge der Kultur und der geplanten Fläche. Bei Plänen mit Reihen zählt für Mengen pro Meter die geplante Reihenlänge.
-- Lege pro Kultur einen Lieferanten fest. Die Seite schlägt passende Verpackungskombinationen vor.
+- Lege pro Kultur einen Lieferanten fest. Die Seite schlägt passende Verpackungskombinationen vor. Bei mehreren nimmt **Kein Lieferant** die Auswahl wieder zurück.
 - Wann du aussäen musst, zeigt die Anzuchtansicht im [Anbaukalender](manual:planting-plans#anbaukalender).
 
 Pflanzungen mit gekauften Pflanzen sind hier nicht enthalten.

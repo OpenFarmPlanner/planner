@@ -30,6 +30,7 @@ You can also record a planting plan's actual harvest dates in the [planting plan
 
 - Recorded quantities follow the harvest date. Weighed quantities, pieces and bunches stay separate.
 - With a location, field or bed filter, only assigned quantities count.
+- **Reset filters** clears crop, variety, location, parcel and bed; the selected seasons stay.
 - Yield per m² by crop uses the assigned harvests and the areas of the same planting plans.
 - Hatched bars mark partial values, a dash a missing value.
 

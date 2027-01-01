@@ -5,7 +5,7 @@ Onder **Inkoop** zie je wat je voor het actieve seizoen moet kopen. Alle hoeveel
 De **zaadbehoefte** toont hoeveel zaad je nodig hebt voor directe zaai en voor eigen opkweek.
 
 - De hoeveelheid volgt uit de zaaihoeveelheid van het gewas en de geplande oppervlakte. Bij plannen met rijen gebruiken hoeveelheden per meter de geplande rijlengte.
-- Stel per gewas een leverancier in. De pagina stelt passende combinaties van verpakkingen voor.
+- Stel per gewas een leverancier in. De pagina stelt passende combinaties van verpakkingen voor. Zijn er meerdere, dan maakt **Geen leverancier** je keuze weer ongedaan.
 - De opkweekweergave van de [teeltkalender](manual:planting-plans#teeltkalender) toont wanneer je moet zaaien.
 
 Uitplanten met ingekochte planten telt hier niet mee.

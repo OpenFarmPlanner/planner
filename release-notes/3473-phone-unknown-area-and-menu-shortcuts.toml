@@ -1,0 +1,28 @@
+id = "3473-phone-unknown-area-and-menu-shortcuts"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Auf dem Smartphone steht für eine unbekannte Fläche „—“ statt 0 m², und Menüs zeigen keine Tastenkürzel mehr."
+
+[text.en]
+summary = "On phones, an unknown area shows “—” instead of 0 m², and menus no longer show keyboard shortcuts."
+
+[text.fr]
+summary = "Sur téléphone, une surface inconnue affiche « — » au lieu de 0 m², et les menus n’affichent plus les raccourcis clavier."
+
+[text.es]
+summary = "En el móvil, una superficie desconocida muestra «—» en lugar de 0 m² y los menús ya no muestran atajos de teclado."
+
+[text.it]
+summary = "Sul telefono, una superficie sconosciuta mostra «—» invece di 0 m² e i menu non mostrano più le scorciatoie da tastiera."
+
+[text.pt]
+summary = "No telemóvel, uma área desconhecida mostra «—» em vez de 0 m² e os menus deixam de mostrar atalhos de teclado."
+
+[text.nl]
+summary = "Op de telefoon staat bij een onbekende oppervlakte „—” in plaats van 0 m², en menu’s tonen geen sneltoetsen meer."
+
+[text.sv]
+summary = "På mobilen visas ”—” i stället för 0 m² för en okänd yta, och menyerna visar inte längre kortkommandon."

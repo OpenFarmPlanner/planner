@@ -1,7 +1,7 @@
 import { Box, Link, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
 import type { GeometryChangePreview, GeometryDependency, HarvestUnit } from '../../../api/types';
-import { harvestUnitKind, harvestUnitLabel } from '../../../harvests/harvestDisplay';
+import { formatHarvestQuantity, harvestUnitKind, harvestUnitLabel } from '../../../harvests/harvestDisplay';
 import { useTranslation } from '../../../i18n';
 import { plantingPlanDependencyPath } from '../../../planting-plans/plantingPlanDetailRoutes';
 import { formatCalendarDate } from '../../../utils/dateFormat';
@@ -32,11 +32,10 @@ export function AffectedPlanList({ plans, linked, locale, removal = false, delet
 }) {
   const { t } = useTranslation(['hierarchy', 'plantingPlans', 'fields', 'harvests']);
   const measurements = useMeasurements();
-  const harvestAmount = (quantity: number, unit: HarvestUnit) => {
-    const kind = harvestUnitKind(unit);
-    return kind && measurements.system !== 'metric' ? measurements.text(quantity, kind)
-      : `${formatLocalizedNumber(quantity, locale)} ${harvestUnitLabel(unit, t)}`;
-  };
+  // Weights read as in the harvest list; counted units keep the unit's name.
+  const harvestAmount = (quantity: number, unit: HarvestUnit) => harvestUnitKind(unit)
+    ? formatHarvestQuantity(quantity, unit, locale, t, measurements)
+    : `${formatLocalizedNumber(quantity, locale)} ${harvestUnitLabel(unit, t)}`;
   const visible = plans.results.slice(0, 5);
   const remaining = (removal ? plans.results.length : plans.count) - visible.length;
   if (!visible.length) return null;

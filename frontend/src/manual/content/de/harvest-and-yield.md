@@ -30,6 +30,7 @@ Unter **Saisonen vergleichen** in der Ertragsübersicht stellst du erfasste Ernt
 
 - Die erfasste Menge folgt dem Erntedatum. Gewogene Mengen, Stück und Bund bleiben getrennt.
 - Mit einem Standort-, Parzellen- oder Beetfilter zählen nur zugeordnete Mengen.
+- **Filter zurücksetzen** hebt die Auswahl von Kultur, Sorte, Standort, Parzelle und Beet auf; die gewählten Saisonen bleiben.
 - Der Ertrag pro m² je Kultur nutzt die zugeordneten Ernten und die Flächen derselben Anbaupläne.
 - Schraffierte Balken kennzeichnen Teilwerte, ein Strich einen fehlenden Wert.
 

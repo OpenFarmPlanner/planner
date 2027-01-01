@@ -1,5 +1,28 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject, startNewFieldFromLocationRow, tabSaveHierarchyRow as tabSaveRow } from './utils';
+import {
+  apiRequest, loginWithDeterministicProject, selectProjectUnits, startNewFieldFromLocationRow, tabSaveHierarchyRow as tabSaveRow,
+} from './utils';
+
+const gridRow = (page: Page, name: string) => page.locator('[role="row"][data-id]').filter({ hasText: name }).first();
+
+const expectRejectedCell = async (page: Page, field: 'length_m' | 'width_m', message: string): Promise<void> => {
+  const cell = page.locator(`.MuiDataGrid-row--editing [data-field="${field}"]`);
+  await expect(page.getByRole('alert').filter({ hasText: message })).toBeVisible();
+  await expect(cell).toHaveClass(/ofp-cell-save-error/);
+  await expect(cell.locator('input')).toHaveAttribute('aria-invalid', 'true');
+  await expect(cell.locator('input')).toBeFocused();
+  await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(1);
+};
+
+const collectGrowingAreaWrites = (page: Page): { bodies: Record<string, unknown>[] } => {
+  const writes: { bodies: Record<string, unknown>[] } = { bodies: [] };
+  page.on('request', (request) => {
+    if (['PUT', 'PATCH'].includes(request.method()) && /\/api\/(fields|beds|locations)\//.test(request.url())) {
+      writes.bodies.push(request.postDataJSON() as Record<string, unknown>);
+    }
+  });
+  return writes;
+};
 
 test.describe('fields-beds Enter key behavior', () => {
   test.beforeEach(async ({ page, request }) => {
@@ -155,15 +178,103 @@ test.describe('fields-beds Enter key behavior', () => {
     await expect(page.locator('[role="row"][data-id] [data-field="light_condition"]').first()).toBeVisible();
   };
 
-  const collectGrowingAreaWrites = (page: Page): { bodies: Record<string, unknown>[] } => {
-    const writes: { bodies: Record<string, unknown>[] } = { bodies: [] };
-    page.on('request', (request) => {
-      if (['PUT', 'PATCH'].includes(request.method()) && /\/api\/(fields|beds|locations)\//.test(request.url())) {
-        writes.bodies.push(request.postDataJSON() as Record<string, unknown>);
-      }
+  const ways: Array<{ way: string; leave: (page: Page) => Promise<void> }> = [
+    { way: 'Enter', leave: (page) => page.keyboard.press('Enter') },
+    { way: 'Tab', leave: (page) => page.keyboard.press('Tab') },
+    { way: 'Shift+Tab', leave: (page) => page.keyboard.press('Shift+Tab') },
+    { way: 'Ctrl+Enter', leave: (page) => page.keyboard.press('Control+Enter') },
+    { way: 'a click on another row', leave: (page) => page.locator('[role="row"][data-id^="location-"] [data-field="name"]').click() },
+    { way: 'a click on another cell of the row', leave: (page) => page.locator('.MuiDataGrid-row--editing [data-field="name"]').click() },
+    { way: 'a click on the calculated area', leave: (page) => page.locator('.MuiDataGrid-row--editing [data-field="area_sqm"]').click() },
+    {
+      way: 'a click outside the table',
+      leave: async (page) => {
+        const viewport = page.viewportSize()!;
+        await page.mouse.click(viewport.width - 5, viewport.height - 5);
+      },
+    },
+  ];
+
+  for (const { way, leave } of ways) {
+    test(`an unreadable length is reported at its cell after ${way} (#3458)`, async ({ page }) => {
+      await createFieldWithoutDimensions(page, 'ParzelleZahl');
+      const writes = collectGrowingAreaWrites(page);
+      await gridRow(page, 'ParzelleZahl').locator('[data-field="length_m"]').dblclick();
+      const input = page.locator('.MuiDataGrid-row--editing [data-field="length_m"] input');
+      await expect(input).toBeFocused();
+      await page.keyboard.press('Control+a');
+      await page.keyboard.type('12abc');
+
+      await leave(page);
+
+      await expectRejectedCell(page, 'length_m', 'Länge muss eine gültige Zahl sein.');
+      expect(writes.bodies).toEqual([]);
+
+      await page.keyboard.press('Control+a');
+      await page.keyboard.type('12');
+      await page.keyboard.press('Enter');
+
+      await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0, { timeout: 5000 });
+      await expect(page.getByRole('alert').filter({ hasText: 'Länge muss' })).toHaveCount(0);
+      await expect.poll(() => writes.bodies.at(-1)?.length_m).toBe(12);
     });
-    return writes;
-  };
+  }
+
+  test('an invalid width of a new bed is reported, and Escape removes the message (#3458)', async ({ page }) => {
+    await createFieldWithoutDimensions(page, 'ParzelleBreite');
+    const fieldRow = gridRow(page, 'ParzelleBreite');
+    await fieldRow.hover();
+    await fieldRow.getByRole('button', { name: 'Beet für diese Parzelle hinzufügen' }).click();
+    const editingRow = page.locator('.MuiDataGrid-row--editing');
+    await expect(editingRow.locator('[data-field="name"] input')).toBeFocused();
+    await page.keyboard.type('Beet-Breite');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('-5');
+    await page.keyboard.press('Enter');
+
+    await expectRejectedCell(page, 'width_m', 'Breite muss größer oder gleich 0 sein.');
+
+    await page.keyboard.press('Escape');
+    await expect(editingRow).toHaveCount(0);
+    await expect(page.getByRole('alert').filter({ hasText: 'Breite muss' })).toHaveCount(0);
+  });
+
+  test('a second Tab leaves the reported cell, and each invalid value names its own cell (#3458)', async ({ page }) => {
+    await createFieldWithoutDimensions(page, 'ParzelleZwei');
+    await gridRow(page, 'ParzelleZwei').locator('[data-field="name"]').dblclick();
+    const editingRow = page.locator('.MuiDataGrid-row--editing');
+    await editingRow.locator('[data-field="name"] input').fill('');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('abc');
+    await page.keyboard.press('Tab');
+    await expectRejectedCell(page, 'length_m', 'Länge muss eine gültige Zahl sein.');
+
+    await page.keyboard.press('Tab');
+    await expect(editingRow.locator('[data-field="width_m"] input')).toBeFocused();
+    await page.keyboard.type('xyz');
+    await page.keyboard.press('Enter');
+    // The empty name comes first on a submit.
+    await expect(page.getByRole('alert').filter({ hasText: 'Name ist ein Pflichtfeld' })).toBeVisible();
+    await expect(editingRow.locator('[data-field="name"] input')).toBeFocused();
+    await expect(editingRow.locator('.ofp-cell-save-error')).toHaveCount(1);
+
+    await page.keyboard.type('ParzelleZwei');
+    await page.keyboard.press('Enter');
+    await expectRejectedCell(page, 'length_m', 'Länge muss eine gültige Zahl sein.');
+    await expect(editingRow.locator('.ofp-cell-save-error')).toHaveCount(1);
+  });
+
+  test('an invalid location length is reported in the table (#3458)', async ({ page }) => {
+    const writes = collectGrowingAreaWrites(page);
+    await page.locator('[role="row"][data-id^="location-"] [data-field="length_m"]').first().dblclick();
+    await expect(page.locator('.MuiDataGrid-row--editing [data-field="length_m"] input')).toBeFocused();
+    await page.keyboard.type('-5');
+    await page.keyboard.press('Enter');
+
+    await expectRejectedCell(page, 'length_m', 'Länge und Breite des Standorts müssen größer als 0 sein.');
+    expect(writes.bodies).toEqual([]);
+  });
 
   // Enter opens the list, ArrowDown highlights an option, Ctrl+Enter accepts it and saves the row.
   const ctrlEnterFromOpenList = async (page: Page): Promise<void> => {
@@ -636,5 +747,31 @@ test.describe('fields-beds typing over a selected name cell', () => {
     await page.keyboard.press('Space');
     await expect(nameText(page, rows.beds.name)).toBeVisible();
     await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+  });
+});
+
+test.describe('fields-beds dimension errors in US customary units (#3458)', () => {
+  test.beforeEach(async ({ page, request }) => {
+    await loginWithDeterministicProject(page, request, 'fields-enter-key-units', { loginAsAdmin: true });
+  });
+
+  test('a US customary project reports the typed feet and saves the corrected value (#3458)', async ({ page }) => {
+    const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Feet Farm' });
+    await apiRequest(page, 'POST', '/fields/', { name: 'ParzelleFuss', location: location.id });
+    await selectProjectUnits(page, 'us_customary');
+    await page.goto('/app/fields-beds');
+    const writes = collectGrowingAreaWrites(page);
+    await gridRow(page, 'ParzelleFuss').locator('[data-field="width_m"]').dblclick();
+    const input = page.locator('.MuiDataGrid-row--editing [data-field="width_m"] input');
+    await expect(input).toBeFocused();
+    await page.keyboard.type('abc');
+    await page.keyboard.press('Enter');
+
+    await expectRejectedCell(page, 'width_m', 'Breite muss eine gültige Zahl sein.');
+
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('10');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => writes.bodies.at(-1)?.width_m).toBeCloseTo(3.048, 3);
   });
 });

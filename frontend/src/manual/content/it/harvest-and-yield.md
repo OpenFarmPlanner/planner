@@ -30,6 +30,7 @@ Puoi registrare le date effettive di raccolta di una serie anche nella [tabella 
 
 - Le quantità registrate seguono la data di raccolta. Quantità pesate, pezzi e mazzi restano separati.
 - Con un filtro per sito, appezzamento o aiuola contano solo le quantità assegnate.
+- **Reimposta filtri** azzera coltura, varietà, sito, appezzamento e aiuola; le stagioni scelte restano.
 - La resa per m² per coltura usa le raccolte assegnate e le superfici delle stesse serie.
 - Le barre tratteggiate indicano valori parziali, un trattino un valore mancante.
 
