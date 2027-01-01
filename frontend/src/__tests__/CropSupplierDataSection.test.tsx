@@ -485,8 +485,216 @@ describe('CropSupplierDataSection', () => {
     });
   });
 
+  describe('choosing a supplier that already has an offer (#3340)', () => {
+    const editExisting = 'Vorhandene Daten bearbeiten';
+    const supplierField = (entry: HTMLElement) => within(entry).getByRole('combobox', { name: 'Saatgutlieferant' });
+    const article = (entry: HTMLElement) => within(entry).getByRole('textbox', { name: 'Artikelbezeichnung beim Lieferanten' });
+    const typeArticle = (entry: HTMLElement, value: string) => fireEvent.change(article(entry), { target: { value } });
+    const entriesOf = (dialog: HTMLElement) => within(dialog).getAllByTestId('crop-supplier-data-row');
+    const save = (dialog: HTMLElement) => fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    const cancel = (dialog: HTMLElement) => fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    const discardPrompt = () => screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' });
+
+    async function choose(entry: HTMLElement, name: string) {
+      fireEvent.mouseDown(await within(entry).findByRole('combobox', { name: 'Saatgutlieferant' }));
+      fireEvent.click(await screen.findByRole('option', { name }));
+      await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+    }
+
+    async function openNewOffer() {
+      fireEvent.click(screen.getByRole('button', { name: 'Lieferant zuordnen' }));
+      const dialog = screen.getByRole('dialog');
+      await within(dialog).findByRole('combobox', { name: 'Saatgutlieferant' });
+      return { dialog, entry: entriesOf(dialog)[0] };
+    }
+
+    async function openFirstOffer() {
+      await openSupplierAction('Lieferantendaten bearbeiten: First supplier');
+      const dialog = screen.getByRole('dialog');
+      await waitFor(() => expect(supplierField(entriesOf(dialog)[0])).toHaveTextContent('First supplier'));
+      return { dialog, entry: entriesOf(dialog)[0] };
+    }
+
+    it('opens the existing offer in an empty new entry and closes without asking or writing', async () => {
+      render(<Harness />);
+      const { dialog, entry } = await openNewOffer();
+      await choose(entry, 'First supplier');
+
+      expect(article(entry)).toHaveValue('First article');
+      await waitFor(() => expect(supplierField(entry)).toHaveFocus());
+      expect(supplierField(entry)).toHaveAccessibleDescription('Vorhandene Daten von First supplier geöffnet');
+      expect(within(dialog).getByRole('status')).toHaveTextContent('Vorhandene Daten von First supplier geöffnet');
+      expect(within(dialog).queryByText('Ungespeicherte Änderungen')).not.toBeInTheDocument();
+
+      cancel(dialog);
+      expect(discardPrompt()).not.toBeInTheDocument();
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.get).not.toHaveBeenCalled();
+      expect(api.patch).not.toHaveBeenCalled();
+    });
+
+    it('closes without writing when an opened offer is saved unchanged', async () => {
+      render(<Harness />);
+      const { dialog, entry } = await openNewOffer();
+      await choose(entry, 'Second supplier');
+      save(dialog);
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.patch).not.toHaveBeenCalled();
+    });
+
+    it('saves changes to the opened offer under its own id', async () => {
+      render(<Harness />);
+      const { dialog, entry } = await openNewOffer();
+      await choose(entry, 'Second supplier');
+      typeArticle(entry, 'Changed article');
+      expect(supplierField(entry)).not.toHaveAccessibleDescription();
+      save(dialog);
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.patch).toHaveBeenCalledWith(8, [
+        expect.objectContaining({ id: 71, supplier_id: 1, supplier_product_name: 'First article' }),
+        expect.objectContaining({ id: 72, supplier_id: 2, supplier_product_name: 'Changed article' }),
+      ]);
+    });
+
+    it('leads a wrong pick back to a new entry and leaves the opened offer with its supplier', async () => {
+      render(<Harness />);
+      const { dialog, entry } = await openNewOffer();
+      await choose(entry, 'First supplier');
+      await choose(entry, 'Second supplier');
+      expect(article(entry)).toHaveValue('Second article');
+      await choose(entry, 'Third supplier');
+      expect(article(entry)).toHaveValue('');
+      typeArticle(entry, 'Third article');
+      save(dialog);
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      const rows = api.patch.mock.calls[0][1];
+      expect(rows).toHaveLength(3);
+      expect(rows).toEqual([
+        expect.objectContaining({ id: 71, supplier_id: 1, supplier_product_name: 'First article' }),
+        expect.objectContaining({ id: 72, supplier_id: 2, supplier_product_name: 'Second article' }),
+        expect.objectContaining({ supplier_id: 3, supplier_product_name: 'Third article' }),
+      ]);
+      expect(rows[2].id).toBeUndefined();
+    });
+
+    it('keeps the input of a new entry and opens the existing offer only after the confirmation', async () => {
+      render(<Harness />);
+      const { dialog, entry } = await openNewOffer();
+      await choose(entry, 'Third supplier');
+      typeArticle(entry, 'Entered article');
+      await choose(entry, 'First supplier');
+      expect(article(entry)).toHaveValue('Entered article');
+      save(dialog);
+      expect(api.get).not.toHaveBeenCalled();
+
+      const button = await within(entry).findByRole('button', { name: editExisting });
+      fireEvent.click(button);
+      fireEvent.click(within(discardPrompt()!).getByRole('button', { name: 'Weiter bearbeiten' }));
+      await waitFor(() => expect(discardPrompt()).not.toBeInTheDocument());
+      expect(article(entry)).toHaveValue('Entered article');
+
+      fireEvent.click(button);
+      fireEvent.click(within(discardPrompt()!).getByRole('button', { name: 'Verwerfen' }));
+      await waitFor(() => expect(article(entry)).toHaveValue('First article'));
+      await waitFor(() => expect(discardPrompt()).not.toBeInTheDocument());
+      await waitFor(() => expect(supplierField(entry)).toHaveFocus());
+      cancel(dialog);
+      expect(discardPrompt()).not.toBeInTheDocument();
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.patch).not.toHaveBeenCalled();
+    });
+
+    it('offers the other offer when an existing one is moved to its supplier, and keeps both', async () => {
+      render(<Harness />);
+      const { dialog, entry } = await openFirstOffer();
+      await choose(entry, 'Second supplier');
+      expect(article(entry)).toHaveValue('First article');
+      save(dialog);
+      fireEvent.click(await within(entry).findByRole('button', { name: editExisting }));
+      fireEvent.click(within(discardPrompt()!).getByRole('button', { name: 'Verwerfen' }));
+      await waitFor(() => expect(article(entry)).toHaveValue('Second article'));
+      await waitFor(() => expect(discardPrompt()).not.toBeInTheDocument());
+
+      typeArticle(entry, 'Changed article');
+      save(dialog);
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.patch).toHaveBeenCalledWith(8, [
+        expect.objectContaining({ id: 71, supplier_id: 1, supplier_product_name: 'First article' }),
+        expect.objectContaining({ id: 72, supplier_id: 2, supplier_product_name: 'Changed article' }),
+      ]);
+    });
+
+    it('opens the existing offer in an added entry and keeps the other entries', async () => {
+      render(<Harness />);
+      const { dialog, entry } = await openFirstOffer();
+      typeArticle(entry, 'Updated article');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Weiteren Lieferanten zuordnen' }));
+      const added = entriesOf(dialog)[1];
+      await choose(added, 'Second supplier');
+      expect(article(added)).toHaveValue('Second article');
+      save(dialog);
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.patch).toHaveBeenCalledWith(8, [
+        expect.objectContaining({ id: 71, supplier_product_name: 'Updated article' }),
+        expect.objectContaining({ id: 72, supplier_product_name: 'Second article' }),
+      ]);
+    });
+
+    it('expands the entry that already shows the offer and removes the empty one', async () => {
+      render(<Harness />);
+      const { dialog, entry } = await openFirstOffer();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Weiteren Lieferanten zuordnen' }));
+      await choose(entriesOf(dialog)[1], 'First supplier');
+
+      expect(entriesOf(dialog)).toHaveLength(1);
+      expect(within(entry).getByRole('button', { name: /^First supplier/ })).toHaveAttribute('aria-expanded', 'true');
+      await waitFor(() => expect(supplierField(entry)).toHaveFocus());
+      cancel(dialog);
+      expect(discardPrompt()).not.toBeInTheDocument();
+    });
+
+    it('asks before an added entry with input gives way to the open offer', async () => {
+      render(<Harness />);
+      const { dialog, entry } = await openFirstOffer();
+      typeArticle(entry, 'Updated article');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Weiteren Lieferanten zuordnen' }));
+      const added = entriesOf(dialog)[1];
+      await choose(added, 'Third supplier');
+      typeArticle(added, 'Entered article');
+      await choose(added, 'First supplier');
+      save(dialog);
+      fireEvent.click(await within(added).findByRole('button', { name: editExisting }));
+      fireEvent.click(within(discardPrompt()!).getByRole('button', { name: 'Verwerfen' }));
+      await waitFor(() => expect(discardPrompt()).not.toBeInTheDocument());
+      expect(entriesOf(dialog)).toHaveLength(1);
+      expect(article(entry)).toHaveValue('Updated article');
+      await waitFor(() => expect(supplierField(entry)).toHaveFocus());
+    });
+
+    it('opens an offer added elsewhere from the read on saving and shows it after closing', async () => {
+      render(<Harness />);
+      const { dialog, entry } = await openNewOffer();
+      server.supplier_data!.push({ id: 73, supplier: suppliers[2], supplier_product_name: 'Added elsewhere' });
+      await choose(entry, 'Third supplier');
+      typeArticle(entry, '');
+      save(dialog);
+      fireEvent.click(await within(entry).findByRole('button', { name: editExisting }));
+
+      expect(discardPrompt()).not.toBeInTheDocument();
+      expect(article(entry)).toHaveValue('Added elsewhere');
+      cancel(dialog);
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(screen.getByText('Added elsewhere')).toBeInTheDocument();
+      expect(api.patch).not.toHaveBeenCalled();
+    });
+  });
+
   describe('duplicate supplier check across offers (#3203)', () => {
     const duplicateMessage = 'Für diesen Lieferanten sind bereits Daten für diese Kultur vorhanden.';
+
+    const typeArticle = (entry: HTMLElement, value: string) => fireEvent.change(
+      within(entry).getByRole('textbox', { name: 'Artikelbezeichnung beim Lieferanten' }), { target: { value } },
+    );
 
     async function selectSupplier(dialog: HTMLElement, entry: HTMLElement, name: string) {
       fireEvent.mouseDown(within(entry).getByRole('combobox', { name: 'Saatgutlieferant' }));
@@ -525,34 +733,6 @@ describe('CropSupplierDataSection', () => {
       ]);
     });
 
-    it('blocks assigning a supplier that already has an offer on the crop', async () => {
-      render(<Harness />);
-      fireEvent.click(screen.getByRole('button', { name: 'Lieferant zuordnen' }));
-      const dialog = screen.getByRole('dialog');
-      const [entry] = within(dialog).getAllByTestId('crop-supplier-data-row');
-      await waitFor(() => expect(within(entry).getByRole('combobox', { name: 'Saatgutlieferant' })).toBeInTheDocument());
-
-      await selectSupplier(dialog, entry, 'First supplier');
-      const saveButton = within(dialog).getByRole('button', { name: 'Speichern' });
-      fireEvent.click(saveButton);
-
-      expect(await within(entry).findByText(duplicateMessage)).toBeInTheDocument();
-      await waitFor(() => expect(within(entry).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveFocus());
-      expect(saveButton).not.toBeDisabled();
-      expect(api.get).not.toHaveBeenCalled();
-      expect(api.patch).not.toHaveBeenCalled();
-
-      await selectSupplier(dialog, entry, 'Third supplier');
-      expect(within(entry).queryByText(duplicateMessage)).not.toBeInTheDocument();
-      fireEvent.click(saveButton);
-      await waitFor(() => expect(dialog).not.toBeInTheDocument());
-      expect(api.patch).toHaveBeenCalledWith(8, [
-        expect.objectContaining({ id: 71, supplier_id: 1 }),
-        expect.objectContaining({ id: 72, supplier_id: 2 }),
-        expect.objectContaining({ supplier_id: 3 }),
-      ]);
-    });
-
     it('blocks an added entry using another offer supplier, reveals it, and clears on discard', async () => {
       render(<Harness />);
       await openSupplierAction('Lieferantendaten bearbeiten: First supplier');
@@ -561,6 +741,8 @@ describe('CropSupplierDataSection', () => {
 
       fireEvent.click(within(dialog).getByRole('button', { name: 'Weiteren Lieferanten zuordnen' }));
       const [first, added] = within(dialog).getAllByTestId('crop-supplier-data-row');
+      await selectSupplier(dialog, added, 'Third supplier');
+      typeArticle(added, 'Entered article');
       await selectSupplier(dialog, added, 'Second supplier');
       // Collapse the offending entry to verify reveal expands and focuses it.
       fireEvent.click(within(within(added).getByRole('heading', { level: 3 })).getByRole('button'));

@@ -230,6 +230,8 @@
     "discardSupplierEntryNamed": "Abandonner l’entrée : {{supplier}}",
     "addAnotherSupplier": "Associer un autre fournisseur",
     "supplierEntryUnselected": "Aucun fournisseur choisi",
+    "supplierEditExisting": "Modifier les données existantes",
+    "supplierOfferOpened": "Données existantes de {{supplier}} ouvertes",
     "packageSizesGroup": "Conditionnements",
     "supplierSeedGroup": "Semences",
     "supplierMoreGroup": "Autres informations",

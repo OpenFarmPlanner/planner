@@ -225,6 +225,8 @@
     "discardSupplierEntryNamed": "Förkasta post för {{supplier}}",
     "addAnotherSupplier": "Tilldela en annan leverantör",
     "supplierEntryUnselected": "Ingen leverantör vald",
+    "supplierEditExisting": "Redigera befintliga uppgifter",
+    "supplierOfferOpened": "Befintliga uppgifter för {{supplier}} har öppnats",
     "packageSizesGroup": "Förpackningsstorlekar",
     "supplierSeedGroup": "Utsäde",
     "supplierMoreGroup": "Fler uppgifter",

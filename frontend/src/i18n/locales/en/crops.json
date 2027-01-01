@@ -225,6 +225,8 @@
     "discardSupplierEntryNamed": "Discard entry: {{supplier}}",
     "addAnotherSupplier": "Assign another supplier",
     "supplierEntryUnselected": "No supplier selected",
+    "supplierEditExisting": "Edit existing data",
+    "supplierOfferOpened": "Opened the existing data for {{supplier}}",
     "packageSizesGroup": "Package sizes",
     "supplierSeedGroup": "Seed",
     "supplierMoreGroup": "More details",

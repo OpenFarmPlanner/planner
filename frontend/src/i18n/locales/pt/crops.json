@@ -228,6 +228,8 @@
     "discardSupplierEntryNamed": "Descartar entrada: {{supplier}}",
     "addAnotherSupplier": "Atribuir outro fornecedor",
     "supplierEntryUnselected": "Nenhum fornecedor selecionado",
+    "supplierEditExisting": "Editar os dados existentes",
+    "supplierOfferOpened": "Dados existentes de {{supplier}} abertos",
     "packageSizesGroup": "Tamanhos de embalagem",
     "supplierSeedGroup": "Sementes",
     "supplierMoreGroup": "Mais informações",

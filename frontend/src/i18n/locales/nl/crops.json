@@ -225,6 +225,8 @@
     "discardSupplierEntryNamed": "Invoer verwerpen: {{supplier}}",
     "addAnotherSupplier": "Nog een leverancier toewijzen",
     "supplierEntryUnselected": "Geen leverancier gekozen",
+    "supplierEditExisting": "Bestaande gegevens bewerken",
+    "supplierOfferOpened": "Bestaande gegevens van {{supplier}} geopend",
     "packageSizesGroup": "Verpakkingsgroottes",
     "supplierSeedGroup": "Zaad",
     "supplierMoreGroup": "Meer gegevens",

@@ -225,6 +225,8 @@
     "discardSupplierEntryNamed": "Eintrag verwerfen: {{supplier}}",
     "addAnotherSupplier": "Weiteren Lieferanten zuordnen",
     "supplierEntryUnselected": "Kein Lieferant ausgewählt",
+    "supplierEditExisting": "Vorhandene Daten bearbeiten",
+    "supplierOfferOpened": "Vorhandene Daten von {{supplier}} geöffnet",
     "packageSizesGroup": "Packungsgrößen",
     "supplierSeedGroup": "Saatgut",
     "supplierMoreGroup": "Weitere Angaben",

@@ -1076,11 +1076,12 @@ test('supplier editor assigns another supplier with package sizes and discards a
   expect(unchanged.supplier_data).toHaveLength(2);
 });
 
-test('supplier editor blocks choosing another offer supplier before sending a write request (#3203)', async ({ page, request }, testInfo) => {
+test('supplier editor blocks moving an offer to a taken supplier and opens the existing offer (#3203, #3340)', async ({ page, request }, testInfo) => {
   await loginWithDeterministicProject(page, request, `supplier-duplicate-${testInfo.workerIndex}`);
   const supplierA = await apiRequest<{ id: number }>(page, 'POST', '/suppliers/', { name: 'Samenhof A' });
   const supplierB = await apiRequest<{ id: number }>(page, 'POST', '/suppliers/', { name: 'Saatgut B' });
   await apiRequest(page, 'POST', '/suppliers/', { name: 'Saatgut C' });
+  const supplierD = await apiRequest<{ id: number }>(page, 'POST', '/suppliers/', { name: 'Saatgut D' });
   const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
     name: 'Duplicate check crop',
     supplier_data_input: [
@@ -1103,11 +1104,11 @@ test('supplier editor blocks choosing another offer supplier before sending a wr
   const entry = dialog.getByTestId('crop-supplier-data-row').first();
   const supplierField = entry.getByRole('combobox', { name: 'Saatgutlieferant', exact: true });
   await expect(supplierField).toHaveText('Saatgut B');
+  const productName = entry.getByRole('textbox', { name: 'Artikelbezeichnung beim Lieferanten' });
   await supplierField.click();
   await page.getByRole('option', { name: 'Samenhof A', exact: true }).click();
   // An error must not move the fields beside it (#3342).
   const top = async (control: Locator) => (await control.boundingBox())!.y;
-  const productName = entry.getByRole('textbox', { name: 'Artikelbezeichnung beim Lieferanten' });
   const nameOffset = async () => await top(productName) - await top(supplierField);
   const levelOffset = await nameOffset();
   await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
@@ -1141,15 +1142,83 @@ test('supplier editor blocks choosing another offer supplier before sending a wr
   await expect(dialog).toBeHidden();
 
   const section = page.getByRole('region', { name: 'Lieferantendaten', exact: true });
-  await section.getByRole('button', { name: 'Lieferant zuordnen', exact: true }).click();
-  await expect(dialog).toBeVisible();
+  const assign = section.getByRole('button', { name: 'Lieferant zuordnen', exact: true });
+  const save = dialog.getByRole('button', { name: 'Speichern', exact: true });
+  const cancel = dialog.getByRole('button', { name: 'Abbrechen', exact: true });
+  const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
+  const editExisting = entry.getByRole('button', { name: 'Vorhandene Daten bearbeiten', exact: true });
+  const chooseByKeyboard = async (name: string) => {
+    await supplierField.press('Enter');
+    await page.getByRole('option', { name, exact: true }).press('Enter');
+  };
+
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 375, height: 800 }]) {
+    await page.setViewportSize(viewport);
+
+    // An empty new entry goes straight to the offer and leaves no trace (#3340).
+    await assign.click();
+    await chooseByKeyboard('Samenhof A');
+    await expect(productName).toHaveValue('Article A');
+    await expect(supplierField).toBeFocused();
+    await expect(supplierField).toHaveAccessibleDescription('Vorhandene Daten von Samenhof A geöffnet');
+    await expectNoHorizontalElementOverflow(entry);
+    await cancel.click();
+    await expect(dialog).toBeHidden();
+
+    // With input it stays, until the user discards it on the way to the offer.
+    await assign.click();
+    await chooseByKeyboard('Saatgut C');
+    await productName.fill('Entered article');
+    await chooseByKeyboard('Samenhof A');
+    await expect(productName).toHaveValue('Entered article');
+    await save.click();
+    await expect(entry.getByText(duplicateMessage, { exact: true })).toBeVisible();
+    await editExisting.click();
+    await discard.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+    await expect(discard).toBeHidden();
+    await expect(productName).toHaveValue('Article A');
+    await expect(supplierField).toBeFocused();
+    await cancel.click();
+    await expect(dialog).toBeHidden();
+  }
+  expect(patchRequests).toEqual([]);
+
+  // A wrong pick leads back to a new entry; the opened offer keeps its supplier.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await assign.click();
   await supplierField.click();
   await page.getByRole('option', { name: 'Samenhof A', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(productName).toHaveValue('Article A');
+  await supplierField.click();
+  await page.getByRole('option', { name: 'Saatgut C', exact: true }).click();
+  await expect(productName).toHaveValue('');
+  await productName.fill('Article C');
+  await save.click();
+  await expect(dialog).toBeHidden();
+  const readOffers = () => apiRequest<{ supplier_data: { supplier: { name: string }; supplier_product_name: string }[] }>(
+    page, 'GET', `/crops/${crop.id}/`,
+  );
+  const offers = (await readOffers()).supplier_data.map((row) => `${row.supplier.name}: ${row.supplier_product_name}`);
+  expect(offers.sort()).toEqual(['Saatgut B: Article B', 'Saatgut C: Article C', 'Samenhof A: Article A']);
 
-  await expect(entry.getByText(duplicateMessage, { exact: true })).toBeVisible();
-  await expect(supplierField).toBeFocused();
-  expect(patchRequests).toEqual([]);
+  // An offer added elsewhere is found on saving, and the page shows it afterwards.
+  await assign.click();
+  const current = (await apiRequest<{ supplier_data: { id: number }[] }>(page, 'GET', `/crops/${crop.id}/`)).supplier_data;
+  await apiRequest(page, 'PATCH', `/crops/${crop.id}/`, {
+    supplier_data_input: [
+      ...current.map((row) => ({ ...row, supplier_id: (row as { supplier?: { id: number } }).supplier?.id })),
+      { supplier_id: supplierD.id, supplier_product_name: 'Article D' },
+    ],
+  });
+  await supplierField.click();
+  await page.getByRole('option', { name: 'Saatgut D', exact: true }).click();
+  await save.click();
+  await editExisting.click();
+  await expect(productName).toHaveValue('Article D');
+  await expect(discard).toHaveCount(0);
+  await cancel.click();
+  await expect(dialog).toBeHidden();
+  await expect(section.getByText('Article D', { exact: true })).toBeVisible();
 });
 
 test.describe('crop page growing methods (#2912, #3096)', () => {
