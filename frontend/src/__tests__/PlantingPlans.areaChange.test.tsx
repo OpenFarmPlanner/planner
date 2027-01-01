@@ -94,16 +94,23 @@ const renderPlantingPlans = async (): Promise<void> => {
   await waitFor(() => expect(cellOf("planting_date")?.textContent).toBeTruthy());
 };
 
+const chooseBed = async (
+  user: ReturnType<typeof userEvent.setup>, bed: RegExp,
+): Promise<void> => {
+  await screen.findByRole("combobox", { name: "Standort, Parzelle, Beet suchen" }, { timeout: 5000 });
+  // A new row also offers the bed for individual plants, listed after the bed.
+  await waitFor(() => expect(screen.getAllByRole("option", { name: bed })[0])
+    .not.toHaveAttribute("aria-disabled", "true"));
+  await user.click(screen.getAllByRole("option", { name: bed })[0]);
+  await waitFor(() =>
+    expect(screen.queryByRole("combobox", { name: "Standort, Parzelle, Beet suchen" })).not.toBeInTheDocument());
+};
+
 const changeGrowingAreaToBedB = async (
   user: ReturnType<typeof userEvent.setup>,
 ): Promise<void> => {
   await user.dblClick(cellOf("bed")!);
-  await screen.findByRole("combobox", { name: "Standort, Parzelle, Beet suchen" });
-  const option = await screen.findByRole("option", { name: /Beet B/ });
-  await waitFor(() => expect(option).not.toHaveAttribute("aria-disabled", "true"));
-  await user.click(option);
-  await waitFor(() =>
-    expect(screen.queryByRole("combobox", { name: "Standort, Parzelle, Beet suchen" })).not.toBeInTheDocument());
+  await chooseBed(user, /Beet B/);
 };
 
 describe("PlantingPlans growing-area change", () => {
@@ -198,5 +205,59 @@ describe("PlantingPlans growing-area change", () => {
     expect(document.querySelector(".MuiDataGrid-row--editing")).toBeTruthy();
     expect(within(cellOf("sowing_date")!).getByRole("textbox")).toHaveValue("10.04.2026");
     expect(cellOf("bed")?.textContent).toContain("Beet B");
+  });
+});
+
+const editingCell = (field: string): HTMLElement =>
+  document.querySelector<HTMLElement>(`.MuiDataGrid-row--editing [data-field="${field}"]`)!;
+const inputOf = (field: string): HTMLInputElement =>
+  editingCell(field).querySelector<HTMLInputElement>('input:not([type="date"])')!;
+const expectAreaAndPlants = async (area: string, plants: string): Promise<void> => {
+  await waitFor(() => expect(inputOf("area_m2")).toHaveValue(area));
+  expect(inputOf("plants_count")).toHaveValue(plants);
+};
+
+describe("PlantingPlans suggested area of a new row", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    stubDesktopViewport();
+    for (const [property, value] of [["clientWidth", 3000], ["offsetWidth", 3000],
+      ["clientHeight", 900], ["offsetHeight", 900]] as const) {
+      Object.defineProperty(HTMLElement.prototype, property, { configurable: true, get: () => value });
+    }
+    apiMocks.cropList.mockResolvedValue({ data: { results: [
+      { id: 2, name: "Salat", plants_per_m2: 10, cultivation_types: ["direct_sowing"] },
+    ] } });
+    apiMocks.locationList.mockResolvedValue({ data: { results: [{ id: 1, name: "Hof" }] } });
+    apiMocks.fieldList.mockResolvedValue({ data: { results: [{ id: 11, name: "Parzelle 1", location: 1 }] } });
+    apiMocks.bedList.mockResolvedValue({ data: { results: [
+      { id: 101, name: "Beet A", field: 11, area_sqm: 10 },
+      { id: 102, name: "Beet B", field: 11, area_sqm: 12 },
+    ] } });
+    apiMocks.planList.mockResolvedValue({ data: { results: [] } });
+  });
+
+  const openNewRow = async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
+    render(<MemoryRouter initialEntries={["/?cropId=2"]}><PlantingPlans /></MemoryRouter>);
+    await waitFor(() => expect(cellOf("crop")).toBeTruthy());
+    await waitFor(() => expect(inputOf("planting_date")).toBeTruthy());
+    // The row is ready once its crop is named; a double click before that can be lost.
+    await waitFor(() => expect(inputOf("crop").value).toContain("Salat"));
+    await changeGrowingAreaToBedB(user);
+  };
+
+  it("fills in the plant count together with the suggested area", async () => {
+    const user = userEvent.setup();
+    await openNewRow(user);
+    await expectAreaAndPlants("12", "120");
+  });
+
+  it("takes the suggested plant count away with an emptied area", async () => {
+    const user = userEvent.setup();
+    await openNewRow(user);
+    await user.click(inputOf("area_m2"));
+    await user.clear(inputOf("area_m2"));
+
+    await waitFor(() => expect(inputOf("plants_count")).toHaveValue(""));
   });
 });

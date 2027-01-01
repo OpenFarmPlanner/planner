@@ -47,7 +47,8 @@ async function seedBeds(
 
   const { id: crop } = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
     name: 'Salat', propagation_duration_days: 21,
-    cultivation_type: 'pre_cultivation', cultivation_types: ['pre_cultivation'], plants_per_m2: 4,
+    cultivation_type: 'pre_cultivation', cultivation_types: ['pre_cultivation'],
+    row_spacing_m: 0.5, distance_within_row_m: 0.5, growth_duration_days: 60, harvest_duration_days: 14,
     crop_family: 'Asteraceae', rotation_break_years: 3,
   });
   const { id: plan } = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
@@ -62,6 +63,34 @@ async function seedBeds(
 test.describe('inline bed picker', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
+  });
+
+  /** A new table row with the crop chosen first, as from left to right. */
+  async function addRow(page: Page) {
+    await page.getByRole('button', { name: /^Anbauplan hinzufügen/ }).first().click();
+    const row = page.locator('.MuiDataGrid-row--editing');
+    await row.locator('[data-field="crop"] input').fill('Salat');
+    await page.getByRole('option', { name: /Salat/ }).click();
+    return {
+      row,
+      input: (field: string) => row.locator(`[data-field="${field}"] input[type="text"]`),
+      async chooseBed(name: string) {
+        await row.locator('[data-field="bed"]').dblclick();
+        await picker(page).fill(name);
+        await beds(page).getByRole('option', { name: new RegExp(name) }).first().click();
+        await expect(picker(page)).toHaveCount(0);
+      },
+    };
+  }
+
+  test('a new row takes area and plants from the chosen bed (#3348)', async ({ page, request }) => {
+    await seedBeds(page, request, 'bed-picker-suggestion');
+    const { input, chooseBed } = await addRow(page);
+
+    // 4 plants per m² on the whole bed.
+    await chooseBed('Salat 1');
+    await expect(input('area_m2')).toHaveValue('18,8');
+    await expect(input('plants_count')).toHaveValue('75');
   });
 
   test('opens by double click, Enter, F2 and typing, with focus returned on cancel', async ({ page, request }) => {

@@ -305,6 +305,7 @@ import {
 import { AppTooltip } from '../components/AppTooltip';
 import { areaFromBedMetres, bedMetresFromArea, resolveBedMetresWidth, type BedMetresWidth } from '../planting-plans/bedMetres';
 import { BedMetresEditCell, BedMetresHint } from '../planting-plans/BedMetresCell';
+import { useAreaSuggestion } from '../planting-plans/useAreaSuggestion';
 import { TruncatedTextWithTooltip } from "../components/TruncatedTextWithTooltip";
 import { dataGridHeaderLabelSx } from "../components/data-grid/dataGridHeaderLabelSx";
 import { GridHeaderHelp } from "../components/data-grid/GridHeaderHelp";
@@ -868,6 +869,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const [linkedPartnerHighlight, setLinkedPartnerHighlight] = useState<
     { rowId: GridRowId; fields: readonly string[] } | null
   >(null);
+  const areaSuggestion = useAreaSuggestion(measurements.system);
   const {
     areaValidationDialog,
     setAreaValidationDialog,
@@ -1038,15 +1040,17 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       nextBedId: number,
       freeAreaSqm: number | null,
     ): Promise<boolean> => {
-      const selectedBed = bedById.get(nextBedId);
-      const shouldAutofillArea = Boolean(row.isNew)
-        && (row.area_m2 === undefined || row.area_m2 === null);
-      // A new row takes the area that is still free in its period, so the
-      // save check accepts the picked bed; with nothing free,
-      // the area stays empty.
-      const offeredArea = freeAreaSqm ?? selectedBed?.area_sqm;
-      const autofillArea = offeredArea == null ? offeredArea : fittingPlanArea(offeredArea, measurements.system);
-      const changingFromIndividual = Boolean(row.isNew && isIndividualPlacement(row));
+      // The cell's row lacks what was entered since it rendered.
+      let draft = row;
+      if (row.isNew) {
+        await gridCommandApiRef.current?.setEditCellValues?.(rowId, (current) => {
+          draft = current as PlantingPlanRow;
+          return {};
+        });
+      }
+      const suggestsArea = Boolean(draft.isNew)
+        && (draft.area_m2 === undefined || draft.area_m2 === null);
+      const changingFromIndividual = Boolean(draft.isNew && isIndividualPlacement(draft));
       if (changingFromIndividual) lastEditedFieldRef.current = null;
       // Only the hierarchy fields the selection actually changes are written
       // back. `normalizeSelectionAfterBedChange` returns a whole row, and
@@ -1055,28 +1059,44 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       // edits, and feeding raw ISO date strings into the edit session of the
       // date columns, which MUI only accepts as `Date` objects.
       const { location_id, field_id, bed } = normalizeSelectionAfterBedChange(
-        row,
+        draft,
         nextBedId,
         fields,
         beds,
       );
-      const autofilledArea = shouldAutofillArea && autofillArea !== undefined && autofillArea !== null && autofillArea > 0
-        ? autofillArea : undefined;
+      // A new row takes the area that is still free in its period, so the
+      // save check accepts the picked bed; with nothing free,
+      // the area stays empty.
+      const suggestion = suggestsArea ? areaSuggestion.suggest(
+        draft,
+        freeAreaSqm ?? bedById.get(nextBedId)?.area_sqm,
+        planPlantDensity(cropById.get(draft.crop ?? undefined), draft.growing_method),
+      ) : undefined;
+      if (suggestion?.area_m2 !== undefined) lastEditedFieldRef.current = "area_m2";
 
-      return gridCommandApiRef.current?.applyDialogEditValues(rowId, {
-        location_id,
-        field_id,
-        bed,
-        ...(row.isNew ? { placement_mode: 'area', parcel: null, site: null } : {}),
-        ...(changingFromIndividual ? { plants_count: undefined } : {}),
-        // The stored assessment belongs to the saved bed. The save response
-        // supplies a new assessment, and a draft has none until it is saved.
-        rotation_status: undefined,
-        rotation_findings: undefined,
-        ...(autofilledArea !== undefined ? { area_m2: autofilledArea } : {}),
-      }) ?? false;
+      // The suggestion is not an entry of the user's.
+      linkedPartnerUpdateInProgressRef.current = Boolean(draft.isNew);
+      try {
+        const applied = await gridCommandApiRef.current?.applyDialogEditValues(rowId, {
+          location_id,
+          field_id,
+          bed,
+          ...(draft.isNew ? { placement_mode: 'area', parcel: null, site: null } : {}),
+          ...(changingFromIndividual ? { plants_count: undefined } : {}),
+          // The stored assessment belongs to the saved bed. The save response
+          // supplies a new assessment, and a draft has none until it is saved.
+          rotation_status: undefined,
+          rotation_findings: undefined,
+          ...suggestion,
+        }) ?? false;
+        // Written again one by one: the editors can lose one of two values set at once.
+        if (suggestion) await gridCommandApiRef.current?.setEditCellValues?.(rowId, () => suggestion);
+        return applied;
+      } finally {
+        linkedPartnerUpdateInProgressRef.current = false;
+      }
     },
-    [bedById, beds, fields, measurements.system],
+    [areaSuggestion, bedById, beds, cropById, fields],
   );
 
   const applyIndividualSelection = useCallback(async (rowId: GridRowId, parent: PlacementParent): Promise<boolean> => {
@@ -2164,6 +2184,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         preProcessEditCellProps: (params) => {
           if (params.hasChanged && !linkedPartnerUpdateInProgressRef.current) {
             lastEditedFieldRef.current = "plants_count";
+            areaSuggestion.keepCount(params.id);
             setAreaNotice(null);
           }
           return params.props;
@@ -2356,6 +2377,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     [
       applyBedSelection,
       applyIndividualSelection,
+      areaSuggestion,
       bedById,
       fieldById,
       locationById,
@@ -2467,14 +2489,16 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     }
 
     let partnerField: "area_m2" | "plants_count";
-    let partnerValue: number;
+    let partnerValue: number | null;
     if (source === "area_m2") {
       const numericArea = enteredNumber(entered);
-      if (numericArea === null) {
+      // A suggested plant count goes with its area (#3348); any other one stays.
+      if (numericArea === null && (entered !== "" || !areaSuggestion.hasSuggestedCount(params.id))) {
         return;
       }
       partnerField = "plants_count";
-      partnerValue = buildAreaAndPlantsDraft(row, enteredPlanArea(numericArea, measurements.system)).plants_count as number;
+      partnerValue = numericArea === null
+        ? null : buildAreaAndPlantsDraft(row, enteredPlanArea(numericArea, measurements.system)).plants_count as number;
     } else {
       const numericPlants = enteredNumber(entered);
       if (numericPlants === null) {
