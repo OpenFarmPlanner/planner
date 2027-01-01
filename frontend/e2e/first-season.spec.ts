@@ -20,6 +20,8 @@ test('chooses the first season year from planning, cancels, then retries from th
   await page.getByRole('button', { name: 'Saison anlegen', exact: true }).click();
   await expect(year).toHaveValue(defaultYear);
   await expect(year).toBeFocused();
+  // Cleared first: filling the suggested value again would not count as typed.
+  await year.fill('');
   await year.fill('2027');
   const month = dialog.getByRole('combobox', { name: 'Jährlicher Saisonbeginn', exact: true });
   await month.press('Enter');
@@ -77,5 +79,25 @@ test.describe('first season on a phone', () => {
     await expect(activeSeason.getByText('26/27', { exact: true })).toBeVisible();
     expect(await seasonsAt(page)).toMatchObject([{ label: '26/27', start_date: '2026-10-01', end_date: '2027-09-30' }]);
     expect(await apiRequest<SeasonPattern>(page, 'GET', '/season-pattern/')).toMatchObject({ start_day: 1, start_month: 10 });
+  });
+
+  test('the locked plan action of a crop creates the season and opens the new plan', async ({ page, request }, testInfo) => {
+    await loginWithDeterministicProject(page, request, 'first-season-crop-action', { loginAsAdmin: true });
+    const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Garten' });
+    const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { location: location.id, name: 'Nordacker' });
+    await apiRequest(page, 'POST', '/beds/', { field: field.id, name: 'Beet 1', area_sqm: 12 });
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', { name: 'Testsalat' });
+    await page.goto(`/app/crops?cropId=${crop.id}`);
+
+    await page.getByRole('button', { name: 'Anbauplan hinzufügen', exact: true }).tap();
+    const seasonDialog = page.getByRole('dialog', { name: 'Erste Saison anlegen', exact: true });
+    await testInfo.attach('crop-action-season-dialog', { body: await page.screenshot(), contentType: 'image/png' });
+    await seasonDialog.getByRole('button', { name: 'Anlegen', exact: true }).tap();
+
+    await expect(page).toHaveURL(/\/app\/planting-plans/);
+    const planDialog = page.getByRole('dialog', { name: 'Anbauplan hinzufügen', exact: true });
+    await expect(planDialog.getByRole('combobox', { name: 'Kultur' })).toContainText('Testsalat');
+    await testInfo.attach('crop-action-new-plan', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(await seasonsAt(page)).toHaveLength(1);
   });
 });
