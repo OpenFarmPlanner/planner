@@ -4,7 +4,7 @@ Onder **Mijn gewassen** houd je de gewassen bij die je teelt, met hun belangrijk
 
 1. Voeg een gewas toe met het pluspictogram of neem er een over uit de [gewassenbibliotheek](manual:crops#gewassenbibliotheek).
 2. Selecteer een gewas in de lijst om de details te bekijken en te bewerken.
-3. Voeg **rassen** toe aan een gewas. Wat je bij een ras niet invult, wordt van het gewas overgenomen.
+3. Voeg **rassen** toe aan een gewas. Wat je bij een ras niet invult, wordt van het gewas overgenomen. Heeft een ras eigen teeltwijzen, dan herstelt **Gewaswaarde gebruiken** onder **Teeltwijze** die van het gewas; het ras volgt dan ook latere wijzigingen.
 
 Het formulier toont eerst de waarden waarmee de planning rekent: naam, ras, teeltwijze, duur, afstanden, opbrengst en zaad. De rest volgt in onderdelen zoals **Meer gegevens** of **Kieming**. Een onderdeel blijft dichtgeklapt zolang het geen waarden bevat; de kleur die een gewas automatisch krijgt, telt daarbij niet.
 

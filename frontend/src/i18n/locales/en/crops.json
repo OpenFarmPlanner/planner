@@ -256,6 +256,7 @@
     "cultivationType": "Cultivation type",
     "cultivationTypeDirectSowing": "Direct sowing",
     "cultivationTypePreCultivation": "Transplanting",
+    "cultivationTypeRequired": "Choose a cultivation type or use the crop value.",
     "germinationRate": "Germination rate (%)",
     "germinationRatePlaceholder": "0-100",
     "germinationRateError": "Germination rate must be between 0 and 100",

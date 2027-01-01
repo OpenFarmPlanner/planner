@@ -4,7 +4,7 @@ Em **As minhas culturas** mantém as culturas que cultiva, com as suas proprieda
 
 1. Adicione uma cultura com o ícone de mais ou obtenha-a na [biblioteca de culturas](manual:crops#biblioteca-de-culturas).
 2. Selecione uma cultura na lista para ver e editar os detalhes.
-3. Adicione **variedades** a uma cultura. O que não for indicado numa variedade é obtido da cultura.
+3. Adicione **variedades** a uma cultura. O que não for indicado numa variedade é obtido da cultura. Se uma variedade tiver tipos de cultivo próprios, **Utilizar valor da cultura** por baixo de **Tipo de cultivo** repõe os da cultura; a variedade passa então a seguir também as alterações posteriores.
 
 O formulário mostra primeiro os valores com que o planeamento calcula: nome, variedade, tipo de cultivo, durações, distâncias, rendimento e sementes. O restante surge depois em secções como **Mais informações** ou **Germinação**. Uma secção fica fechada enquanto não tiver valores; a cor atribuída automaticamente a uma cultura não conta.
 

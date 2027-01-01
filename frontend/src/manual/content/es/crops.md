@@ -4,7 +4,7 @@ En **Mis cultivos** mantienes los cultivos que produces con sus propiedades prin
 
 1. Añade un cultivo con el icono más o toma uno de la [biblioteca de cultivos](manual:crops#biblioteca-de-cultivos).
 2. Selecciona un cultivo en la lista para ver y editar sus detalles.
-3. Añade **variedades** a un cultivo. Lo que no introduces en una variedad se toma del cultivo.
+3. Añade **variedades** a un cultivo. Lo que no introduces en una variedad se toma del cultivo. Si una variedad tiene tipos de cultivo propios, **Usar el valor del cultivo** bajo **Tipo de cultivo** restablece los del cultivo; la variedad sigue entonces también los cambios posteriores.
 
 El formulario muestra primero los valores con los que calcula la planificación: nombre, variedad, tipo de cultivo, duraciones, distancias, rendimiento y necesidad de semillas. El resto aparece después en secciones como **Más información** o **Germinación**. Una sección permanece cerrada mientras no contenga valores; el color que un cultivo recibe automáticamente no cuenta.
 

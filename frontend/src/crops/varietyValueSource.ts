@@ -436,3 +436,26 @@ export function getVarietyOwnTimingWindowSource(
   });
   return differs ? 'ownValue' : null;
 }
+
+/**
+ * The cultivation types a Sorte without own ones takes from its general crop,
+ * or null when there is nothing to inherit.
+ */
+export function getInheritableCultivation(
+  generalCrop: Pick<Crop, 'cultivation_types' | 'cultivation_type'> | null | undefined,
+): Required<Pick<Crop, 'cultivation_types' | 'cultivation_type'>> | null {
+  const types = generalCrop?.cultivation_types?.length
+    ? generalCrop.cultivation_types
+    : (generalCrop?.cultivation_type ? [generalCrop.cultivation_type] : []);
+  if (types.length === 0) return null;
+  return { cultivation_types: types, cultivation_type: generalCrop?.cultivation_type || types[0] };
+}
+
+/** Whether saving the draft would store the cultivation types on the Sorte itself. */
+export function storesOwnCultivation(draft: Partial<Crop>, baseline: Partial<Crop> | undefined): boolean {
+  return !(
+    baseline?.cultivation_types
+    && areCropValuesEqual(draft.cultivation_types, baseline.cultivation_types)
+    && areCropValuesEqual(draft.cultivation_type, baseline.cultivation_type)
+  );
+}

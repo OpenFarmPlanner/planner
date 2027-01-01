@@ -4,7 +4,7 @@ Under **My crops** you maintain the crops you grow with their key properties: sp
 
 1. Add a crop with the plus icon or take one from the [crop library](manual:crops#crop-library).
 2. Select a crop in the list to view and edit its details.
-3. Add **varieties** to a crop. Whatever you don't enter for a variety is taken from the crop.
+3. Add **varieties** to a crop. Whatever you don't enter for a variety is taken from the crop. If a variety has cultivation types of its own, **Use crop value** below **Cultivation type** restores the crop's; the variety then follows later changes too.
 
 The form shows the values that planning works with first: name, variety, cultivation type, durations, spacing, yield and seed demand. Everything else follows in sections such as **More details** or **Germination**. A section is closed while it holds no values; the colour a crop gets automatically does not count.
 

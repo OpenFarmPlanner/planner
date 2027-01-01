@@ -263,6 +263,7 @@
     "cultivationType": "Mode de culture",
     "cultivationTypeDirectSowing": "Semis direct",
     "cultivationTypePreCultivation": "Plantation",
+    "cultivationTypeRequired": "Choisissez un mode de culture ou utilisez la valeur de la culture.",
     "germinationRate": "Taux de germination (%)",
     "germinationRatePlaceholder": "0-100",
     "germinationRateError": "Le taux de germination doit être compris entre 0 et 100",

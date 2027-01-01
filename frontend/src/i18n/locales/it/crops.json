@@ -260,6 +260,7 @@
     "cultivationType": "Tipo di coltivazione",
     "cultivationTypeDirectSowing": "Semina diretta",
     "cultivationTypePreCultivation": "Trapianto",
+    "cultivationTypeRequired": "Scegli un tipo di coltivazione o usa il valore della coltura.",
     "germinationRate": "Tasso di germinazione (%)",
     "germinationRatePlaceholder": "0-100",
     "germinationRateError": "Il tasso di germinazione deve essere compreso tra 0 e 100",

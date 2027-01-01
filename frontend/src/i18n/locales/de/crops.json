@@ -256,6 +256,7 @@
     "cultivationType": "Anbauart",
     "cultivationTypeDirectSowing": "Direktsaat",
     "cultivationTypePreCultivation": "Pflanzung",
+    "cultivationTypeRequired": "Wähle eine Anbauart oder nutze den Kulturwert.",
     "germinationRate": "Keimrate (%)",
     "germinationRatePlaceholder": "0-100",
     "germinationRateError": "Keimrate muss zwischen 0 und 100 liegen",

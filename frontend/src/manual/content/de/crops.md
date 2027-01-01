@@ -4,7 +4,7 @@ Unter **Meine Kulturen** pflegst du die Kulturen, die du anbaust, mit ihren wich
 
 1. Füge mit dem Plus-Symbol eine Kultur hinzu oder übernimm eine aus der [Kulturbibliothek](manual:crops#kulturbibliothek).
 2. Wähle eine Kultur in der Liste, um ihre Details zu sehen und zu bearbeiten.
-3. Lege zu einer Kultur **Sorten** an. Was du bei einer Sorte nicht selbst einträgst, gilt wie bei der Kultur.
+3. Lege zu einer Kultur **Sorten** an. Was du bei einer Sorte nicht selbst einträgst, gilt wie bei der Kultur. Gibst du einer Sorte eigene Anbauarten, stellt **Kulturwert nutzen** unter **Anbauart** die der Kultur wieder her; die Sorte folgt dann auch späteren Änderungen.
 
 Das Formular zeigt zuerst die Werte, mit denen die Planung rechnet: Name, Sorte, Anbauart, Dauern, Abstände, Ertrag und Saatgutbedarf. Alles Weitere steht darunter in Abschnitten wie **Weitere Angaben** oder **Keimung**. Ein Abschnitt ist zugeklappt, solange er keine Werte enthält; die automatisch vergebene Farbe einer Kultur zählt dabei nicht.
 

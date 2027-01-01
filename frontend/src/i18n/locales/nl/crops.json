@@ -256,6 +256,7 @@
     "cultivationType": "Teeltwijze",
     "cultivationTypeDirectSowing": "Directe zaai",
     "cultivationTypePreCultivation": "Uitplanten",
+    "cultivationTypeRequired": "Kies een teeltwijze of gebruik de gewaswaarde.",
     "germinationRate": "Kiempercentage (%)",
     "germinationRatePlaceholder": "0-100",
     "germinationRateError": "Het kiempercentage moet tussen 0 en 100 liggen",

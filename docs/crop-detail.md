@@ -109,6 +109,14 @@ by itself, and its fields stay mounted while closed. A deep link
 submit open the section before focusing the field
 (`crops/openCropFormSections.ts`).
 
+A Sorte with a general Kultur that holds cultivation types of its own has **Use
+crop value** below the field (#2705). It shows the Kultur's types at once and the
+save sends `cultivation_types: []` with an empty `cultivation_type`, so the Sorte
+inherits again. Picking a type afterwards stores an own value, even one equal to
+the Kultur's (#2664). Emptying the selection on such a Sorte is a field error
+instead of silently storing the `pre_cultivation` default of crops without a
+general Kultur.
+
 Both read views show the effective life cycle and perennial standing time under
 General information. Site and plant health groups light, water, winter hardiness,
 pest/disease assignments and the existing prevention/general notes. Assignments

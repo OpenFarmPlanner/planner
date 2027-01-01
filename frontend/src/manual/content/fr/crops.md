@@ -4,7 +4,7 @@ Sous **Mes cultures**, vous gérez les cultures que vous produisez avec leurs pr
 
 1. Ajoutez une culture avec l’icône plus ou reprenez-en une de la [bibliothèque de cultures](manual:crops#bibliotheque-de-cultures).
 2. Sélectionnez une culture dans la liste pour consulter et modifier ses détails.
-3. Ajoutez des **variétés** à une culture. Ce que vous ne saisissez pas pour une variété est repris de la culture.
+3. Ajoutez des **variétés** à une culture. Ce que vous ne saisissez pas pour une variété est repris de la culture. Si une variété a ses propres modes de culture, **Utiliser la valeur de la culture** sous **Mode de culture** rétablit ceux de la culture ; la variété suit alors aussi les changements ultérieurs.
 
 Le formulaire affiche d’abord les valeurs utilisées par la planification : nom, variété, mode de culture, durées, espacements, rendement et besoin en semences. Le reste suit dans des sections comme **Autres informations** ou **Germination**. Une section reste fermée tant qu’elle ne contient aucune valeur ; la couleur attribuée automatiquement à une culture ne compte pas.
 

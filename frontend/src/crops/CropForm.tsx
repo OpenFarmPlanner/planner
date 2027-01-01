@@ -118,6 +118,8 @@ import { usePublicCropSuggestions } from './usePublicCropSuggestions';
 import {
   buildInheritedTimingWindows,
   buildInheritedValueBaseline,
+  getInheritableCultivation,
+  storesOwnCultivation,
   findGeneralCropForSpecies,
   getVarietyOwnTimingWindowSource,
   getVarietyOwnValueSource,
@@ -595,6 +597,12 @@ export function CropForm({
   // so the form shows them read-only here and they are edited on the Kultur.
   // Without a crop species they stay editable on the Sorte (#3387).
   const isSpeciesLinkedVariety = isProjectVariety && Boolean(formData.crop_species);
+  const inheritableCultivation = useMemo(
+    () => (isProjectVariety ? getInheritableCultivation(selectedSpeciesCrop) : null),
+    [isProjectVariety, selectedSpeciesCrop],
+  );
+  // Set by "use crop value": the draft shows the crop's types, the save sends none.
+  const [cultivationTypesReset, setCultivationTypesReset] = useState(false);
   const inheritedLight = !isProjectForm || isProjectVariety
     ? selectedSpeciesCrop?.light_requirement ?? (
       crop?.inherited_fields?.includes('light_requirement') ? crop.effective_values?.light_requirement : undefined
@@ -899,10 +907,16 @@ export function CropForm({
       result.errors.standing_time_years = t('siteHealth.standingTimeRequired');
       result.isValid = false;
     }
+    // An emptied selection is neither an own value nor the reset to the crop's.
+    if (mode === 'submit' && inheritableCultivation
+      && draft.cultivation_types?.length === 0 && !draft.cultivation_type) {
+      result.errors.cultivation_types = t('form.cultivationTypeRequired');
+      result.isValid = false;
+    }
     setErrors(result.errors);
     setIsValid(result.isValid);
     return result;
-  }, [crop, hasSubmitted, measurements, unitSystem, inheritedPlanningType, inheritedStandingTime, otherSupplierOffers, requireVariety, seedRateUnitConstraints, showSupplierDataSection, t]);
+  }, [crop, hasSubmitted, measurements, unitSystem, inheritableCultivation, inheritedPlanningType, inheritedStandingTime, otherSupplierOffers, requireVariety, seedRateUnitConstraints, showSupplierDataSection, t]);
 
   useEffect(() => {
     if (!isProjectForm) {
@@ -1020,6 +1034,9 @@ export function CropForm({
     if (dropsPickedVariety) {
       setPickedLibraryEntry(null);
     }
+    if (name === 'cultivation_types') {
+      setCultivationTypesReset(false);
+    }
     setFormData((prev) => {
       const updated = { ...prev, [name]: value, ...(dropsPickedVariety ? libraryLinkMarkers(openedFormData) : {}) };
       setIsDirty(true);
@@ -1053,6 +1070,15 @@ export function CropForm({
     setUserInteracted(true);
     setSaveError('');
   };
+
+  const resetCultivationTypes = () => {
+    if (!inheritableCultivation) return;
+    handleChange('cultivation_types', inheritableCultivation.cultivation_types);
+    handleChange('cultivation_type', inheritableCultivation.cultivation_type);
+    setCultivationTypesReset(true);
+  };
+  const hasOwnCultivationTypes = inheritableCultivation !== null && !cultivationTypesReset
+    && storesOwnCultivation(formData, isEdit ? buildInheritedValueBaseline(crop) : initialDraft);
 
   const getFieldPinProps: GetLibraryFieldPinProps = (field) => {
     if (libraryPinnableFields.length === 0) {
@@ -1449,6 +1475,8 @@ export function CropForm({
       && !hasExternalChanges
       && !companionRows.dirty
       && !hasInvalidRotationBreak
+      // Own types equal to the crop's look unchanged after the reset.
+      && !(cultivationTypesReset && storesOwnCultivation(openedFormData, buildInheritedValueBaseline(crop)))
       && !hasEffectiveCropFormChanges(buildInitialFormData(crop, initialDraft, unitSystem), formData, measurements)
     ) {
       onCancel();
@@ -1558,6 +1586,13 @@ export function CropForm({
       const windows = formData.timing_windows ?? [];
       const dataToSave: Partial<Crop> = {
         ...strippedData,
+        // The effective types still name the Sorte's old ones; the payload
+        // filters the seed rates by them.
+        ...(cultivationTypesReset && inheritableCultivation ? {
+          cultivation_types: [],
+          cultivation_type: '' as const,
+          effective_values: { ...strippedData.effective_values, ...inheritableCultivation },
+        } : {}),
         ...(isProjectForm ? { timing_windows: stripTimingWindowsMatchingBaseline(windows, timingWindowBaseline) } : {}),
       };
       if (showSupplierDataSection) {
@@ -2003,6 +2038,8 @@ export function CropForm({
               isPerennial={isPerennial}
               language={i18n?.resolvedLanguage ?? i18n?.language}
               planningTypeMode={planningTypeMode}
+              inheritsCultivationTypes={inheritableCultivation !== null}
+              onResetCultivationTypes={hasOwnCultivationTypes ? resetCultivationTypes : undefined}
               inheritedPlanningType={inheritedPlanningType}
               inheritedLifecycle={inheritedLifecycle}
               showPlanningTypeTabs={showPlanningTypeTabs}

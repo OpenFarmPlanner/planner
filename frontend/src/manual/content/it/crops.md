@@ -4,7 +4,7 @@ In **Le mie colture** gestisci le colture che produci con le loro proprietà pri
 
 1. Aggiungi una coltura con l’icona più o prendine una dalla [biblioteca delle colture](manual:crops#biblioteca-delle-colture).
 2. Seleziona una coltura nell’elenco per vederne e modificarne i dettagli.
-3. Aggiungi **varietà** a una coltura. Ciò che non inserisci per una varietà viene preso dalla coltura.
+3. Aggiungi **varietà** a una coltura. Ciò che non inserisci per una varietà viene preso dalla coltura. Se una varietà ha tipi di coltivazione propri, **Usa valore della coltura** sotto **Tipo di coltivazione** ripristina quelli della coltura; la varietà segue poi anche le modifiche successive.
 
 Il modulo mostra per primi i valori usati dalla pianificazione: nome, varietà, tipo di coltivazione, durate, distanze, resa e fabbisogno di sementi. Il resto segue in sezioni come **Altre informazioni** o **Germinazione**. Una sezione resta chiusa finché non contiene valori; il colore assegnato automaticamente a una coltura non conta.
 

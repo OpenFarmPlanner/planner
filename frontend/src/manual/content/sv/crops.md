@@ -4,7 +4,7 @@ Under **Mina grödor** anger du vilka grödor du odlar, hur tätt de ska stå, h
 
 1. Lägg till en gröda med plustecknet eller hämta en från [grödbiblioteket](manual:crops#grodbiblioteket).
 2. Välj en gröda i listan för att visa och redigera uppgifterna om den.
-3. Lägg till **sorter** för grödan. När du inte anger ett eget värde för en sort används grödans värde.
+3. Lägg till **sorter** för grödan. När du inte anger ett eget värde för en sort används grödans värde. Har en sort egna odlingsmetoder återställer **Använd grödans värde** under **Odlingsmetod** grödans; sorten följer då även senare ändringar.
 
 Formuläret visar först de värden som planeringen räknar med: namn, sort, odlingsmetod, tider, avstånd, skörd och utsädesbehov. Resten följer i avsnitt som **Fler uppgifter** eller **Groning**. Ett avsnitt är stängt så länge det saknar värden; färgen som en gröda får automatiskt räknas inte.
 

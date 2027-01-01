@@ -816,3 +816,146 @@ describe('CropForm optional sections (#3327)', () => {
     expect(onSave).not.toHaveBeenCalled();
   }, 20000);
 });
+
+describe('CropForm variety cultivation types (#2705)', () => {
+  const GENERAL: Crop = {
+    id: 10,
+    name: 'Möhre',
+    variety: '',
+    crop_species: 11,
+    cultivation_types: ['pre_cultivation'],
+    cultivation_type: 'pre_cultivation',
+    growth_duration_pre_cultivation_days: 60,
+  };
+  const OWN_VARIETY: Crop = {
+    id: 12,
+    name: 'Möhre',
+    variety: 'Nantaise',
+    crop_species: 11,
+    general_crop: GENERAL.id,
+    cultivation_types: ['direct_sowing'],
+    cultivation_type: 'direct_sowing',
+    inherited_fields: ['growth_duration_pre_cultivation_days'],
+    effective_values: {
+      cultivation_types: ['direct_sowing'],
+      cultivation_type: 'direct_sowing',
+      growth_duration_pre_cultivation_days: 60,
+    },
+  };
+  const INHERITING_VARIETY: Crop = {
+    ...OWN_VARIETY,
+    cultivation_types: [],
+    cultivation_type: '',
+    inherited_fields: ['cultivation_types', 'cultivation_type', 'growth_duration_pre_cultivation_days'],
+    effective_values: {
+      cultivation_types: ['pre_cultivation'],
+      cultivation_type: 'pre_cultivation',
+      growth_duration_pre_cultivation_days: 60,
+    },
+  };
+  const DIRECT = 'form.cultivationTypeDirectSowing';
+  const PLANTING = 'form.cultivationTypePreCultivation';
+
+  const renderForm = (crop: Crop) => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <CropForm crop={crop} crops={[...new Set([GENERAL, crop])]} formKind={crop.variety ? 'variety' : 'crop'}
+        onSave={onSave} onCancel={() => {}} />,
+    );
+    return onSave;
+  };
+  const typeSelect = () => screen.getByRole('combobox', { name: 'form.cultivationType' });
+  const resetButton = () => screen.queryByRole('button', { name: 'hierarchy.useCropValue' });
+  const toggleTypes = async (user: ReturnType<typeof userEvent.setup>, ...options: string[]) => {
+    await user.click(typeSelect());
+    for (const option of options) {
+      await user.click(screen.getByRole('option', { name: option }));
+    }
+    await user.keyboard('{Escape}');
+  };
+  const savedPayload = async (user: ReturnType<typeof userEvent.setup>, onSave: ReturnType<typeof vi.fn>) => {
+    await user.click(screen.getByRole('button', { name: /^form\.save/ }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    return buildCropSavePayload(onSave.mock.calls[0][0]);
+  };
+
+  it.each([
+    ['an inheriting variety', INHERITING_VARIETY],
+    ['the general crop', GENERAL],
+  ])('offers no reset for %s', (_label, crop) => {
+    renderForm(crop);
+
+    expect(typeSelect()).toHaveTextContent(PLANTING);
+    expect(resetButton()).not.toBeInTheDocument();
+  });
+
+  it('resets own types with the keyboard and saves them as inherited', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSave = renderForm(OWN_VARIETY);
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /^form\.name/ })).toHaveFocus());
+    expect(screen.queryByLabelText(/^form\.growthDurationDays/)).toHaveValue(null);
+
+    resetButton()?.focus();
+    await user.keyboard('{Enter}');
+
+    expect(typeSelect()).toHaveTextContent(PLANTING);
+    expect(typeSelect()).toHaveFocus();
+    expect(resetButton()).not.toBeInTheDocument();
+    // The duration shown is the one of the inherited type.
+    expect(screen.getByLabelText(/^form\.growthDurationDays/)).toHaveValue(60);
+
+    const payload = await savedPayload(user, onSave);
+    expect(payload.cultivation_types).toEqual([]);
+    expect(payload.cultivation_type).toBe('');
+    expect(payload.growth_duration_pre_cultivation_days).toBeNull();
+  }, 20000);
+
+  it('keeps a type chosen after the reset as the variety\'s own', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSave = renderForm(OWN_VARIETY);
+
+    await user.click(resetButton() as HTMLElement);
+    await toggleTypes(user, DIRECT);
+
+    expect(resetButton()).toBeInTheDocument();
+    const payload = await savedPayload(user, onSave);
+    expect(payload.cultivation_types).toEqual(['pre_cultivation', 'direct_sowing']);
+  }, 20000);
+
+  it('does not turn an emptied selection into the planting default', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSave = renderForm(INHERITING_VARIETY);
+
+    await toggleTypes(user, PLANTING);
+    await user.click(screen.getByRole('button', { name: /^form\.save/ }));
+
+    expect(await screen.findByText('form.cultivationTypeRequired')).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+
+    // Restoring the crop's types leaves nothing to save.
+    await user.click(resetButton() as HTMLElement);
+    expect(typeSelect()).toHaveTextContent(PLANTING);
+    expect(resetButton()).not.toBeInTheDocument();
+  }, 20000);
+
+  it('saves the reset of own types that equal the crop\'s', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSave = renderForm({ ...OWN_VARIETY, cultivation_types: ['pre_cultivation'], cultivation_type: 'pre_cultivation' });
+
+    await user.click(resetButton() as HTMLElement);
+
+    const payload = await savedPayload(user, onSave);
+    expect(payload.cultivation_types).toEqual([]);
+    expect(payload.cultivation_type).toBe('');
+  }, 20000);
+
+  it('keeps the planting default for a crop without a general crop', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSave = renderForm({ ...GENERAL, cultivation_types: ['direct_sowing'], cultivation_type: 'direct_sowing' });
+
+    await toggleTypes(user, DIRECT);
+
+    const payload = await savedPayload(user, onSave);
+    expect(payload.cultivation_types).toEqual(['pre_cultivation']);
+  }, 20000);
+});
