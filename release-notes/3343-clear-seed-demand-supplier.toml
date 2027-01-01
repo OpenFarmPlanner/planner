@@ -1,0 +1,28 @@
+id = "3343-clear-seed-demand-supplier"
+category = "improved"
+highlight = false
+link = "/app/seed-demand"
+
+[text.de]
+summary = "Im Saatgutbedarf kannst du den gewählten Lieferanten einer Kultur wieder entfernen."
+
+[text.en]
+summary = "In Seed demand, you can now remove the supplier you chose for a crop."
+
+[text.fr]
+summary = "Dans le besoin en semences, vous pouvez désormais retirer le fournisseur choisi pour une culture."
+
+[text.es]
+summary = "En la necesidad de semillas ya puedes quitar el proveedor elegido para un cultivo."
+
+[text.it]
+summary = "Nel fabbisogno di sementi ora puoi togliere il fornitore scelto per una coltura."
+
+[text.pt]
+summary = "Nas necessidades de sementes já pode retirar o fornecedor escolhido para uma cultura."
+
+[text.nl]
+summary = "Bij de zaadbehoefte kun je de gekozen leverancier van een gewas nu weer verwijderen."
+
+[text.sv]
+summary = "I utsädesbehovet kan du nu ta bort den valda leverantören för en gröda."

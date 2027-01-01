@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 
 import type { AreaRemovalEntries, AreaRemovalPreview, GeometryChangePreview, GeometryPreviewRequired, GeometryShortenedPlan } from '../../../api/types';
+import i18n from '../../../i18n';
 import type { UnitSystem } from '../../../utils/measurementConversion';
 import { AffectedPlanList } from '../geometryChange/AffectedPlanList';
 import { AreaRemovalDialog } from '../geometryChange/AreaRemovalDialog';
@@ -64,6 +65,50 @@ describe('GeometryChangeDialog', () => {
     render(<MemoryRouter><AffectedPlanList plans={{ count: 25, results }} linked locale="de-AT" /></MemoryRouter>);
     expect(screen.getAllByRole('link')).toHaveLength(5);
     expect(screen.getByText('und 20 weitere')).toBeVisible();
+  });
+
+  it.each(['de', 'en', 'fr', 'es', 'it', 'pt', 'nl', 'sv'])(
+    'shows recorded weights in the short form of the harvest list in %s (#3294)',
+    async (language) => {
+      await i18n.changeLanguage(language);
+      try {
+        const harvest = (quantity: string, unit: string) => ({
+          kind: 'harvest' as const, quantity, unit,
+        });
+        const results = [{
+          id: 1, label: 'Plan 1', start: null, end: null,
+          facts: [harvest('3', 'kg'), harvest('500', 'g'), harvest('4', 'piece'), harvest('2', 'bunch')],
+        }];
+        render(<AffectedPlanList plans={{ count: 1, results }} locale={language} removal deleting />);
+        const [kg, g, piece, bunch] = screen.getAllByRole('listitem').slice(1)
+          .map((item) => item.textContent?.replace(/\s/g, ' '));
+        expect(kg).toMatch(/3 kg$/);
+        expect(g).toMatch(/500 g$/);
+        expect(piece).toContain(`4 ${i18n.t('harvests:units.piece')}`);
+        expect(bunch).toContain(`2 ${i18n.t('harvests:units.bunch')}`);
+      } finally {
+        await i18n.changeLanguage('de');
+      }
+    },
+  );
+
+  it('shows recorded weights in pounds and ounces in a US customary project (#3294)', () => {
+    unitSystem.current = 'us_customary';
+    try {
+      const results = [{
+        id: 1, label: 'Plan 1', start: null, end: null,
+        facts: [
+          { kind: 'harvest' as const, quantity: '3', unit: 'kg' },
+          { kind: 'harvest' as const, quantity: '500', unit: 'g' },
+        ],
+      }];
+      render(<AffectedPlanList plans={{ count: 1, results }} locale="de" removal deleting />);
+      const [kg, g] = screen.getAllByRole('listitem').slice(1).map((item) => item.textContent?.replace(/\s/g, ' '));
+      expect(kg).toMatch(/6,61 lb$/);
+      expect(g).toMatch(/17,64 oz$/);
+    } finally {
+      unitSystem.current = 'metric';
+    }
   });
 
   it('previews a physical change from the selected season and confirms it', async () => {

@@ -547,9 +547,12 @@ function RootLayout() {
     () => topbarContextActions.find((action) => action.id === 'public-crop-library-my-contributions'),
     [topbarContextActions],
   );
+  // A phone has no keyboard, so its menu lists the actions without shortcuts.
   const cropImportExportActions = useMemo(
-    () => topbarContextActions.filter((action) => action.id !== 'crops-open-library'),
-    [topbarContextActions],
+    () => topbarContextActions
+      .filter((action) => action.id !== 'crops-open-library')
+      .map((action) => (isCompactTopbar ? { ...action, shortcutHint: undefined } : action)),
+    [isCompactTopbar, topbarContextActions],
   );
   // The fields-beds topbar has one "add" action, which adds a location;
   // plots are added from their location's row.

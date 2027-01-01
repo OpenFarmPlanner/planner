@@ -84,8 +84,9 @@ const renderKeyboardHook = (
     deferCrossRowEditOnClick?: boolean;
     viewportRowPageSize?: number;
     rootElement?: HTMLElement;
-    onRejectedRowEdgeTab?: (rowId: GridRowId) => boolean;
-    onMissingNameSubmit?: (rowId: GridRowId) => boolean;
+    onRejectedRowEdgeTab?: (rowId: GridRowId, field: string) => boolean;
+    holdInvalidEditCell?: (rowId: GridRowId, fromField: string | undefined, toField: string) => boolean;
+    onInvalidRowSubmit?: (rowId: GridRowId, field: string) => boolean;
     isSavingNewRow?: (rowId: GridRowId) => boolean;
   } = {},
 ) => {
@@ -155,7 +156,8 @@ const renderKeyboardHook = (
       setRowModesModel,
       setTreeActive,
       onRejectedRowEdgeTab: options.onRejectedRowEdgeTab,
-      onMissingNameSubmit: options.onMissingNameSubmit,
+      holdInvalidEditCell: options.holdInvalidEditCell,
+      onInvalidRowSubmit: options.onInvalidRowSubmit,
       isSavingNewRow: options.isSavingNewRow,
       stopEditingRow,
       toggleExpand,
@@ -454,11 +456,11 @@ describe('useHierarchyGridKeyboard', () => {
   });
 
   it('keeps the grid default Enter save on a text editor in an edited row', () => {
-    const onMissingNameSubmit = vi.fn(() => false);
+    const onInvalidRowSubmit = vi.fn(() => false);
     const { result } = renderKeyboardHook(
       { 101: { mode: GridRowModes.Edit } },
       rows,
-      { onMissingNameSubmit },
+      { onInvalidRowSubmit },
     );
     const event = makeKeyboardEvent('Enter', { target: document.createElement('input') });
 
@@ -466,16 +468,16 @@ describe('useHierarchyGridKeyboard', () => {
       result.current.handleCellKeyDown(makeCellParams(101, 'length_m'), event);
     });
 
-    expect(onMissingNameSubmit).toHaveBeenCalledWith(101);
+    expect(onInvalidRowSubmit).toHaveBeenCalledWith(101, 'length_m');
     expect(event.defaultMuiPrevented).toBe(false);
   });
 
-  it('prevents MUI Enter stop when onMissingNameSubmit rejects a nameless edited row', () => {
-    const onMissingNameSubmit = vi.fn(() => true);
+  it('prevents MUI Enter stop when onInvalidRowSubmit rejects a nameless edited row', () => {
+    const onInvalidRowSubmit = vi.fn(() => true);
     const { result } = renderKeyboardHook(
       { [unsavedBedRow.id]: { mode: GridRowModes.Edit } },
       [unsavedBedRow],
-      { onMissingNameSubmit },
+      { onInvalidRowSubmit },
     );
     const event = makeKeyboardEvent('Enter', { target: document.createElement('input') });
 
@@ -483,18 +485,18 @@ describe('useHierarchyGridKeyboard', () => {
       result.current.handleCellKeyDown(makeCellParams(unsavedBedRow.id, 'name', unsavedBedRow), event);
     });
 
-    expect(onMissingNameSubmit).toHaveBeenCalledWith(unsavedBedRow.id);
+    expect(onInvalidRowSubmit).toHaveBeenCalledWith(unsavedBedRow.id, 'name');
     expect(event.defaultMuiPrevented).toBe(true);
     expect(event.preventDefault).toHaveBeenCalled();
     expect(event.stopPropagation).toHaveBeenCalled();
   });
 
-  it('skips stopEditingRow on Ctrl+Enter when onMissingNameSubmit rejects a nameless edited row', () => {
-    const onMissingNameSubmit = vi.fn(() => true);
+  it('skips stopEditingRow on Ctrl+Enter when onInvalidRowSubmit rejects a nameless edited row', () => {
+    const onInvalidRowSubmit = vi.fn(() => true);
     const { result, stopEditingRow } = renderKeyboardHook(
       { [unsavedBedRow.id]: { mode: GridRowModes.Edit } },
       [unsavedBedRow],
-      { onMissingNameSubmit },
+      { onInvalidRowSubmit },
     );
     const event = makeKeyboardEvent('Enter', { ctrlKey: true, target: document.createElement('input') });
 
@@ -502,7 +504,7 @@ describe('useHierarchyGridKeyboard', () => {
       result.current.handleCellKeyDown(makeCellParams(unsavedBedRow.id, 'name', unsavedBedRow), event);
     });
 
-    expect(onMissingNameSubmit).toHaveBeenCalledWith(unsavedBedRow.id);
+    expect(onInvalidRowSubmit).toHaveBeenCalledWith(unsavedBedRow.id, 'name');
     expect(event.defaultMuiPrevented).toBe(true);
     expect(stopEditingRow).not.toHaveBeenCalled();
   });
@@ -988,7 +990,7 @@ describe('useHierarchyGridKeyboard', () => {
       act(() => {
         result.current.handleCellKeyDown(makeCellParams('field-1', 'notes'), forwardEdge);
       });
-      expect(onRejectedRowEdgeTab).toHaveBeenCalledWith('field-1');
+      expect(onRejectedRowEdgeTab).toHaveBeenCalledWith('field-1', 'notes');
       expect(forwardEdge.preventDefault).toHaveBeenCalled();
       expect(forwardEdge.stopPropagation).toHaveBeenCalled();
       expect(forwardEdge.defaultMuiPrevented).toBe(true);
@@ -1022,9 +1024,28 @@ describe('useHierarchyGridKeyboard', () => {
       act(() => {
         result.current.handleCellKeyDown(makeCellParams('field-1', 'name'), backwardEdge);
       });
-      expect(onRejectedRowEdgeTab).toHaveBeenCalledWith('field-1');
+      expect(onRejectedRowEdgeTab).toHaveBeenCalledWith('field-1', 'name');
       expect(backwardEdge.preventDefault).not.toHaveBeenCalled();
       expect(backwardEdge.defaultMuiPrevented).toBe(false);
+    });
+
+    it('keeps the focus when holdInvalidEditCell holds a Tab inside the row (#3458)', () => {
+      const holdInvalidEditCell = vi.fn(() => true);
+      const { result, focusCell } = renderKeyboardHook(
+        { 'field-1': { mode: GridRowModes.Edit } },
+        rows,
+        { holdInvalidEditCell },
+      );
+      const event = makeKeyboardEvent('Tab');
+
+      act(() => {
+        result.current.handleCellKeyDown(makeCellParams('field-1', 'name'), event);
+      });
+
+      expect(holdInvalidEditCell).toHaveBeenCalledWith('field-1', 'name', 'length_m');
+      expect(event.preventDefault).toHaveBeenCalled();
+      expect(event.defaultMuiPrevented).toBe(true);
+      expect(focusCell).not.toHaveBeenCalled();
     });
   });
 });

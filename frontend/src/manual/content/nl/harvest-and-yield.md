@@ -30,6 +30,7 @@ De werkelijke oogstdatums van een teelt kun je ook vastleggen in de [teeltplanta
 
 - Geregistreerde hoeveelheden volgen de oogstdatum. Gewogen hoeveelheden, stuks en bossen blijven gescheiden.
 - Met een filter op locatie, perceel of bed tellen alleen toegewezen hoeveelheden mee.
+- **Filters herstellen** wist gewas, ras, locatie, perceel en bed; de gekozen seizoenen blijven staan.
 - De opbrengst per m² per gewas gebruikt de toegewezen oogsten en de oppervlakten van dezelfde teelten.
 - Gearceerde balken markeren gedeeltelijke waarden, een streepje een ontbrekende waarde.
 

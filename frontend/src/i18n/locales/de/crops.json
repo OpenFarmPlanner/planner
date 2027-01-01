@@ -468,6 +468,7 @@
       }
     },
     "selectSupplier": "Lieferant auswählen",
+    "clearSupplier": "Kein Lieferant",
     "createSupplierAction": "Lieferant anlegen",
     "noSupplierData": "Keine Lieferantendaten vorhanden",
     "noSupplierAvailable": "Keine Lieferantendaten hinterlegt",

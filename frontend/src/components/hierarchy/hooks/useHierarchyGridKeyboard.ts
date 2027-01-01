@@ -98,17 +98,27 @@ interface UseHierarchyGridKeyboardParams {
   // stopRowEditMode directly.
   /**
    * Called when Tab on the last cell or Shift+Tab on the first cell crosses
-   * the edge of an editing row. Return true when focus was moved to an active
-   * error banner action so the edit stays open without re-sending the save.
+   * the edge of an editing row. Return true when the edit stays open: focus
+   * moved to an active error banner action, without re-sending the save, or
+   * to an invalid cell.
    */
-  onRejectedRowEdgeTab?: (rowId: GridRowId) => boolean;
+  onRejectedRowEdgeTab?: (rowId: GridRowId, field: string) => boolean;
   /**
    * Called on an explicit Enter or Ctrl/Cmd+Enter submit in an edited row.
-   * Return true when the row has no name so it stays in edit mode with its
-   * required-name error instead of being dropped or blocked silently.
+   * Return true when the row has no name or an invalid value so it stays in
+   * edit mode with that error instead of being dropped or blocked silently.
    */
-  onMissingNameSubmit?: (rowId: GridRowId) => boolean;
-  stopEditingRow: (rowId: GridRowId) => void;
+  onInvalidRowSubmit?: (rowId: GridRowId, field: string) => boolean;
+  /**
+   * Called before Tab or a click moves to another cell of the edited row
+   * (`fromField` is unknown for a click). Return true to keep the focus in an
+   * invalid cell and report it.
+   */
+  holdInvalidEditCell?: (rowId: GridRowId, fromField: string | undefined, toField: string) => boolean;
+  /** Reports an invalid value of the edited row; true when there is one. */
+  reportInvalidEditRow?: (rowId: GridRowId) => boolean;
+  /** Returns false when an invalid value keeps the row in edit mode. */
+  stopEditingRow: (rowId: GridRowId) => boolean | void;
   tableWrapperRef?: React.RefObject<HTMLElement | null>;
   toggleExpand: (rowId: GridRowId) => void;
 }
@@ -174,7 +184,9 @@ export function useHierarchyGridKeyboard({
   setTreeActive,
   spreadsheetMode,
   onRejectedRowEdgeTab,
-  onMissingNameSubmit,
+  onInvalidRowSubmit,
+  holdInvalidEditCell,
+  reportInvalidEditRow,
   stopEditingRow,
   tableWrapperRef,
   toggleExpand,
@@ -222,7 +234,7 @@ export function useHierarchyGridKeyboard({
     void runWhenRowEditSettled(
       () => isRowEditProcessing(gridApiRef.current?.state?.editRows, rowId),
       () => {
-        if (onMissingNameSubmit?.(rowId)) {
+        if (onInvalidRowSubmit?.(rowId, field)) {
           return;
         }
         stopEditingRow(rowId);
@@ -230,7 +242,7 @@ export function useHierarchyGridKeyboard({
     ).finally(() => {
       rowShortcutSaveInFlightRef.current.delete(rowKey);
     });
-  }, [gridApiRef, onMissingNameSubmit, stopEditingRow]);
+  }, [gridApiRef, onInvalidRowSubmit, stopEditingRow]);
 
   const navigateCell = useCallback((
     params: GridCellParams<HierarchyRow>,
@@ -265,13 +277,15 @@ export function useHierarchyGridKeyboard({
       })
       : null;
 
+    if (editMode && event.key === "Tab" && (target
+      ? holdInvalidEditCell?.(params.id, params.field, target.field)
+      : onRejectedRowEdgeTab?.(params.id, params.field))) {
+      event.preventDefault();
+      event.stopPropagation();
+      event.defaultMuiPrevented = true;
+      return true;
+    }
     if (!target) {
-      if (editMode && event.key === "Tab" && onRejectedRowEdgeTab?.(params.id)) {
-        event.preventDefault();
-        event.stopPropagation();
-        event.defaultMuiPrevented = true;
-        return true;
-      }
       return false;
     }
 
@@ -296,6 +310,7 @@ export function useHierarchyGridKeyboard({
   }, [
     columns,
     gridApiRef,
+    holdInvalidEditCell,
     isCellEditableProp,
     isHierarchyCellAction,
     onRejectedRowEdgeTab,
@@ -383,20 +398,35 @@ export function useHierarchyGridKeyboard({
     params: GridCellParams<HierarchyRow>,
     event?: React.MouseEvent<HTMLElement> & { defaultMuiPrevented?: boolean },
   ): void => {
-    if (!isCellFocusable(params.row, params.field)) {
+    const stayInEditedRow = (): void => {
       event?.preventDefault();
       event?.stopPropagation();
       if (event) {
         event.defaultMuiPrevented = true;
       }
+    };
+    const editingRowKey = getEditingRowId(rowModesModel);
+    const editingRowId = editingRowKey === undefined
+      ? undefined
+      : rowsById.get(editingRowKey)?.id ?? editingRowKey;
+    const isChangingEditedRow = editingRowId !== undefined && String(editingRowId) !== String(params.id);
+    const isFocusable = isCellFocusable(params.row, params.field);
+    if (editingRowId !== undefined && !isChangingEditedRow
+      && holdInvalidEditCell?.(editingRowId, undefined, params.field)) {
+      stayInEditedRow();
+      return;
+    }
+    if (!isFocusable) {
+      if (isChangingEditedRow) {
+        reportInvalidEditRow?.(editingRowId);
+      }
+      stayInEditedRow();
       return;
     }
 
-    const editingRowId = getEditingRowId(rowModesModel);
-    const isChangingEditedRow = editingRowId !== undefined && String(editingRowId) !== String(params.id);
-    if (isChangingEditedRow) {
-      const rowIdToStop = rowsById.get(editingRowId)?.id ?? editingRowId;
-      stopEditingRow(rowIdToStop);
+    if (isChangingEditedRow && stopEditingRow(editingRowId) === false) {
+      stayInEditedRow();
+      return;
     }
 
     rememberFocusedField(params.field);
@@ -423,8 +453,10 @@ export function useHierarchyGridKeyboard({
     cellEditing,
     deferCrossRowEditOnClick,
     gridApiRef,
+    holdInvalidEditCell,
     isCellEditableProp,
     isCellFocusable,
+    reportInvalidEditRow,
     rememberFocusedField,
     rememberRowSnapshot,
     rowModesModel,
@@ -544,7 +576,7 @@ export function useHierarchyGridKeyboard({
       && !keyboardEvent.nativeEvent?.isComposing
       && isRowEditing(rowModesModel, params.id)
       && !isSelectEditMenuInternalCloseTarget(keyboardEvent)
-      && onMissingNameSubmit?.(params.id)
+      && onInvalidRowSubmit?.(params.id, params.field)
     ) {
       keyboardEvent.preventDefault();
       keyboardEvent.stopPropagation();
@@ -603,7 +635,7 @@ export function useHierarchyGridKeyboard({
     navigateCell,
     navigateEdgeOrPage,
     notesEditor,
-    onMissingNameSubmit,
+    onInvalidRowSubmit,
     openContextMenuForRow,
     rememberFocusedField,
     rowModesModel,

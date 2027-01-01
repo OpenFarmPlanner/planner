@@ -160,6 +160,7 @@ import {
   normalizeAreaValue,
   parseAreaValue,
   parseDimensionValue,
+  findInvalidDimension,
 } from "../components/hierarchy/utils/hierarchyAreaParsing";
 import {
   useRegisterCommands,
@@ -659,7 +660,8 @@ function FieldsBedsHierarchy({
 
   const errorAlertId = useId();
   const errorAlertRef = useRef<HTMLDivElement | null>(null);
-  const rejectedSaveRowRef = useRef<{ rowKey: string; row: HierarchyRow } | null>(null);
+  // `field` is set for an invalid cell reported before any save was attempted.
+  const rejectedSaveRowRef = useRef<{ rowKey: string; row: HierarchyRow; field?: string } | null>(null);
   const [saveErrorFields, setSaveErrorFields] = useState<Record<string, Record<string, string>>>({});
   const setRowSaveErrorFields = useCallback((rowId: GridRowId, fieldErrors: Record<string, string>): void => {
     const key = String(rowId);
@@ -1763,45 +1765,6 @@ function FieldsBedsHierarchy({
 
   useRegisterCommands("areas-page", areaCommands);
 
-  // A real save attempt (MUI's stopRowEditMode -> processRowUpdate) never
-  // actually reaches processRowUpdate for a row with an empty required
-  // "name" cell: the name column's preProcessEditCellProps marks that cell
-  // `error: true`, and MUI's own row-editing machinery silently refuses to
-  // exit edit mode for a row with an errored cell - it never calls
-  // processRowUpdate at all. So any code path that wants to end a row's edit
-  // session (clicking outside the grid, clicking into a different row) has
-  // to pre-check for this itself instead of just asking MUI to save: a
-  // still-blank draft is discarded silently (nothing was entered, nothing to
-  // confirm), a nameless-but-partially-filled draft asks the user via a
-  // confirm dialog instead of silently discarding or straining the row in
-  // edit mode, and anything else goes through MUI's real save (matching
-  // normal click-away-to-save UX and avoiding silent data loss).
-  const stopRowEditModeSafely = useCallback((rowId: GridRowId): void => {
-    const draftRow = getDraftRow(rowId);
-    if (draftRow && isCompletelyEmptyNewHierarchyRow(draftRow)) {
-      discardRowEdit(rowId);
-      return;
-    }
-    if (draftRow && isPartiallyFilledNamelessNewHierarchyRow(draftRow)) {
-      exitToViewPreservingDraft(rowId, draftRow);
-      openUnsavedRowDialog(rowId);
-      return;
-    }
-    gridApiRef.current?.stopRowEditMode({ id: rowId });
-  }, [discardRowEdit, exitToViewPreservingDraft, getDraftRow, gridApiRef, openUnsavedRowDialog]);
-
-  // Clicking outside the grid while a row is being edited doesn't go through MUI's
-  // own cell-focus-out handling (that only fires when focus moves to another grid
-  // cell), so the row is neither saved nor discarded by default without this.
-  const handleClickOutsideGrid = useCallback((): void => {
-    const editingRowId = Object.entries(rowModesModel).find(
-      ([, mode]) => mode.mode === GridRowModes.Edit,
-    )?.[0];
-    if (editingRowId === undefined) return;
-    const rowId = rowsById.get(editingRowId)?.id ?? editingRowId;
-    stopRowEditModeSafely(rowId);
-  }, [rowModesModel, rowsById, stopRowEditModeSafely]);
-
   const handleContinueEditingUnsavedRow = useCallback((): void => {
     const rowId = unsavedRowDialogId;
     setUnsavedRowDialogId(null);
@@ -1829,23 +1792,6 @@ function FieldsBedsHierarchy({
     if (rowId === null) return;
     discardRowEdit(rowId, { force: true });
   }, [discardRowEdit, unsavedRowDialogId]);
-
-  useHierarchyKeyboard({
-    contextMenuState,
-    treeActiveRef,
-    tableWrapperRef,
-    rowsRef,
-    selectedRowIdRef,
-    expandedRowsRef,
-    activateFirstRow: activateFirstRowForKeyboard,
-    selectRow: selectRowForKeyboard,
-    setTreeActive,
-    toggleExpand,
-    discardActiveRowEdit: handleClickOutsideGrid,
-    openContextMenuForRow,
-    onInsertShortcut: handleCreateBySelection,
-    onDuplicateShortcut: handleDuplicateShortcut,
-  });
 
   const showPersistentContextMenuButton = isTouchLikePointer || isMobileViewport;
   const sizingRows = useMemo(() => {
@@ -1972,50 +1918,165 @@ function FieldsBedsHierarchy({
   const columnSizing = useGridColumnSizing(columns, "fieldsBedsHierarchy", userId, projectId, sizingContents);
   useGridColumnAutoFit(gridApiRef, columnSizing.autoFit);
 
-  const handleRejectedRowEdgeTab = useCallback((rowId: GridRowId): boolean => {
-    const rejected = rejectedSaveRowRef.current;
-    if (!rejected || !error || rejected.rowKey !== String(rowId)) {
-      return false;
-    }
-    const currentDraft = getDraftRow(rowId);
-    if (!currentDraft || !areRowDraftValuesEqual(columns, currentDraft, rejected.row, gridApiRef)) {
-      return false;
-    }
-    return focusFirstGridEditErrorAction(errorAlertRef.current);
-  }, [columns, error, getDraftRow, gridApiRef]);
-
-  const reportMissingNameOnSubmit = useCallback((rowId: GridRowId, draftRow: HierarchyRow): void => {
-    const message = t("validation.nameRequired");
-    setRowSaveErrorFields(rowId, { name: message });
+  // A rejected value keeps the row in edit mode: mark the cell, name the
+  // reason and bring the focus back to it.
+  const reportInvalidCell = useCallback((
+    rowId: GridRowId,
+    field: string,
+    message: string,
+    draftRow: HierarchyRow,
+  ): void => {
+    setRowSaveErrorFields(rowId, { [field]: message });
     setError(message);
-    rejectedSaveRowRef.current = { rowKey: String(rowId), row: draftRow };
-    const nameCellElement = gridApiRef.current?.getCellElement?.(rowId, "name");
-    const activeElement = document.activeElement;
-    const isNameInputFocused =
-      activeElement instanceof HTMLInputElement
-      && Boolean(nameCellElement?.contains(activeElement));
-    if (!isNameInputFocused) {
-      rememberFocusedField("name");
+    rejectedSaveRowRef.current = { rowKey: String(rowId), row: draftRow, field };
+    pendingSameRowEditTargetRef.current = null;
+    const isCellInputFocused = (): boolean => (
+      document.activeElement instanceof HTMLInputElement
+      && Boolean(gridApiRef.current?.getCellElement?.(rowId, field)?.contains(document.activeElement))
+    );
+    rememberFocusedField(field);
+    // After the current event: a press outside the table only moves the focus
+    // once its handlers have run.
+    window.setTimeout(() => {
+      if (isCellInputFocused() || isDialogInteractionTarget(document.activeElement)) return;
       setRowModesModel((previousModel) => ({
         ...previousModel,
-        [rowId]: { mode: GridRowModes.Edit, fieldToFocus: "name" },
+        [rowId]: { mode: GridRowModes.Edit, fieldToFocus: field },
       }));
       focusKeyboardNavigableCell<HierarchyRow>({
         api: gridApiRef.current,
-        cell: { id: rowId, field: "name" },
+        cell: { id: rowId, field },
         focusEditInput: true,
       });
-    }
-  }, [gridApiRef, rememberFocusedField, setError, setRowSaveErrorFields, t]);
+    }, 0);
+  }, [gridApiRef, rememberFocusedField, setError, setRowSaveErrorFields]);
 
-  const handleMissingNameSubmit = useCallback((rowId: GridRowId): boolean => {
+  // The grid never saves a row with an errored cell, so an invalid length or
+  // width is looked for before every way out of it.
+  const checkDraftDimensions = useCallback((rowId: GridRowId, preferredField?: string) => {
     const draftRow = getDraftRow(rowId);
-    if (!draftRow || (draftRow.name ?? "").trim() !== "") {
+    if (!draftRow) return null;
+    const invalid = findInvalidDimension(draftRow, measurements.locale, preferredField);
+    const reported = rejectedSaveRowRef.current;
+    if (!invalid && reported?.rowKey === String(rowId) && reported.field && reported.field !== "name") {
+      clearRowSaveErrorFields(rowId);
+      setError("");
+    }
+    return invalid ? { ...invalid, draftRow } : null;
+  }, [clearRowSaveErrorFields, getDraftRow, measurements.locale, setError]);
+
+  const reportInvalidDimension = useCallback((rowId: GridRowId, preferredField?: string): boolean => {
+    const invalid = checkDraftDimensions(rowId, preferredField);
+    if (!invalid) return false;
+    reportInvalidCell(rowId, invalid.field, t(invalid.error), invalid.draftRow);
+    return true;
+  }, [checkDraftDimensions, reportInvalidCell, t]);
+
+  // Within the row the focus is held once per rejected value, so the other
+  // cells stay reachable.
+  const holdInvalidEditCell = useCallback((
+    rowId: GridRowId,
+    fromField: string | undefined,
+    toField: string,
+  ): boolean => {
+    const invalid = checkDraftDimensions(rowId, fromField);
+    if (!invalid || invalid.field === toField) return false;
+    const reported = rejectedSaveRowRef.current;
+    if (
+      reported?.rowKey === String(rowId)
+      && reported.field === invalid.field
+      && reported.row[invalid.field] === invalid.draftRow[invalid.field]
+    ) {
       return false;
     }
-    reportMissingNameOnSubmit(rowId, draftRow);
+    reportInvalidCell(rowId, invalid.field, t(invalid.error), invalid.draftRow);
     return true;
-  }, [getDraftRow, reportMissingNameOnSubmit]);
+  }, [checkDraftDimensions, reportInvalidCell, t]);
+
+  const handleRejectedRowEdgeTab = useCallback((rowId: GridRowId, field: string): boolean => {
+    const rejected = rejectedSaveRowRef.current;
+    if (rejected && error && rejected.rowKey === String(rowId)) {
+      const currentDraft = getDraftRow(rowId);
+      if (currentDraft && areRowDraftValuesEqual(columns, currentDraft, rejected.row, gridApiRef)) {
+        return focusFirstGridEditErrorAction(errorAlertRef.current);
+      }
+    }
+    return reportInvalidDimension(rowId, field);
+  }, [columns, error, getDraftRow, gridApiRef, reportInvalidDimension]);
+
+  const handleInvalidRowSubmit = useCallback((rowId: GridRowId, field: string): boolean => {
+    const draftRow = getDraftRow(rowId);
+    if (!draftRow) return false;
+    if ((draftRow.name ?? "").trim() === "") {
+      reportInvalidCell(rowId, "name", t("validation.nameRequired"), draftRow);
+      return true;
+    }
+    return reportInvalidDimension(rowId, field);
+  }, [getDraftRow, reportInvalidCell, reportInvalidDimension, t]);
+
+  // A real save attempt (MUI's stopRowEditMode -> processRowUpdate) never
+  // actually reaches processRowUpdate for a row with an empty required
+  // "name" cell: the name column's preProcessEditCellProps marks that cell
+  // `error: true`, and MUI's own row-editing machinery silently refuses to
+  // exit edit mode for a row with an errored cell - it never calls
+  // processRowUpdate at all. So any code path that wants to end a row's edit
+  // session (clicking outside the grid, clicking into a different row) has
+  // to pre-check for this itself instead of just asking MUI to save: a
+  // still-blank draft is discarded silently (nothing was entered, nothing to
+  // confirm), a nameless-but-partially-filled draft asks the user via a
+  // confirm dialog instead of silently discarding or straining the row in
+  // edit mode, an invalid length or width is reported at its cell, and
+  // anything else goes through MUI's real save (matching normal
+  // click-away-to-save UX and avoiding silent data loss).
+  const stopRowEditModeSafely = useCallback((rowId: GridRowId): boolean => {
+    const draftRow = getDraftRow(rowId);
+    if (draftRow && isCompletelyEmptyNewHierarchyRow(draftRow)) {
+      discardRowEdit(rowId);
+      return true;
+    }
+    if (draftRow && isPartiallyFilledNamelessNewHierarchyRow(draftRow)) {
+      exitToViewPreservingDraft(rowId, draftRow);
+      openUnsavedRowDialog(rowId);
+      return true;
+    }
+    if (reportInvalidDimension(rowId)) {
+      return false;
+    }
+    gridApiRef.current?.stopRowEditMode({ id: rowId });
+    return true;
+  }, [
+    discardRowEdit, exitToViewPreservingDraft, getDraftRow, gridApiRef, openUnsavedRowDialog,
+    reportInvalidDimension,
+  ]);
+
+  // Clicking outside the grid while a row is being edited doesn't go through MUI's
+  // own cell-focus-out handling (that only fires when focus moves to another grid
+  // cell), so the row is neither saved nor discarded by default without this.
+  const handleClickOutsideGrid = useCallback((): void => {
+    const editingRowId = Object.entries(rowModesModel).find(
+      ([, mode]) => mode.mode === GridRowModes.Edit,
+    )?.[0];
+    if (editingRowId === undefined) return;
+    const rowId = rowsById.get(editingRowId)?.id ?? editingRowId;
+    stopRowEditModeSafely(rowId);
+  }, [rowModesModel, rowsById, stopRowEditModeSafely]);
+
+  useHierarchyKeyboard({
+    contextMenuState,
+    treeActiveRef,
+    tableWrapperRef,
+    rowsRef,
+    selectedRowIdRef,
+    expandedRowsRef,
+    activateFirstRow: activateFirstRowForKeyboard,
+    selectRow: selectRowForKeyboard,
+    setTreeActive,
+    toggleExpand,
+    discardActiveRowEdit: handleClickOutsideGrid,
+    openContextMenuForRow,
+    onInsertShortcut: handleCreateBySelection,
+    onDuplicateShortcut: handleDuplicateShortcut,
+  });
 
   const {
     handleCellClick: handleHierarchyCellClick,
@@ -2049,11 +2110,28 @@ function FieldsBedsHierarchy({
     setTreeActive,
     spreadsheetMode: !isMobileViewport && !isTouchLikePointer,
     onRejectedRowEdgeTab: handleRejectedRowEdgeTab,
-    onMissingNameSubmit: handleMissingNameSubmit,
+    onInvalidRowSubmit: handleInvalidRowSubmit,
+    holdInvalidEditCell,
+    reportInvalidEditRow: reportInvalidDimension,
     stopEditingRow: stopRowEditModeSafely,
     tableWrapperRef,
     toggleExpand,
   });
+
+  // A double click elsewhere would open a second row for editing while an
+  // invalid value keeps the first one open.
+  const handleHierarchyCellDoubleClick: typeof hierarchyCellEditing.handleCellDoubleClick = (params, event) => {
+    const isOtherRowInvalid = Object.entries(rowModesModel).some(([id, mode]) => {
+      if (mode.mode !== GridRowModes.Edit || id === String(params.id)) return false;
+      const draftRow = getDraftRow(rowsById.get(id)?.id ?? id);
+      return draftRow !== null && findInvalidDimension(draftRow, measurements.locale) !== null;
+    });
+    if (isOtherRowInvalid) {
+      (event as React.MouseEvent & { defaultMuiPrevented?: boolean }).defaultMuiPrevented = true;
+      return;
+    }
+    hierarchyCellEditing.handleCellDoubleClick(params, event);
+  };
 
   const getHierarchyCellClassName = useCallback((params: GridCellParams<HierarchyRow>): string => {
     const classes = [hierarchyCellEditing.getEditableCellClassName(params)];
@@ -2432,7 +2510,7 @@ function FieldsBedsHierarchy({
               sx={gridStyles}
               disableRowSelectionOnClick
               onCellClick={handleHierarchyCellClick}
-              onCellDoubleClick={hierarchyCellEditing.handleCellDoubleClick}
+              onCellDoubleClick={handleHierarchyCellDoubleClick}
               getCellClassName={getHierarchyCellClassName}
               onCellKeyDown={handleHierarchyCellKeyDown}
               localeText={gridLocaleText}

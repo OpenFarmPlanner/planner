@@ -1,0 +1,28 @@
+id = "3458-growing-areas-invalid-dimension-message"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "In der Tabelle der Anbauflächen wird eine ungültige Länge oder Breite jetzt an der Zelle gemeldet."
+
+[text.en]
+summary = "The Growing areas table now reports an invalid length or width at its cell."
+
+[text.fr]
+summary = "Le tableau des surfaces de culture signale désormais une longueur ou une largeur non valide dans sa cellule."
+
+[text.es]
+summary = "La tabla de áreas de cultivo ahora indica en la celda una longitud o una anchura no válida."
+
+[text.it]
+summary = "La tabella delle superfici di coltivazione ora segnala nella cella una lunghezza o larghezza non valida."
+
+[text.pt]
+summary = "A tabela das áreas de cultivo passa a indicar na célula um comprimento ou uma largura inválidos."
+
+[text.nl]
+summary = "De tabel met teeltoppervlakken meldt een ongeldige lengte of breedte nu bij de cel."
+
+[text.sv]
+summary = "Tabellen för odlingsytor visar nu en ogiltig längd eller bredd vid cellen."

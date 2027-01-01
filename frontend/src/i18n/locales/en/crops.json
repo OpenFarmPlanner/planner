@@ -468,6 +468,7 @@
       }
     },
     "selectSupplier": "Select supplier",
+    "clearSupplier": "No supplier",
     "createSupplierAction": "Create supplier",
     "noSupplierData": "No supplier data available",
     "noSupplierAvailable": "No supplier data recorded",

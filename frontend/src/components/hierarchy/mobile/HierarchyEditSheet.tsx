@@ -190,6 +190,8 @@ export function HierarchyEditSheet({
       area_sqm: mode === "edit" ? row?.area_sqm : undefined,
     };
     const area = calculateAreaValue(probeRow, measurements.system);
+    // Unknown is not 0: the API sends null for an area nobody measured or entered.
+    if (area === null || area === undefined || area === "") return undefined;
     const numericArea = typeof area === "number" ? area : Number(area);
     return Number.isFinite(numericArea) ? numericArea : undefined;
   }, [nodeType, parsedLength, parsedWidth, measurements.system, mode, row?.area_sqm]);
@@ -404,7 +406,6 @@ export function HierarchyEditSheet({
             icon={action.icon}
             color={action.color === "error" ? "error" : undefined}
             emphasized={action.emphasized}
-            shortcutHint={action.shortcutHint}
             renderPlainWhenUnadorned
             onClick={() => {
               setMenuAnchorEl(null);

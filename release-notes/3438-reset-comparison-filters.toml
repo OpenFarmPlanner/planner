@@ -1,0 +1,28 @@
+id = "3438-reset-comparison-filters"
+category = "improved"
+highlight = false
+link = "/app/yield-overview"
+
+[text.de]
+summary = "Beim Vergleich der Saisonen kannst du auch am großen Bildschirm alle Filter auf einmal zurücksetzen."
+
+[text.en]
+summary = "When comparing seasons, you can now reset all filters at once on large screens too."
+
+[text.fr]
+summary = "En comparant les saisons, vous pouvez désormais réinitialiser tous les filtres d’un coup sur grand écran aussi."
+
+[text.es]
+summary = "Al comparar temporadas, ahora puedes restablecer todos los filtros de una vez también en pantallas grandes."
+
+[text.it]
+summary = "Nel confronto tra stagioni ora puoi reimpostare tutti i filtri in una volta anche sugli schermi grandi."
+
+[text.pt]
+summary = "Ao comparar épocas, já pode repor todos os filtros de uma só vez também em ecrãs grandes."
+
+[text.nl]
+summary = "Bij het vergelijken van seizoenen kun je nu ook op grote schermen alle filters in één keer herstellen."
+
+[text.sv]
+summary = "När du jämför säsonger kan du nu återställa alla filter på en gång även på stora skärmar."

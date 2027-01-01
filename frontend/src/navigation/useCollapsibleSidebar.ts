@@ -1,17 +1,26 @@
 import { useCallback, useEffect, useState, type MouseEvent, type RefObject } from 'react';
+import { readStoredViewState, writeStoredViewState } from '../utils/viewStateStorage';
 
 /**
- * Persisted per browser, so it survives a reload. The spelling is depended on
- * by tabs that are already open across a deploy - do not rename it.
+ * The user's last choice on a large screen, once per browser. The spelling is
+ * depended on by tabs that are already open across a deploy - do not rename it.
  */
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'openfarmplanner.sidebarCollapsed';
+
+/** Narrower screens always start collapsed; large ones restore the stored choice. */
+function initialCollapsed(collapsedForBreakpoint: boolean): boolean {
+  return collapsedForBreakpoint || (readStoredViewState(
+    SIDEBAR_COLLAPSED_STORAGE_KEY,
+    (value) => (typeof value === 'boolean' ? value : undefined),
+  ) ?? false);
+}
 
 /** Anything the user could have meant to click, rather than the sidebar itself. */
 const INTERACTIVE_SELECTOR =
   'a, button, input, textarea, select, [role="button"], [role="link"], [tabindex]';
 
 interface UseCollapsibleSidebarOptions {
-  /** What the current breakpoint wants: wider screens expanded, narrower collapsed. */
+  /** True below the large breakpoint, where the stored choice is neither read nor written. */
   collapsedForBreakpoint: boolean;
   expandButtonRef: RefObject<HTMLButtonElement | null>;
   collapseButtonRef: RefObject<HTMLButtonElement | null>;
@@ -33,26 +42,23 @@ export function useCollapsibleSidebar({
   expandButtonRef,
   collapseButtonRef,
 }: UseCollapsibleSidebarOptions): CollapsibleSidebar {
-  const [collapsed, setCollapsed] = useState(collapsedForBreakpoint);
+  // Read in the initial state so a stored choice does not flash the other state first.
+  const [collapsed, setCollapsed] = useState(() => initialCollapsed(collapsedForBreakpoint));
 
   useEffect(() => {
-    const storedValue = window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY);
-    if (storedValue !== null) {
-      setCollapsed(storedValue === 'true');
+    setCollapsed(initialCollapsed(collapsedForBreakpoint));
+  }, [collapsedForBreakpoint]);
+
+  const storeChoice = useCallback((next: boolean): void => {
+    if (!collapsedForBreakpoint) {
+      writeStoredViewState(SIDEBAR_COLLAPSED_STORAGE_KEY, next);
     }
-  }, []);
-
-  // Declared after the one above so it still wins on mount, as it did when both
-  // effects sat in the page. Crossing the breakpoint is not a user preference,
-  // so unlike the toggle this deliberately does not write to storage.
-  useEffect(() => {
-    setCollapsed(collapsedForBreakpoint);
   }, [collapsedForBreakpoint]);
 
   const toggle = useCallback((): void => {
     setCollapsed((previous) => {
       const next = !previous;
-      window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(next));
+      storeChoice(next);
       // Transfer focus to the counterpart button so keyboard users don't lose their position
       requestAnimationFrame(() => {
         if (next) {
@@ -63,7 +69,7 @@ export function useCollapsibleSidebar({
       });
       return next;
     });
-  }, [collapseButtonRef, expandButtonRef]);
+  }, [collapseButtonRef, expandButtonRef, storeChoice]);
 
   const handleBackgroundClick = useCallback((event: MouseEvent<HTMLElement>): void => {
     if (!collapsed) {
@@ -77,8 +83,8 @@ export function useCollapsibleSidebar({
       return;
     }
     setCollapsed(false);
-    window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, 'false');
-  }, [collapsed]);
+    storeChoice(false);
+  }, [collapsed, storeChoice]);
 
   return { collapsed, toggle, handleBackgroundClick };
 }

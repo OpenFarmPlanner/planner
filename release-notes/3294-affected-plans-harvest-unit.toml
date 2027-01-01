@@ -1,0 +1,28 @@
+id = "3294-affected-plans-harvest-unit"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Die Liste der betroffenen Anbaupläne zeigt Erntemengen kurz, etwa „3 kg“ statt „3 Kilogramm (kg)“."
+
+[text.en]
+summary = "The list of affected planting plans shows harvest amounts in short form, such as “3 kg” instead of “3 Kilograms (kg)”."
+
+[text.fr]
+summary = "La liste des plans de culture concernés affiche les récoltes en abrégé, par exemple « 3 kg » au lieu de « 3 Kilogrammes (kg) »."
+
+[text.es]
+summary = "La lista de planes de cultivo afectados muestra las cosechas en forma corta, como «3 kg» en vez de «3 Kilogramos (kg)»."
+
+[text.it]
+summary = "L’elenco dei piani di coltivazione interessati mostra i raccolti in forma breve, «3 kg» invece di «3 Chilogrammi (kg)»."
+
+[text.pt]
+summary = "A lista dos planos de cultivo afetados mostra as colheitas em forma curta, como «3 kg» em vez de «3 Quilogramas (kg)»."
+
+[text.nl]
+summary = "De lijst met betrokken teeltplannen toont oogsthoeveelheden kort, zoals „3 kg” in plaats van „3 Kilogram (kg)”."
+
+[text.sv]
+summary = "Listan över berörda odlingsplaner visar skördemängder i kort form, till exempel ”3 kg” i stället för ”3 Kilogram (kg)”."
