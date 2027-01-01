@@ -75,12 +75,15 @@ export function useBedLengthFeedback(canUndo: boolean) {
     show(message, 'success');
   }, [t]);
 
-  /** Shows the one message of the save, which may start with what was saved for the parcel. */
-  const reportBeds = useCallback((beds: BedLengthChange, batchId: number, saved?: string) => {
+  /**
+   * Shows the one message of the save, which may start with what was saved for the parcel. A save in
+   * Graphic also moved beds and is one step of its history, so it offers only undo (#3364).
+   */
+  const reportBeds = useCallback((beds: BedLengthChange, batchId: number, saved?: string, offerReset = true) => {
     const message = [saved, describeBeds(beds, 'saved')].filter(Boolean).join(' ');
     const earlier = beds.previous_length_m;
     refreshAreas();
-    if (earlier !== null && earlier < beds.length_m) {
+    if (offerReset && earlier !== null && earlier < beds.length_m) {
       const requestId = crypto.randomUUID();
       const values = { length: length(earlier), unit: measurements.unit('length') };
       offerAction(

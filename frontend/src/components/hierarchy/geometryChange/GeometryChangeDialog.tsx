@@ -213,14 +213,16 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
     setProblem(null);
     try {
       const { data } = await growingAreaGeometryAPI.confirm(token, crypto.randomUUID());
-      announceGeometryChange(data, request.graphic_resize?.view_season);
       const message = committedAction === 'physical_change'
         ? t('hierarchy:geometryChange.savedFromSeason', {
           date: date(proposal.effective_from), proposed: facts(proposal.proposed) })
         : initialSetup ? t('fields:graphical.dimensions.saved', { name: request.name })
           : t('hierarchy:geometryChange.savedCorrection');
-      if (proposal.bed_lengths && typeof data.batch_id === 'number') {
-        reportBeds(proposal.bed_lengths, data.batch_id, message);
+      const beds = proposal.bed_lengths;
+      const shownByGraphic = announceGeometryChange(data, request.graphic_resize?.view_season,
+        beds ? `${message} ${describeBeds(beds, 'saved')}` : undefined);
+      if (beds && typeof data.batch_id === 'number') {
+        if (!shownByGraphic) reportBeds(beds, data.batch_id, message, !request.graphic_resize);
       } else showGlobalSnackbar({ severity: 'success', message });
       onDone(season ? 'later_season' : true);
     } catch (error) {

@@ -252,7 +252,7 @@ def _following_bed_areas(
 def _save_unused_directly(
     request: Any, instance: Model, kind: AreaKind, validated_data: dict[str, Any],
     target: GrowingAreaGeometryVersion | None, proposed: GeometryFacts,
-    length_change: ParcelLengthChange | None,
+    length_change: ParcelLengthChange | None, *, graphic: bool, placement: dict[str, Any] | None,
 ) -> bool:
     """Save an unused area without a preview; False when its beds cannot follow it."""
     if length_change is not None and target is not None:
@@ -260,6 +260,7 @@ def _save_unused_directly(
             receipt = save_parcel_with_beds(
                 request.active_project, instance, target, proposed,
                 user_id=request.user.pk, actor_label=_current_actor_label(request),
+                graphic=graphic, placement=placement,
             )
         except GeometryChangeConflict:
             return False
@@ -317,9 +318,7 @@ def guard_geometry_update(
         )
         _strip(kind, validated_data)
         return
-    from_graphic = graphic_position_edit or (match is not None and not is_correction)
-    follows = kind == 'field' and not from_graphic
-    length_change = ParcelLengthChange.between(base, proposed) if follows else None
+    length_change = ParcelLengthChange.between(base, proposed) if kind == 'field' else None
     ensure_changed_area_fits(
         request.active_project, instance, kind, base, proposed, as_of,
         _following_bed_areas(request.active_project, instance, length_change, as_of),
@@ -348,6 +347,7 @@ def guard_geometry_update(
             )
             if _save_unused_directly(
                 request, instance, kind, validated_data, target, proposed, length_change,
+                graphic=graphic_position_edit, placement=placement,
             ):
                 return
     physical_change = (

@@ -7,8 +7,9 @@ import {
 } from './utils';
 
 // In Edit graphic a selected parcel, bed or site gets resize handles. Dragging
-// an edge changes that dimension in 10 cm steps; the form follows, contained
-// beds keep their size, and release commits the checked size and position.
+// an edge changes that dimension in 10 cm steps; the form follows, and release
+// commits the checked size and position. Beds follow the length of their parcel
+// (#3364) and keep their size in every other resize.
 
 const LOCATION = 'Griffhof';
 
@@ -30,7 +31,7 @@ const shapeBox = (page: Page, testId: string, coordinates: 'page' | 'stage' = 'p
       .find(item => item.container().isConnected);
     const shape = stage?.find('Rect').find(item => item.getAttr('data-testid') === id);
     if (!stage || !shape) return null;
-    if (space === 'stage') return shape.getClientRect({ relativeTo: stage });
+    if (space === 'stage') return shape.getClientRect({ relativeTo: stage, skipStroke: true });
     const frame = stage.container().getBoundingClientRect();
     const rect = shape.getClientRect();
     return { x: frame.left + rect.x, y: frame.top + rect.y, width: rect.width, height: rect.height };
@@ -57,15 +58,16 @@ async function expectMeters(input: ReturnType<Page['getByRole']>, expected: numb
 async function setup(page: Page, request: Parameters<typeof loginWithDeterministicProject>[1], project: string, withSeason = true) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, project, { loginAsAdmin: true });
+  let season: { id: number } | undefined;
   if (withSeason) {
     const today = new Date();
-    const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
       start_date: today.toISOString().slice(0, 10),
       end_date: new Date(today.getTime() + 90 * 86400_000).toISOString().slice(0, 10),
     });
     await page.evaluate(id => {
       localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(id));
-    }, season.id);
+    }, season!.id);
   }
   const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
     name: LOCATION, length_m: 60, width_m: 40,
@@ -76,7 +78,7 @@ async function setup(page: Page, request: Parameters<typeof loginWithDeterminist
   const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
     name: 'Griffbeet', field: field.id, length_m: 5, width_m: 1.2,
   });
-  return { location, field, bed };
+  return { location, field, bed, season };
 }
 
 const waitForDimensionCommit = (page: Page) => page.waitForResponse(response =>
@@ -456,4 +458,282 @@ test('keeps every measurement visible on narrow screens and in fullscreen', asyn
       }
     });
   }
+});
+
+test.describe('beds follow the length of their parcel (#3364)', () => {
+  const PARCEL = 'Griffparzelle';
+  // Units of a saved bed position per metre in the padded frame of a 20 × 10 m parcel.
+  const UNITS = { x: 16, y: 15.8 };
+
+  /** The parcel of 20 m with bed A of 20 m and bed B of 12 m that starts at 5 m. */
+  async function setupBeds(page: Page, request: Parameters<typeof setup>[1], project: string) {
+    const { location, field, season, bed: first } = await setup(page, request, project);
+    await apiRequest(page, 'DELETE', `/beds/${first.id}/`);
+    const bed = (name: string, length: number) => apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name, field: field.id, length_m: length, width_m: 2,
+    });
+    const a = await bed('Beet A', 20);
+    const b = await bed('Beet B', 12);
+    await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
+      field_layouts: [{ field: field.id, x: 180, y: 360 }],
+      bed_layouts: [{ bed: a.id, x: UNITS.x, y: 0 }, { bed: b.id, x: 5 * UNITS.x, y: 5 * UNITS.y }],
+      location_boundary: { x: 0, y: 0 },
+    });
+    const shown = async () => {
+      const [parcel, bedA, bedB] = await Promise.all([
+        shapeBox(page, `field-rect-${field.id}`, 'stage'), shapeBox(page, `bed-rect-${a.id}`, 'stage'),
+        shapeBox(page, `bed-rect-${b.id}`, 'stage'),
+      ]);
+      return { parcel: parcel!, a: bedA!, b: bedB! };
+    };
+    /** Lengths in metres, and where bed B starts from the origin of the parcel, as drawn. */
+    const drawn = async (vertical = false) => {
+      const rects = await shown();
+      const round = (value: number) => Math.round(value / 18 * 10) / 10;
+      if (vertical) {
+        return { parcel: round(rects.parcel.height), a: round(rects.a.height), b: round(rects.b.height) };
+      }
+      return {
+        parcel: round(rects.parcel.width), a: round(rects.a.width), b: round(rects.b.width),
+        // In the default view the length runs from right to left.
+        start: round(rects.parcel.x + rects.parcel.width - rects.b.x - rects.b.width),
+      };
+    };
+    const saved = async () => {
+      const [parcel, bedA, bedB] = await Promise.all([
+        apiRequest<{ length_m: number }>(page, 'GET', `/fields/${field.id}/`),
+        apiRequest<{ length_m: number }>(page, 'GET', `/beds/${a.id}/`),
+        apiRequest<{ length_m: number }>(page, 'GET', `/beds/${b.id}/`),
+      ]);
+      return [parcel.length_m, bedA.length_m, bedB.length_m];
+    };
+    return { location, field, season, a, b, drawn, saved };
+  }
+
+  const panelOf = (page: Page) => page.getByRole('region', { name: `Abmessungen von „${PARCEL}“` });
+  /** Selects the parcel beside its beds. */
+  const selectParcel = async (page: Page, fieldId: number, touch = false, free: { xRatio?: number; yRatio?: number } = { yRatio: 0.9 }) => {
+    const point = await canvasInteractionPoint(page, `field-rect-${fieldId}`, free);
+    if (touch) await page.touchscreen.tap(point.x, point.y);
+    else await page.mouse.click(point.x, point.y);
+    await expect(panelOf(page)).toBeVisible();
+  };
+  /** Drags through the offsets in metres; the caller releases. */
+  const holdHandle = async (page: Page, name: string, ...offsets: [number, number][]) => {
+    await expect.poll(() => handle(page, name)).not.toBeNull();
+    const point = (await handle(page, name))!;
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    for (const [x, y] of offsets) {
+      await page.mouse.move(point.x + x * point.meter, point.y + y * point.meter, { steps: 6 });
+    }
+  };
+  const undoLast = async (page: Page) => {
+    await waitForGraphicWriteIdle(page, 'undo');
+    const reverted = page.waitForResponse(response => response.url().endsWith('/revert/'));
+    await page.keyboard.press('Control+z');
+    expect((await reverted).ok(), await (await reverted).text()).toBe(true);
+  };
+  const START = { parcel: 20, a: 20, b: 12, start: 5 };
+
+  test('shows the result while dragging, saves it on release and restores it in one step', async ({ page, request }) => {
+    const { location, field, drawn, saved } = await setupBeds(page, request, 'graphic-beds-follow');
+    await openGraphicEditor(page, location.id);
+    await expect.poll(drawn).toEqual(START);
+    let requests = 0;
+    page.on('request', item => { if (item.url().includes('/api/') && item.method() !== 'GET') requests += 1; });
+    await selectParcel(page, field.id);
+
+    for (const [name, metersX, expected] of [
+      ['middle-left', 2, { parcel: 18, a: 18, b: 12, start: 5 }],
+      ['middle-left', 5, { parcel: 15, a: 15, b: 12, start: 3 }],
+      ['bottom-left', 10, { parcel: 10, a: 10, b: 10, start: 0 }],
+      ['middle-left', -3.95, { parcel: 24, a: 24, b: 12, start: 5 }],
+      // The edge at the origin: the beds keep their place in the parcel.
+      ['middle-right', -1.95, { parcel: 18, a: 18, b: 12, start: 5 }],
+      ['top-right', -4.95, { parcel: 15, a: 15, b: 12, start: 3 }],
+    ] as const) {
+      await test.step(`${name} to ${expected.parcel} m`, async () => {
+        requests = 0;
+        await holdHandle(page, name, [metersX, 0]);
+        await expect.poll(drawn).toEqual(expected);
+        expect(requests).toBe(0);
+        const committed = waitForDimensionCommit(page);
+        await page.mouse.up();
+        expect((await committed).ok(), await (await committed).text()).toBe(true);
+        await expect.poll(saved).toEqual([expected.parcel, expected.a, expected.b]);
+        await waitForGraphicWriteIdle(page, 'undo');
+        expect(await drawn()).toEqual(expected);
+        const message = page.getByRole('alert').filter({ hasText: /Beet/ });
+        await expect(message).toHaveCount(1);
+        await expect(message.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
+        await undoLast(page);
+        await expect.poll(saved).toEqual([20, 20, 12]);
+        await expect.poll(drawn).toEqual(START);
+        // The message of an undone change does not offer the same undo again.
+        await expect(message).toHaveCount(0);
+      });
+    }
+  });
+
+  test('saves nothing for the original size or a cancelled gesture', async ({ page, request }) => {
+    const { location, field, drawn, saved } = await setupBeds(page, request, 'graphic-beds-follow-cancel');
+    await openGraphicEditor(page, location.id);
+    await selectParcel(page, field.id);
+    let writes = 0;
+    page.on('request', item => { if (['PUT', 'PATCH', 'POST'].includes(item.method())) writes += 1; });
+    await holdHandle(page, 'middle-left', [10, 0]);
+    await expect.poll(drawn).toEqual({ parcel: 10, a: 10, b: 10, start: 0 });
+    const point = (await handle(page, 'middle-left'))!;
+    await page.mouse.move(point.x - 10 * point.meter, point.y, { steps: 6 });
+    await expect.poll(drawn).toEqual(START);
+    await page.mouse.up();
+    await expect.poll(drawn).toEqual(START);
+
+    for (const cancel of [
+      () => page.keyboard.press('Escape'),
+      () => page.evaluate(() => { window.dispatchEvent(new Event('pointercancel')); }),
+      () => page.evaluate(() => { window.dispatchEvent(new Event('blur')); }),
+    ]) {
+      await holdHandle(page, 'middle-left', [5, 0]);
+      await expect.poll(drawn).toEqual({ parcel: 15, a: 15, b: 12, start: 3 });
+      await cancel();
+      await expect.poll(drawn).toEqual(START);
+      await page.mouse.up();
+    }
+    expect(writes).toBe(0);
+    expect(await saved()).toEqual([20, 20, 12]);
+  });
+
+  test('the sidebar gives the same result, its message undoes the same step, and a width changes no bed', async ({ page, request }) => {
+    const { location, field, b, drawn, saved } = await setupBeds(page, request, 'graphic-beds-follow-sidebar');
+    await openGraphicEditor(page, location.id);
+    await selectParcel(page, field.id);
+    const length = panelOf(page).getByRole('textbox', { name: 'Länge (m)' });
+    const typed = waitForDimensionCommit(page);
+    await length.fill('15');
+    await expect.poll(drawn).toEqual({ parcel: 15, a: 15, b: 12, start: 3 });
+    await length.press('Enter');
+    expect((await typed).ok(), await (await typed).text()).toBe(true);
+    await expect.poll(saved).toEqual([15, 15, 12]);
+    await waitForGraphicWriteIdle(page, 'undo');
+    expect(await drawn()).toEqual({ parcel: 15, a: 15, b: 12, start: 3 });
+
+    const undone = page.waitForResponse(response => response.url().endsWith('/revert/'));
+    await page.getByRole('alert').getByRole('button', { name: 'Rückgängig' }).click();
+    expect((await undone).ok()).toBe(true);
+    await expect.poll(saved).toEqual([20, 20, 12]);
+    await expect.poll(drawn).toEqual(START);
+    const history = page.getByTestId('graphical-history-tools');
+    await expect(history.getByRole('button', { name: 'Rückgängig' })).toBeDisabled();
+    await waitForGraphicWriteIdle(page, 'redo');
+    await history.getByRole('button', { name: 'Wiederholen' }).click();
+    await expect.poll(saved).toEqual([15, 15, 12]);
+    await undoLast(page);
+    await expect.poll(drawn).toEqual(START);
+
+    await expect(length).toBeEditable();
+    const narrower = waitForDimensionCommit(page);
+    const width = panelOf(page).getByRole('textbox', { name: 'Breite (m)' });
+    await width.fill('6');
+    await width.press('Enter');
+    expect((await narrower).ok()).toBe(true);
+    await waitForGraphicWriteIdle(page, 'undo');
+    await expect.poll(saved).toEqual([20, 20, 12]);
+    expect(await apiRequest(page, 'GET', `/beds/${b.id}/`)).toMatchObject({ length_m: 12, width_m: 2 });
+    await page.getByRole('button', { name: /^\d+ Layout(problem|warnung)/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Layoutprüfung' })
+      .getByText('Beet B ragt über die nutzbare Fläche von Griffparzelle hinaus.')).toBeVisible();
+  });
+
+  test('asks before planting plans get shorter and restores everything on cancel', async ({ page, request }) => {
+    const { location, field, season, a, drawn, saved } = await setupBeds(page, request, 'graphic-beds-follow-plans');
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name: 'Griffsalat', growth_duration_days: 50, harvest_duration_days: 14,
+    });
+    const start = new Date(Date.now() + 10 * 86400_000).toISOString().slice(0, 10);
+    const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+      crop: crop.id, bed: a.id, season: season!.id, planting_date: start, area_usage_sqm: 40,
+    });
+    await openGraphicEditor(page, location.id);
+    await selectParcel(page, field.id);
+    const dialog = page.getByRole('dialog', { name: new RegExp(PARCEL) });
+    await dragHandle(page, 'middle-left', 2, 0);
+    await expect(dialog).toContainText('36');
+    await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(drawn).toEqual(START);
+    expect(await saved()).toEqual([20, 20, 12]);
+
+    await dragHandle(page, 'middle-left', 2, 0);
+    await dialog.getByRole('button', { name: 'Alles zusammen kürzen' }).click();
+    await expect.poll(saved).toEqual([18, 18, 12]);
+    const areaOf = async () => Number((await apiRequest<{ area_usage_sqm: string }>(
+      page, 'GET', `/planting-plans/${plan.id}/`)).area_usage_sqm);
+    expect(await areaOf()).toBe(36);
+    await expect.poll(drawn).toEqual({ parcel: 18, a: 18, b: 12, start: 5 });
+    await undoLast(page);
+    await expect.poll(saved).toEqual([20, 20, 12]);
+    await expect.poll(drawn).toEqual(START);
+    expect(await areaOf()).toBe(40);
+  });
+
+  test('works in a rotated view', async ({ page, request }) => {
+    const { location, field, a, drawn, saved } = await setupBeds(page, request, 'graphic-beds-follow-rotated');
+    await openGraphicEditor(page, location.id);
+    await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
+    await selectParcel(page, field.id, false, { xRatio: 0.1 });
+    await holdHandle(page, 'bottom-center', [0, -5]);
+    await expect.poll(() => drawn(true)).toEqual({ parcel: 15, a: 15, b: 12 });
+    const committed = waitForDimensionCommit(page);
+    await page.mouse.up();
+    expect((await committed).ok(), await (await committed).text()).toBe(true);
+    await expect.poll(saved).toEqual([15, 15, 12]);
+
+    // The message stays usable after leaving Graphic.
+    await openPlanningDestination(page, 'fields-beds');
+    await expect(page.getByTestId('graphical-canvas-tools')).toHaveCount(0);
+    await page.getByRole('alert').getByRole('button', { name: 'Rückgängig' }).click();
+    await expect.poll(saved).toEqual([20, 20, 12]);
+    await expect(page.locator(`[role="row"][data-id="${a.id}"] [data-field="length_m"]`)).toContainText('20');
+  });
+
+  test.describe('on touchscreens', () => {
+    test.use({ hasTouch: true });
+    for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }]) {
+      test(`works with a finger at ${viewport.width} × ${viewport.height}`, async ({ page, request }) => {
+        const { location, field, drawn, saved } = await setupBeds(page, request, `graphic-beds-follow-${viewport.width}`);
+        await page.setViewportSize(viewport);
+        await openGraphicEditor(page, location.id);
+        await selectParcel(page, field.id, true);
+        await expect.poll(() => handle(page, 'middle-left')).not.toBeNull();
+        const point = (await handle(page, 'middle-left'))!;
+        const client = await page.context().newCDPSession(page);
+        const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', meters?: number) =>
+          client.send('Input.dispatchTouchEvent', {
+            type, touchPoints: meters === undefined ? [] : [{ x: point.x + meters * point.meter, y: point.y }],
+          });
+        const drag = async () => {
+          await touch('touchStart', 0);
+          for (const meters of [1, 2, 3, 4, 5]) await touch('touchMove', meters);
+          await expect.poll(async () => (await drawn()).b).toBe(12);
+          await expect.poll(async () => Math.abs((await drawn()).a - 15)).toBeLessThanOrEqual(0.2);
+        };
+        await drag();
+        await touch('touchCancel');
+        await expect.poll(drawn).toEqual(START);
+        expect(await saved()).toEqual([20, 20, 12]);
+
+        const committed = waitForDimensionCommit(page);
+        await drag();
+        await touch('touchEnd');
+        expect((await committed).ok(), await (await committed).text()).toBe(true);
+        const [parcel, a, b] = await saved();
+        expect(parcel).toBeLessThan(16);
+        expect([a, b]).toEqual([parcel, 12]);
+        await waitForGraphicWriteIdle(page, 'undo');
+        expect((await drawn()).start).toBeCloseTo(parcel - 12, 5);
+      });
+    }
+  });
 });

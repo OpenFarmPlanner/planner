@@ -921,6 +921,9 @@ export const bedAPI = {
   delete: (id: number) => http.delete(`/beds/${id}/`),
 };
 
+/** A parcel save also names the beds that changed with its length (#3358). */
+type SavedField = Field & { bed_lengths?: BedLengthChange & { batch_id: number } };
+
 const growingAreaURL = (kind: GrowingAreaKind, id: number) =>
   `/${{ bed: 'beds', field: 'fields', location: 'locations' }[kind]}/${id}/`;
 const correctionParams = { geometry_action: 'correction' };
@@ -928,7 +931,7 @@ const correctionParams = { geometry_action: 'correction' };
 export const growingAreaGeometryAPI = {
   updateFromGraphic: (kind: GrowingAreaKind, id: number, data: GraphicMeasurementUpdate,
     options: { correction?: boolean; automatic?: boolean } = {}) =>
-    http.patch<Bed | Field | Location>(growingAreaURL(kind, id), {
+    http.patch<Bed | SavedField | Location>(growingAreaURL(kind, id), {
       ...data, ...(kind !== 'location' && { graphic_position_edit: true }),
     }, { params: options.correction ? correctionParams : options.automatic ? { graphic_measurement: 'checked' } : undefined }),
   correctMeasurements: (kind: GrowingAreaKind, id: number, data: {
@@ -1349,7 +1352,7 @@ export const fieldAPI = {
   get: (id: number) => http.get<Field>(`/fields/${id}/`),
   create: (data: Field) => http.post<Field>('/fields/', withActiveProject(data)),
   update: (id: number, data: Field, options?: { graphicPositionEdit: boolean }) =>
-    http.put<Field & { bed_lengths?: BedLengthChange & { batch_id: number } }>(`/fields/${id}/`, withActiveProject({
+    http.put<SavedField>(`/fields/${id}/`, withActiveProject({
       ...data, ...(options?.graphicPositionEdit && { graphic_position_edit: true }),
     })),
   duplicate: (id: number, data: FieldDuplicatePayload) =>

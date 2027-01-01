@@ -602,6 +602,7 @@
     "appendChanged": "De geschikte teeltplannen zijn gewijzigd. Laad de opties opnieuw en controleer ze.",
     "placementSaved": "Plantposities opgeslagen.",
     "geometryUnknown": "De gemeten afmetingen van dit teeltgebied ontbreken.",
+    "locationSizeMissing": "De plant kan niet worden opgeslagen: de locatie heeft geen lengte en breedte. Vul beide bij de locatie in, in de lijst onder ‘Teeltoppervlakken’.",
     "outsideLocation": "Plaats de plant binnen de grens van de locatie.",
     "parentAmbiguous": "Dit punt ligt in overlappende teeltgebieden. Kies een eenduidige positie.",
     "geometryChanged": "De teeltgebieden zijn gewijzigd. Vernieuw de plattegrond en controleer de posities opnieuw.",

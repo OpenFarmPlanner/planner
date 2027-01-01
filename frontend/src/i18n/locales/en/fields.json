@@ -602,6 +602,7 @@
     "appendChanged": "The compatible planting plans changed. Reload and review the choices.",
     "placementSaved": "Plant placement saved.",
     "geometryUnknown": "Measured dimensions are missing for this growing area.",
+    "locationSizeMissing": "The plant cannot be saved: the location has no length and width. Enter both for the location in the list under “Fields”.",
     "outsideLocation": "Place the stem inside the location boundary.",
     "parentAmbiguous": "This point lies in overlapping growing areas. Choose a clear position.",
     "geometryChanged": "The growing areas changed. Refresh the layout and check the positions again.",

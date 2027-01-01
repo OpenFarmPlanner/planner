@@ -132,14 +132,19 @@ export const GEOMETRY_CHANGE_COMMITTED_EVENT = 'ofp:geometry-change-committed';
 export interface GeometryChangeCommitted {
   batchId: number;
   graphicScope?: { locationId: number; season: number | null };
+  /** What to tell the user about the beds that changed with a parcel. */
+  bedMessage?: string;
 }
 
-export function announceGeometryChange(data: Record<string, unknown>, graphicSeason?: number | null): void {
+/** Returns whether Graphic shows `bedMessage` itself, with the Undo of its own history (#3364). */
+export function announceGeometryChange(
+  data: Record<string, unknown>, graphicSeason?: number | null, bedMessage?: string,
+): boolean {
   const { batch_id: batchId, location_id: locationId } = data;
-  if (typeof batchId !== 'number') return;
+  if (typeof batchId !== 'number') return false;
   const graphicScope = typeof locationId === 'number' && graphicSeason !== undefined
     ? { locationId, season: graphicSeason } : undefined;
-  window.dispatchEvent(new CustomEvent<GeometryChangeCommitted>(GEOMETRY_CHANGE_COMMITTED_EVENT, {
-    detail: { batchId, graphicScope },
+  return !window.dispatchEvent(new CustomEvent<GeometryChangeCommitted>(GEOMETRY_CHANGE_COMMITTED_EVENT, {
+    detail: { batchId, graphicScope, bedMessage }, cancelable: Boolean(bedMessage),
   }));
 }
