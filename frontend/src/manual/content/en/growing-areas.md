@@ -30,6 +30,7 @@ If you farm several sites, add more under **Locations** with address, coordinate
 - The icon **Create a planting plan for this bed** plans straight on a bed.
 - Rename, remove and other actions are in the right-click context menu.
 - When removing an area, choose whether to keep its entries. Keeping them preserves the area on recorded work and clears purely planned assignments.
+- Remove several beds or several fields of one location in one step: select them with `Shift`, `Ctrl` or `⌘` + click (on touchscreens, long-press and choose **Select multiple**), then choose **Remove areas**. You confirm at most once, and **Undo** restores all of them together.
 
 ## Cultivation environment and crop rotation
 

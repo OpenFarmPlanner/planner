@@ -125,6 +125,8 @@ import { useHierarchyRowWindow } from "../components/hierarchy/hooks/useHierarch
 import { useHierarchyStableScrollbar } from "../components/hierarchy/hooks/useHierarchyStableScrollbar";
 import { hasPersistedEntityId } from "../components/hierarchy/utils/hierarchyUtils";
 import { useBedOperations } from "../components/hierarchy/hooks/useBedOperations";
+import { selectableArea, useHierarchyAreaSelection } from "../components/hierarchy/hooks/useHierarchyAreaSelection";
+import { HierarchySelectionBar } from "../components/hierarchy/HierarchySelectionBar";
 import { useHierarchyDelete } from "../components/hierarchy/hooks/useHierarchyDelete";
 import { isFocusOnOtherRowCell, useHierarchyGridFocus } from "../components/hierarchy/hooks/useHierarchyGridFocus";
 import { useHierarchyNavigationState } from "../components/hierarchy/hooks/useHierarchyNavigationState";
@@ -592,7 +594,7 @@ function FieldsBedsHierarchy({
     return () => cancelAnimationFrame(frame);
   }, [gridApiRef, hierarchyRowWindow, plantingPlanHierarchyLoading, loading, rows, selectRow]);
 
-  const { deleteHierarchyRowWithUndo } = useHierarchyDelete({
+  const { deleteHierarchyRowsWithUndo } = useHierarchyDelete({
     fields, beds, fetchData, setLocations, setFields, setBeds, setSelectedRowId, setError,
     rowSnapshotRef, setRowModesModel, setDraftValidationWarning,
   });
@@ -1631,15 +1633,36 @@ function FieldsBedsHierarchy({
     preventReadOnlyCellMouseFocus(event);
   }, [isHierarchyCellFocusable, rowsById]);
 
+  const getEditingRowId = useCallback(() => Object.entries(rowModesModelRef.current).find(
+    ([, mode]) => mode.mode === GridRowModes.Edit,
+  )?.[0] ?? null, []);
+  const areaSelection = useHierarchyAreaSelection({
+    rows: rows as HierarchyRow[],
+    fields,
+    scope: `${projectId}:${activeSeasonId ?? ""}`,
+    currentRowIdRef: selectedRowIdRef,
+    editingRowId: getEditingRowId,
+  });
+  const removeSelectedAreas = useEventCallback(async (): Promise<void> => {
+    if (await deleteHierarchyRowsWithUndo(areaSelection.selectedRows)) areaSelection.clear();
+  });
+  /** A row's remove action takes the whole selection along when the row is part of it. */
+  const removeAreaRow = useEventCallback((row: HierarchyRow): void => {
+    if (areaSelection.selectedRowIds.has(row.id)) void removeSelectedAreas();
+    else void deleteHierarchyRowsWithUndo([row]);
+  });
+  const selectedAreaCount = areaSelection.selectedRows.length;
+
   // Read the current row from refs at call time so these callbacks are stable
   // and don't trigger re-renders of areaCommands on every navigation keypress.
   const handleDeleteSelected = useCallback(() => {
-    const row = rowsRef.current.find((r) => r.id === selectedRowIdRef.current);
-    if (!row) return;
-    if (row.type === "location" || row.type === "field" || row.type === "bed") {
-      void deleteHierarchyRowWithUndo(row);
+    if (selectedAreaCount) {
+      void removeSelectedAreas();
+      return;
     }
-  }, [deleteHierarchyRowWithUndo, rowsRef, selectedRowIdRef]);
+    const row = rowsRef.current.find((r) => r.id === selectedRowIdRef.current);
+    if (row) removeAreaRow(row);
+  }, [removeAreaRow, removeSelectedAreas, rowsRef, selectedAreaCount, selectedRowIdRef]);
 
   const handleCreateBySelection = useCallback(() => {
     const row = rowsRef.current.find((r) => r.id === selectedRowIdRef.current);
@@ -1710,12 +1733,16 @@ function FieldsBedsHierarchy({
       duplicateShortcutHint: row.type === "bed"
         ? t(isApplePlatform() ? "actions.duplicateShortcutHintMac" : "actions.duplicateShortcutHint") : undefined,
       createPlantingPlan: row.type === "bed" && bedId ? () => handleCreatePlantingPlan(bedId) : undefined,
-      remove: () => { void deleteHierarchyRowWithUndo(row); },
+      selectSeveral: selectableArea(row, fields) && !areaSelection.selectedRowIds.has(row.id)
+        ? () => areaSelection.selectFromMenu(row) : undefined,
+      remove: () => { removeAreaRow(row); },
     }, t);
   }, [
     navigate,
     openRowDetails,
-    deleteHierarchyRowWithUndo,
+    areaSelection,
+    fields,
+    removeAreaRow,
     handleAddBed,
     handleAddField,
     handleCreatePlantingPlan,
@@ -1821,7 +1848,7 @@ function FieldsBedsHierarchy({
 
   const deleteVisibleRow = useEventCallback((rowId: GridRowId) => {
     const row = rowsById.get(String(rowId));
-    if (row) void deleteHierarchyRowWithUndo(row);
+    if (row) removeAreaRow(row);
   });
   const addBedFromColumn = useEventCallback(handleAddBed);
   const addFieldFromColumn = useEventCallback((locationId?: number) => {
@@ -2233,11 +2260,12 @@ function FieldsBedsHierarchy({
       ? { panel: { target: columnsAnchorEl, placement: "bottom-start" as const } }
       : {}),
   }), [columnsAnchorEl, defaultsPending, widthReset]);
-  const getRowClassName = useCallback((params: GridRowParams<HierarchyRow>) => (
-    params.id === highlightedRowId
-      ? `ofp-hierarchy-row-${params.row.type} ofp-hierarchy-row-highlighted`
-      : `ofp-hierarchy-row-${params.row.type}`
-  ), [highlightedRowId]);
+  const { selectedRowIds } = areaSelection;
+  const getRowClassName = useCallback((params: GridRowParams<HierarchyRow>) => [
+    `ofp-hierarchy-row-${params.row.type}`,
+    params.id === highlightedRowId ? "ofp-hierarchy-row-highlighted" : "",
+    selectedRowIds.has(params.id) ? "ofp-hierarchy-row-area-selected" : "",
+  ].filter(Boolean).join(" "), [highlightedRowId, selectedRowIds]);
 
   const shouldShowMissingDimensionsHint = useMemo(() => {
     const hasBeds = beds.length > 0;
@@ -2466,10 +2494,18 @@ function FieldsBedsHierarchy({
             }}
             onClick={() => setTreeActive(true)}
             onKeyDown={handleHierarchyHeaderControlTab}
-            onPointerDownCapture={rememberSameRowPointerEditTarget}
+            onPointerDownCapture={(event) => {
+              areaSelection.handlePointerDown(event);
+              rememberSameRowPointerEditTarget(event);
+            }}
             onTouchStartCapture={rememberSameRowTouchEditTarget}
             onContextMenuCapture={handleGridContextMenu}
-            onMouseDownCapture={handleReadOnlyHierarchyCellMouseDown}
+            onMouseDownCapture={(event) => {
+              if (areaSelection.handleMouseDown(event)) handleClickOutsideGrid();
+              else handleReadOnlyHierarchyCellMouseDown(event);
+            }}
+            onClickCapture={areaSelection.handleClick}
+            onDoubleClickCapture={areaSelection.handleDoubleClick}
             onTouchStart={handleGridTouchStart}
             onTouchMove={handleGridTouchMove}
             onTouchEnd={handleGridTouchEnd}
@@ -2529,6 +2565,14 @@ function FieldsBedsHierarchy({
             </GridColumnAutoFitContext.Provider>
             </GridRowSaveStatusContext.Provider>
             </GridEditErrorContext.Provider>
+            {selectedAreaCount > 0 && (
+              <HierarchySelectionBar
+                count={selectedAreaCount}
+                height={HEADER_ROW_HEIGHT}
+                onRemove={() => { void removeSelectedAreas(); }}
+                onClear={areaSelection.clear}
+              />
+            )}
             {!isMobileViewport && (
               <StableScrollbarTrack
                 trackRef={stableScrollbarTrackRef}

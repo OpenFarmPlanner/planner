@@ -5,6 +5,7 @@ import ControlPointDuplicateIcon from "@mui/icons-material/ControlPointDuplicate
 import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
 import DeleteIcon from "@mui/icons-material/Delete";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import OpenWithIcon from "@mui/icons-material/OpenWith";
 import StraightenIcon from "@mui/icons-material/Straighten";
 import { HierarchyAddIcon } from "./HierarchyAddIcon";
 import { individualPlantCreationAction } from "../../planting-plans/individualPlantActions";
@@ -55,6 +56,8 @@ export interface GrowingAreaActionHandlers {
    * When given, it replaces the separate planting-plan and individual actions.
    */
   addPlants?: () => void;
+  /** Starts or extends the multi-selection with this area. */
+  selectSeveral?: () => void;
   remove?: () => void;
   /** Surface-specific actions that belong after details, such as Graphic's zoom. */
   extraDetails?: HierarchyRowAction[];
@@ -120,7 +123,11 @@ export function growingAreaActions(
       ...plants,
     ];
   }
-  const destructive = action("delete", t("removal.confirm", HIERARCHY), "destructive",
-    <DeleteIcon fontSize="small" sx={{ color: "error.main" }} />, handlers.remove, { color: "error" });
+  const destructive = [
+    ...action("select-several", t("fields:graphical.areaSelection.start"), "destructive",
+      <OpenWithIcon fontSize="small" />, handlers.selectSeveral),
+    ...action("delete", t("removal.confirm", HIERARCHY), "destructive",
+      <DeleteIcon fontSize="small" sx={{ color: "error.main" }} />, handlers.remove, { color: "error" }),
+  ];
   return [...details, ...create, ...destructive];
 }

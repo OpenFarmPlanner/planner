@@ -121,6 +121,10 @@ export const HIERARCHY_DATA_GRID_SX = {
     boxShadow: (theme: Theme) => `inset 0 0 0 9999px ${alpha(theme.palette.warning.main, 0.14)}`,
   },
   "& .ofp-hierarchy-row-highlighted .MuiDataGrid-cell": highlightFlashAnimationSx,
+  // Several rows picked for removal; an overlay, so it also shows on grey and focused cells.
+  "& .ofp-hierarchy-row-area-selected .MuiDataGrid-cell": {
+    boxShadow: (theme: Theme) => `inset 0 0 0 9999px ${alpha(theme.palette.primary.main, 0.18)}`,
+  },
   ...highlightFlashKeyframesSx,
   // Replaced by the custom track/thumb rendered alongside the grid (see
   // useHierarchyStableScrollbar) — MUI's own floating scrollbar sizes itself

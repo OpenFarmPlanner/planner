@@ -30,6 +30,7 @@ Se coltivi in più luoghi, aggiungili in **Siti** con indirizzo, coordinate, tip
 - L’icona **Crea una serie per questa aiuola** pianifica direttamente su un’aiuola.
 - Rinomina, rimuovi e altre azioni si trovano nel menu contestuale del clic destro.
 - Quando rimuovi una superficie, scegli se conservarne le voci. Se le conservi, il lavoro registrato mantiene la sua area e le assegnazioni solo pianificate vengono liberate.
+- Rimuovi in un solo passaggio più aiuole o più appezzamenti di uno stesso sito: selezionali con `Maiusc`, `Ctrl` o `⌘` + clic (sui touchscreen, tieni premuto e scegli **Seleziona più elementi**), poi scegli **Rimuovi superfici**. Confermi al massimo una volta e **Annulla operazione** li ripristina tutti insieme.
 
 ## Ambiente di coltivazione e rotazione
 
