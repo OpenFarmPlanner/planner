@@ -910,6 +910,12 @@ def _measured_bed(bed: Bed, width: str = '1.2', length: str = '3') -> Bed:
     return bed
 
 
+@pytest.fixture
+def in_season_2026(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pin today to 2026: Graphic places no plans in a season that has ended."""
+    monkeypatch.setattr(timezone, 'localdate', lambda *args: date(2026, 5, 15))
+
+
 def _with_season(client: APIClient, project: Project) -> None:
     season = Season.objects.create(
         project=project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
@@ -2062,7 +2068,7 @@ def test_crop_layout_spacing_preview_save_and_undo_restore_inheritance():
 
 
 @pytest.mark.django_db
-def test_successive_crop_layout_saves_undo_and_redo_one_after_another():
+def test_successive_crop_layout_saves_undo_and_redo_one_after_another(in_season_2026):
     """Direct edits save each value (#2349); checked Undo and Redo walk back through all of them."""
     client, project, crop, bed = _inheritance_fixture('layout-successive-undo')
     _with_season(client, project)
@@ -2630,7 +2636,7 @@ def test_individual_plants_take_no_explicit_rows():
 
 
 @pytest.mark.django_db
-def test_promote_fractional_bed_strip_then_preview_optional_rows():
+def test_promote_fractional_bed_strip_then_preview_optional_rows(in_season_2026):
     client, project, crop, bed = _inheritance_fixture('automatic-bed-strip')
     _with_season(client, project)
     _measured_bed(bed)

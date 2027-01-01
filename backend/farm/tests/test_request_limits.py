@@ -135,15 +135,16 @@ class RaisedBulkAndImportLimitsTest(ProjectApiTestCase):
     def test_undo_bulk_create_preserves_later_dated_geometry_history(self) -> None:
         from farm.models import GrowingAreaGeometryVersion
 
+        year = date.today().year
         Season.objects.create(
             project=self.project,
-            start_date=date(2026, 1, 1),
-            end_date=date(2026, 12, 31),
+            start_date=date(year, 1, 1),
+            end_date=date(year, 12, 31),
         )
         future_season = Season.objects.create(
             project=self.project,
-            start_date=date(2027, 1, 1),
-            end_date=date(2027, 12, 31),
+            start_date=date(year + 1, 1, 1),
+            end_date=date(year + 1, 12, 31),
         )
         created = self.client.post(
             '/openfarmplanner/api/beds/bulk-create/',

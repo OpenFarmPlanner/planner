@@ -1,0 +1,28 @@
+id = "3496-calendar-iso-weeks"
+category = "fixed"
+highlight = false
+link = "/app/gantt-chart"
+
+[text.de]
+summary = "Die Wochenansicht des Anbaukalenders zeigt jetzt die üblichen Kalenderwochen (ISO). 2027 und 2028 waren die Nummern um eins zu hoch."
+
+[text.en]
+summary = "The week view of the calendar now shows ISO calendar weeks. In 2027 and 2028, the numbers were one too high."
+
+[text.fr]
+summary = "La vue par semaine du calendrier affiche désormais les semaines ISO. En 2027 et 2028, les numéros étaient trop élevés d’une unité."
+
+[text.es]
+summary = "La vista semanal del calendario muestra ahora las semanas ISO. En 2027 y 2028 los números eran una unidad demasiado altos."
+
+[text.it]
+summary = "La vista settimanale del calendario mostra ora le settimane ISO. Nel 2027 e 2028 i numeri erano troppo alti di uno."
+
+[text.pt]
+summary = "A vista semanal do calendário mostra agora as semanas ISO. Em 2027 e 2028, os números estavam uma unidade acima."
+
+[text.nl]
+summary = "De weekweergave van de kalender toont nu ISO-weken. In 2027 en 2028 waren de nummers één te hoog."
+
+[text.sv]
+summary = "Kalenderns veckovy visar nu ISO-veckor. För 2027 och 2028 var numren ett för höga."

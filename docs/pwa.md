@@ -321,29 +321,55 @@ is about the connection, never about the server.
 ## Install button
 
 `src/pwa/InstallAppButton.tsx`, fed by `usePwaInstall`. Rendered on the
-landing page's hero, next to Register/Sign in, as a more visible install
-affordance than the browser's own (easy to miss) address-bar icon. The hook
-returns one `mode`:
+landing page's hero below the account actions, signed in or out, as a more
+visible install affordance than the browser's own (easy to miss) UI.
+
+It is offered on **phones and tablets only**, whatever the window width
+(`isPhoneOrTablet`, `src/pwa/devicePlatform.ts`): an Android, iPhone or iPad
+user agent; iPadOS with its Mac user agent (more than one touch point); or a
+Linux desktop user agent, which large Android tablets send, when the primary
+pointer is also coarse. A touchscreen laptop keeps a fine primary pointer and
+counts as desktop, as do Windows and ChromeOS devices. Known limit: an Android
+tablet that asks for the desktop site while a mouse or trackpad is its primary
+pointer gets no button. Desktop Chrome and Edge have their own address-bar
+install icon.
+
+The hook returns one `mode`:
 
 - **`unavailable`** — already running installed (`display-mode: standalone`,
-  or `navigator.standalone` on iOS), or no install path at all (e.g. desktop
-  Firefox). Renders nothing.
-- **`native`** (Chrome/Edge/Samsung Internet) — `beforeinstallprompt` fires
-  once per page load at most and is *not* re-firable; the hook captures and
-  holds the event (also suppressing the browser's own mini-infobar via
-  `preventDefault()`, so this button is the only prompt trigger) until the
-  button is clicked, which shows the native install dialog via
-  `event.prompt()`. Mobile only — gated by `useIsMobile` (same `md`
-  breakpoint as `RootLayout`), because desktop Chrome/Edge also fire the
-  event but already show their own address-bar install icon.
+  or `navigator.standalone` on iOS), or nothing to offer. Renders nothing.
+- **`native`** (Chrome/Edge/Samsung Internet) — the browser offered the
+  installation with `beforeinstallprompt`. The button calls `event.prompt()`;
+  an event can be used once.
 - **`manual-firefox-android`** / **`manual-ios`** — browsers that never fire
   `beforeinstallprompt` but can still install manually: Firefox on Android,
-  and every browser on iOS/iPadOS (including iPadOS reporting a Mac user agent,
-  told apart by `navigator.maxTouchPoints > 1`). The button opens a dialog
-  with platform-specific steps. Detection is purely user-agent based
-  (`detectManualInstallPlatform`), so Chromium never lands in this branch and
-  the button cannot flicker from fallback to native while waiting for the
-  event. Not gated by width, so an iPad in landscape still sees it.
+  and every browser on iOS/iPadOS. The button opens a dialog with
+  platform-specific steps. Detection is purely user-agent based
+  (`detectManualInstallPlatform`), so Chromium never lands in this branch.
+  These browsers do not tell a page whether the app is already installed, so
+  the button stays visible there.
+
+### Capturing the browser's offer
+
+`beforeinstallprompt` fires once per page load, often before the home page is
+mounted, so `src/pwa/installPromptStore.ts` listens from app start
+(`main.tsx`) and holds the event for the whole tab, until it is used or
+`appinstalled` fires. On desktop the listener does nothing, so the browser's
+own install icon stays.
+
+`preventDefault()`, which hides the browser's own hint (the mini-infobar), is
+called only when the event arrives on the home page, where our button replaces
+the hint. On every other page the hint stays, and the stored event still serves
+the button later: Chromium accepts `prompt()` for an event that was not
+cancelled
+([`before_install_prompt_event.cc`](https://github.com/chromium/chromium/blob/main/components/webapps/browser/banners/before_install_prompt_event.cc),
+state `kPendingPromptNotCanceled`). MDN and web.dev describe only the
+cancel-then-prompt pattern; if a browser turns out to refuse the later prompt,
+cancel on every page instead, as the button takes precedence over the hint.
+
+The signed-in hero has no demo button. `HeroHeightKeeper` puts half of that
+row above and below the card, so the hero keeps its height when the session
+check finishes.
 
 ## Testing it locally
 

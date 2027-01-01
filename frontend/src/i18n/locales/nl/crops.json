@@ -406,8 +406,8 @@
     "cascadeConfirmation_other": "‘{{name}}’ wordt samen met {{count}} rassen verwijderd: {{varieties}}.",
     "groupOnlyConfirmation_one": "{{count}} ras wordt verwijderd: {{varieties}}.",
     "groupOnlyConfirmation_other": "{{count}} rassen worden verwijderd: {{varieties}}.",
-    "planningDataWarning_one": "{{count}} planningsrecord is betrokken.",
-    "planningDataWarning_other": "{{count}} planningsrecords zijn betrokken.",
+    "planningDataWarning_one": "{{count}} teelt is betrokken.",
+    "planningDataWarning_other": "{{count}} teelten zijn betrokken.",
     "surplusGeneralConfirmation_one": "Alleen ‘{{name}}’ wordt verwijderd. {{count}} ras van dit gewas blijft behouden.",
     "surplusGeneralConfirmation_other": "Alleen ‘{{name}}’ wordt verwijderd. {{count}} rassen van dit gewas blijven behouden.",
     "inheritedValuesChange_one": "Het ras erft daarna van ‘{{name}}’. Zijn overgeërfde waarden veranderen.",
@@ -670,6 +670,7 @@
       "cropLayoutChange": "Grafisch plantpatroon gewijzigd",
       "graphicAreaMove": "Teeltgebieden verplaatst in de grafische weergave",
       "geometryChange": "Maten van {{name}} gewijzigd",
+      "bedsReset": "Bedden van {{name}} teruggezet naar eerdere lengte",
       "areaRetirement": "{{name}} verwijderd vanaf seizoen {{season}}",
       "areaRemoval": "{{name}} verwijderd",
       "areaRemovalMany_one": "{{formatted}} teeltoppervlak verwijderd",
@@ -3953,5 +3954,14 @@
       "idDuplicate": "Een teeltmethode staat er twee keer in. Laad het gewas opnieuw.",
       "tooMany": "Een gewas kan maximaal {{limit}} teeltmethoden hebben."
     }
+  },
+  "textChanges": {
+    "addedStart": "Begin van toegevoegde tekst:",
+    "addedEnd": "Einde van toegevoegde tekst",
+    "removedStart": "Begin van verwijderde tekst:",
+    "removedEnd": "Einde van verwijderde tekst",
+    "omitted": "Begin weggelaten.",
+    "sameWords": "Alleen de opmaak of links verschillen.",
+    "tooLarge": "Te veel wijzigingen om te markeren."
   }
 }

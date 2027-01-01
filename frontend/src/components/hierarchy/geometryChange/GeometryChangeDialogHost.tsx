@@ -9,8 +9,9 @@ import { AreaRemovalDialog } from './AreaRemovalDialog';
 import { areaRemovalMessage } from './areaRemovalFeedback';
 import { GeometryChangeDialog } from './GeometryChangeDialog';
 import {
-  registerAreaRemovalHandler, registerGeometryChangeHandler, type AreaRemovalRequest, type GeometryChangeResult,
+  registerAreaRemovalHandler, registerBedLengthHandler, registerGeometryChangeHandler, type AreaRemovalRequest, type GeometryChangeResult,
 } from './geometryChangeBridge';
+import { useBedLengthFeedback } from './useBedLengthFeedback';
 
 type PendingRequest =
   | { type: 'change'; request: GeometryPreviewRequired; resolve: (result: GeometryChangeResult) => void }
@@ -27,6 +28,9 @@ export function GeometryChangeDialogHost({
   const { t } = useTranslation(['hierarchy', 'common', 'fields']);
   const [pending, setPending] = useState<PendingRequest | null>(null);
   const pendingRef = useRef<PendingRequest | null>(null);
+
+  const { reportBeds } = useBedLengthFeedback(canUndoRemoval);
+  useEffect(() => registerBedLengthHandler(reportBeds), [reportBeds]);
 
   useEffect(() => {
     // A second request while one is open is declined; the first decision wins.
@@ -59,7 +63,7 @@ export function GeometryChangeDialogHost({
   if (pending.type === 'change') {
     const key = `change-${pending.request.kind}-${pending.request.id}`;
     return <GeometryChangeDialog key={key} request={pending.request}
-      canCorrectMeasurements={canCorrectMeasurements} onDone={result => {
+      canCorrectMeasurements={canCorrectMeasurements} canUndo={canUndoRemoval} onDone={result => {
         close();
         pending.resolve(result);
       }} />;

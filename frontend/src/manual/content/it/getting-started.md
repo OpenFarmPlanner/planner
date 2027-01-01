@@ -59,4 +59,4 @@ La maggior parte delle pagine sono tabelle che modifichi come un foglio di calco
 
 ## Installare come app
 
-OpenFarmPlanner funziona nel browser e si installa come app su computer, tablet e smartphone. Scegli **Installa app** nella pagina iniziale o usa la funzione di installazione del browser. Per salvare le modifiche serve una connessione a Internet.
+OpenFarmPlanner funziona nel browser e si installa come app su computer, tablet e smartphone. Su telefono o tablet, scegli **Installa app** nella pagina iniziale; sul computer usa la funzione di installazione del browser. Per salvare le modifiche serve una connessione a Internet.

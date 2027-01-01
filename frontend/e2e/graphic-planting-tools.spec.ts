@@ -7,7 +7,7 @@ import {
 } from './utils';
 import {
   alongLongerSide, at, contains, drag, expectOutlined, inside, layoutInspector, layoutToolbar, nestedHierarchy, openCustomRowTool,
-  outlineCount, plansOf, screenRect, setUp, settledTarget, targetName, toolLabel,
+  outlineCount, plansOf, screenRect, seasonYear, setUp, settledTarget, targetName, toolLabel,
 } from './graphic-planting-helpers';
 
 // The direct Single, Row and Area tools of the Graphic planting editor (#2117).
@@ -438,7 +438,7 @@ test('resumes outstanding plants in another bed from Single and hides them while
   await page.setViewportSize({ width: 1440, height: 900 });
   const { meadow, bed, season, lettuce } = await setUp(page, request, 'resume-pending-from-parcel');
   await apiRequest(page, 'POST', '/planting-plans/', {
-    season: season.id, crop: lettuce.id, bed: bed.id, planting_date: '2026-05-01', cultivation_type: 'pre_cultivation',
+    season: season.id, crop: lettuce.id, bed: bed.id, planting_date: `${seasonYear}-05-01`, cultivation_type: 'pre_cultivation',
     placement_mode: 'individual_bed', individual_count: 2, individual_positions: [],
   });
   await page.reload();
@@ -524,7 +524,7 @@ test('keeps an existing diagonal row until a direction is explicitly chosen', as
     bed_layouts: [{ bed: bed.id, x: 0, y: 0 }],
   });
   const row = await apiRequest<PlantingPlan>(page, 'POST', '/planting-plans/', {
-    parcel: meadow.id, crop: lettuce.id, planting_date: '2026-05-15', cultivation_type: 'pre_cultivation',
+    parcel: meadow.id, crop: lettuce.id, planting_date: `${seasonYear}-05-15`, cultivation_type: 'pre_cultivation',
     placement_mode: 'area', layout: { kind: 'rows', procedural: true, x_m: 3, y_m: 2,
       width_m: 1, length_m: 4, angle_deg: 30, direction: 'along_length' },
     graphic_scene: {
@@ -1255,7 +1255,7 @@ test('outlines only the selected placement, never its bed, parcel or location (#
     ],
   };
   const plan = (placement: Record<string, unknown>) => apiRequest<PlantingPlan>(page, 'POST', '/planting-plans/', {
-    crop: lettuce.id, planting_date: '2026-05-15', cultivation_type: 'pre_cultivation', ...placement,
+    crop: lettuce.id, planting_date: `${seasonYear}-05-15`, cultivation_type: 'pre_cultivation', ...placement,
   }, season.id);
   const stemPlan = await plan({ crop: currant.id, bed: bed.id, placement_mode: 'individual_bed', individual_positions: [{ x_m: 0.6, y_m: 3 }] });
   const stemId = stemPlan.individual_positions![0].id!;

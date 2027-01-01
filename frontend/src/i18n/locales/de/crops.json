@@ -406,8 +406,8 @@
     "cascadeConfirmation_other": "„{{name}}“ wird mit {{count}} Sorten gelöscht: {{varieties}}.",
     "groupOnlyConfirmation_one": "{{count}} Sorte wird gelöscht: {{varieties}}.",
     "groupOnlyConfirmation_other": "{{count}} Sorten werden gelöscht: {{varieties}}.",
-    "planningDataWarning_one": "Davon ist {{count}} Planungsdatum betroffen.",
-    "planningDataWarning_other": "Davon sind {{count}} Planungsdaten betroffen.",
+    "planningDataWarning_one": "{{count}} Anbauplan ist betroffen.",
+    "planningDataWarning_other": "{{count}} Anbaupläne sind betroffen.",
     "surplusGeneralConfirmation_one": "Nur „{{name}}“ wird gelöscht. {{count}} Sorte dieser Kultur bleibt erhalten.",
     "surplusGeneralConfirmation_other": "Nur „{{name}}“ wird gelöscht. {{count}} Sorten dieser Kultur bleiben erhalten.",
     "inheritedValuesChange_one": "Die Sorte erbt danach von „{{name}}“. Dabei ändern sich ihre geerbten Werte.",
@@ -670,6 +670,7 @@
       "cropLayoutChange": "Grafisches Pflanzmuster geändert",
       "graphicAreaMove": "Anbauflächen in der Grafik verschoben",
       "geometryChange": "Maße von {{name}} geändert",
+      "bedsReset": "Beete von {{name}} auf frühere Länge gesetzt",
       "areaRetirement": "{{name}} ab Saison {{season}} entfernt",
       "areaRemoval": "{{name}} entfernt",
       "areaRemovalMany_one": "{{formatted}} Anbaufläche entfernt",
@@ -3953,5 +3954,14 @@
       "idDuplicate": "Ein Anbauverfahren ist doppelt aufgeführt. Lade die Kultur neu.",
       "tooMany": "Eine Kultur kann höchstens {{limit}} Anbauverfahren haben."
     }
+  },
+  "textChanges": {
+    "addedStart": "Anfang Ergänzung:",
+    "addedEnd": "Ende Ergänzung",
+    "removedStart": "Anfang Streichung:",
+    "removedEnd": "Ende Streichung",
+    "omitted": "Anfang ausgelassen.",
+    "sameWords": "Nur Formatierung oder Links unterscheiden sich.",
+    "tooLarge": "Zu viele Änderungen, um sie zu markieren."
   }
 }

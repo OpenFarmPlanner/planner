@@ -415,9 +415,9 @@
     "groupOnlyConfirmation_one": "{{count}} variété sera supprimée : {{varieties}}.",
     "groupOnlyConfirmation_other": "{{count}} variétés seront supprimées : {{varieties}}.",
     "groupOnlyConfirmation_many": "{{count}} variétés seront supprimées : {{varieties}}.",
-    "planningDataWarning_one": "{{count}} donnée de planification est concernée.",
-    "planningDataWarning_other": "{{count}} données de planification sont concernées.",
-    "planningDataWarning_many": "{{count}} données de planification sont concernées.",
+    "planningDataWarning_one": "{{count}} série est concernée.",
+    "planningDataWarning_other": "{{count}} séries sont concernées.",
+    "planningDataWarning_many": "{{count}} séries sont concernées.",
     "surplusGeneralConfirmation_one": "Seule « {{name}} » sera supprimée. {{count}} variété de cette culture est conservée.",
     "surplusGeneralConfirmation_many": "Seule « {{name}} » sera supprimée. {{count}} variétés de cette culture sont conservées.",
     "surplusGeneralConfirmation_other": "Seule « {{name}} » sera supprimée. {{count}} variétés de cette culture sont conservées.",
@@ -687,6 +687,7 @@
       "cropLayoutChange": "Disposition graphique de plantation modifiée",
       "graphicAreaMove": "Surfaces de culture déplacées dans le graphique",
       "geometryChange": "Dimensions de {{name}} modifiées",
+      "bedsReset": "Planches de {{name}} remises à leur longueur précédente",
       "areaRetirement": "{{name}} retirée à partir de la saison {{season}}",
       "areaRemoval": "{{name}} retirée",
       "areaRemovalMany_one": "{{formatted}} surface de culture retirée",
@@ -4091,5 +4092,14 @@
       "idDuplicate": "Une méthode de culture figure deux fois. Rechargez la culture.",
       "tooMany": "Une culture peut avoir au maximum {{limit}} méthodes de culture."
     }
+  },
+  "textChanges": {
+    "addedStart": "Début de l’ajout :",
+    "addedEnd": "Fin de l’ajout",
+    "removedStart": "Début de la suppression :",
+    "removedEnd": "Fin de la suppression",
+    "omitted": "Début omis.",
+    "sameWords": "Seuls la mise en forme ou les liens diffèrent.",
+    "tooLarge": "Trop de modifications pour les marquer."
   }
 }

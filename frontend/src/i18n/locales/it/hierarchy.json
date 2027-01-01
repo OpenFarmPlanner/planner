@@ -529,7 +529,7 @@
       "geometry_request_changed": "Questa modifica è già stata salvata in altro modo. Ricarica la pagina.",
       "geometry_season_required": "Scegli una stagione per la modifica fisica.",
       "geometry_undo_done": "Questa modifica è già stata annullata.",
-      "geometry_undo_changed": "Le misure sono state modificate di nuovo in seguito e non si possono più ripristinare.",
+      "geometry_undo_changed": "Le misure o una serie sono state modificate di nuovo in seguito e non si possono più ripristinare.",
       "geometry_undo_blocked": "Le serie esistenti non sono più compatibili con le misure precedenti.",
       "not_found": "Questa superficie non esiste più."
     },
@@ -555,7 +555,43 @@
     "continuingCultivationPerennial": "{{plan}} è ancora in corso. Registra prima la data di fine coltivazione.",
     "laterSeasonConflict": "Non possibile nella stagione {{season}}: {{reason}}",
     "laterSeasonUsedByPlans": "Anche nella stagione {{season}} è già stata registrata una coltivazione o è stata raggiunta la data di impianto. Crea prima una stagione successiva.",
-    "laterSeasonUsedByTasks": "Anche la stagione {{season}} ha già attività iniziate o completate. Crea prima una stagione successiva."
+    "laterSeasonUsedByTasks": "Anche la stagione {{season}} ha già attività iniziate o completate. Crea prima una stagione successiva.",
+    "beds": {
+      "pending_one": "Anche {{formatted}} aiuola passa da {{from}} a {{to}} {{unit}}.",
+      "pending_many": "Anche {{formatted}} aiuole passano da {{from}} a {{to}} {{unit}}.",
+      "pending_other": "Anche {{formatted}} aiuole passano da {{from}} a {{to}} {{unit}}.",
+      "pendingTo_one": "Anche {{formatted}} aiuola sarà lunga {{to}} {{unit}}.",
+      "pendingTo_many": "Anche {{formatted}} aiuole saranno lunghe {{to}} {{unit}}.",
+      "pendingTo_other": "Anche {{formatted}} aiuole saranno lunghe {{to}} {{unit}}.",
+      "saved_one": "Anche {{formatted}} aiuola è passata da {{from}} a {{to}} {{unit}}.",
+      "saved_many": "Anche {{formatted}} aiuole sono passate da {{from}} a {{to}} {{unit}}.",
+      "saved_other": "Anche {{formatted}} aiuole sono passate da {{from}} a {{to}} {{unit}}.",
+      "savedTo_one": "Ora anche {{formatted}} aiuola è lunga {{to}} {{unit}}.",
+      "savedTo_many": "Ora anche {{formatted}} aiuole sono lunghe {{to}} {{unit}}.",
+      "savedTo_other": "Ora anche {{formatted}} aiuole sono lunghe {{to}} {{unit}}.",
+      "resetDone_one": "{{formatted}} aiuola è di nuovo lunga {{length}} {{unit}}.",
+      "resetDone_many": "{{formatted}} aiuole sono di nuovo lunghe {{length}} {{unit}}.",
+      "resetDone_other": "{{formatted}} aiuole sono di nuovo lunghe {{length}} {{unit}}.",
+      "reset": "Riporta le aiuole a {{length}} {{unit}}",
+      "finding": "«{{name}}»: {{reason}}"
+    },
+    "shortenPlans": {
+      "hint_one": "La serie si può accorciare insieme all’aiuola:",
+      "hint_many": "Le serie si possono accorciare insieme all’aiuola:",
+      "hint_other": "Le serie si possono accorciare insieme all’aiuola:",
+      "action_one": "Accorcia aiuola e serie",
+      "action_many": "Accorcia aiuola e serie",
+      "action_other": "Accorcia aiuola e serie",
+      "change": "{{from}} → {{to}}",
+      "area": "{{change}} {{unit}}",
+      "rowLength": "Lunghezza delle file {{change}} {{unit}}",
+      "rowCount": "File {{change}}",
+      "plantCount": "Piante {{change}}",
+      "parcelHint_one": "La serie non ci sta più e si può accorciare insieme all’aiuola:",
+      "parcelHint_many": "Le serie non ci stanno più e si possono accorciare insieme alle aiuole:",
+      "parcelHint_other": "Le serie non ci stanno più e si possono accorciare insieme alle aiuole:",
+      "parcelAction": "Accorcia tutto insieme"
+    }
   },
   "plantCounts": {
     "crop": "Coltura",

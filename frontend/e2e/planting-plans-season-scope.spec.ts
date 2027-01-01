@@ -658,6 +658,13 @@ test('overwintering garlic is selectable in the later table and read-only in the
   await loginWithDeterministicProject(page, request, 'planting-plans-carry-over-calendar', {
     demoProject: true, loginAsAdmin: true,
   });
+  // The demo's seasons are the current year and the ones before it. The garlic was planted
+  // last October; its actual dates may not lie ahead, so they end at the latest today.
+  const year = new Date().getFullYear();
+  const harvestedUntil = new Date(Math.min(Date.now(), Date.UTC(year, 6, 21)));
+  const harvestedFrom = new Date(harvestedUntil.getTime() - 10 * 86_400_000);
+  const iso = (date: Date) => date.toISOString().slice(0, 10);
+  const shown = (date: Date) => date.toLocaleDateString('de-DE', { timeZone: 'UTC' });
   await page.goto('/app/planting-plans');
   const search = page.getByRole('searchbox', { name: 'Anbaupläne durchsuchen' });
   await search.fill('Knoblauch');
@@ -681,7 +688,7 @@ test('overwintering garlic is selectable in the later table and read-only in the
   await expect(menu.getByRole('menuitem', { name: 'Duplizieren' })).toHaveCount(0);
   await menu.getByRole('menuitem', { name: 'Anbauplan-Details' }).click();
   const detail = page.getByRole('dialog', { name: 'Anbauplan-Details' });
-  await expect(detail.getByText(plans.details.originReadOnly.replace('{{season}}', '2025'), { exact: true })).toBeVisible();
+  await expect(detail.getByText(plans.details.originReadOnly.replace('{{season}}', String(year - 1)), { exact: true })).toBeVisible();
   await expect(detail.getByRole('button', { name: 'Notiz oder Foto hinzufügen' })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
@@ -706,9 +713,9 @@ test('overwintering garlic is selectable in the later table and read-only in the
   await harvestStart.press('Enter');
   const actualStart = harvestStart.getByRole('textbox', { name: 'Ist-Erntebeginn' });
   await expect(actualStart).toBeFocused();
-  await actualStart.fill('11.07.2026');
+  await actualStart.fill(shown(harvestedFrom));
   await actualStart.press('Enter');
-  await expect(harvestStart).toHaveText('11.7.2026');
+  await expect(harvestStart).toHaveText(shown(harvestedFrom));
   await expect(harvestStart).toHaveAttribute('aria-readonly', 'false');
   await dateMode.focus();
   await page.screenshot({ path: info.outputPath('carried-harvest-grid.png'), animations: 'disabled' });
@@ -722,16 +729,20 @@ test('overwintering garlic is selectable in the later table and read-only in the
   const garlicCard = page.locator(`[data-mobile-card-id="${planId}"]`);
   await garlicCard.getByRole('button', { name: /^Knoblauch/ }).click();
   const harvestDates = page.getByRole('heading', { name: 'Erntetermine', exact: true }).locator('..');
-  await expect(harvestDates.getByText('11.7.2026', { exact: true })).toBeVisible();
+  await expect(harvestDates.getByText(shown(harvestedFrom), { exact: true })).toBeVisible();
   await harvestDates.getByRole('button', { name: 'Ist-Termine erfassen' }).click();
-  await harvestDates.getByLabel('Ist-Ernteende', { exact: true }).fill('2026-07-21');
+  await harvestDates.getByLabel('Ist-Ernteende', { exact: true }).fill(iso(harvestedUntil));
   await harvestDates.getByRole('button', { name: 'Speichern', exact: true }).click();
-  await expect(harvestDates.getByText('21.7.2026', { exact: true })).toBeVisible();
+  await expect(harvestDates.getByText(shown(harvestedUntil), { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('carried-harvest-details.png'), animations: 'disabled' });
   expect(await apiRequest(page, 'GET', `/planting-plans/${planId}/?across_seasons=true`)).toMatchObject({
     season: original.season, bed: original.bed, planting_date: original.planting_date,
     harvest_date: original.harvest_date, harvest_end_date: original.harvest_end_date,
-    actual_harvest_start_date: '2026-07-11', recorded_harvest_end_date: '2026-07-21',
+    actual_harvest_start_date: iso(harvestedFrom), recorded_harvest_end_date: iso(harvestedUntil),
+  });
+  // Early in the year those dates end the garlic before the beans; its planned dates overlap them.
+  await apiRequest(page, 'PATCH', `/planting-plans/${planId}/?across_seasons=true`, {
+    actual_harvest_start_date: null, recorded_harvest_end_date: null,
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/app/planting-plans');

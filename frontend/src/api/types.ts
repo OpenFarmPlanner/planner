@@ -256,12 +256,13 @@ export interface Crop {
   /** The user's own tags; project data, never published. */
   tags?: string[];
   
-  growth_duration_days?: number;
-  harvest_duration_days?: number;
+  /** Null means not set; a variety then inherits the crop's value. */
+  growth_duration_days?: number | null;
+  harvest_duration_days?: number | null;
   /** One inclusive yearless interval as MM-DD/MM-DD, or blank. */
   annual_harvest_window?: string;
   first_harvest_delay_years?: number | null;
-  propagation_duration_days?: number;
+  propagation_duration_days?: number | null;
   germination_temperature_optimal_min_c?: number | null;
   germination_temperature_optimal_max_c?: number | null;
   germination_temperature_min_c?: number | null;
@@ -796,11 +797,14 @@ export interface PublicCropSyncFieldChange {
   moderator_note?: string;
 }
 
-/** `identity`: the fixed name or a variety this user may not rename; `empty`: no local value. */
-export type PublicCropSyncPushBlockedReason = 'identity' | 'empty';
+/**
+ * `identity`: the fixed name or a variety this user may not rename; `empty`: no local value;
+ * `own_names`: only own pest names, which are never shared (#3490).
+ */
+export type PublicCropSyncPushBlockedReason = 'identity' | 'empty' | 'own_names';
 
-/** `identity`: name/variety; `species_invariant`: a linked Sorte's species fields; `empty`: no local value. */
-export type PublicCropSyncPinBlockedReason = 'identity' | 'species_invariant' | 'empty';
+/** `identity`: name/variety; `species_invariant`: a linked Sorte's species fields; `empty` and `own_names` as above. */
+export type PublicCropSyncPinBlockedReason = 'identity' | 'species_invariant' | 'empty' | 'own_names';
 
 /** `library_value_out_of_range`: the library holds a number outside the allowed crop range (#1252). */
 export type PublicCropSyncPullBlockedReason = 'library_value_out_of_range';
@@ -2741,6 +2745,13 @@ export interface GeometryFactsPayload {
   parent_id: number | null;
 }
 
+/** Beds that change with the length of their parcel (#3358); no old length when it differed. */
+export interface BedLengthChange {
+  count: number;
+  previous_length_m: number | null;
+  length_m: number;
+}
+
 /** The 409 body of a structure write that needs the preview/confirm workflow. */
 export interface GeometryPreviewRequired {
   code: 'geometry_preview_required';
@@ -2814,7 +2825,7 @@ export interface SuggestedSeason {
   start_date: string;
 }
 
-interface GeometryDependency {
+export interface GeometryDependency {
   id: number;
   season?: SuggestedSeason | null;
   linkable?: boolean;
@@ -2926,6 +2937,25 @@ export type GeometryLaterSeasonBlock =
     source: 'plans' | 'tasks';
   };
 
+/** An old and a new value, or null when the value stays. */
+export type GeometryPlanValueChange = { old: number; new: number } | null;
+
+export interface GeometryShortenedPlan extends GeometryDependency {
+  label: string;
+  start: string | null;
+  area_sqm: GeometryPlanValueChange;
+  row_count: GeometryPlanValueChange;
+  row_length_m: GeometryPlanValueChange;
+  /** Only a plant count the grower entered; others are estimates. */
+  plant_count: GeometryPlanValueChange;
+}
+
+/** The offer to save a shorter bed together with its shortened plans (#3357). */
+export interface GeometryPlanShortening {
+  plans: GeometryShortenedPlan[];
+  token: string;
+}
+
 export interface GeometryChangePreview {
   kind: GrowingAreaKind;
   id: number;
@@ -2964,6 +2994,8 @@ export interface GeometryChangePreview {
   warnings: GeometryFinding[];
   can_confirm: boolean;
   token: string | null;
+  plan_shortening?: GeometryPlanShortening | null;
+  bed_lengths?: BedLengthChange | null;
 }
 
 export interface Location extends SiteConditionFields, Partial<LocationPathSpacing> {

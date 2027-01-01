@@ -13,6 +13,8 @@ import {
 type Area = { id: number; length_m: number; width_m: number; area_sqm: string };
 
 const FOOT = 0.3048;
+// Graphic saves no layout in a season that has ended.
+const year = new Date().getFullYear();
 const layoutWrite = /\/api\/(planting-plans|locations|fields|beds|projects)\//;
 const target = (page: Page, key: string) => page.locator(`[data-graphical-object-target="${key}"]`);
 const field = (scope: ReturnType<Page['locator']>, name: string) => scope.getByRole('textbox', { name, exact: true });
@@ -21,9 +23,9 @@ const isWholeStep = (metres: number, step: number) => Math.abs(metres / step - M
 async function setUpFarm(page: Page, request: Parameters<typeof loginWithDeterministicProject>[1], scenario: string,
   units: 'metric' | 'us_customary' = 'us_customary') {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
+  await page.clock.setFixedTime(new Date(year, 4, 15, 12));
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
-  await apiRequest(page, 'POST', '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  await apiRequest(page, 'POST', '/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
   const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Feet Farm' });
   const parcel = await apiRequest<Area>(page, 'POST', '/fields/', {
     name: 'North Field', location: location.id, length_m: 120 * FOOT, width_m: 50 * FOOT,
@@ -53,7 +55,7 @@ async function openPlacement(page: Page, bed: { id: number }) {
   await page.getByRole('menu', { name: 'Bed A' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
   await continueIndividualPlacement(page, 'Inch Lettuce');
   const panel = individualPlantsPanel(page);
-  await panel.getByLabel('Pflanztermin').fill('2026-05-15');
+  await panel.getByLabel('Pflanztermin').fill(`${year}-05-15`);
   return panel;
 }
 

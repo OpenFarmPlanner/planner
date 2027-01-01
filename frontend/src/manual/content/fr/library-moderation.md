@@ -39,6 +39,8 @@ Pour approuver, au moins un groupe doit être appliqué. Pour une nouvelle fiche
 
 Si exactement la même valeur de la même personne n’a déjà pas été acceptée pour cette fiche, la fenêtre signale le champ par **Déjà non accepté**, la date, un éventuel retour écrit pour ce champ et le lien **Ouvrir la contribution précédente** (avec sa décision et ses messages). Un retour général d’une décision précédente apparaît une seule fois au-dessus de la liste des valeurs (en indiquant les champs concernés s’il y a plusieurs retours différents ou si un retour ne porte que sur certains champs marqués). L’indication n’apparaît pas si la valeur a changé, ni après une approbation annulée ou un refus rouvert.
 
+Lorsqu’une contribution améliore des notes existantes, les mots ajoutés sont soulignés sous **Proposé** et les mots supprimés barrés sous **Actuel**.
+
 Lorsqu’une contribution ajoute des notes dans une langue que la fiche n’a pas encore, le groupe affiche aussi les **Notes originales** de la fiche avec leur langue à titre de référence à côté de **Actuel** (**Non défini**) ; la décision ne concerne que la version linguistique proposée.
 
 ### Quand des valeurs ont changé entre-temps

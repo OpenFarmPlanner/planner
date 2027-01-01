@@ -9,6 +9,7 @@ from farm.structure.geometry_views import (
     GrowingAreaRemovalConfirmView,
     GrowingAreaRemovalPreviewView,
     MixedAreaRemovalConfirmView,
+    ParcelBedLengthResetView,
 )
 from farm.structure.import_views import (
     GrowingAreaImportApplyView,
@@ -378,6 +379,10 @@ urlpatterns = [
     path(
         'growing-area-geometry/confirm/', GrowingAreaGeometryConfirmView.as_view(),
         name='growing-area-geometry-confirm',
+    ),
+    path(
+        'growing-area-geometry/reset-beds/', ParcelBedLengthResetView.as_view(),
+        name='growing-area-geometry-reset-beds',
     ),
     path(
         'growing-area-removal/preview/', GrowingAreaRemovalPreviewView.as_view(),

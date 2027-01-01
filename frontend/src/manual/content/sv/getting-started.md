@@ -59,4 +59,4 @@ På de flesta sidor finns en tabell som du redigerar ungefär som ett kalkylblad
 
 ## Installera som app
 
-OpenFarmPlanner körs i webbläsaren och kan installeras som app på datorer, surfplattor och telefoner. Välj **Installera appen** på startsidan eller använd webbläsarens installationsfunktion. Du behöver en internetanslutning för att spara ändringar.
+OpenFarmPlanner körs i webbläsaren och kan installeras som app på datorer, surfplattor och telefoner. På en mobil eller surfplatta väljer du **Installera appen** på startsidan; på en dator använder du webbläsarens installationsfunktion. Du behöver en internetanslutning för att spara ändringar.

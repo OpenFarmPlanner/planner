@@ -228,7 +228,9 @@ const HUNDREDTH_FOOT_M = 0.003048;
 const NANOMETERS = 1e9;
 
 const isOnFootGrid = (sideM: number): boolean => (
-  Math.round(sideM * NANOMETERS) % Math.round(HUNDREDTH_FOOT_M * NANOMETERS) === 0
+  Number.isFinite(sideM)
+  && Math.abs(sideM) < 9e6
+  && Math.round(sideM * NANOMETERS) % Math.round(HUNDREDTH_FOOT_M * NANOMETERS) === 0
 );
 
 /**
@@ -239,6 +241,93 @@ export function footGridArea(lengthM: number, widthM: number): number | null {
   if (!isOnFootGrid(lengthM) || !isOnFootGrid(widthM)) return null;
   const steps = Math.round(lengthM / HUNDREDTH_FOOT_M) * Math.round(widthM / HUNDREDTH_FOOT_M);
   return roundTo(steps * HUNDREDTH_FOOT_M ** 2, US_UNITS.area.metricDecimals);
+}
+
+interface ExactDecimal {
+  /** Signed integer representing `value * 10^-scale`. */
+  value: bigint;
+  scale: number;
+}
+
+function parseFiniteNumber(value: number | string | null | undefined): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function toExactDecimal(value: number): ExactDecimal {
+  const text = String(value).toLowerCase();
+  const match = /^([+-]?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/.exec(text);
+  if (!match) return { value: 0n, scale: 0 };
+  const [, sign, whole, frac = '', expText] = match;
+  const exp = expText ? Number(expText) : 0;
+  let digits = BigInt(`${sign === '-' ? '-' : ''}${whole}${frac}`);
+  let scale = frac.length - exp;
+  if (scale < 0) {
+    digits *= 10n ** BigInt(-scale);
+    scale = 0;
+  }
+  return { value: digits, scale };
+}
+
+/** Round a non-negative exact decimal half-up to whole 0.01 m² (centi-m²). */
+function roundHalfUpToCentiSqm({ value, scale }: ExactDecimal): bigint {
+  if (scale <= 2) return value * 10n ** BigInt(2 - scale);
+  const divisor = 10n ** BigInt(scale - 2);
+  return (value + divisor / 2n) / divisor;
+}
+
+// Stored metric bed/parcel areas round to 0.1 m², at most 0.05 m² from length × width.
+const AREA_ROUNDING_TOLERANCE_CENTI = 5n;
+
+/**
+ * Capacity limit of a growing area in m² when comparing against plan areas.
+ * Twin of `capacity_area` in `farm/measurements.py`.
+ *
+ * Beds and parcels store metric areas at 0.1 m², while plans store 0.01 m².
+ * When both sides are recorded and consistent with `areaSqm`, plans that
+ * fill the sides (rounded half-up to 0.01 m², matching layouts and explicit
+ * rows) still fit. Sides measured in feet stay exact with no extra rounding.
+ */
+export function capacityArea(
+  areaSqm: number | string | null | undefined,
+  lengthM?: number | string | null,
+  widthM?: number | string | null,
+): number | null {
+  const area = parseFiniteNumber(areaSqm);
+  if (area === null) return null;
+  const length = parseFiniteNumber(lengthM);
+  const width = parseFiniteNumber(widthM);
+  if (length === null || width === null || !(length > 0) || !(width > 0)) {
+    return area;
+  }
+  const exact = footGridArea(length, width);
+  let limitNum: number;
+  let limitDec: ExactDecimal;
+  if (exact !== null) {
+    limitNum = exact;
+    limitDec = toExactDecimal(exact);
+  } else {
+    const lengthDec = toExactDecimal(length);
+    const widthDec = toExactDecimal(width);
+    const centiSqm = roundHalfUpToCentiSqm({
+      value: lengthDec.value * widthDec.value,
+      scale: lengthDec.scale + widthDec.scale,
+    });
+    limitNum = Number(centiSqm) / 100;
+    limitDec = { value: centiSqm, scale: 2 };
+  }
+  const areaDec = toExactDecimal(area);
+  const commonScale = Math.max(limitDec.scale, areaDec.scale, 2);
+  const limitScaled = limitDec.value * 10n ** BigInt(commonScale - limitDec.scale);
+  const areaScaled = areaDec.value * 10n ** BigInt(commonScale - areaDec.scale);
+  const toleranceScaled = AREA_ROUNDING_TOLERANCE_CENTI * 10n ** BigInt(commonScale - 2);
+  const diff = limitScaled >= areaScaled ? limitScaled - areaScaled : areaScaled - limitScaled;
+  if (diff > toleranceScaled) return area;
+  return limitScaled > areaScaled ? limitNum : area;
 }
 
 /**
