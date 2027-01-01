@@ -88,6 +88,10 @@
     "noOwnPropagation": "No own propagation, the plants are bought in.",
     "directSowingUnderSowing": "Direct sowing: the date is shown under “Sowing”."
   },
+  "growthDurationNote": {
+    "direct_sowing": "The harvest start is calculated with the growth duration for transplanting. The crop has no growth duration for direct sowing.",
+    "pre_cultivation": "The harvest start is calculated with the growth duration for direct sowing. The crop has no growth duration for transplanting."
+  },
   "hints": {
     "plantingDateSeasonRange": "Within the season: {{start}} – {{end}}"
   },

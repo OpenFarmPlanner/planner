@@ -571,6 +571,9 @@ the growth duration is missing, the plan has a fixed harvest date
 sowing or transplanting is recorded. Perennials keep their calculated annual
 harvest. A recorded harvest alone does not lock the planned start.
 
+A harvest start calculated with the growth duration of the other cultivation type
+carries a note ([growing methods](growing-methods.md#a-growth-duration-meant-for-the-other-cultivation-type-3500)).
+
 The plan form follows the same rules in `planFormRules.ts`
 (`planFormHarvestStart`); it leaves the field out for perennials and does not
 list the harvest end.

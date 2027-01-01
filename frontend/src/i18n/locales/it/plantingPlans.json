@@ -89,6 +89,10 @@
     "noOwnPropagation": "Nessun vivaio proprio: le piantine vengono acquistate.",
     "directSowingUnderSowing": "Semina diretta: la data è indicata in «Semina»."
   },
+  "growthDurationNote": {
+    "direct_sowing": "L'inizio della raccolta è calcolato con la durata della coltura per il trapianto. Alla coltura manca la durata per la semina diretta.",
+    "pre_cultivation": "L'inizio della raccolta è calcolato con la durata della coltura per la semina diretta. Alla coltura manca la durata per il trapianto."
+  },
   "hints": {
     "plantingDateSeasonRange": "Entro la stagione: {{start}} – {{end}}"
   },

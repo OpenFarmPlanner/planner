@@ -82,6 +82,8 @@ interface PlantingPlanExecutionDatesProps {
   occurrence?: HarvestActualOccurrence;
   showOccurrenceYear?: boolean;
   observedFirstHarvest?: string | null;
+  /** What to know about the planned dates, shown below them. */
+  note?: string;
   children?: ReactNode;
   editable: boolean;
   onSaved: (dates: PlantingPlanActualDates & Pick<PlantingPlan, 'seasonal_harvest' | 'harvest_actual_occurrences'>) => void;
@@ -89,7 +91,7 @@ interface PlantingPlanExecutionDatesProps {
 }
 
 export function PlantingPlanExecutionDates({
-  plan, group, sourceSeasonId, season, occurrence, showOccurrenceYear, observedFirstHarvest, children, editable, onSaved, onDirtyChange,
+  plan, group, sourceSeasonId, season, occurrence, showOccurrenceYear, observedFirstHarvest, note, children, editable, onSaved, onDirtyChange,
 }: PlantingPlanExecutionDatesProps) {
   const { t } = useTranslation(['plantingPlans', 'common']);
   const [draft, setDraft] = useState<PlantingPlanActualDates | null>(null);
@@ -225,6 +227,7 @@ export function PlantingPlanExecutionDates({
           {isHarvest && (!children || plan.harvest_date) && !dates.some(date => date.planned) && (
             <Typography variant="body2" color="text.secondary">{t('details.noPlannedHarvest')}</Typography>
           )}
+          {note && <Typography variant="body2" color="text.secondary">{note}</Typography>}
           {showObserved && <Typography variant="body2">
             {t('details.observedFirstHarvest', { date: formatCalendarDate(observedFirstHarvest) })}
           </Typography>}

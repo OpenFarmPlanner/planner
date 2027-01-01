@@ -88,6 +88,10 @@
     "noOwnPropagation": "Ingen egen förkultivering, plantorna köps in.",
     "directSowingUnderSowing": "Direktsådd: datumet visas under ”Sådd”."
   },
+  "growthDurationNote": {
+    "direct_sowing": "Skördestarten är beräknad med tillväxttiden för utplantering. Grödan saknar tillväxttid för direktsådd.",
+    "pre_cultivation": "Skördestarten är beräknad med tillväxttiden för direktsådd. Grödan saknar tillväxttid för utplantering."
+  },
   "hints": {
     "plantingDateSeasonRange": "Inom säsongen: {{start}} – {{end}}"
   },

@@ -393,4 +393,60 @@ describe("PlantingPlans plans from the harvest start (#3212)", () => {
     await waitFor(() => expect(inputOf("harvest_date")).toHaveValue("29.06.2026"));
     expect(inputOf("planting_date")).toHaveValue("10.04.2026");
   });
+
+  describe("a growth duration meant for the other cultivation type (#3500)", () => {
+    const NOTE = /Wachstumsdauer für Pflanzung berechnet\. In der Kultur fehlt die Wachstumsdauer für Direktsaat\./;
+    const markedDate = (field: string) => cellOf(field)?.querySelector('[data-testid="cell-hint"]') ?? null;
+
+    it("marks and explains the harvest start", async () => {
+      planWith({ cultivation_type: "direct_sowing" });
+      const user = userEvent.setup();
+      await renderPage();
+      expect(markedDate("harvest_date")).toHaveTextContent(shown("2026-06-09"));
+      expect(markedDate("harvest_end_date")).toBeNull();
+      await user.hover(markedDate("harvest_date")!);
+      expect(await screen.findByRole("tooltip", {}, { timeout: 2000 })).toHaveTextContent(NOTE);
+    });
+
+    it("marks the harvest expected from a recorded sowing in the combined view", async () => {
+      planWith({
+        cultivation_type: "direct_sowing", actual_sowing_date: "2026-04-15", operational_harvest_start_date: "2026-06-14",
+      });
+      const user = userEvent.setup();
+      await renderPage();
+      await user.click(screen.getByRole("button", { name: /Geplant$/ }));
+      await user.click(await screen.findByRole("menuitemradio", { name: "Plan mit Ist" }));
+      await waitFor(() => expect(markedDate("harvest_date")).toHaveTextContent(shown("2026-06-14")));
+      await user.hover(markedDate("harvest_date")!);
+      const tooltip = await screen.findByRole("tooltip", {}, { timeout: 2000 });
+      expect(tooltip).toHaveTextContent(NOTE);
+      expect(tooltip).toHaveTextContent(shown("2026-06-09"));
+    });
+
+    it.each([
+      ["transplanting", {}],
+      ["bought-in plants", { cultivation_type: "purchased_transplant" }],
+      ["a plan without a cultivation type", { cultivation_type: "" }],
+      ["a fixed harvest start", { cultivation_type: "direct_sowing", harvest_date_is_explicit: true }],
+    ])("leaves the harvest start of %s unmarked", async (_label, values) => {
+      planWith(values);
+      await renderPage();
+      expect(cellOf("harvest_date")).toHaveTextContent(shown("2026-06-09"));
+      expect(markedDate("harvest_date")).toBeNull();
+    });
+
+    it("follows the cultivation type chosen in the open row", async () => {
+      const user = userEvent.setup();
+      await renderPage();
+      await startEditing(user, "planting_date");
+      expect(inputOf("harvest_date")).not.toHaveAccessibleDescription(NOTE);
+
+      await choose(user, "cultivation_type", /^Direktsaat · ohne/);
+      await waitFor(() => expect(inputOf("harvest_date")).toHaveAccessibleDescription(NOTE));
+      expect(inputOf("harvest_date")).toHaveValue("09.06.2026");
+
+      await choose(user, "cultivation_type", /^Pflanzung · Lang/);
+      await waitFor(() => expect(inputOf("harvest_date")).not.toHaveAccessibleDescription(NOTE));
+    });
+  });
 });

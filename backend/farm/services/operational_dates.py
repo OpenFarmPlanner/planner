@@ -96,7 +96,10 @@ def recorded_field_start(
     return plan.actual_sowing_date or plan.actual_transplanting_date
 
 
-def _has_recurring_harvest(plan: PlantingPlan, crop_index: GeneralCropIndex | None) -> bool:
+def has_recurring_harvest(
+    plan: PlantingPlan, crop_index: GeneralCropIndex | None = None,
+) -> bool:
+    """Whether the harvest follows the crop's annual window instead of its growth duration."""
     from farm.services.crop_inheritance import resolve_crop_field
 
     return bool(
@@ -148,7 +151,7 @@ def operational_dates(
         harvest_start, harvest_end = _estimated_harvest(plan, start, planned, crop_index)
     if (
         (plan.actual_harvest_start_date or plan.recorded_harvest_end_date)
-        and not _has_recurring_harvest(plan, crop_index)
+        and not has_recurring_harvest(plan, crop_index)
     ):
         harvest_start, harvest_end = _with_recorded_harvest(plan, start, harvest_start, harvest_end)
     if harvest_end is not None and harvest_start is not None and harvest_end < harvest_start:

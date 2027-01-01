@@ -89,6 +89,10 @@
     "noOwnPropagation": "Sin semillero propio, el plantel se compra.",
     "directSowingUnderSowing": "Siembra directa: la fecha figura en «Siembra»."
   },
+  "growthDurationNote": {
+    "direct_sowing": "El inicio de cosecha se calcula con la duración del cultivo para trasplante. Al cultivo le falta la duración para siembra directa.",
+    "pre_cultivation": "El inicio de cosecha se calcula con la duración del cultivo para siembra directa. Al cultivo le falta la duración para trasplante."
+  },
   "hints": {
     "plantingDateSeasonRange": "Dentro de la temporada: {{start}} – {{end}}"
   },

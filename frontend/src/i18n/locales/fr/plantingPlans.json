@@ -89,6 +89,10 @@
     "noOwnPropagation": "Pas de pépinière, les plants sont achetés.",
     "directSowingUnderSowing": "Semis direct : la date figure sous « Semis »."
   },
+  "growthDurationNote": {
+    "direct_sowing": "Le début de récolte est calculé avec la durée de culture pour la plantation. Il manque à la culture la durée de culture pour le semis direct.",
+    "pre_cultivation": "Le début de récolte est calculé avec la durée de culture pour le semis direct. Il manque à la culture la durée de culture pour la plantation."
+  },
   "hints": {
     "plantingDateSeasonRange": "Dans la saison : {{start}} – {{end}}"
   },

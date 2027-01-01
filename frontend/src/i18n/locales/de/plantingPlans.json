@@ -88,6 +88,10 @@
     "noOwnPropagation": "Keine eigene Anzucht, die Pflanzen werden zugekauft.",
     "directSowingUnderSowing": "Direktsaat: Das Datum steht unter „Aussaat“."
   },
+  "growthDurationNote": {
+    "direct_sowing": "Der Erntebeginn ist mit der Wachstumsdauer für Pflanzung berechnet. In der Kultur fehlt die Wachstumsdauer für Direktsaat.",
+    "pre_cultivation": "Der Erntebeginn ist mit der Wachstumsdauer für Direktsaat berechnet. In der Kultur fehlt die Wachstumsdauer für Pflanzung."
+  },
   "hints": {
     "plantingDateSeasonRange": "Innerhalb der Saison: {{start}} – {{end}}"
   },

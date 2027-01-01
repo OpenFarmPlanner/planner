@@ -195,6 +195,7 @@ import {
   planFormAllocationChanged,
   planFormAreaIntent,
   planFormHarvestStart,
+  planFormMissingGrowthDurationType,
   planFormSavedPlanningType,
   planFormStartDates,
   plantingDateFromHarvestStart,
@@ -254,7 +255,7 @@ import { useIndividualPlanGeneration } from '../planting-plans/useIndividualPlan
 import { IndividualPlanGenerationRequest } from '../planting-plans/IndividualPlanGenerationRequest';
 import {
   ACTUAL_DATE_FIELDS, displayedPlanDate, displayedPlanDates, getMissingPlannedHarvestReason, getPlanColumnDates, PLANTING_PLAN_DATE_COLUMNS,
-  actualFieldStartPayload, isFutureActualDate, isHarvestStartLinked, isRecordablePlannedStart, plannedDatesFromColumn, plantingDateActivity, getPlanDateReadOnlyReason, hasInformativeDateComparison, hasOnlyActualDate, showsActualOnlyHint, planDateDeviation, withLinkedHarvestDates, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
+  actualFieldStartPayload, isFutureActualDate, isHarvestStartLinked, isRecordablePlannedStart, missingGrowthDurationType, plannedDatesFromColumn, plantingDateActivity, getPlanDateReadOnlyReason, hasInformativeDateComparison, hasOnlyActualDate, showsActualOnlyHint, planDateDeviation, withLinkedHarvestDates, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
   readPendingActualStart, type ActualPlanDateDrafts,
 } from "../planting-plans/plantingPlanActualDates";
 import { usePlantingPlanDateMode } from "../planting-plans/usePlantingPlanDateMode";
@@ -263,6 +264,7 @@ import { buildDialogEditCellKey } from "../components/data-grid/DialogEditCellCo
 import { ReadOnlyRotationWarning, RotationStatusIcon } from "../components/planting-plans/rotation/RotationStatusIcon";
 import { CompanionWarningIcon } from "../components/planting-plans/rotation/CompanionCheckAlert";
 import { SiteSuitabilityHints } from "../components/planting-plans/rotation/SiteSuitabilityHints";
+import { GrowthDurationAlert } from "../components/planting-plans/GrowthDurationAlert";
 import { HarvestOverlapDateCell, HarvestOverlapIcon } from "../components/planting-plans/HarvestOverlapInfo";
 import { TimingWindowAlert, TimingWindowDateCell, TimingWindowIcon } from "../components/planting-plans/TimingWindowInfo";
 import { TIMING_WINDOW_KINDS_BY_DATE_FIELD } from "../components/planting-plans/useTimingWindowLines";
@@ -1419,6 +1421,16 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return t(`plantingPlans:tooltips.${key}`);
   }, [cropById, t]);
 
+  const getRowMissingGrowthDurationType = useCallback((row: PlantingPlanRow) => {
+    const crop = cropById.get(row.crop ?? undefined);
+    return missingGrowthDurationType(row, crop, cropById.get(crop?.general_crop ?? undefined));
+  }, [cropById]);
+  /** The note on a harvest start calculated with the other cultivation type's growth duration (#3500). */
+  const getGrowthDurationNote = useCallback((row: PlantingPlanRow): string | undefined => {
+    const missingType = getRowMissingGrowthDurationType(row);
+    return missingType ? t(`plantingPlans:growthDurationNote.${missingType}`) : undefined;
+  }, [getRowMissingGrowthDurationType, t]);
+
   const getExpectedHarvestBlockerReason = useCallback(
     (row: PlantingPlanLockRow) => formatExpectedHarvestBlockers(row.expected_harvest, tYieldOverview),
     [tYieldOverview],
@@ -1572,15 +1584,17 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     }
 
     const overlaps = field === "harvest_end_date" ? getRowHarvestOverlaps(row) : null;
-    const plannedTooltip = plannedReason || dates.estimate
-      ? <PlannedHarvestTooltipText dates={dates} readOnlyReason={plannedReason} /> : null;
-    const tooltipContent = compactPlannedTooltip ? plannedTooltip : comparison;
+    const note = field === "harvest_date" ? getGrowthDurationNote(row) : undefined;
+    const plannedTooltip = plannedReason || dates.estimate || note
+      ? <PlannedHarvestTooltipText dates={dates} note={note} readOnlyReason={plannedReason} /> : null;
+    const comparisonTooltip = note ? <>{comparison}{note}</> : comparison;
+    const tooltipContent = compactPlannedTooltip ? plannedTooltip : comparisonTooltip;
     return (
-      <HarvestOverlapDateCell overlaps={overlaps} cellHasFocus={params.hasFocus} tooltipContent={tooltipContent} markTooltipContent={markComparison}>
+      <HarvestOverlapDateCell overlaps={overlaps} cellHasFocus={params.hasFocus} tooltipContent={tooltipContent} markTooltipContent={markComparison || Boolean(note)}>
         <SearchHighlightedText text={formatDateForDisplay(value)} />
       </HarvestOverlapDateCell>
     );
-  }), [displayDateMode, formatDateForDisplay, getColumnDates, getDateReadOnlyReason, getMissingHarvestTooltipText, getRowHarvestOverlaps, renderDateCell]);
+  }), [displayDateMode, formatDateForDisplay, getColumnDates, getDateReadOnlyReason, getGrowthDurationNote, getMissingHarvestTooltipText, getRowHarvestOverlaps, renderDateCell]);
 
   // Read as primitive booleans, not the `columnVisibilityModel` object
   // itself, in the columns useMemo's dependency array below: the model's
@@ -2048,6 +2062,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             return renderHarvestDateCell(params);
           }
           return <DateEditCell {...params} ariaLabel={plannedDateLabel(editedRow, 'harvest_date')}
+            hint={getGrowthDurationNote(editedRow)} markHint
             onCommitted={value => applyLinkedDateValue(params, "harvest_date", value)} />;
         },
         // Moves the planting date (#3212), whose own cell reports a date outside the season.
@@ -2379,6 +2394,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       isSowingColumnVisible,
       syncDependentEditCells,
       getRowPeriodHint,
+      getGrowthDurationNote,
       isAreaPartnerVisible,
       isPlantsPartnerVisible,
       linkedPartnerHighlight,
@@ -4273,6 +4289,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                     {...item}
                     sowingDate={item.planned_sowing_date ?? getRowSowingSchedule(item)?.sowingDate}
                   />
+                  <GrowthDurationAlert missingType={getRowMissingGrowthDurationType(item)} />
                   <TimingWindowAlert findings={getRowTimingWindowFindings(item)} />
                   <Typography variant="body2"><strong>{t("plantingPlans:columns.cultivationType")}:</strong> <SearchHighlightedText text={getCultivationTypeLabel(item) || "—"} /></Typography>
                   <Typography variant="body2"><strong>{t(item.site ? 'fields:individualPlants.atLocation' : item.parcel ? 'fields:individualPlants.onParcel'
@@ -4925,6 +4942,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         getSowingDateFromPlantingDate={getMobileSowingDateFromPlantingDate}
         getPlantingDateFromSowingDate={getMobilePlantingDateFromSowingDate}
         getHarvestStart={getMobileHarvestStart}
+        getMissingGrowthDurationType={(form) => planFormMissingGrowthDurationType(form, crops, mobileEditRow, uiLanguage)}
         getRecalculatedValues={getMobileRecalculatedValues}
         getPlantingDateFromHarvestStart={(form) =>
           plantingDateFromHarvestStart(form, findPlanCrop(crops, form.crop), uiLanguage)}

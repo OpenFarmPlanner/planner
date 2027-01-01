@@ -88,6 +88,10 @@
     "noOwnPropagation": "Geen eigen opkweek, de planten worden ingekocht.",
     "directSowingUnderSowing": "Direct zaaien: de datum staat onder “Zaaien”."
   },
+  "growthDurationNote": {
+    "direct_sowing": "Het begin van de oogst is berekend met de groeiduur voor uitplanten. Bij het gewas ontbreekt de groeiduur voor directe zaai.",
+    "pre_cultivation": "Het begin van de oogst is berekend met de groeiduur voor directe zaai. Bij het gewas ontbreekt de groeiduur voor uitplanten."
+  },
   "hints": {
     "plantingDateSeasonRange": "Binnen het seizoen: {{start}} – {{end}}"
   },

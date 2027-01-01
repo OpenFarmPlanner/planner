@@ -3877,6 +3877,8 @@ export interface PlantingPlanDetail extends PlantingPlan {
   crop_in_row_spacing_m?: number | null;
   /** The area estimate's plant count, i.e. of the plan without explicit rows. */
   area_estimate_plants_count?: number | null;
+  /** The type the crop has no growth duration for, when the harvest start uses the other type's (#3500). */
+  missing_growth_duration_type?: CultivationType | null;
 }
 
 export type PlantingPlanPreviousSeasonReference = { available: false } | {

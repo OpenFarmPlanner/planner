@@ -104,6 +104,7 @@ from farm.services.growing_area_geometry import (
 from farm.services.growing_methods import (
     method_allows_cultivation,
     method_offered_by,
+    missing_growth_duration_type,
     plan_growing_method,
     resolve_plan_crop_field,
 )
@@ -2380,6 +2381,16 @@ class PlantingPlanDetailSerializer(PlantingPlanSerializer):
     area_estimate_plants_count = serializers.SerializerMethodField(
         help_text='Plant count of the area estimate, i.e. of the plan without its explicit rows.',
     )
+    missing_growth_duration_type = serializers.SerializerMethodField(
+        help_text=(
+            'direct_sowing or pre_cultivation (transplanting) when the crop has no growth duration '
+            'for it and the harvest start is calculated with the duration for the other type; '
+            'otherwise null. The dates are not changed.'
+        ),
+    )
+
+    def get_missing_growth_duration_type(self, obj: PlantingPlan) -> str | None:
+        return missing_growth_duration_type(obj, self._general_crop_index(obj))
 
     def get_crop_row_spacing_m(self, obj: PlantingPlan) -> float | None:
         return self._positive_crop_value(obj, 'row_spacing_m')

@@ -21,7 +21,7 @@ import {
   TextField,
 } from "@mui/material";
 
-import type { Crop, PlanCultivationType } from "../../api/types";
+import type { Crop, CultivationType, PlanCultivationType } from "../../api/types";
 import type { PlanningType } from "../../crops/siteHealth";
 import type { PlantDensity } from "../../planting-plans/plantDensity";
 import { useMeasurements } from "../../hooks/useMeasurements";
@@ -58,6 +58,7 @@ import {
 } from "./rotation/useRotationQueries";
 import { HarvestStartField } from "./HarvestStartField";
 import { TimingWindowAlert } from "./TimingWindowInfo";
+import { GrowthDurationAlert } from "./GrowthDurationAlert";
 import { HarvestOverlapAlert } from "./HarvestOverlapInfo";
 import { type PlacementParent, readIndividualPlacementChoice } from '../../pages/individualPlantGeometry';
 import {
@@ -130,6 +131,8 @@ interface MobilePlanFormDialogProps {
   getPlantingDateFromSowingDate: (form: MobileCreateFormState) => string;
   /** The start of harvest and why it is locked (#3212); null or omitted leaves the field out. */
   getHarvestStart?: (form: MobileCreateFormState) => { value: string; disabledReason: string | null } | null;
+  /** The type whose growth duration the crop lacks for the form as entered (#3500). */
+  getMissingGrowthDurationType?: (form: MobileCreateFormState) => CultivationType | null;
   /** Recomputes the planting date text from the form's entered start of harvest. */
   getPlantingDateFromHarvestStart?: (form: MobileCreateFormState) => string;
   /** What follows from another crop or growing method: area or plant count, saved planning type (#3227). */
@@ -211,6 +214,7 @@ export function MobilePlanFormDialog({
   getSowingDateFromPlantingDate,
   getPlantingDateFromSowingDate,
   getHarvestStart,
+  getMissingGrowthDurationType,
   getPlantingDateFromHarvestStart,
   getRecalculatedValues,
   onLinkedFieldEdited,
@@ -848,6 +852,7 @@ export function MobilePlanFormDialog({
             />
             </>}
           </Box>
+          <GrowthDurationAlert missingType={getMissingGrowthDurationType?.(form) ?? null} />
           <HarvestOverlapAlert overlaps={harvestOverlapCheck.data?.harvest_overlaps} />
           <GerminationInfo
             germination_findings={timingWindowCheck.data?.germination_findings}

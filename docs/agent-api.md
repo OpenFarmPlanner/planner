@@ -241,6 +241,9 @@ state and changes nothing. The bed's free area is always enforced (no
 Plans with recorded work, individual plants or a drawn layout are changed in
 the app; a crop layout in a bed can only move to another bed with its plan, when
 it fits there and is free (`placement_code` otherwise). Each change is one undoable history entry marked with the token name.
+`GET /api/planting-plans/{id}/` names in `missing_growth_duration_type` the
+cultivation type the crop has no growth duration for when the harvest start is
+calculated with the other type's (#3500); the lists leave it out.
 `PUT` and deleting plans stay session-only, also with `delete` scope. Full
 contract:
 [`planting-plan-import-export.md`](./planting-plan-import-export.md#api-tokens-and-mcp-connections-2695).

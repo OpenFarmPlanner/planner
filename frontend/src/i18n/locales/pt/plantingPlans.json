@@ -89,6 +89,10 @@
     "noOwnPropagation": "Sem viveiro próprio: as plantas são compradas.",
     "directSowingUnderSowing": "Sementeira direta: a data aparece em «Sementeira»."
   },
+  "growthDurationNote": {
+    "direct_sowing": "O início da colheita é calculado com a duração da cultura para transplantação. Falta à cultura a duração para sementeira direta.",
+    "pre_cultivation": "O início da colheita é calculado com a duração da cultura para sementeira direta. Falta à cultura a duração para transplantação."
+  },
   "hints": {
     "plantingDateSeasonRange": "Dentro da época: {{start}} – {{end}}"
   },
