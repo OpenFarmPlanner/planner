@@ -147,6 +147,16 @@ test.describe('seed demand layout', () => {
     await page.goBack();
     await expect(page).toHaveURL(/\/app\/seed-demand$/);
     await expect(carrotTotal.getByRole('link')).toHaveCount(3);
+
+    // The empty entry takes a choice back, and it stays cleared after a reload.
+    await supplier.click();
+    await expect(page.getByRole('option').first()).toHaveText('Kein Lieferant');
+    await page.getByRole('option', { name: 'Kein Lieferant' }).click();
+    await expect(supplier).toHaveText('Lieferant auswählen');
+    await expect(cress.getByRole('cell').nth(3)).toHaveText('—');
+    await page.reload();
+    await expect(supplier).toHaveText('Lieferant auswählen');
+    await expect(cress.getByRole('cell').nth(3)).toHaveText('—');
   });
 
   test('Assign supplier opens the shared editor over the phone cards and returns in place', async ({ page, request }, testInfo) => {
@@ -255,6 +265,15 @@ test.describe('seed demand layout', () => {
         const supplier = cress.getByRole('combobox', { name: 'Lieferant' });
         await expect(supplier).toHaveText('Lieferant auswählen');
         expect((await supplier.boundingBox())?.width ?? 0).toBeGreaterThan(viewport.width / 2);
+        const packages = cress.getByText('Packungen', { exact: true });
+        await expect(packages).toHaveCount(0);
+        await supplier.click();
+        await page.getByRole('option', { name: /^Saatgut Süd/ }).click();
+        await expect(packages).toBeVisible();
+        await supplier.click();
+        await page.getByRole('option', { name: 'Kein Lieferant' }).click();
+        await expect(supplier).toHaveText('Lieferant auswählen');
+        await expect(packages).toHaveCount(0);
       } else {
         const table = page.getByRole('table');
         await expectContinuousColumnDividers(table);
