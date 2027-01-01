@@ -14,6 +14,8 @@ import {
   normalizeHeaderForLookup,
   getLocalizedCropColumns,
 } from '../crops/spreadsheetColumns';
+import { GROWING_METHOD_COLUMNS } from '../crops/cropExchangeColumns';
+import { keyedTable } from '../crops/cropExchangeImport';
 
 const ENUM_PAIRS: Array<[string, Record<string, string>, Record<string, string>]> = [
   ['nutrient demand', NUTRIENT_DEMAND_EXPORT, NUTRIENT_DEMAND_IMPORT],
@@ -251,5 +253,17 @@ describe('localized canonical spreadsheet headers', () => {
     }
     const collisions = [...owners].filter(([, keys]) => keys.size > 1).map(([label, keys]) => `${label}: ${[...keys].join(', ')}`);
     expect(collisions).toEqual([]);
+  });
+});
+
+describe('former crop file headings (#3363)', () => {
+  it('stay readable in the sheets of the current exchange format', () => {
+    const table = keyedTable(
+      { name: 'crops', rows: [['Abstand in der Reihe (cm)', 'Distance within row (cm)']] },
+      GROWING_METHOD_COLUMNS.filter((column) => column.key === 'distance_within_row_cm'),
+      [(key: string) => key],
+    );
+
+    expect(table.keys).toEqual(['distance_within_row_cm', 'distance_within_row_cm']);
   });
 });

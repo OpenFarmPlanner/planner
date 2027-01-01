@@ -1,0 +1,28 @@
+id = "3318-library-sort-displayed-name"
+category = "fixed"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Die Kulturbibliothek sortiert Kulturen nach dem angezeigten Namen und Sorten nach ihrem Namen, passend zur Sprache."
+
+[text.en]
+summary = "The crop library sorts crops by the name shown and varieties by their name, following your language."
+
+[text.fr]
+summary = "La bibliothèque de cultures classe les cultures selon le nom affiché et les variétés par leur nom, selon votre langue."
+
+[text.es]
+summary = "La biblioteca de cultivos ordena los cultivos por el nombre mostrado y las variedades por su nombre, según el idioma."
+
+[text.it]
+summary = "La libreria colturale ordina le colture per il nome mostrato e le varietà per il loro nome, secondo la tua lingua."
+
+[text.pt]
+summary = "A biblioteca de culturas ordena as culturas pelo nome apresentado e as variedades pelo nome, segundo o seu idioma."
+
+[text.nl]
+summary = "De gewasbibliotheek sorteert gewassen op de getoonde naam en rassen op hun naam, volgens je taal."
+
+[text.sv]
+summary = "Grödbiblioteket sorterar grödor efter det visade namnet och sorter efter deras namn, enligt ditt språk."

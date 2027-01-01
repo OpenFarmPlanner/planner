@@ -81,8 +81,8 @@ describe('AreaValidationDialog', () => {
 
     it('names the minimum gap after the previous crop\'s harvest start', () => {
       renderDialog(state('remainingLimit', { successionLimit }));
-      expect(screen.getByTestId('area-validation-succession-limit')).toHaveTextContent(
-        'Beetfläche überschritten. Auf Salat kann frühestens 14 Tage nach Erntebeginn (1.5.2026) eine Folgekultur folgen.',
+      expect(screen.getByTestId('area-validation-succession-limit').textContent).toBe(
+        'Auf Salat kann frühestens 14 Tage nach Erntebeginn (1.5.2026) eine Folgekultur folgen.',
       );
     });
 

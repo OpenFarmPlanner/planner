@@ -71,13 +71,14 @@ describe('flattenTreeRows', () => {
     expect(rows.map((r) => r.node.id)).toEqual(['loc-1', 'loc-2']);
   });
 
-  it('with a visibleIds filter, only matched nodes are shown and expandedIds is ignored (full path to matches revealed)', () => {
-    const matched = new Set(['bed-1']);
-    const visibleIds = collectVisibleIdsWithAncestors(nodes, matched);
-    // even with nothing manually expanded, filtering reveals the full ancestor chain
-    const rows = flattenTreeRows(nodes, { expandedIds: new Set(), visibleIds });
+  it('with a visibleIds filter, shows only matched nodes and still honours collapsed rows', () => {
+    const visibleIds = collectVisibleIdsWithAncestors(nodes, new Set(['bed-1']));
+    const ids = (expandedIds: Set<string>) => (
+      flattenTreeRows(nodes, { expandedIds, visibleIds }).map((r) => r.node.id)
+    );
 
-    expect(rows.map((r) => r.node.id)).toEqual(['loc-1', 'field-1', 'bed-1']);
+    expect(ids(new Set(['loc-1', 'field-1']))).toEqual(['loc-1', 'field-1', 'bed-1']);
+    expect(ids(new Set(['field-1']))).toEqual(['loc-1']);
   });
 });
 

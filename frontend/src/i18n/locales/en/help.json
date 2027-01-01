@@ -71,7 +71,7 @@
   "pages": {
     "dashboard": {
       "title": "Help: Overview",
-      "intro": "The setup checklist guides you through fields, beds, crops and planting plans. The task overview shows saved tasks for the active season in Open, In progress and Completed. Filter by period, crop, field or assignee. The metrics count unfinished tasks. On large screens, drag cards (on touch devices after a short press and hold); the crop and field on a card link to their details; the card menu also supports keyboard status changes. Small screens show a compact list."
+      "intro": "The setup checklist guides you through fields, beds, crops, the season and planting plans. The task overview shows saved tasks for the active season in Open, In progress and Completed. Filter by period, crop, field or assignee. The metrics count unfinished tasks. On large screens, drag cards (on touch devices after a short press and hold); the crop and field on a card link to their details; the card menu also supports keyboard status changes. Small screens show a compact list."
     },
     "locations": {
       "title": "Help: Locations",
@@ -157,7 +157,8 @@
             "Share your own crops with “Share to library” in the crop, or with the icon next to the crop in the crop list. In the crop library you find other people's crops and import them into your project.",
             "Harvest duration counts the days from harvest start to harvest end of one planting plan. Seasonal time windows give the usual months or calendar weeks of the year.",
             "You can limit a time window to one cultivation environment: open field, polytunnel or greenhouse. Planting plans on parcels with that environment then use these windows, otherwise the general ones.",
-            "Under “Growing methods” you describe different ways of growing a crop, each with its own durations, spacings and time windows. Varieties use the methods of their crop."
+            "Under “Growing methods” you describe different ways of growing a crop, each with its own durations, spacings and time windows. Varieties use the methods of their crop.",
+            "An import with varieties is saved as a whole: if anything fails, nothing is imported. Varieties published later are not added automatically."
           ]
         },
         {
@@ -239,7 +240,8 @@
           "points": [
             "Import useful crops as your own project copy into the current project.",
             "When an imported crop changes in the crop library, you see it on your crop and decide which values to take over.",
-            "You can pin your own values locally. They are then not overwritten by updates from the crop library."
+            "You can pin your own values locally. They are then not overwritten by updates from the crop library.",
+            "An import with varieties is saved as a whole: if anything fails, nothing is imported. Varieties published later are not added automatically."
           ]
         },
         {

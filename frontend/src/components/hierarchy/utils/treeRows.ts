@@ -62,14 +62,12 @@ export function collectVisibleIdsWithAncestors<T extends TreeRowNode>(
 
 /**
  * Flattens a parent-child node list into ordered, depth-annotated rows.
+ * Descending into children is gated by `expandedIds`.
  *
- * - Without `visibleIds`, every node is included and descending into
- *   children is gated by `expandedIds` (normal expand/collapse browsing).
- * - With `visibleIds` (typically matches + their ancestors, see
- *   `collectVisibleIdsWithAncestors`), only nodes in that set are
- *   included, and descending into children ignores `expandedIds` — an
- *   active filter reveals the full path to every match regardless of
- *   manual collapse state.
+ * With `visibleIds` (typically matches + their ancestors, see
+ * `collectVisibleIdsWithAncestors`), only nodes in that set are included.
+ * A caller that wants a new filter to reveal its matches expands their
+ * ancestors (transiently, see `useExpandedState`).
  */
 export function flattenTreeRows<T extends TreeRowNode>(
   nodes: readonly T[],
@@ -94,8 +92,7 @@ export function flattenTreeRows<T extends TreeRowNode>(
       const hasChildren = (childrenIndex.get(node.id)?.length ?? 0) > 0;
       result.push({ node, depth, hasChildren });
 
-      const shouldDescend = isFiltering || expandedIds.has(node.id);
-      if (shouldDescend) {
+      if (expandedIds.has(node.id)) {
         walk(node.id, depth + 1);
       }
     });

@@ -84,7 +84,7 @@ describe('PublicCropBatchImportDialog update action', () => {
     await screen.findByText(text.batchImport.rowStatus.linkedUpdate);
     expect(screen.getAllByRole('button', { name: / aktualisieren$/ })).toHaveLength(1);
     expect(updateButton('Tomato (Roma)')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /3 Sorten: Roma, Cherry, Beef/ })).toHaveTextContent('1 Aktualisierung verfügbar');
+    expect(screen.getByRole('button', { name: /3 Sorten: Beef, Cherry, Roma/ })).toHaveTextContent('1 Aktualisierung verfügbar');
     expect(within(rowOf('Tomato (Cherry)')).queryByRole('button', { name: /aktualisieren/ })).toBeNull();
     expect(within(rowOf('Tomato (Beef)')).queryByRole('button', { name: /aktualisieren/ })).toBeNull();
     expect(apiMocks.publicUpdate).not.toHaveBeenCalled();
@@ -314,8 +314,8 @@ describe('PublicCropBatchImportDialog row actions', () => {
     await userEvent.click(await readyEntries(2));
     await screen.findByText('Importiert (2)');
     expect(apiMocks.importBatch.mock.calls[0][0].groups).toEqual([
-      { parent_id: 10, decisions: [{ public_crop_id: 10, base_version: 1, link_to_library: true }] },
       { parent_id: 12, decisions: [{ public_crop_id: 12, base_version: 1, link_to_library: false }] },
+      { parent_id: 10, decisions: [{ public_crop_id: 10, base_version: 1, link_to_library: true }] },
     ]);
     expect(screen.getByText('Übersprungen (1)')).toBeInTheDocument();
   });

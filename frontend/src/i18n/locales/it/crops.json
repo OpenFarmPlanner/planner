@@ -1617,8 +1617,8 @@
           "rejectedAt": "Rifiutato il"
         },
         "noFieldChanges": "Nessuna modifica ai campi inclusa.",
-        "reviewNote": "Feedback per chi ha inviato il contributo (facoltativo)",
-        "reviewNoteHint": "Viene mostrato con la decisione. Se rifiuti, indica brevemente il motivo.",
+        "reviewNote": "Feedback (facoltativo)",
+        "reviewNoteHint": "Viene mostrato a chi ha inviato il contributo, insieme alla decisione. Se rifiuti, indica brevemente il motivo.",
         "approveSuccess": "Il contributo è stato approvato ed è ora nella biblioteca.",
         "rejectSuccess": "Il contributo è stato rifiutato.",
         "undoReject": "Annulla",
@@ -2403,6 +2403,7 @@
           "seeds_per_lfm": "Semi/m lineare",
           "seeds_per_plant": "Semi/pianta"
         },
+        "fieldInLanguage": "{{label}} ({{language}})",
         "changeEntry": "{{label}}: {{oldValue}} → {{newValue}}"
       },
       "summaryTitle": "Riepilogo",
@@ -2888,7 +2889,7 @@
       "title": "Scegli le varietà",
       "parentIncluded": "La coltura generale è inclusa in questa importazione.",
       "parentLinked": "La coltura generale è già collegata e rimane invariata.",
-      "atomicHelp": "La selezione e i confronti non vengono salvati finché non confermi l’ultimo confronto. In caso di errore non viene importato nulla. Le varietà pubblicate in seguito non vengono mai importate automaticamente.",
+      "comparisonNote": "Prima confronti alcune voci con le colture del tuo progetto. Nulla viene salvato prima dell’ultimo confronto.",
       "importParent": "Importa coltura",
       "importWithVarieties_one": "Importa coltura e {{count}} varietà",
       "importWithVarieties_other": "Importa coltura e {{count}} varietà",
@@ -3084,6 +3085,7 @@
       "detailTitle": "Dettagli del contributo",
       "detailLoadError": "Impossibile caricare i dettagli del contributo.",
       "submittedAt": "Inviato il {{date}}",
+      "updatedAt": "Aggiornato il {{date}}",
       "submittedBy": "Inviato da {{name}}",
       "reviewedAt": "Deciso il {{date}}",
       "reviewedAtBy": "Deciso il {{date}} da {{name}}",

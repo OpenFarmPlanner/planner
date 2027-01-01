@@ -195,7 +195,10 @@ selection, edit mode and camera state cannot carry over to another project.
 View state across the app follows one rule: **view state is permanent per
 project (in `localStorage` via `frontend/src/utils/viewStateStorage.ts`),
 search and filters are not** (they stay in `sessionStorage` or memory so
-returning to a view never silently hides data). Browser-wide UI chrome such as
+returning to a view never silently hides data). The one filter exception is
+the calendar's unchecked "Hide empty beds": the default hides rows and the
+remembered choice shows more (see
+[occupancy tree](occupancy-tree-hierarchy.md#default-expansion)). Browser-wide UI chrome such as
 the public crop library tree and the Graphic sidebar is stored once per browser.
 The selected Graphic location is remembered in `localStorage` under
 `graphicalLocation.<projectId>` and per-location schematic rotations under

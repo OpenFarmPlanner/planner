@@ -466,3 +466,69 @@ test('a width recorded after the plan date shows no bed metres, open or saved (#
   await expect(editingInput(page, 'area_m2')).toHaveValue('6');
   await expect(editingInput(page, 'plants_count')).toHaveValue('120');
 });
+
+test('bed metres keep the last readable date while a date is being typed (#3376)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'plan-bed-metres-unreadable', { loginAsAdmin: true });
+  // The bed's width is recorded from today, so the season lies around it.
+  const day = (offset: number) => {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    const [month, dayOfMonth] = [date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, '0'));
+    return { iso: `${date.getFullYear()}-${month}-${dayOfMonth}`, digits: `${dayOfMonth}${month}${date.getFullYear()}` };
+  };
+  const [before, after] = [day(-10), day(10)];
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: day(-100).iso, end_date: day(200).iso,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Tipphof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name: 'Tippfeld', location: location.id });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Tippbeet', field: field.id, length_m: 12, width_m: 1.2,
+  });
+  const spacing = { growth_duration_days: 60, row_spacing_m: 0.25, distance_within_row_m: 0.2 };
+  const directCrop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Tippsalat', cultivation_type: 'direct_sowing', ...spacing,
+  });
+  const plantedCrop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Tippkohl', cultivation_type: 'pre_cultivation', propagation_duration_days: 20, ...spacing,
+  });
+  const createPlan = async (crop: number, cultivation: string, date: string) => (
+    await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+      season: season.id, bed: bed.id, crop, planting_date: date, cultivation_type: cultivation, area_usage_sqm: 6,
+    })).id;
+  // A direct sowing's date is typed under Sowing, a planting under Planting.
+  const cases = [
+    { field: 'sowing_date', planId: await createPlan(directCrop.id, 'direct_sowing', before.iso) },
+    { field: 'planting_date', planId: await createPlan(plantedCrop.id, 'pre_cultivation', before.iso) },
+  ];
+
+  await page.goto('/app/planting-plans');
+  await expect(cell(page, cases[0].planId, 'area_m2')).toBeVisible();
+  await toggleColumn(page, 'Beetmeter', true);
+
+  for (const { field: dateField, planId } of cases) {
+    const metres = cell(page, planId, 'bed_metres');
+    const input = editingInput(page, dateField).first();
+    await expect(metres).toHaveText('—');
+    await cell(page, planId, dateField).dblclick();
+    await expect(input).toBeFocused();
+
+    // No day is "00": the text is no date, and the earlier one still has no recorded width.
+    await page.keyboard.type('00');
+    await expect(input).toHaveValue(/^00\./);
+    await expect(metres).toHaveText('—');
+    await expect(editingInput(page, 'bed_metres')).toHaveCount(0);
+
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type(after.digits);
+    await expect(editingInput(page, 'bed_metres')).toHaveValue('5');
+    // Backspace leaves the year empty: the date after the width stays in force.
+    await page.keyboard.press('Backspace');
+    await expect(input).toHaveValue(/\.\d{3}$/);
+    await expect(editingInput(page, 'bed_metres')).toHaveValue('5');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+    await expect(metres).toHaveText('—');
+  }
+});

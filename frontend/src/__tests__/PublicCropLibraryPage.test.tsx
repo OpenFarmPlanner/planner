@@ -2190,21 +2190,8 @@ describe('PublicCropLibraryPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    const tomatoOption = await screen.findByRole('option', { name: 'Tomate' });
-    tomatoOption.focus();
-
-    await user.keyboard('{ArrowDown}');
-
-    expect(screen.getByRole('heading', { level: 2, name: 'Tomate' })).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'Tomate (Roma)' })).toHaveFocus();
-    });
-
-    await user.keyboard('{ArrowDown}');
-
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'Salat' })).toHaveFocus();
-    });
+    const firstOption = await screen.findByRole('option', { name: 'Salat' });
+    firstOption.focus();
 
     await user.keyboard('{ArrowDown}');
 
@@ -2213,18 +2200,44 @@ describe('PublicCropLibraryPage', () => {
       expect(screen.getByRole('option', { name: 'Salat (Maikönig)' })).toHaveFocus();
     });
 
-    await user.keyboard('{ArrowUp}');
+    await user.keyboard('{ArrowDown}');
 
     await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'Salat' })).toHaveFocus();
+      expect(screen.getByRole('option', { name: 'Tomate' })).toHaveFocus();
     });
 
-    await user.keyboard('{ArrowUp}');
+    await user.keyboard('{ArrowDown}');
 
     expect(screen.getByRole('heading', { level: 2, name: 'Tomate' })).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByRole('option', { name: 'Tomate (Roma)' })).toHaveFocus();
     });
+
+    await user.keyboard('{ArrowUp}');
+
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'Tomate' })).toHaveFocus();
+    });
+
+    await user.keyboard('{ArrowUp}');
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Salat' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'Salat (Maikönig)' })).toHaveFocus();
+    });
+  });
+
+  it('steps to the next entry in the displayed order, not in load order (#3318)', async () => {
+    publicCropApiMocks.list.mockResolvedValue(paginated([
+      { ...publicCrops[0], id: 3, name: 'Ampfer', variety: 'X', crop_species_name: 'Zucchini' },
+      ...publicCrops,
+    ]));
+    renderPage(['/app/crop-library?cropId=2']);
+    await screen.findByRole('heading', { level: 2, name: 'Salat' });
+
+    fireEvent.keyDown(window, { key: 'ArrowRight', altKey: true, shiftKey: true });
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Tomate' })).toBeInTheDocument();
   });
 
   it('keeps list focus after clicking a public crop so arrow keys choose the next crop', async () => {
@@ -2232,46 +2245,46 @@ describe('PublicCropLibraryPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole('option', { name: 'Tomate (Roma)' }));
+    await user.click(await screen.findByRole('option', { name: 'Salat (Maikönig)' }));
 
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'Tomate (Roma)' })).toHaveFocus();
-    });
-
-    await user.keyboard('{ArrowDown}');
-
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'Salat' })).toHaveFocus();
-    });
-
-    await user.keyboard('{ArrowDown}');
-
-    expect(screen.getByRole('heading', { level: 2, name: 'Salat' })).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByRole('option', { name: 'Salat (Maikönig)' })).toHaveFocus();
+    });
+
+    await user.keyboard('{ArrowDown}');
+
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'Tomate' })).toHaveFocus();
+    });
+
+    await user.keyboard('{ArrowDown}');
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Tomate' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'Tomate (Roma)' })).toHaveFocus();
     });
   });
 
   it('focuses the selected public crop from the URL so arrow keys do not scroll the page', async () => {
     expandLibraryGroups('species:name:tomate', 'species:name:salat');
     const user = userEvent.setup();
-    renderPage(['/app/crop-library?cropId=1']);
+    renderPage(['/app/crop-library?cropId=2']);
 
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'Tomate (Roma)' })).toHaveFocus();
-    });
-
-    await user.keyboard('{ArrowDown}');
-
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'Salat' })).toHaveFocus();
-    });
-
-    await user.keyboard('{ArrowDown}');
-
-    expect(screen.getByRole('heading', { level: 2, name: 'Salat' })).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByRole('option', { name: 'Salat (Maikönig)' })).toHaveFocus();
+    });
+
+    await user.keyboard('{ArrowDown}');
+
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'Tomate' })).toHaveFocus();
+    });
+
+    await user.keyboard('{ArrowDown}');
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Tomate' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'Tomate (Roma)' })).toHaveFocus();
     });
   });
 
@@ -3020,8 +3033,8 @@ describe('PublicCropLibraryPage', () => {
 
       expect(await screen.findByRole('heading', { level: 2, name: 'Kohl' })).toBeInTheDocument();
       const cropDetailHeader = screen.getByTestId('public-crop-detail-header');
-      expect(within(cropDetailHeader).getByText('Odysseus')).toBeInTheDocument();
-      expect(await screen.findByRole('option', { name: 'Kohl (Noriko)' })).toBeInTheDocument();
+      expect(within(cropDetailHeader).getByText('Noriko')).toBeInTheDocument();
+      expect(await screen.findByRole('option', { name: 'Kohl (Odysseus)' })).toBeInTheDocument();
     });
   });
 
@@ -4023,7 +4036,7 @@ describe('PublicCropLibraryPage', () => {
       expect(rowSpacingIcon).toHaveAccessibleName(/Reihenabstand.*Kuratiert.*Übernommen · Geschützt/i);
 
       expect(withinRowIcon.querySelector('[data-testid="MenuBookOutlinedIcon"]')).not.toBeNull();
-      expect(withinRowIcon).toHaveAccessibleName(/Abstand in der Reihe.*Quelle angegeben/i);
+      expect(withinRowIcon).toHaveAccessibleName(/Pflanzabstand.*Quelle angegeben/i);
 
       // Value without provenance (e.g. growth_duration_days) renders no icon.
       expect(screen.queryByTestId('field-provenance-growth_duration_days')).not.toBeInTheDocument();

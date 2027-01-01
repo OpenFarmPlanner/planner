@@ -34,8 +34,8 @@ use `buildPerennialOccupancyTask` in both formats.
 `GanttChart.tsx` turns this into the rows the Gantt library actually renders:
 
 1. Apply the "Nur belegte Beete" structural filter (removes empty beds and any now-childless field/location ancestors) — independent of expand/collapse state.
-2. If search text or a Standort/Parzelle filter is active, compute matched bed ids and expand that set to include all ancestors (`collectVisibleIdsWithAncestors`), so a matching bed's parent chain stays visible for context, bypassing collapse state.
-3. `flattenTreeRows` turns the (pruned, possibly filtered) node list into ordered, depth-annotated visible rows, respecting `expandedRows` from `useExpandedState`.
+2. If search text or a Standort/Parzelle filter is active, compute matched bed ids and expand that set to include all ancestors (`collectVisibleIdsWithAncestors`, via `filterOccupancyNodes`), so a matching bed's parent chain stays visible for context.
+3. `flattenTreeRows` turns the (pruned, possibly filtered) node list into ordered, depth-annotated visible rows, respecting `expandedRows` from `useExpandedState`, filtered or not.
 4. Each visible row becomes a `GanttTaskGroup` with `depth`/`isExpandable`/`isExpanded` set and, for Standort/Parzelle rows, an `emptyRowLabel` summary string (bed/occupied/field counts) rendered in the row's timeline area.
 
 The summary counts come from `occupancyStructureSummary.ts`, computed over the **filtered** node set from steps 1-2 — never from the nodes' own `bedCount`/`occupiedBedCount`, which always describe the full tree. Otherwise "Nur belegte Beete", a Standort/Parzelle filter, or a search would leave a Standort claiming more Beete than the view lists. Expand/collapse is deliberately excluded from that filtering: folding a row hides it, it does not remove its beds from the structure. The label text itself comes from the `ganttChart:structureSummary.*` i18n keys, using i18next plural forms (`_one`/`_other`) rather than hand-rolled German suffixes.
@@ -46,7 +46,30 @@ That flat `GanttTaskGroup[]` is exactly what feeds into the existing `getGanttRe
 
 Locations are always expanded by default. Fields are also expanded by default **unless** the combined location+field+bed node count exceeds `OCCUPANCY_TREE_AUTO_EXPAND_ALL_THRESHOLD` (30, in `ganttChartState.ts`), in which case fields start collapsed. This only applies once per project, on first load with no persisted expand state (`hasPersistedState` + a per-key `hasInitiallyExpandedHierarchyRef` latch, mirroring the identical pattern already used by `FieldsBedsHierarchy.tsx`). An explicitly saved empty array (`[]`, "everything collapsed") counts as persisted and prevents re-expansion. After that, the user's manual expand/collapse choices persist via `useExpandedState`'s `localStorage` backing and survive reloads, new tabs, browser restarts and switching the timeline view mode or calendar mode. Rule: **view state is permanent per project, search and filters are not.**
 
+One exception (#3335): an unchecked **Hide empty beds** is remembered per
+project in this browser (`onlyOccupiedBeds` in `StoredGanttState`). The rule
+exists so that a restored filter never hides data without the user noticing.
+This box is the opposite case: its default hides rows, and the lost choice was
+the one showing more. Only the unchecked choice is stored; checking the box
+again removes it. A season without plans shows all beds whatever is stored.
+The mobile **Reset** button shows empty beds for the current visit without
+changing the remembered choice.
+
 Small farms (the common case) see a fully expanded tree by default; large ones get a scannable, collapsed-by-default starting point.
+
+## Expanding while a filter is active
+
+As in Growing Areas, setting or changing a location/parcel filter or search
+opens the rows above every match transiently (`useOccupancyHierarchyFilter`,
+`ensureExpanded(…, { transient: true })`), so matches below collapsed rows
+show without changing the stored state. Afterwards rows collapse and open as
+usual, and the arrow and `aria-expanded` match the shown rows. Reloading the
+same data does not reopen a row the user closed (#3466).
+
+Removing the filter drops the transient expansion, so untouched rows are as
+before. A row the user toggled keeps that choice: closing a shown row stores it
+as closed, and opening a closed one stores it as open. The −/+ level buttons
+step over the shown rows only and change the stored state of those alone.
 
 ## Expanding and collapsing a row
 
@@ -65,6 +88,14 @@ Standort/Parzelle rows currently show a **meta-text summary** in place of bars (
 ## Filters and search
 
 The filter bar (`GanttChart.tsx`, occupancy mode only) has: free-text search, a Standort `<Select>`, a Parzelle `<Select>` (populated from the selected Standort's fields, disabled until one is chosen), and a "Nur belegte Beete" checkbox (defaults to checked, matching the old always-hide-empty-beds behavior). Search matches a bed's own name, its field's name, its location's name, or any of its planting plans' crop names, case-insensitively.
+
+Both search texts survive leaving the page and reloading within the same
+browser tab (`useCalendarSearchText`, `sessionStorage` key
+`calendarSearch.<projectId>`), like the Growing Areas search. A new tab or
+another project starts empty; they are never stored permanently. On narrow
+screens a non-empty search keeps the search field expanded, so a restored
+search is visible. The calendar has no deep link to a bed, plan or season (only
+`?view=`), so a restored search cannot hide a link target.
 
 On desktop, the search field is 280 px wide and the three hierarchy filters
 sit next to it. Below the desktop breakpoint the Filter button opens the

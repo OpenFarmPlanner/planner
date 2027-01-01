@@ -12,7 +12,7 @@ import { CROP_EXPORT_SCHEMA_VERSION } from './exportUtils';
 import { normalizeEnumValueForLookup, normalizeHeaderForLookup } from './spreadsheetColumns';
 import { cropIdentityKey, cropIdentityLabel, normalizeSupplierIdentity } from './exchangeIdentity';
 import type { PortableOffer, PortablePackage } from './supplierOffers';
-import { cropFileLabel } from './cropFileLabels';
+import { cropFileLabel, FORMER_CROP_FILE_HEADINGS } from './cropFileLabels';
 
 /**
  * Reads the supplier data and package sizes of a portable crop export and
@@ -99,6 +99,9 @@ const labelLookup = (columns: readonly ExchangeColumn[], translators: T[], legac
   for (const t of translators) {
     for (const column of columns) {
       lookup.set(normalizeHeaderForLookup(cropFileLabel(t, column.headerKey)), column.key);
+      for (const heading of FORMER_CROP_FILE_HEADINGS[column.headerKey] ?? []) {
+        lookup.set(normalizeHeaderForLookup(heading), column.key);
+      }
       if (legacy && LEGACY_HEADER_KEYS[column.key]) lookup.set(normalizeHeaderForLookup(t(LEGACY_HEADER_KEYS[column.key])), column.key);
     }
     for (const [key, headerKey] of Object.entries(NAVIGATION_HEADER_KEYS)) {

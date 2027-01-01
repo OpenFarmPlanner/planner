@@ -28,6 +28,16 @@ const RATE_LABELS: ReadonlySet<string> = new Set([
   'detail.seedUnits.seedsPerSqm',
 ]);
 
+/**
+ * Headings that earlier exports wrote and a later release renamed (#3363). The
+ * importers keep reading them, as files on users' disks are never rewritten.
+ */
+export const FORMER_CROP_FILE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
+  'form.distanceWithinRowCm': [
+    'Abstand in der Reihe (cm)', 'Distance within row (cm)', 'Plantafstand in de rij (cm)',
+  ],
+};
+
 /** A heading or value label of a crop file. Files hold metric values in every project. */
 export function cropFileLabel(t: Translate, key: string): string {
   const kind = HEADING_KINDS[key];

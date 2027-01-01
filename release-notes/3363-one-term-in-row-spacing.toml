@@ -1,0 +1,28 @@
+id = "3363-one-term-in-row-spacing"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Der Abstand der Pflanzen in einer Reihe heißt nun überall „Pflanzabstand“. Ältere Tabellen lassen sich weiter importieren."
+
+[text.en]
+summary = "The spacing of plants in a row is now called “In-row spacing” everywhere. Older spreadsheets can still be imported."
+
+[text.fr]
+summary = "L’espacement sur le rang porte le même nom partout. Les anciens tableaux peuvent toujours être importés."
+
+[text.es]
+summary = "La distancia entre plantas se llama igual en todas partes. Las hojas de cálculo anteriores se siguen pudiendo importar."
+
+[text.it]
+summary = "La distanza sulla fila ha lo stesso nome ovunque. I fogli di calcolo precedenti si possono ancora importare."
+
+[text.pt]
+summary = "A distância entre plantas tem o mesmo nome em todo o lado. As folhas de cálculo anteriores continuam a poder ser importadas."
+
+[text.nl]
+summary = "De afstand tussen planten heet nu overal „Plantafstand”. Oudere spreadsheets kun je nog steeds importeren."
+
+[text.sv]
+summary = "Avståndet mellan plantorna heter nu ”Plantavstånd” överallt. Äldre kalkylblad kan fortfarande importeras."

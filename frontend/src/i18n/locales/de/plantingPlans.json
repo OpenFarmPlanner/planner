@@ -55,8 +55,8 @@
     "acceptedArea": "Übernommen wird: {{area}}",
     "applyRemainingArea": "Restfläche übernehmen",
     "applyBedArea": "Beetfläche übernehmen",
-    "successionLimit_one": "Beetfläche überschritten. Auf {{crop}} kann frühestens {{count}} Tag nach Erntebeginn ({{date}}) eine Folgekultur folgen.",
-    "successionLimit_other": "Beetfläche überschritten. Auf {{crop}} kann frühestens {{count}} Tage nach Erntebeginn ({{date}}) eine Folgekultur folgen.",
+    "successionLimit_one": "Auf {{crop}} kann frühestens {{count}} Tag nach Erntebeginn ({{date}}) eine Folgekultur folgen.",
+    "successionLimit_other": "Auf {{crop}} kann frühestens {{count}} Tage nach Erntebeginn ({{date}}) eine Folgekultur folgen.",
     "reductionBlocked": {
       "rows": "Die Fläche dieses Anbauplans ergibt sich aus seinen Reihen und wird hier nicht verkleinert. Ändere die Reihen im Anbauplan.",
       "layout": "Dieser Anbauplan ist in der Grafik platziert; seine Fläche wird hier nicht verkleinert. Ändere sie in der Grafik.",
@@ -726,7 +726,7 @@
     "rowMetres": "Reihenlänge gesamt",
     "metres": "{{value}} {{unit}}",
     "centimetres": "{{value}} {{unit}}",
-    "inRowSpacing": "Abstand in der Reihe",
+    "inRowSpacing": "Pflanzabstand",
     "rowSpacing": "Reihenabstand",
     "autoMarker": "auto",
     "autoDescription": "Wird automatisch berechnet",
@@ -739,7 +739,7 @@
     "plants": "Pflanzen",
     "estimate": "≈ {{value}}",
     "missing": {
-      "inRowSpacing": "Fehlt: Abstand in der Reihe",
+      "inRowSpacing": "Fehlt: Pflanzabstand",
       "rowLength": "Fehlt: Reihenlänge"
     },
     "add": "Reihen festlegen",
@@ -750,13 +750,15 @@
     "fields": {
       "rowCount": "Reihenanzahl",
       "rowLength": "Reihenlänge ({{unit}})",
-      "inRowSpacing": "Abstand in der Reihe ({{unit}})",
+      "inRowSpacing": "Pflanzabstand ({{unit}})",
       "rowSpacing": "Reihenabstand ({{unit}})",
       "areaSqm": "Belegte Fläche ({{unit}})"
     },
     "required": "Nötig für die Pflanzenanzahl",
     "rowSpacingForArea": "Nötig für die belegte Fläche",
     "areaChange": "{{from}} → {{to}} {{unit}}",
+    "freeArea": "{{value}} {{unit}} frei",
+    "bedLength": "Beet {{value}} {{unit}}",
     "countChange": "{{from}} → {{to}}",
     "tooManyPlants_one": "In {{count}} Reihe mit {{spacing}} Abstand passen höchstens {{max}} Pflanzen.",
     "tooManyPlants_other": "In {{count}} Reihen mit {{spacing}} Abstand passen höchstens {{max}} Pflanzen.",

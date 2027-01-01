@@ -21,6 +21,7 @@ from farm.crops.serializers.moderation_queue import (
 )
 from farm.models import PublicCropChangeProposal
 from farm.services import contributions, moderation_queue, public_crop_proposals
+from farm.services.public_crop_proposal_dedupe import values_updated_at
 from farm.services.public_crops import public_crop_proposed_restore_version
 
 
@@ -202,6 +203,7 @@ class ContributionDetailSerializer(ContributionListSerializer):
     proposed_data = serializers.SerializerMethodField()
     review = serializers.SerializerMethodField()
     moderator_comments = serializers.SerializerMethodField()
+    values_updated_at = serializers.SerializerMethodField()
 
     class Meta(ContributionListSerializer.Meta):
         fields = [
@@ -209,10 +211,15 @@ class ContributionDetailSerializer(ContributionListSerializer):
             'proposed_data',
             'group_decisions',
             'consolidation_events',
+            'values_updated_at',
             'review',
             'moderator_comments',
         ]
         read_only_fields = fields
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_values_updated_at(self, obj: PublicCropChangeProposal) -> str | None:
+        return values_updated_at(obj)
 
     @extend_schema_field(serializers.DictField(child=serializers.JSONField()))
     def get_proposed_data(self, obj: PublicCropChangeProposal) -> dict[str, Any]:

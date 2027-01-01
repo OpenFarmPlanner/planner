@@ -32,7 +32,7 @@ In **Impostazioni account** scegli **Lascia il ruolo di moderatore** e conferma.
 2. **Scegli un contributo:** la colonna **Tipo** indica di cosa si tratta: **Modifica** di una voce, **Nuova voce** o **Correzione della specie coltivata**. Scegli **Esamina**.
 3. **Confronta i valori:** i valori che vanno insieme formano un gruppo. **Attuale** è quello oggi nella biblioteca, **Proposto** è quello che la persona vorrebbe. In alto trovi indicazioni utili, come **In esame perché:** o **Possibili duplicati per somiglianza del nome**.
 4. **Decidi gruppo per gruppo:** **Applica** o **Non applicare**. Se non applichi un gruppo puoi scrivere un **Motivo (facoltativo)**. In questa finestra non puoi modificare i valori.
-5. **Scrivi un riscontro:** il campo **Feedback per chi ha inviato il contributo (facoltativo)**.
+5. **Scrivi un riscontro:** il campo **Feedback (facoltativo)**.
 6. **Concludi:** **Approva**, **Approva in parte** (se non applichi alcuni gruppi) o **Rifiuta**. **Annulla** lascia il contributo aperto per dopo.
 
 Per approvare deve essere applicato almeno un gruppo. In una nuova voce il nome e la specie coltivata vengono sempre ripresi; se sono sbagliati, rifiuta tutto il contributo.

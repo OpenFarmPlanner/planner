@@ -1,0 +1,28 @@
+id = "3504-fast-typing-keeps-spaces"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Beim schnellen Lostippen in Tabellenzellen bleiben Leerzeichen und Korrekturen erhalten; Beetmeter und Flächen in US-Einheiten werden richtig übernommen."
+
+[text.en]
+summary = "Typing quickly over a selected table cell now keeps spaces and corrections, and correctly applies bed metres and areas in US units."
+
+[text.fr]
+summary = "La saisie rapide dans une cellule sélectionnée garde espaces et corrections, et applique correctement mètres de planche et surfaces en unités américaines."
+
+[text.es]
+summary = "Al escribir deprisa sobre una celda seleccionada se conservan espacios y correcciones, y los metros de bancal y las áreas en unidades de EE. UU. son correctos."
+
+[text.it]
+summary = "Digitando in fretta su una cella selezionata restano spazi e correzioni, e metri di aiuola e superfici in unità statunitensi vengono applicati bene."
+
+[text.pt]
+summary = "Ao escrever depressa numa célula selecionada, espaços e correções mantêm-se, e os metros de canteiro e as áreas em unidades dos EUA ficam corretos."
+
+[text.nl]
+summary = "Snel typen over een geselecteerde tabelcel behoudt nu spaties en correcties, en verwerkt bedmeters en oppervlakten in Amerikaanse eenheden juist."
+
+[text.sv]
+summary = "Snabb skrivning i en markerad tabellcell behåller nu mellanslag och rättelser, och bäddmeter och ytor i amerikanska enheter tolkas rätt."

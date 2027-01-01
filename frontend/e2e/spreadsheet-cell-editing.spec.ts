@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject, startNewFieldFromLocationRow } from './utils';
+import { apiRequest, loginWithDeterministicProject, selectProjectUnits, startNewFieldFromLocationRow } from './utils';
 
 // The desktop spreadsheet edit model shared by the Anbauflächen and
 // Anbaupläne tables (docs/datagrid-architecture.md, "Spreadsheet edit model").
@@ -171,5 +171,104 @@ test.describe('spreadsheet edit model in the Anbauflächen table', () => {
     await expect(editingRows(page)).toHaveCount(1);
     await page.waitForTimeout(HINT_DELAY_MS);
     await expect(page.getByText(EDIT_HINT)).toHaveCount(0);
+  });
+});
+
+// The other editable table: its typed cells are numbers with editors of their own (#3504).
+test.describe('spreadsheet edit model in the Anbaupläne table', () => {
+  const cell = (page: Page, planId: number, field: string): Locator =>
+    page.locator(`[role="row"][data-id="${planId}"] [data-field="${field}"]`);
+
+  async function seedPlan(page: Page, { withBed = true } = {}): Promise<number> {
+    const year = new Date().getFullYear();
+    const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+      start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+    });
+    const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Tipphof' });
+    const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name: 'Tippfeld', location: location.id });
+    const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name: 'Tippbeet', field: field.id, area_sqm: 40,
+    });
+    // 25 cm × 20 cm: 20 plants per m².
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name: 'Tippsalat', cultivation_type: 'direct_sowing', growth_duration_days: 60,
+      row_spacing_m: 0.25, distance_within_row_m: 0.2,
+    });
+    const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+      season: season.id, bed: withBed ? bed.id : null, crop: crop.id, planting_date: `${year}-05-01`,
+      cultivation_type: 'direct_sowing', area_usage_sqm: 2,
+    });
+    return plan.id;
+  }
+
+  async function typeOverCell(
+    page: Page, planId: number, field: string, text: string, delay: number,
+  ): Promise<{ area_usage_sqm: string | number; plants_count: number }> {
+    const saved = page.waitForResponse(response => (
+      new URL(response.url()).pathname === `/api/planting-plans/${planId}/`
+      && ['PATCH', 'PUT'].includes(response.request().method())
+    ));
+    await cell(page, planId, field).click();
+    await expect(editingRows(page)).toHaveCount(0);
+    await page.keyboard.type(text, { delay });
+    await page.keyboard.press('Enter');
+    expect((await saved).status()).toBe(200);
+    await expect(editingRows(page)).toHaveCount(0);
+    await page.reload();
+    await expect(cell(page, planId, field)).toBeVisible();
+    return apiRequest(page, 'GET', `/planting-plans/${planId}/`);
+  }
+
+  test.beforeEach(async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithDeterministicProject(page, request, 'spreadsheet-cell-editing-plans', { loginAsAdmin: true });
+  });
+
+  for (const delay of [0, 80]) {
+    test(`keeps numbers typed with ${delay} ms per key over selected cells (#3504)`, async ({ page }) => {
+      const planId = await seedPlan(page);
+      await page.goto('/app/planting-plans');
+      await expect(cell(page, planId, 'plants_count')).toBeVisible();
+
+      const byPlants = await typeOverCell(page, planId, 'plants_count', '125', delay);
+      expect([byPlants.plants_count, Number(byPlants.area_usage_sqm)]).toEqual([125, 6.25]);
+
+      const byArea = await typeOverCell(page, planId, 'area_m2', '12,5', delay);
+      expect([byArea.plants_count, Number(byArea.area_usage_sqm)]).toEqual([250, 12.5]);
+    });
+  }
+
+  // Bed metres are not stored: only the editor's own change handling turns them into an area.
+  test('turns typed bed metres into the area (#3504)', async ({ page }) => {
+    const projectId = Number(await page.evaluate(() => localStorage.getItem('activeProjectId')));
+    await apiRequest(page, 'PATCH', `/projects/${projectId}/`, { default_bed_width_m: 1.2 });
+    const planId = await seedPlan(page, { withBed: false });
+    await page.goto('/app/planting-plans');
+    await page.getByRole('button', { name: 'Spalten', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Beetmeter', exact: true }).check();
+    await page.keyboard.press('Escape');
+
+    const stored = await typeOverCell(page, planId, 'bed_metres', '12,5', 0);
+    expect([stored.plants_count, Number(stored.area_usage_sqm)]).toEqual([300, 15]);
+  });
+
+  test('reads an area typed over a selected cell in the units of the project (#3504)', async ({ page }) => {
+    const planId = await seedPlan(page);
+    await selectProjectUnits(page, 'us_customary');
+    await page.goto('/app/planting-plans');
+    await expect(cell(page, planId, 'area_m2')).toBeVisible();
+
+    const stored = await typeOverCell(page, planId, 'area_m2', '20', 0);
+    expect(Number(stored.area_usage_sqm)).toBeCloseTo(1.86, 1);
+  });
+
+  test('keeps a Backspace correction in a number cell (#3504)', async ({ page }) => {
+    const planId = await seedPlan(page);
+    await page.goto('/app/planting-plans');
+    await cell(page, planId, 'plants_count').click();
+    await page.keyboard.type('129', { delay: 80 });
+    await page.keyboard.press('Backspace', { delay: 80 });
+    await page.keyboard.type('5', { delay: 80 });
+    await expect(editingRows(page).locator('[data-field="plants_count"] input')).toHaveValue('125');
   });
 });

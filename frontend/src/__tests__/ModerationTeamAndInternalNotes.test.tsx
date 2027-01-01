@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { publicCropAPI, publicLibraryModeratorAPI } from '../api/api';
 import type { PublicCropChangeProposal } from '../api/types';
@@ -151,7 +152,7 @@ describe('ContributionInternalNotes (#3166)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.queryByTestId('contribution-internal-note-input')).not.toBeInTheDocument();
     const addButton = screen.getByRole('button', { name: 'Interne Notiz hinzufügen' });
-    expect(addButton).toHaveFocus();
+    await waitFor(() => expect(addButton).toHaveFocus());
     fireEvent.click(addButton);
     expect(screen.getByTestId('contribution-internal-note-input')).toHaveValue('');
 
@@ -180,6 +181,87 @@ describe('ContributionInternalNotes (#3166)', () => {
     expect(mockedDeleteNote).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Löschen' }));
     await waitFor(() => expect(mockedDeleteNote).toHaveBeenCalledWith(55, 1));
+  });
+
+  describe('keyboard focus after deleting a note (#3391)', () => {
+    const note = (id: number, canDelete = true) => ({
+      id, author_state: 'active', author_id: 7, author_label: 'Team Alpha', is_self: canDelete,
+      body: `Notiz ${id}`, created_at: '2026-12-27T10:00:00Z', can_delete: canDelete,
+    });
+    const payload = (...ids: number[]) => ({
+      data: {
+        contribution: 57, status: 'pending', can_write: true, max_length: 2000,
+        notes: ids.map((id) => note(id, id !== 2)),
+      },
+    } as never);
+    const trash = (id: number) => screen.getByTestId(`internal-note-delete-${id}`);
+    const addButton = () => screen.getByRole('button', { name: 'Interne Notiz hinzufügen' });
+    const renderNotes = async (...ids: number[]) => {
+      mockedListNotes.mockResolvedValue(payload(...ids));
+      const user = userEvent.setup();
+      render(<><ContributionInternalNotes contributionId={57} /><button type="button">Elsewhere</button></>);
+      await screen.findByText('Notiz 1');
+      return user;
+    };
+    const openConfirmation = async (user: ReturnType<typeof userEvent.setup>, id: number) => {
+      trash(id).focus();
+      await user.keyboard('{Enter}');
+      return screen.findByRole('dialog', { name: 'Interne Notiz löschen?' });
+    };
+    const confirm = async (user: ReturnType<typeof userEvent.setup>, id: number) => {
+      const dialog = await openConfirmation(user, id);
+      within(dialog).getByRole('button', { name: 'Löschen' }).focus();
+      await user.keyboard('{Enter}');
+    };
+
+    it('moves to the next own note, then to the add button', async () => {
+      const user = await renderNotes(1, 2, 3);
+      mockedDeleteNote.mockResolvedValueOnce(payload(2, 3)).mockResolvedValueOnce(payload(2));
+
+      await confirm(user, 1);
+      await waitFor(() => expect(trash(3)).toHaveFocus());
+
+      await confirm(user, 3);
+      await waitFor(() => expect(addButton()).toHaveFocus());
+    });
+
+    it('moves to the previous own note after deleting the last one', async () => {
+      const user = await renderNotes(1, 2, 3);
+      mockedDeleteNote.mockResolvedValue(payload(1, 2));
+
+      await confirm(user, 3);
+
+      await waitFor(() => expect(trash(1)).toHaveFocus());
+    });
+
+    it('stays on the same button after canceling or a failed deletion', async () => {
+      const user = await renderNotes(1, 3);
+      const dialog = await openConfirmation(user, 1);
+      const cancel = within(dialog).getByRole('button', { name: 'Abbrechen' });
+      await waitFor(() => expect(cancel).toHaveFocus());
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(trash(1)).toHaveFocus());
+
+      mockedDeleteNote.mockRejectedValue(new Error('offline'));
+      await confirm(user, 1);
+      await waitFor(() => expect(trash(1)).toHaveFocus());
+      expect(mockedDeleteNote).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the focus where the moderator moved it meanwhile', async () => {
+      const user = await renderNotes(1, 3);
+      let finish: (value: never) => void = () => undefined;
+      mockedDeleteNote.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+      await confirm(user, 1);
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
+      elsewhere.focus();
+
+      finish(payload(3));
+
+      await waitFor(() => expect(trash(3)).toBeEnabled());
+      expect(elsewhere).toHaveFocus();
+    });
   });
 
   it('shows read-only hint when contribution is closed', async () => {

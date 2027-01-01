@@ -63,6 +63,50 @@ async function publishUniquePublicCrop(
   return published.public_crop;
 }
 
+/** Publishes the project crop's notes as the entry's version in one language. */
+async function shareNotes(page: Page, publicCropId: number, variety: string, language: string, notes: string): Promise<void> {
+  const crops = await apiRequest<{ results: Crop[] }>(page, 'GET', '/crops/?page_size=200');
+  const crop = crops.results.find((row) => row.variety === variety);
+  expect(crop).toBeTruthy();
+  await apiRequest(page, 'PATCH', `/crops/${crop!.id}/`, { notes });
+  const entry = await apiRequest<PublicCrop>(page, 'GET', `/public-crops/${publicCropId}/`);
+  await apiRequest(page, 'POST', `/crops/${crop!.id}/public-sync/`, {
+    public_crop_id: publicCropId,
+    base_version: entry.version,
+    pull_fields: [],
+    push_fields: ['notes'],
+    notes_language_code: language,
+    accepted_public_library_terms: true,
+  });
+}
+
+test('library versions show changed notes per language and fit a phone', async ({ page, request }) => {
+  const scenarioId = `version-notes-languages-${Date.now()}`;
+  try {
+    await loginWithDeterministicProject(page, request, scenarioId, {
+      loginAsAdmin: true, languageCode: 'de', libraryModerator: true,
+    });
+    const variety = `Sprachnotizen ${Date.now()}`;
+    const crop = await publishUniquePublicCrop(page, variety);
+    const english = `Robust synthetic note ${'without-a-break-'.repeat(8)}for the version card.`;
+    await shareNotes(page, crop.id, variety, 'en', english);
+    await shareNotes(page, crop.id, variety, 'de', 'Verbesserte öffentliche Notiz.');
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/app/crop-library?cropId=${crop.id}&tab=versions`);
+    await expect(page.getByRole('heading', { name: 'Version 3' })).toBeVisible();
+    await expect(page.getByText('Beschreibung (Deutsch)', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('Beschreibung (Englisch)', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('Nicht angegeben → Robust synthetic note')).toBeVisible();
+    await expect(page.getByText('Bestehende öffentliche Notiz. → Verbesserte öffentliche Notiz.')).toHaveCount(1);
+    await expect(page.getByText(/\{"/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Diskutieren' }).first()).toBeInViewport({ ratio: 1 });
+    await expectNoHorizontalPageOverflow(page);
+  } finally {
+    await resetE2EScenario(request, scenarioId);
+  }
+});
+
 test('selected nutrient demand stays readable in both French filters', async ({ page, request }) => {
   const scenarioId = `nutrient-demand-filters-${Date.now()}`;
   try {
@@ -372,7 +416,7 @@ test.describe('quick import dialog on touch phones', () => {
 
   // The touch itself dismisses the message, which must not slide over the button
   // on its way out and swallow the click that follows.
-  test('one tap on Abbrechen closes the dialog while the import message is shown', async ({ page, request }) => {
+  test('one tap on Schließen closes the dialog while the import message is shown', async ({ page, request }) => {
     const scenarioId = `public-crop-library-message-${Date.now()}`;
     try {
       await page.setViewportSize({ width: 375, height: 800 });
@@ -383,7 +427,7 @@ test.describe('quick import dialog on touch phones', () => {
       await openLibraryEntry(page, entry.variety);
       await importOpenLibraryEntry(page, entry);
       await expect(page.getByRole('alert').filter({ hasText: 'wurde in dieses Projekt importiert' })).toBeVisible();
-      await quickImportDialog(page).getByRole('button', { name: 'Abbrechen', exact: true }).tap();
+      await quickImportDialog(page).getByRole('button', { name: 'Schließen', exact: true }).tap();
       await expect(quickImportDialog(page)).toBeHidden();
     } finally {
       await resetE2EScenario(request, scenarioId);
@@ -453,7 +497,7 @@ test.describe('quick import dialog on touch phones', () => {
         await openQuickImportDialog(page, label);
         await openLibraryEntry(page, first.variety);
         const importedCropId = await importOpenLibraryEntry(page, first);
-        await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).tap();
+        await dialog.getByRole('button', { name: 'Schließen', exact: true }).tap();
         await expect(dialog).toBeHidden();
         await expect(page).toHaveURL(new RegExp(`/app/crops\\?cropId=${importedCropId}$`));
         await expect.poll(() => libraryHistoryKeys(page)).toEqual([]);
@@ -1531,7 +1575,7 @@ test('a moderator filters by an AI suggestion, takes it over into the form and s
     await expect(panel).toContainText('Die 58 Tage decken sich mit dem Katalog.');
     await expect(panel.getByRole('link')).toHaveCount(1);
     await expect(panel.getByRole('link')).toHaveAttribute('href', 'https://example.org/katalog');
-    const note = dialog.getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ });
+    const note = dialog.getByRole('textbox', { name: /^Rückmeldung \(optional\)/ });
     await expect(note).toHaveValue('');
     await panel.getByRole('button', { name: 'KI-Vorschlag übernehmen' }).click();
     await expect(dialog.getByText(/Vorschlag übernommen/)).toBeVisible();

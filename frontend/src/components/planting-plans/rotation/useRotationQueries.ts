@@ -84,9 +84,24 @@ const fetchBedSuggestions = (params: RotationQueryParams) => plantingPlanAPI.bed
 const fetchRemainingArea = (params: Parameters<typeof plantingPlanAPI.remainingArea>[0]) => (
   plantingPlanAPI.remainingArea(params)
 );
+const fetchSeasonRemainingArea = ({ params, sourceSeason }: RemainingAreaRequest) => (
+  plantingPlanAPI.remainingArea(params, sourceSeason)
+);
 const fetchTimingWindowCheck = (params: Parameters<typeof plantingPlanAPI.timingWindowCheck>[0]) => (
   plantingPlanAPI.timingWindowCheck(params)
 );
+
+interface RemainingAreaRequest {
+  params: Parameters<typeof plantingPlanAPI.remainingArea>[0];
+  sourceSeason?: number;
+}
+
+/** The bed's free area for a saved plan's period; a `null` request asks nothing. */
+export function useRemainingAreaQuery(
+  request: RemainingAreaRequest | null,
+): RotationQueryResult<RemainingAreaResponse> {
+  return useDebouncedRotationQuery(request, fetchSeasonRemainingArea);
+}
 
 /** The planned area whose parcel's growing environment selects the timing windows. */
 export interface TimingWindowCheckTarget {

@@ -27,7 +27,7 @@ test('mobile: a new plan is listed first, scrolled into view and focused, even w
   await page.getByRole('option').last().click();
   await dialog.getByRole('combobox').nth(1).click();
   await page.getByRole('option').first().click();
-  await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill(`20.12.${new Date().getFullYear()}`);
+  await dialog.getByRole('textbox', { name: 'Aussaattermin', exact: true }).fill(`20.12.${new Date().getFullYear()}`);
   const created = page.waitForResponse((response) => response.url().endsWith('/api/planting-plans/') && response.request().method() === 'POST');
   await dialog.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
   const createdId = String((await (await created).json()).id);

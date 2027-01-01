@@ -70,6 +70,8 @@ interface PublicCropLibraryDialogProps {
   /** Whether the page shows a dialog it opened from an entry (variety import, link to an existing crop) on top. */
   stackedDialogOpen?: boolean;
   onCloseStackedDialog?: () => void;
+  /** Whether something was imported since the dialog opened; leaving it then undoes nothing. */
+  hasImported?: boolean;
 }
 
 const previewBadgeSx = {
@@ -167,6 +169,7 @@ export function PublicCropLibraryDialog({
   onBatchComplete,
   stackedDialogOpen = false,
   onCloseStackedDialog,
+  hasImported = false,
 }: PublicCropLibraryDialogProps) {
   const { t, i18n } = useTranslation('crops');
   const measurements = useMeasurements();
@@ -224,8 +227,10 @@ export function PublicCropLibraryDialog({
   const normalizedSearchQuery = normalizePublicCropSearchQuery(query);
   const filterOptions = useMemo(() => getPublicCropFilterOptions(crops), [crops]);
   const filterMatchingCrops = useMemo(
-    () => crops.filter((entry) => matchesPublicCropFilters(entry, filters, measurements, filterOptions.plantHealthValues)),
-    [crops, filters, filterOptions.plantHealthValues, measurements],
+    () => crops.filter((entry) => matchesPublicCropFilters(
+      entry, filters, measurements, filterOptions.plantHealthValues, filterOptions.harvestMethods,
+    )),
+    [crops, filters, filterOptions.plantHealthValues, filterOptions.harvestMethods, measurements],
   );
   const matchesSearchQuery = useCallback(
     (entry: PublicCrop, searchQuery: string) => publicCropMatchesSearchQuery(entry, searchQuery, {
@@ -613,7 +618,7 @@ export function PublicCropLibraryDialog({
             onClick={closeDialog}
             sx={isMobile ? { justifySelf: 'end', px: 1.5, whiteSpace: 'nowrap' } : undefined}
           >
-            {t('form.cancel')}
+            {t(hasImported ? 'common:actions.close' : 'form.cancel')}
           </Button>
         );
         const updateButton = hasSeparateUpdate && selectedCrop ? (

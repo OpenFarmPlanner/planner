@@ -31,7 +31,7 @@ const translations: Record<string, string> = {
   'seedDemand.inputCrop': 'Kultur #{{id}}',
   'seedDemand.inputActions.area': 'Beetfläche ergänzen',
   'seedDemand.inputActions.rowSpacing': 'Reihenabstand ergänzen',
-  'seedDemand.inputActions.distanceWithinRow': 'Abstand in der Reihe ergänzen',
+  'seedDemand.inputActions.distanceWithinRow': 'Pflanzabstand ergänzen',
   'seedDemand.inputActions.tkg': 'TKG ergänzen',
   'seedDemand.inputActions.other': 'Angabe ergänzen',
   'fields:graphical.cropLayout.planNumber': 'Anbauplan #{{id}}',
@@ -159,7 +159,7 @@ describe('getSeedDemandInputLinks', () => {
       { crop_id: 1, field: 'row_spacing_m' },
       { crop_id: 1, field: 'distance_within_row_m' },
     ], t, context);
-    expect(links.map(link => link.label)).toEqual(['Reihenabstand ergänzen', 'Abstand in der Reihe ergänzen']);
+    expect(links.map(link => link.label)).toEqual(['Reihenabstand ergänzen', 'Pflanzabstand ergänzen']);
     expect(links[0].path).toBe('/app/crops?cropId=1&action=edit&focus=row_spacing_m');
   });
 

@@ -89,6 +89,15 @@ describe('parseSpreadsheetFile', () => {
     expect(result.entries[0]?.name).toBe('Tomate');
   });
 
+  it.each([
+    'Abstand in der Reihe', 'Abstand in der Reihe (cm)', 'Distance within row (cm)',
+    'Plantafstand in de rij (cm)', 'Pflanzabstand', 'In-row spacing',
+  ])('reads the in-row spacing under the heading "%s" (#3363)', async (heading) => {
+    const result = await parseSpreadsheetFile(csvFile([[NAME_HEADER, heading], ['Tomate', '40']]));
+
+    expect(result.entries[0]?.distance_within_row_cm).toBe(40);
+  });
+
   it('skips a row that has data but no name', async () => {
     const numberColumn = CROP_COLUMNS.find((c) => c.type === 'number')!;
     const result = await parseSpreadsheetFile(csvFile([

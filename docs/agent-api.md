@@ -593,7 +593,9 @@ project admin of the bound project, contributions submitted from that project
   own contribution: `revision`, `consolidation_events`, field-group `review`
   diff against the base revision, per-field `group_decisions`,
   contributor-visible `moderator_comments` / `review_note`, and `merged_into`
-  target when merged.
+  target when merged. `values_updated_at` is when the values last changed
+  after the submission (an update or a merge), `null` if they never did;
+  deciding or reopening does not set it (#3495).
 - `GET /api/public-crops/project-contributions/` and
   `GET /api/public-crops/project-contributions/{id}/` — strictly read-only
   view for live project admins of the active project (`X-Project-Id` for

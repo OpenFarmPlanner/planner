@@ -54,9 +54,13 @@ const makeKeyEvent = (key: string): React.KeyboardEvent => ({
 } as unknown as React.KeyboardEvent);
 
 const renderCellEditing = (spreadsheetMode = true) => {
+  const cellElement = document.createElement('div');
+  const input = document.createElement('input');
+  input.value = 'Beet 1';
+  cellElement.append(input);
   const apiRef = {
     current: {
-      getCellElement: vi.fn(() => null),
+      getCellElement: vi.fn(() => cellElement),
       isCellEditable: vi.fn(() => true),
       setCellFocus: vi.fn(),
       setEditCellValue: vi.fn(() => true),
@@ -77,7 +81,7 @@ const renderCellEditing = (spreadsheetMode = true) => {
     });
     return { cellEditing, rowModesModel };
   }, { wrapper: Wrapper });
-  return { ...hook, apiRef, onEditStarted };
+  return { ...hook, apiRef, input, onEditStarted };
 };
 
 const isEditing = (rowModesModel: GridRowModesModel): boolean => rowModesModel[1]?.mode === 'edit';
@@ -115,22 +119,29 @@ describe('useSpreadsheetCellEditing', () => {
     expect(onEditStarted).toHaveBeenCalledTimes(1);
   });
 
-  it('replaces the value with the typed character', () => {
-    const { result, apiRef } = renderCellEditing();
+  it('selects the editor text so that the typed character replaces the value', () => {
+    const { result, input } = renderCellEditing();
+    const event = makeKeyEvent('B');
 
     act(() => {
-      result.current.cellEditing.handleCellKeyDown(makeCellParams(), makeKeyEvent('B'));
+      result.current.cellEditing.handleCellKeyDown(makeCellParams(), event);
     });
 
-    expect(apiRef.current.setEditCellValue).toHaveBeenCalledWith({ id: 1, field: 'name', value: 'B' });
+    expect(isEditing(result.current.rowModesModel)).toBe(true);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length]);
+    // The browser types the key itself.
+    expect(event.preventDefault).not.toHaveBeenCalled();
   });
 
-  it.each(['date', 'singleSelect'] as const)('does not start a %s cell by typing, only by Enter', (columnType) => {
+  it.each([
+    ['singleSelect', '1'],
+    ['date', 'B'],
+  ] as const)('does not start a %s cell by typing %s, only by Enter', (columnType, key) => {
     const { result, apiRef } = renderCellEditing();
     const params = makeCellParams({ columnType });
 
     act(() => {
-      result.current.cellEditing.handleCellKeyDown(params, makeKeyEvent('1'));
+      result.current.cellEditing.handleCellKeyDown(params, makeKeyEvent(key));
     });
     expect(isEditing(result.current.rowModesModel)).toBe(false);
     expect(apiRef.current.setEditCellValue).not.toHaveBeenCalled();
@@ -139,6 +150,19 @@ describe('useSpreadsheetCellEditing', () => {
       result.current.cellEditing.handleCellKeyDown(params, makeKeyEvent('Enter'));
     });
     expect(isEditing(result.current.rowModesModel)).toBe(true);
+  });
+
+  it('lets a digit typed on a date cell replace its value like on any other cell', () => {
+    const { result, input } = renderCellEditing();
+    const event = makeKeyEvent('1');
+
+    act(() => {
+      result.current.cellEditing.handleCellKeyDown(makeCellParams({ columnType: 'date' }), event);
+    });
+
+    expect(isEditing(result.current.rowModesModel)).toBe(true);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length]);
+    expect(event.preventDefault).not.toHaveBeenCalled();
   });
 
   it('ignores a double click on a control inside the cell', () => {
