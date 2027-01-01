@@ -1114,6 +1114,13 @@ for another entry or contribution, and ignores clicks beside it while a reply is
 unsent. A refused save or send keeps the field open with its text while writing
 is still allowed. Browser Back and reloading the page do not ask.
 
+**A failed decision (#3510).** When approving or rejecting fails with a network
+or server error, the review dialog stays open with the feedback and field
+decisions and shows the error itself, above its buttons. A contribution changed
+meanwhile reloads the review; one already decided (`proposal_not_pending`, also
+the answer to a retry whose first response was lost) closes the dialog and
+reloads the queue.
+
 Discussion records and public revisions (`PublicCropRevision`) do not
 touch project-owned `Crop` rows. Editing or reverting a public entry changes
 only the shared public-library row; projects that already imported an entry

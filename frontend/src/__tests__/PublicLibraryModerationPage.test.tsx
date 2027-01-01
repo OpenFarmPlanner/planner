@@ -124,6 +124,8 @@ const trustDetail = (overrides: Record<string, unknown> = {}) => ({
 });
 
 /** The field-group review of the queued proposal: one changed growth duration. */
+const ACTION_FAILED = 'Die Moderationsaktion konnte nicht ausgeführt werden.';
+
 const growthReview = (overrides: Record<string, unknown> = {}) => ({
   proposal: 11,
   proposal_updated_at: '2026-07-27T08:00:00.123456Z',
@@ -587,6 +589,85 @@ describe('PublicLibraryModerationPage', () => {
     } finally {
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
     }
+  });
+
+  it.each([
+    ['Ablehnen', 'a network error', new Error('Network Error')],
+    ['Annehmen', 'a server error', { response: { status: 502, data: {} } }],
+  ])('keeps the dialog and its input when %s fails with %s, and sends a retry once (#3510)', async (label, _kind, failure) => {
+    const decide = label === 'Annehmen' ? apiMocks.approveChangeProposal : apiMocks.rejectChangeProposal;
+    decide.mockRejectedValueOnce(failure);
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+    await within(dialog).findByRole('region');
+    const field = within(dialog).getByLabelText(/Rückmeldung/);
+    await user.type(field, 'Bitte Quelle nennen');
+
+    await user.click(within(dialog).getByRole('button', { name: label }));
+
+    expect((await within(dialog).findByText(ACTION_FAILED)).closest('[role="alert"]')).not.toBeNull();
+    expect(field).toHaveValue('Bitte Quelle nennen');
+    expect(within(dialog).getByRole('button', { name: label })).toHaveFocus();
+    // The input still counts as unsaved (#3390).
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Änderungen verwerfen?' }))
+      .getByRole('button', { name: 'Weiter bearbeiten' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' }))
+      .not.toBeInTheDocument());
+
+    await user.click(within(dialog).getByRole('button', { name: label }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beitrag prüfen' })).not.toBeInTheDocument());
+    expect(decide).toHaveBeenCalledTimes(2);
+    expect(decide.mock.calls[1]).toEqual(decide.mock.calls[0]);
+  });
+
+  it('keeps the changed field decisions when a partial approval fails (#3510)', async () => {
+    const review = growthReview();
+    apiMocks.changeProposalReview.mockResolvedValue({
+      data: {
+        ...review,
+        groups: [...review.groups, { ...review.groups[0], key: 'notes' }],
+      },
+    });
+    apiMocks.approveChangeProposal.mockRejectedValueOnce(new Error('Network Error'));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+    await within(dialog).findAllByRole('region');
+    const [rejectGroup] = within(dialog).getAllByRole('button', { name: 'Nicht übernehmen' });
+    await user.click(rejectGroup);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Teilweise annehmen' }));
+
+    expect(await within(dialog).findByText(ACTION_FAILED)).toBeInTheDocument();
+    expect(rejectGroup).toHaveAttribute('aria-pressed', 'true');
+    expect(apiMocks.changeProposalReview).toHaveBeenCalledTimes(1);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Teilweise annehmen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beitrag prüfen' })).not.toBeInTheDocument());
+    expect(apiMocks.approveChangeProposal).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes and drops the row when a retry finds the contribution already decided (#3510)', async () => {
+    apiMocks.rejectChangeProposal
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockRejectedValueOnce({ response: { status: 400, data: { code: 'proposal_not_pending' } } });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+    await user.click(within(dialog).getByRole('button', { name: 'Ablehnen' }));
+    await within(dialog).findByText(ACTION_FAILED);
+    const loads = queueLoadCount();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Ablehnen' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beitrag prüfen' })).not.toBeInTheDocument());
+    await waitFor(() => expect(queueLoadCount()).toBe(loads + 1));
   });
 
   it('approves the field groups the moderator accepted, against the reviewed version', async () => {

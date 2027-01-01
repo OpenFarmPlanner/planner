@@ -1,0 +1,28 @@
+id = "3510-review-dialog-stays-on-error"
+category = "fixed"
+highlight = false
+audience = "moderators"
+
+[text.de]
+summary = "Schlägt eine Entscheidung über einen Beitrag fehl, bleibt der Prüfdialog mit deiner Eingabe offen und du kannst es erneut versuchen."
+
+[text.en]
+summary = "If a decision on a contribution fails, the review dialog stays open with your input so you can try again."
+
+[text.fr]
+summary = "Si une décision sur une contribution échoue, la fenêtre d’examen reste ouverte avec votre saisie pour réessayer."
+
+[text.es]
+summary = "Si falla una decisión sobre una contribución, el diálogo de revisión sigue abierto con lo que escribiste para reintentar."
+
+[text.it]
+summary = "Se una decisione su un contributo non riesce, la finestra di revisione resta aperta con quanto scritto e puoi riprovare."
+
+[text.pt]
+summary = "Se uma decisão sobre um contributo falhar, o diálogo de revisão mantém-se aberto com o texto introduzido para tentar de novo."
+
+[text.nl]
+summary = "Mislukt een beslissing over een bijdrage, dan blijft het beoordelingsvenster open met je invoer en kun je het opnieuw proberen."
+
+[text.sv]
+summary = "Om ett beslut om ett bidrag misslyckas förblir granskningsdialogen öppen med det du skrivit så att du kan försöka igen."

@@ -174,7 +174,7 @@ export interface ChangeProposalQueueProps {
     action: 'approve' | 'reject',
     reviewNote: string,
     details: ChangeProposalReviewDetails,
-  ) => Promise<boolean | void>;
+  ) => Promise<boolean | 'failed' | void>;
   /** Active queue status tab; defaults to `pending` (#2603). */
   statusView?: ChangeProposalQueueStatusView;
   onStatusViewChange?: (status: ChangeProposalQueueStatusView) => void;
@@ -322,6 +322,10 @@ function ChangeProposalQueue({
   const titleId = useId();
   const [reviewing, setReviewing] = useState<PublicCropChangeProposal | null>(null);
   const [reviewNote, setReviewNote] = useState('');
+  // The decision that did not reach the server; the dialog stays open with its input (#3510).
+  const [failedDecision, setFailedDecision] = useState<'approve' | 'reject' | null>(null);
+  const rejectButtonRef = useRef<HTMLButtonElement>(null);
+  const approveButtonRef = useRef<HTMLButtonElement>(null);
   const [groupReview, setGroupReview] = useState<PublicCropProposalReview | null>(null);
   const [groupReviewError, setGroupReviewError] = useState(false);
   const [decisions, setDecisions] = useState<GroupDecisionDrafts>({});
@@ -477,6 +481,7 @@ function ChangeProposalQueue({
   const openReview = (proposal: PublicCropChangeProposal): void => {
     setReviewing(proposal);
     setReviewNote('');
+    setFailedDecision(null);
     setGroupReview(null);
     setGroupReviewError(false);
     setDecisions({});
@@ -527,6 +532,7 @@ function ChangeProposalQueue({
     setTextLossDecision(null);
     textLossAfterWarningRef.current = null;
     setReviewNote('');
+    setFailedDecision(null);
     setDecisions({});
     setProvenanceDrafts({});
     setReviewing(null);
@@ -595,6 +601,7 @@ function ChangeProposalQueue({
 
   const review = async (action: 'approve' | 'reject'): Promise<void> => {
     if (!reviewing) return;
+    setFailedDecision(null);
     const done = await onReview(reviewing, action, reviewNote.trim(), {
       review: groupReview,
       groupDecisions: action === 'approve' && groupReview
@@ -605,6 +612,10 @@ function ChangeProposalQueue({
         : undefined,
       aiSuggestionSubmittedAt: shownSuggestion?.submitted_at,
     });
+    if (done === 'failed') {
+      setFailedDecision(action);
+      return;
+    }
     if (done === false) {
       setGroupReview(null);
       setGroupReviewError(false);
@@ -613,6 +624,15 @@ function ChangeProposalQueue({
     }
     finishCloseReview();
   };
+
+  // The pressed button was disabled while the request ran, so its focus is gone.
+  useEffect(() => {
+    if (!failedDecision || busyAction !== null) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.getAttribute('role') !== 'dialog'
+      && !active.matches(':disabled')) return;
+    (failedDecision === 'reject' ? rejectButtonRef : approveButtonRef).current?.focus();
+  }, [failedDecision, busyAction]);
 
   /**
    * Fills the form from the AI suggestion after rechecking it (#2751, #3164):
@@ -1430,6 +1450,12 @@ function ChangeProposalQueue({
             </Stack>
           ) : null}
         </DialogContent>
+        {failedDecision ? (
+          // Outside the scrolling content, so it shows wherever the dialog is scrolled to.
+          <Box sx={{ px: 3, pt: 1 }}>
+            <Alert severity="error">{t('library.moderation.actionError')}</Alert>
+          </Box>
+        ) : null}
         <DialogActions sx={{ flexWrap: 'wrap', gap: 1, '& > :not(style) ~ :not(style)': { ml: 0 } }}>
           <Button onClick={closeReview} disabled={busyAction !== null}>
             {isReviewingDecided ? t('common:actions.close') : t('library.moderation.cancel')}
@@ -1450,6 +1476,7 @@ function ChangeProposalQueue({
           ) : (
             <>
               <Button
+                ref={rejectButtonRef}
                 variant={preferReject ? 'contained' : 'outlined'}
                 color="error"
                 startIcon={<CloseOutlinedIcon />}
@@ -1460,6 +1487,7 @@ function ChangeProposalQueue({
               </Button>
               <DisabledActionTooltip title={approveDisabledReason}>
                 <Button
+                  ref={approveButtonRef}
                   variant={preferReject ? 'outlined' : 'contained'}
                   startIcon={<CheckOutlinedIcon />}
                   disabled={approveDisabledReason !== ''}
