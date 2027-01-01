@@ -10,7 +10,7 @@ Une série définit quelle culture pousse sur quelle planche, et quand. Vous pla
 
 Un clic droit duplique une série, par exemple pour un semis échelonné. Le champ de recherche et **Filtrer** retrouvent une entrée.
 
-Sur mobile, le formulaire d’une nouvelle série présélectionne le **mode de culture** avec la culture. Un mode que vous choisissez vous-même reste quand vous changez de culture, si la nouvelle culture le propose.
+Sur mobile, le formulaire d’une nouvelle série présélectionne le **mode de culture** avec la culture. Un mode que vous choisissez vous-même reste quand vous changez de culture, si la nouvelle culture le propose. Comme dans le tableau, le formulaire ne propose que les modes de culture de la culture ; le mode enregistré d’une série reste, même si la culture ne le propose plus, jusqu’à ce que vous le changiez.
 
 Chaque série a son propre **Type de planification**, au départ celui de sa culture. Affichez la colonne **Type de planification** via **Colonnes** pour le modifier ou filtrer ; sur mobile, vous le choisissez dans le formulaire de la série. Vous ne pouvez le modifier que dans la saison où la série a été créée et tant qu’aucune récolte n’est enregistrée. Lorsque vous choisissez une culture, la ligne affiche son type de planification ; celui que vous choisissez vous-même reste jusqu’à ce que vous changiez de culture.
 

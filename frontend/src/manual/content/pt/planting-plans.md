@@ -10,7 +10,7 @@ Uma série define que cultura cresce em que canteiro e quando. Planeia em três 
 
 Com o botão direito, duplica uma série, por exemplo para uma sementeira escalonada. O campo de pesquisa e **Filtrar** voltam a encontrar registos individuais.
 
-No telemóvel, o formulário de uma série nova pré-seleciona o **tipo de cultivo** juntamente com a cultura. Um tipo escolhido manualmente mantém-se ao mudar de cultura, se a nova cultura o oferecer.
+No telemóvel, o formulário de uma série nova pré-seleciona o **tipo de cultivo** juntamente com a cultura. Um tipo escolhido manualmente mantém-se ao mudar de cultura, se a nova cultura o oferecer. Tal como na tabela, o formulário só oferece os tipos de cultivo da cultura; o tipo guardado de uma série mantém-se, mesmo que a cultura já não o ofereça, até ser alterado.
 
 Cada série tem o seu próprio **Tipo de planeamento**, inicialmente o da sua cultura. A coluna **Tipo de planeamento** é apresentada através de **Colunas** para o alterar ou filtrar; no telemóvel, é escolhido no formulário da série. Só pode ser alterado na época em que a série foi criada e enquanto não houver colheitas registadas. Ao escolher uma cultura, a linha mostra o respetivo tipo de planeamento; um tipo escolhido manualmente mantém-se até a cultura mudar.
 

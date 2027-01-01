@@ -10,7 +10,7 @@ Een teelt legt vast welk gewas wanneer op welk bed staat. Je plant in drie weerg
 
 Met de rechtermuisknop dupliceer je een teelt, bijvoorbeeld voor een opeenvolgende zaai. Het zoekveld en **Filteren** vinden afzonderlijke items terug.
 
-Op een telefoon selecteert het formulier van een nieuwe teelt met het gewas ook de **teeltwijze** voor. Een teeltwijze die je zelf kiest, blijft bij het wisselen van gewas staan als het nieuwe gewas die aanbiedt.
+Op een telefoon selecteert het formulier van een nieuwe teelt met het gewas ook de **teeltwijze** voor. Een teeltwijze die je zelf kiest, blijft bij het wisselen van gewas staan als het nieuwe gewas die aanbiedt. Net als in de tabel biedt het formulier alleen de teeltwijzen van het gewas aan; de opgeslagen teeltwijze van een teelt blijft staan, ook als het gewas die niet meer aanbiedt, totdat je die wijzigt.
 
 Elke teelt heeft een eigen **Planningstype**, eerst dat van het gewas. Toon de kolom **Planningstype** via **Kolommen** om het te wijzigen of erop te filteren; op een telefoon kies je het in het formulier van de teelt. Je kunt het alleen wijzigen in het seizoen waarin de teelt is aangemaakt en zolang er geen oogst is geregistreerd. Kies je een gewas, dan toont de rij het planningstype daarvan; een type dat je zelf kiest, blijft tot je van gewas wisselt.
 

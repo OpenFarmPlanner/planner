@@ -10,7 +10,7 @@ Una serie stabilisce quale coltura cresce in quale aiuola e quando. Pianifichi i
 
 Con il clic destro duplichi una serie, ad esempio per una semina scalare. Il campo di ricerca e **Filtra** ritrovano ogni voce.
 
-Sul telefono, il modulo di una nuova serie preseleziona il **tipo di coltivazione** insieme alla coltura. Il tipo che scegli tu resta quando cambi coltura, se la nuova coltura lo offre.
+Sul telefono, il modulo di una nuova serie preseleziona il **tipo di coltivazione** insieme alla coltura. Il tipo che scegli tu resta quando cambi coltura, se la nuova coltura lo offre. Come nella tabella, il modulo offre solo i tipi di coltivazione della coltura; il tipo salvato di una serie resta, anche se la coltura non lo offre più, finché non lo cambi.
 
 Ogni serie ha il proprio **Tipo di pianificazione**, inizialmente quello della sua coltura. Mostra la colonna **Tipo di pianificazione** da **Colonne** per modificarlo o filtrare; sul telefono lo scegli nel modulo della serie. Puoi modificarlo solo nella stagione in cui è stata creata la serie e finché non sono registrati raccolti. Quando scegli una coltura, la riga mostra il suo tipo di pianificazione; quello che scegli tu resta finché non cambi coltura.
 

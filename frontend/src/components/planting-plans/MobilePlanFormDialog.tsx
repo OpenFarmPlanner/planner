@@ -38,7 +38,9 @@ import { DisabledActionTooltip } from "../DisabledActionTooltip";
 import type { PlanFormFieldErrors } from "../../pages/planFormRules";
 import { isDirectSowingPlan } from "../../pages/planSowingDate";
 import type { MobileCreateFormState } from "../../pages/plantingPlansUtils";
-import { clearSupplementalPlannedDates, cultivationForNewPlan } from "../../pages/plantingPlansUtils";
+import {
+  clearSupplementalPlannedDates, cultivationForNewPlan, getAllowedCultivationTypesForCrop,
+} from "../../pages/plantingPlansUtils";
 import { PLAN_AREA_INPUT_FORMAT, readPlanArea } from "../../planting-plans/planAreaPlants";
 import type { CultivationTypeSelectOption } from "../../pages/usePlantingPlanHierarchy";
 import { TypeaheadSelect as Select } from "../inputs/TypeaheadSelect";
@@ -67,6 +69,7 @@ import {
   planCultivationOptions,
   planCultivationValue,
   planGrowingMethod,
+  planGrowingMethodOptions,
   toGrowingMethodId,
 } from "../../planting-plans/planGrowingMethod";
 
@@ -306,9 +309,16 @@ export function MobilePlanFormDialog({
   }
   const selectedCrop = findCrop?.(form.crop);
   const growingMethodId = toGrowingMethodId(form.growing_method);
+  // As in the table, only the crop's types; a stored one it no longer allows stays until changed (#3512).
+  const allowedTypes = getAllowedCultivationTypesForCrop(selectedCrop);
+  const cropTypeOptions = selectedCrop ? cultivationTypeOptions.filter((option) => (
+    allowedTypes.includes(option.value) || option.value === form.cultivation_type
+  )) : cultivationTypeOptions;
   // A crop's methods are part of its cultivation-type choice, as in the table (#2912).
   const cultivationOptions = planCultivationOptions(
-    selectedCrop, cultivationTypeOptions, cultivationTypeOptions, t("plantingPlans:growingMethod.without"),
+    selectedCrop,
+    planGrowingMethodOptions(selectedCrop).length ? cultivationTypeOptions : cropTypeOptions,
+    cultivationTypeOptions, t("plantingPlans:growingMethod.without"),
   );
   const cultivationValue = planCultivationValue(
     form.cultivation_type, planGrowingMethod(selectedCrop, form.growing_method)?.id ?? null,

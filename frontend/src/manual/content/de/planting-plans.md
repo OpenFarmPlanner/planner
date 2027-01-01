@@ -10,7 +10,7 @@ Ein Anbauplan legt fest, welche Kultur wann auf welchem Beet wächst. Du planst 
 
 Per Rechtsklick duplizierst du einen Anbauplan, zum Beispiel für eine Folgesaat. Über das Suchfeld und **Filter** findest du einzelne Einträge wieder.
 
-Auf dem Handy wählt das Formular eines neuen Anbauplans mit der Kultur auch deren **Anbauart** vor. Eine selbst gewählte Anbauart bleibt beim Kulturwechsel, wenn die neue Kultur sie anbietet.
+Auf dem Handy wählt das Formular eines neuen Anbauplans mit der Kultur auch deren **Anbauart** vor. Eine selbst gewählte Anbauart bleibt beim Kulturwechsel, wenn die neue Kultur sie anbietet. Zur Auswahl stehen dort wie in der Tabelle nur die Anbauarten der Kultur; die gespeicherte Anbauart eines Anbauplans bleibt, auch wenn die Kultur sie nicht mehr anbietet, bis du sie änderst.
 
 Jeder Anbauplan hat seine eigene **Planungsart**, anfangs die seiner Kultur. Blende die Spalte **Planungsart** über **Spalten** ein, um sie zu ändern oder danach zu filtern; auf dem Handy wählst du sie im Formular des Anbauplans. Ändern kannst du sie nur in der Saison, in der der Anbauplan angelegt wurde, und solange keine Ernte erfasst ist. Wählst du eine Kultur, zeigt die Zeile deren Planungsart; eine selbst gewählte bleibt, bis du die Kultur wechselst.
 
