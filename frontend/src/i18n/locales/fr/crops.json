@@ -2354,7 +2354,7 @@
         "fields": {
           "name": "Culture",
           "variety": "Variété",
-          "notes": "Description",
+          "notes": "Notes",
           "seed_supplier": "Fournisseur de semences",
           "crop_family": "Famille botanique",
           "nutrient_demand": "Besoins nutritifs",
@@ -2598,8 +2598,6 @@
     "sync": {
       "dialogTitle": "Synchroniser avec la bibliothèque de cultures",
       "intro": "Votre culture diffère de la fiche publique « {{name}} ». Choisissez la valeur applicable pour chaque différence.",
-      "submit": "Synchroniser",
-      "submitting": "Synchronisation…",
       "ariaLabel": "Valeurs différentes",
       "columnLibrary": "Bibliothèque",
       "columnMine": "Ma culture",

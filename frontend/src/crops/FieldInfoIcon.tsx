@@ -1,7 +1,7 @@
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { Box } from '@mui/material';
 
-import { AppTooltip } from '../components/AppTooltip';
+import { TapTooltip } from '../components/TapTooltip';
 
 /**
  * A small focusable info icon whose tooltip explains a heading or a field; a
@@ -10,7 +10,7 @@ import { AppTooltip } from '../components/AppTooltip';
  */
 export function FieldInfoIcon({ title }: { title: string }) {
   return (
-    <AppTooltip title={title} enterTouchDelay={0}>
+    <TapTooltip title={title}>
       <Box
         component="span"
         role="img"
@@ -30,6 +30,6 @@ export function FieldInfoIcon({ title }: { title: string }) {
       >
         <InfoOutlinedIcon fontSize="small" />
       </Box>
-    </AppTooltip>
+    </TapTooltip>
   );
 }

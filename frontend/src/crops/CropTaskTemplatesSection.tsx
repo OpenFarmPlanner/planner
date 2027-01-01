@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography, useMediaQuery, useTheme } from '@mui/material';
-import { AppTooltip } from '../components/AppTooltip';
+import { TapTooltip } from '../components/TapTooltip';
 import { cropTaskTemplateAPI } from '../api/api';
 import type { CropTaskTemplate, CropTaskTemplateWrite, TaskReferenceEvent } from '../api/types';
 import type { PlanningType } from './siteHealth';
@@ -19,8 +19,7 @@ import { CropDetailList, CropDetailListRow } from './CropDetailList';
 import { formatDayMonth } from '../utils/dateFormat';
 
 const EVENTS: TaskReferenceEvent[] = ['propagation_start', 'sowing', 'planting', 'harvest_start', 'harvest_end'];
-/** Long enough to read the hint after a tap. */
-const HINT_TOUCH_DURATION = 8000;
+
 type RepeatMode = 'once' | 'yearly' | 'interval';
 
 function repeatModeOf(template: CropTaskTemplate | null, defaultPlanningType?: PlanningType): RepeatMode {
@@ -94,11 +93,11 @@ export function CropTaskTemplatesSection({
     <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 1 }}>
       <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
         <Typography id={titleId} variant="h6">{t('crops:taskTemplates.title')}</Typography>
-        <AppTooltip title={t('crops:taskTemplates.hint')} enterTouchDelay={0} leaveTouchDelay={HINT_TOUCH_DURATION}>
+        <TapTooltip title={t('crops:taskTemplates.hint')}>
           <Box component="span" tabIndex={0} sx={{ display: 'inline-flex', color: 'text.secondary' }}>
             <InfoOutlinedIcon fontSize="small" />
           </Box>
-        </AppTooltip>
+        </TapTooltip>
       </Stack>
       <Button variant="outlined" startIcon={<AddIcon />} disabled={!loaded}
         onClick={() => setEditing(null)}>{t('crops:taskTemplates.add')}</Button>

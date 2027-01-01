@@ -1,0 +1,27 @@
+id = "3447-steady-home-topbar"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Startseite: Für Angemeldete bleibt die obere Leiste beim Laden ruhig, und der letzte Abschnitt lädt zum Weiterplanen ein."
+
+[text.en]
+summary = "Home page: when signed in, the top bar no longer shifts while loading, and the last section invites you to continue planning."
+
+[text.fr]
+summary = "Accueil : connecté, la barre supérieure ne bouge plus au chargement et la dernière section invite à poursuivre la planification."
+
+[text.es]
+summary = "Inicio: con la sesión iniciada, la barra superior ya no se mueve al cargar y la última sección invita a seguir planificando."
+
+[text.it]
+summary = "Home: dopo l’accesso la barra in alto non si sposta più durante il caricamento e l’ultima sezione invita a continuare il piano."
+
+[text.pt]
+summary = "Página inicial: com sessão iniciada, a barra superior já não se desloca e a última secção convida a continuar o planeamento."
+
+[text.nl]
+summary = "Startpagina: aangemeld verschuift de bovenbalk niet meer bij het laden en het laatste blok nodigt uit om verder te plannen."
+
+[text.sv]
+summary = "Startsidan: som inloggad flyttas inte toppraden när sidan laddas, och sista avsnittet bjuder in dig att planera vidare."

@@ -25,7 +25,7 @@ import { useTranslation } from '../i18n';
 import { useManualChapterHref } from '../manual/useManualChapterHref';
 import { SectionAlerts } from './accountSettingsCards';
 import MomentCell from './AccountSettingsMomentCell';
-import { settingsAccessTableSx, useWideSettingsTable } from './accountSettingsTable';
+import { MOMENT_COLUMN_MIN_WIDTH, settingsAccessTableSx, useWideSettingsTable } from './accountSettingsTable';
 import McpConnectionEditDialog from './accountSettingsMcpConnectionEditDialog';
 
 const CONNECTION_SORT_MODEL: GridSortModel = [{ field: 'created_at', sort: 'desc' }];
@@ -123,7 +123,7 @@ function McpConnectionsTable({ connections, onEdit, onRevoke }: McpConnectionsTa
         field: 'created_at',
         headerName: t('mcpOAuth.connections.columns.connected'),
         flex: 1,
-        minWidth: wide ? 140 : 110,
+        minWidth: wide ? MOMENT_COLUMN_MIN_WIDTH : 110,
         sortComparator: (a, b) => getTimestamp(a) - getTimestamp(b),
         renderCell: (params) => <MomentCell value={params.row.created_at} fallback="—" />,
       },

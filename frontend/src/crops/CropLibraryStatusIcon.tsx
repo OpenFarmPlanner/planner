@@ -13,10 +13,7 @@ import { useTranslation } from '../i18n';
 import { AppTooltip } from '../components/AppTooltip';
 import type { Crop } from '../api/types';
 import {
-  resolveCropLibraryAction,
-  resolveCropLibraryLabel,
-  resolveCropLibraryTooltip,
-  resolveCropLibraryStatusVisual,
+  resolveCropLibraryStatus,
   type CropLibraryStatusVisual,
   type CropLibraryTrigger,
 } from './cropLibraryAction';
@@ -113,10 +110,7 @@ interface CropLibraryStatusIconProps {
  */
 export function CropLibraryStatusIcon({ crop, onActivate, tabIndex }: CropLibraryStatusIconProps) {
   const { t } = useTranslation('crops');
-  const action = resolveCropLibraryAction(crop);
-  const visual = resolveCropLibraryStatusVisual(action);
-  const label = resolveCropLibraryLabel(action, t);
-  const tooltip = resolveCropLibraryTooltip(action, crop, t) || label;
+  const { action, visual, tooltip } = resolveCropLibraryStatus(crop, t);
   const circle = <CropLibraryStatusCircle visual={visual} />;
   const dataProps = {
     'data-testid': 'crop-list-library-status',

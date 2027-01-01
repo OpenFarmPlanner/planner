@@ -26,6 +26,7 @@ import { useExpandedState } from '../components/hierarchy/hooks/useExpandedState
 import { projectViewStateKey } from '../utils/viewStateStorage';
 import { CropHierarchyExpandToggle } from './CropHierarchyExpandToggle';
 import {
+  CROP_LIBRARY_STATUS_ICON_SLOT,
   MOBILE_ROW_MIN_HEIGHT,
   MOBILE_TOUCH_TARGET_SIZE,
   mobileCropChevronButtonSx,
@@ -35,6 +36,8 @@ import { useSearchExpandedGroups } from './useSearchExpandedGroups';
 import { CropBulkSelectionActions, CropBulkSelectionRow } from './CropBulkSelectionControls';
 import { handleCropHierarchyExpandKey, useCropListKeyboardNavigation } from './useCropListKeyboardNavigation';
 import type { ProjectCropSelection } from './useProjectCropSelection';
+import { CropLibraryStatusCircle } from './CropLibraryStatusIcon';
+import { resolveCropLibraryStatus } from './cropLibraryAction';
 
 const EMPTY_MATCHED_GROUP_ROW_IDS: ReadonlySet<string> = new Set();
 
@@ -55,6 +58,8 @@ interface CropMobileSelectorDialogProps {
   bulkSelection?: ProjectCropSelection;
   bulkVisibleCropIds?: number[];
   onResetColors?: () => void;
+  /** Shows each row's crop library status, as the desktop list does. */
+  showLibraryStatus?: boolean;
   t: TFunction<'crops'>;
 }
 
@@ -77,6 +82,7 @@ export function CropMobileSelectorDialog({
   bulkSelection,
   bulkVisibleCropIds,
   onResetColors,
+  showLibraryStatus = false,
   t,
 }: CropMobileSelectorDialogProps) {
   useOverlayHistory({
@@ -171,6 +177,8 @@ export function CropMobileSelectorDialog({
             const expanded = expandedRows.has(node.id);
             const toggleRow = () => toggleExpand(node.id);
             const itemProps = listNavigation.getItemProps(node);
+            const libraryStatus = showLibraryStatus && crop ? resolveCropLibraryStatus(crop, t) : null;
+            const statusRowLabel = libraryStatus ? `${rowLabel}, ${libraryStatus.tooltip}` : undefined;
             return (
               <CropBulkSelectionRow key={`mobile-${node.id}`} selection={bulkSelection} crop={crop}
                 groupCropIds={varietyCropIdsByRow.get(node.id)} groupLabel={rowLabel}>
@@ -179,7 +187,7 @@ export function CropMobileSelectorDialog({
                   <ListItemButton
                     {...itemProps}
                     role={isClickable ? (bulkSelecting ? 'button' : 'option') : 'presentation'}
-                    aria-label={node.kind === 'species' ? node.label : undefined}
+                    aria-label={statusRowLabel ?? (node.kind === 'species' ? node.label : undefined)}
                     aria-selected={isClickable && !bulkSelecting ? isRowSelected : undefined}
                     aria-current={bulkSelecting && isRowSelected ? 'true' : undefined}
                     aria-expanded={hasChildren ? expanded : undefined}
@@ -220,8 +228,18 @@ export function CropMobileSelectorDialog({
                         ? <HighlightedText text={rowLabel} query={highlightQuery} />
                         : rowLabel}
                       slotProps={{
-                        primary: { sx: { fontSize: '0.95rem', fontWeight: node.kind === 'species' ? 700 : 500 } },
+                        primary: {
+                          sx: { fontSize: '0.95rem', fontWeight: node.kind === 'species' ? 700 : 500, overflowWrap: 'anywhere' },
+                        },
                       }} />
+                    {libraryStatus ? (
+                      // Status only: a tap selects the row like anywhere else.
+                      <Box component="span" role="img" aria-label={libraryStatus.tooltip}
+                        data-testid="crop-list-library-status" data-status={libraryStatus.visual}
+                        sx={{ display: 'inline-flex', justifyContent: 'center', width: CROP_LIBRARY_STATUS_ICON_SLOT, flexShrink: 0, ml: 1 }}>
+                        <CropLibraryStatusCircle visual={libraryStatus.visual} />
+                      </Box>
+                    ) : null}
                   </ListItemButton>
                 </Box>
               </CropBulkSelectionRow>
