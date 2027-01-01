@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { loginWithDeterministicProject, startNewFieldFromLocationRow, tabSaveHierarchyRow as tabSaveRow } from './utils';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { apiRequest, loginWithDeterministicProject, startNewFieldFromLocationRow, tabSaveHierarchyRow as tabSaveRow } from './utils';
 
 test.describe('fields-beds Enter key behavior', () => {
   test.beforeEach(async ({ page, request }) => {
@@ -497,4 +497,144 @@ test.describe('fields-beds Enter key behavior', () => {
       expect(await focusedElement.evaluate((element) => element === document.activeElement)).toBe(true);
     });
   }
+});
+
+// Typing over a selected, not yet edited name cell: every key must end up in
+// the editor, at any speed (#3504).
+test.describe('fields-beds typing over a selected name cell', () => {
+  type Level = 'locations' | 'fields' | 'beds';
+  type Seeded = Record<Level, { id: number; name: string }>;
+
+  const nameText = (page: Page, name: string): Locator =>
+    page.locator('[role="row"][data-id] [data-testid="hierarchy-name-text"]').getByText(name, { exact: true });
+
+  const seedRows = async (page: Page): Promise<Seeded> => {
+    const locations = await apiRequest<{ results: Array<{ id: number; name: string }> }>(page, 'GET', '/locations/');
+    const location = locations.results[0]
+      ?? await apiRequest<{ id: number; name: string }>(page, 'POST', '/locations/', { name: 'Tipphof' });
+    const field = await apiRequest<{ id: number; name: string }>(page, 'POST', '/fields/', {
+      name: 'Tippparzelle', location: location.id,
+    });
+    const bed = await apiRequest<{ id: number; name: string }>(page, 'POST', '/beds/', {
+      name: 'Tippbeet', field: field.id, length_m: 10, width_m: 1.2,
+    });
+    await page.reload();
+    await expect(nameText(page, bed.name)).toBeVisible();
+    return { locations: location, fields: field, beds: bed };
+  };
+
+  /** Types over the selected name cell and returns the name the server holds after a reload. */
+  const typeOverName = async (
+    page: Page,
+    level: Level,
+    row: { id: number; name: string },
+    type: () => Promise<void>,
+  ): Promise<string> => {
+    const saved = page.waitForResponse((response) => (
+      new URL(response.url()).pathname === `/api/${level}/${row.id}/` && response.request().method() === 'PUT'
+    ));
+    const rowId = await page.locator('[role="row"][data-id]').filter({ has: page.getByText(row.name, { exact: true }) })
+      .getAttribute('data-id');
+    await nameText(page, row.name).click();
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+    await type();
+    await page.keyboard.press('Enter');
+    expect((await saved).status()).toBe(200);
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+    await page.reload();
+    const stored = await apiRequest<{ name: string }>(page, 'GET', `/${level}/${row.id}/`);
+    await expect(page.locator(`[role="row"][data-id="${rowId}"] [data-testid="hierarchy-name-text"]`))
+      .toHaveText(stored.name);
+    return stored.name;
+  };
+
+  test.beforeEach(async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithDeterministicProject(page, request, 'fields-enter-key-typing', { loginAsAdmin: true });
+    await page.goto('/app/fields-beds');
+    await page.waitForLoadState('networkidle');
+  });
+
+  for (const delay of [0, 30, 60, 100]) {
+    test(`keeps the space of "Beet 7" typed with ${delay} ms per key (#3504)`, async ({ page }) => {
+      const rows = await seedRows(page);
+      // Bottom-up, so that no renamed row carries the name the next step looks for.
+      for (const level of ['beds', 'fields', 'locations'] as const) {
+        expect(await typeOverName(page, level, rows[level], () => page.keyboard.type('Beet 7', { delay })), level)
+          .toBe('Beet 7');
+      }
+    });
+  }
+
+  test('keeps a Backspace correction typed with 80 ms per key (#3504)', async ({ page }) => {
+    const rows = await seedRows(page);
+    const stored = await typeOverName(page, 'beds', rows.beds, async () => {
+      await page.keyboard.type('Beer', { delay: 80 });
+      await page.keyboard.press('Backspace', { delay: 80 });
+      await page.keyboard.type('t', { delay: 80 });
+    });
+    expect(stored).toBe('Beet');
+  });
+
+  test('keeps corrections made with a moved caret and Delete at full speed (#3504)', async ({ page }) => {
+    const rows = await seedRows(page);
+    const stored = await typeOverName(page, 'beds', rows.beds, async () => {
+      await page.keyboard.type('xBeet7');
+      await page.keyboard.press('Home');
+      await page.keyboard.press('Delete');
+      await page.keyboard.press('End');
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.type(' Nr ');
+    });
+    expect(stored).toBe('Beet Nr 7');
+  });
+
+  test('loses no character of a name without spaces at full speed (#3504)', async ({ page }) => {
+    const rows = await seedRows(page);
+    const stored = await typeOverName(page, 'beds', rows.beds, () => page.keyboard.type('Hochbeet-Nordost-12'));
+    expect(stored).toBe('Hochbeet-Nordost-12');
+  });
+
+  test('keeps a decimal number typed at full speed over a selected dimension (#3504)', async ({ page }) => {
+    const rows = await seedRows(page);
+    const saved = page.waitForResponse((response) => (
+      new URL(response.url()).pathname === `/api/beds/${rows.beds.id}/` && response.request().method() === 'PUT'
+    ));
+    await page.locator('[role="row"][data-id]').filter({ hasText: rows.beds.name })
+      .locator('[data-field="length_m"]').click();
+    await page.keyboard.type('12,5');
+    await page.keyboard.press('Enter');
+    expect((await saved).status()).toBe(200);
+    expect(Number((await apiRequest<{ length_m: string }>(page, 'GET', `/beds/${rows.beds.id}/`)).length_m)).toBe(12.5);
+  });
+
+  test('Tab right after typing keeps the name and moves to the next editor (#3504)', async ({ page }) => {
+    const rows = await seedRows(page);
+    const stored = await typeOverName(page, 'beds', rows.beds, async () => {
+      await page.keyboard.type('Beet 7');
+      await page.keyboard.press('Tab');
+      await expect(page.locator('.MuiDataGrid-row--editing [data-field="length_m"] input')).toBeFocused();
+    });
+    expect(stored).toBe('Beet 7');
+  });
+
+  test('Escape right after typing discards the typed name (#3504)', async ({ page }) => {
+    const rows = await seedRows(page);
+    await nameText(page, rows.beds.name).click();
+    await page.keyboard.type('Verworfen 1');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+    await expect(nameText(page, rows.beds.name)).toBeVisible();
+  });
+
+  test('Space alone on a selected parcel folds and unfolds it (#3504)', async ({ page }) => {
+    const rows = await seedRows(page);
+    await nameText(page, rows.fields.name).click();
+    await page.keyboard.press('Space');
+    await expect(nameText(page, rows.beds.name)).toHaveCount(0);
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+    await page.keyboard.press('Space');
+    await expect(nameText(page, rows.beds.name)).toBeVisible();
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+  });
 });
