@@ -4,6 +4,8 @@ import {
   apiRequest, canvasInteractionPoint, expectNoHorizontalPageOverflow, loginWithDeterministicProject,
   resetE2EScenario, toggleGraphicEdit,
 } from './utils';
+import deCrops from '../src/i18n/locales/de/crops.json' with { type: 'json' };
+import deNavigation from '../src/i18n/locales/de/navigation.json' with { type: 'json' };
 
 // Checked saves use the selected season, and the List shows each season's own values.
 
@@ -997,3 +999,129 @@ test.describe('measurement dialog cancel by touch on tablet grid (#3406)', () =>
   });
 });
 
+
+test.describe('shortening the planting plans with their bed (#3357)', () => {
+  type SavedPlan = { area_usage_sqm: number | string; row_count: number | null; row_length_m: string | null };
+
+  async function setup(page: Page) {
+    const year = new Date().getFullYear() + 1;
+    const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+      start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+    });
+    const { results: [site] } = await apiRequest<{ results: Array<{ id: number }> }>(page, 'GET', '/locations/');
+    const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+      name: 'Kürzungsparzelle', location: site.id, length_m: 30, width_m: 10,
+    });
+    const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name: 'Beet 1', field: field.id, length_m: 20, width_m: 1.2,
+    });
+    const plans: number[] = [];
+    for (const [name, planted, rows] of [
+      ['Möhren', `${year}-03-01`, { row_count: 4, row_length_m: '20' }], ['Spinat', `${year}-08-01`, {}],
+    ] as const) {
+      const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+        name, growth_duration_days: 50, harvest_duration_days: 15, row_spacing_cm: 30, distance_within_row_cm: 10,
+      });
+      plans.push((await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+        crop: crop.id, bed: bed.id, season: season.id, planting_date: planted, area_usage_sqm: '24', ...rows,
+      })).id);
+    }
+    await page.goto('/app/fields-beds');
+    await selectSeason(page, season.id);
+    return { season, bed, plans };
+  }
+
+  const savedPlans = async (page: Page, plans: number[]) => Promise.all(plans.map(async (id) => {
+    const plan = await apiRequest<SavedPlan>(page, 'GET', `/planting-plans/${id}/`);
+    return [Number(plan.area_usage_sqm), plan.row_count, plan.row_length_m && Number(plan.row_length_m)];
+  }));
+  const before = [[24, 4, 20], [24, null, null]];
+  const after = [[21.6, 4, 18], [21.6, null, null]];
+
+  test('saves the bed and its plans with the keyboard, and one undo restores and redoes both', async ({ page, request }, info) => {
+    const scenario = `geometry-shorten-plans-${info.workerIndex}`;
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+      const { bed, plans } = await setup(page);
+      const lengthCell = page.locator(`[role="row"][data-id="${bed.id}"] [role="gridcell"][data-field="length_m"]`);
+      await lengthCell.dblclick();
+      const input = page.locator('.MuiDataGrid-row--editing [data-field="length_m"] input');
+      await input.fill('18');
+      await input.press('Enter');
+      const dialog = page.getByRole('dialog', { name: 'Maße von „Beet 1“ ändern' });
+      await expect(dialog).toContainText('Möhren / Beet 1: 24 → 21,6 m² · Reihenlänge 20 → 18 m');
+      await expect(dialog).toContainText('Spinat / Beet 1: 24 → 21,6 m²');
+      await expect(dialog.getByRole('button', { name: 'Maße speichern' })).toBeDisabled();
+
+      // Cancelling changes nothing.
+      await expect(dialog.getByRole('button', { name: 'Abbrechen' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(dialog).toHaveCount(0);
+      expect(await savedPlans(page, plans)).toEqual(before);
+
+      await input.click();
+      await input.press('Enter');
+      const accept = dialog.getByRole('button', { name: 'Beet und Anbaupläne kürzen' });
+      await expect(accept).toBeVisible();
+      for (let presses = 0; presses < 12 && !await accept.evaluate(node => node === document.activeElement); presses += 1) {
+        await page.keyboard.press('Tab');
+      }
+      await expect(accept).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByText(/gelten 18 × 1,2 m \(21,6 m²\)/)).toBeVisible();
+      await page.reload();
+      await expect(lengthCell).toContainText('18');
+      expect(await savedPlans(page, plans)).toEqual(after);
+
+      for (const [entry, length, values] of [
+        ['Maße von Beet 1 geändert', '20', before], ['Wiederhergestellt: Maße von Beet 1 geändert', '18', after],
+      ] as const) {
+        await page.getByRole('button', { name: deNavigation.globalMenu.moreActions, exact: true }).click();
+        await page.getByRole('menuitem', {
+          name: deNavigation.commandPalette.commands.openVersionHistory, exact: true,
+        }).click();
+        const history = page.getByRole('dialog', { name: deNavigation.commandPalette.versionHistoryTitle, exact: true });
+        await history.getByRole('listitem').filter({ hasText: entry }).first().getByRole('button', { name: deNavigation.globalMenu.moreActions, exact: true }).click();
+        await page.getByRole('menuitem', { name: deCrops.history.batch.undo, exact: true }).click();
+        const reverted = page.waitForResponse(r => r.url().endsWith('/revert/'));
+        await page.getByRole('dialog', { name: deCrops.history.batch.undo, exact: true })
+          .getByRole('button', { name: deCrops.history.batch.undo, exact: true }).click();
+        expect((await reverted).status()).toBe(200);
+        await expect(lengthCell).toContainText(length);
+        expect(await savedPlans(page, plans)).toEqual(values);
+      }
+    } finally {
+      await resetE2EScenario(request, scenario);
+    }
+  });
+
+  for (const [width, height] of [[375, 800], [800, 375]]) {
+    test(`offers it by touch at ${width}x${height}`, async ({ browser, request }, info) => {
+      const scenario = `geometry-shorten-plans-${width}-${info.workerIndex}`;
+      const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+      const page = await context.newPage();
+      try {
+        await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+        const { season, bed, plans } = await setup(page);
+        await page.goto(`/app/fields-beds/beds/${bed.id}`);
+        await selectSeason(page, season.id);
+        await page.getByRole('button', { name: 'Bearbeiten', exact: true }).tap();
+        await page.getByRole('textbox', { name: 'Länge (m)' }).fill('18');
+        await page.getByRole('button', { name: 'Speichern', exact: true }).tap();
+        const dialog = page.getByRole('dialog', { name: 'Maße von „Beet 1“ ändern' });
+        const accept = dialog.getByRole('button', { name: 'Beet und Anbaupläne kürzen' });
+        await accept.scrollIntoViewIfNeeded();
+        await expect(accept).toBeInViewport({ ratio: 1 });
+        await expectNoHorizontalPageOverflow(page);
+        await accept.tap();
+        await expect(dialog).toHaveCount(0);
+        expect(await savedPlans(page, plans)).toEqual(after);
+      } finally {
+        await resetE2EScenario(request, scenario);
+        await context.close();
+      }
+    });
+  }
+});

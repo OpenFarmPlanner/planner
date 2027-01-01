@@ -501,7 +501,7 @@
       "geometry_request_changed": "Ändringen har redan sparats med andra värden. Läs in sidan på nytt.",
       "geometry_season_required": "Välj från vilken säsong den fysiska ändringen ska gälla.",
       "geometry_undo_done": "Ändringen har redan ångrats.",
-      "geometry_undo_changed": "Måtten har ändrats igen och kan inte längre återställas.",
+      "geometry_undo_changed": "Måtten eller en odlingsplan har ändrats igen och kan inte längre återställas.",
       "geometry_undo_blocked": "De befintliga odlingsplanerna ryms inte längre inom de tidigare måtten.",
       "not_found": "Ytan finns inte längre."
     },
@@ -527,7 +527,18 @@
     "continuingCultivationPerennial": "{{plan}} pågår fortfarande. Registrera först röjningsdatum.",
     "laterSeasonConflict": "Inte möjligt under säsongen {{season}}: {{reason}}",
     "laterSeasonUsedByPlans": "Även i säsongen {{season}} har odling redan registrerats eller planteringsdatumet infallit. Skapa först en senare säsong.",
-    "laterSeasonUsedByTasks": "Även säsongen {{season}} har påbörjade eller slutförda uppgifter. Skapa först en senare säsong."
+    "laterSeasonUsedByTasks": "Även säsongen {{season}} har påbörjade eller slutförda uppgifter. Skapa först en senare säsong.",
+    "shortenPlans": {
+      "hint_one": "Odlingsplanen kan kortas tillsammans med bädden:",
+      "hint_other": "Odlingsplanerna kan kortas tillsammans med bädden:",
+      "action_one": "Korta bädd och odlingsplan",
+      "action_other": "Korta bädd och odlingsplaner",
+      "change": "{{from}} → {{to}}",
+      "area": "{{change}} {{unit}}",
+      "rowLength": "Radlängd {{change}} {{unit}}",
+      "rowCount": "Rader {{change}}",
+      "plantCount": "Plantor {{change}}"
+    }
   },
   "plantCounts": {
     "crop": "Gröda",

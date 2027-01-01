@@ -8,12 +8,14 @@ from django.test import SimpleTestCase
 
 from farm.models import Crop, PlantingPlan
 from farm.services.plant_count import (
+    RowsBed,
     compute_plan_plant_count,
     in_row_spacing_for_plant_count,
     planting_plan_display_count,
     plants_in_fullest_row,
     plants_in_rows,
     row_length_for_plant_count,
+    rows_area_sqm,
 )
 
 FIXTURE_PATH = Path(__file__).resolve().parents[3] / 'tests' / 'fixtures' / 'explicit_rows.json'
@@ -33,6 +35,18 @@ class PlantsInRowsFixtureTests(SimpleTestCase):
                 self.assertEqual(
                     case['row_count'] * Decimal(case['row_length_m']), Decimal(case['row_metres']),
                 )
+
+    def test_calculates_the_occupied_area_like_the_frontend(self) -> None:
+        for case in FIXTURE['rowsArea']:
+            with self.subTest(case=case):
+                bed = RowsBed(*(
+                    Decimal(case[name]) for name in ('bed_length_m', 'bed_width_m', 'bed_area_sqm')
+                ))
+                area = rows_area_sqm(
+                    case['row_count'], Decimal(case['row_length_m']),
+                    Decimal(case['row_spacing_m']), bed,
+                )
+                self.assertEqual(area, Decimal(case['area_sqm']))
 
     def test_computes_row_length_for_fixed_plant_count_like_the_frontend(self) -> None:
         for case in FIXTURE['rowLengthForPlantCount']:

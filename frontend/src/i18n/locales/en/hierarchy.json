@@ -501,7 +501,7 @@
       "geometry_request_changed": "This change was already saved differently. Reload the page.",
       "geometry_season_required": "Choose a season for the physical change.",
       "geometry_undo_done": "This change has already been undone.",
-      "geometry_undo_changed": "The measurements were changed again afterwards and can no longer be reset.",
+      "geometry_undo_changed": "The measurements or a planting plan were changed again afterwards and can no longer be reset.",
       "geometry_undo_blocked": "Existing planting plans no longer fit the earlier measurements.",
       "not_found": "This area no longer exists."
     },
@@ -527,7 +527,18 @@
     "continuingCultivationPerennial": "{{plan}} is still ongoing. Record the crop removal date first.",
     "laterSeasonConflict": "Not possible in season {{season}}: {{reason}}",
     "laterSeasonUsedByPlans": "Cultivation has already been recorded or the planting date has been reached in season {{season}} as well. Create a later season first.",
-    "laterSeasonUsedByTasks": "Season {{season}} also already has started or completed tasks. Create a later season first."
+    "laterSeasonUsedByTasks": "Season {{season}} also already has started or completed tasks. Create a later season first.",
+    "shortenPlans": {
+      "hint_one": "The planting plan can be shortened with the bed:",
+      "hint_other": "The planting plans can be shortened with the bed:",
+      "action_one": "Shorten bed and planting plan",
+      "action_other": "Shorten bed and planting plans",
+      "change": "{{from}} → {{to}}",
+      "area": "{{change}} {{unit}}",
+      "rowLength": "Row length {{change}} {{unit}}",
+      "rowCount": "Rows {{change}}",
+      "plantCount": "Plants {{change}}"
+    }
   },
   "plantCounts": {
     "crop": "Crop",

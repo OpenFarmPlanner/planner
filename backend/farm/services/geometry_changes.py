@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter
+from copy import copy
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -28,10 +29,22 @@ from uuid import UUID
 
 from django.core import signing
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Exists, F, Max, Model, OuterRef, Q, QuerySet, Window
+from django.db.models import (
+    Count,
+    Exists,
+    F,
+    Max,
+    Model,
+    OuterRef,
+    Q,
+    QuerySet,
+    Window,
+    prefetch_related_objects,
+)
 from django.utils import timezone
 
 from farm.history.records import (
+    _diff_changed_fields,
     _entity_display_name,
     _entity_type_for,
     _serialize_instance,
@@ -67,11 +80,12 @@ from farm.services.bed_capacity import (
     BedOccupancy,
     SuccessionRule,
     _peak_area,
-    build_occupancy,
-    occupancy_harvest_start,
+    planned_occupancies,
 )
 from farm.services.bed_layouts import move_bed_layouts
 from farm.services.crop_inheritance import (
+    GeneralCropIndex,
+    build_general_crop_index,
     lock_crop_project,
 )
 from farm.services.graphic_area_moves import (
@@ -97,8 +111,17 @@ from farm.services.growing_area_geometry import (
     resolve_geometry,
     write_present_facts,
 )
+from farm.services.plan_shortening import (
+    SHORTENED_FIELDS,
+    BedShortening,
+    PlanCannotBeShortened,
+    ShortenedPlan,
+    shorten_plans,
+)
+from farm.services.plant_count import compute_plan_plant_count
 from farm.services.plant_layouts import layout_inside
 from farm.services.seasonal_harvest import recorded_occurrence_dates
+from farm.services.tasks import synchronize_plan_tasks
 
 Version = GrowingAreaGeometryVersion
 ACTION_CORRECTION = 'correction'
@@ -119,6 +142,8 @@ _PLAN_PARENT_FIELD: dict[AreaKind, str] = {
     'location': 'site_id',
 }
 USE_CURRENT_POSITION = object()
+GRAPHIC_REDO = '_graphic_geometry_redo'
+PLAN_SHORTENING_REDO = '_plan_shortening_redo'
 
 
 class GeometryChangeConflict(Exception):
@@ -186,7 +211,9 @@ class GeometryPreview:
         """Whether nothing blocks the confirmation."""
         return not self.conflicts
 
-    def as_dict(self, token: str | None) -> dict[str, Any]:
+    def as_dict(
+        self, token: str | None, plan_shortening: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         """Serialize the preview for the API."""
         return {
             'kind': self.request.kind,
@@ -212,7 +239,61 @@ class GeometryPreview:
             'warnings': self.warnings,
             'can_confirm': self.can_confirm,
             'token': token,
+            'plan_shortening': plan_shortening,
         }
+
+
+@dataclass(frozen=True)
+class PlanShorteningOffer:
+    """The same change with the bed's plans shortened, checked like any other (#3357)."""
+
+    preview: GeometryPreview
+    plans: list[ShortenedPlan]
+    index: GeneralCropIndex
+
+    @property
+    def digest(self) -> str:
+        """Identifies the exact new plan values the user agreed to."""
+        values = [[item.after.pk, _plan_values(item.after)] for item in self.plans]
+        return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
+
+    def as_dict(self, token: str) -> dict[str, Any]:
+        """Serialize the offer for the API; its own token carries the consent."""
+        return {
+            'plans': [self._plan_summary(item) for item in self.plans],
+            'token': token,
+        }
+
+    def _plan_summary(self, item: ShortenedPlan) -> dict[str, Any]:
+        before, after = item.before, item.after
+        season = _dependency_season(before)
+        entered = before.row_plant_count if before.row_count else before.quantity
+        shown = entered == compute_plan_plant_count(before, self.index).count
+        return {
+            'id': before.pk,
+            'label': _entity_display_name(before),
+            'season': season,
+            'linkable': before.season_id is None or season is not None,
+            'start': before.operational_start_date,
+            'area_sqm': _value_change(before.area_usage_sqm, after.area_usage_sqm),
+            'row_count': _value_change(before.row_count, after.row_count),
+            'row_length_m': _value_change(before.row_length_m, after.row_length_m),
+            # Only a plant count the grower entered; the others are estimates.
+            'plant_count': _value_change(
+                entered, compute_plan_plant_count(after, self.index).count,
+            ) if entered and shown else None,
+        }
+
+
+def _value_change(
+    old: Decimal | int | None, new: Decimal | int | None,
+) -> dict[str, float | int | None] | None:
+    if old == new:
+        return None
+    return {
+        key: float(value) if isinstance(value, Decimal) else value
+        for key, value in (('old', old), ('new', new))
+    }
 
 
 def facts_as_dict(facts: GeometryFacts) -> dict[str, Any]:
@@ -591,15 +672,7 @@ def _area_capacity_conflict(
     if limit is None:
         preview.warnings.append({'code': 'geometry_capacity_unknown'})
         return
-    rule = SuccessionRule.for_project(project)
-    occupancies: list[BedOccupancy] = [
-        build_occupancy(
-            rule=rule, start=plan.operational_start_date,
-            harvest_start=occupancy_harvest_start(plan),
-            end=plan.occupied_until, area_sqm=plan.area_usage_sqm, plan_id=plan.pk,
-        )
-        for plan in area_plans
-    ]
+    occupancies = planned_occupancies(area_plans, SuccessionRule.for_project(project))
     end = preview.interval_end or max(item.firm_end for item in occupancies)
     start = preview.check_from or min(item.start for item in occupancies)
     peak = _peak_area(occupancies, start, end, BedOccupancy.firmly_covers)
@@ -1484,11 +1557,73 @@ def preview_geometry_change(
         raise
     suggest_change_season(project, preview)
     token = _token(project, request, preview, user_id) if preview.can_confirm else None
-    return preview.as_dict(token)
+    offer = _plan_shortening(project, preview)
+    return preview.as_dict(token, offer and offer.as_dict(
+        _token(project, request, preview, user_id, offer),
+    ))
+
+
+def _rechecked_with_plans(
+    project: Project, preview: GeometryPreview, plans: list[PlantingPlan],
+) -> GeometryPreview:
+    """The same change checked against changed copies of its plans."""
+    checked = replace(preview, plans=plans, conflicts=[], warnings=[])
+    _run_checks(project, checked, checked.request.facts)
+    if not checked.conflicts:
+        _check_child_geometry_layout(project, checked, placement=USE_CURRENT_POSITION)
+    return checked
+
+
+def _plan_shortening(project: Project, preview: GeometryPreview) -> PlanShorteningOffer | None:
+    """The offer to shorten a bed's plans with it, when that alone makes the change possible.
+
+    Graphic keeps its own flow. Plans placed there and plans with recorded or
+    possibly started cultivation never change; when one of them would have to,
+    nothing is offered.
+    """
+    request = preview.request
+    if (
+        request.kind != 'bed' or request.action == ACTION_RETIREMENT
+        or request.graphic_position_edit or request.graphic_resize
+        or [item['code'] for item in preview.conflicts] != ['geometry_capacity_exceeded']
+    ):
+        return None
+    bed = BedShortening.between(preview.previous, request.facts)
+    if bed is None:
+        return None
+    index = build_general_crop_index(project.pk)
+    own_plans = _own_area_plans(preview)
+    prefetch_related_objects(own_plans, 'growing_method')
+    try:
+        shortened = shorten_plans(
+            own_plans, bed, rule=SuccessionRule.for_project(project),
+            start=preview.check_from, end=preview.interval_end, index=index,
+        )
+    except PlanCannotBeShortened:
+        return None
+    if _any_cultivation_recorded(project, preview, [item.before for item in shortened]):
+        return None
+    changed = {item.after.pk: item.after for item in shortened}
+    checked = _rechecked_with_plans(
+        project, preview, [changed.get(plan.pk, plan) for plan in preview.plans],
+    )
+    return PlanShorteningOffer(checked, shortened, index) if checked.can_confirm else None
+
+
+def _any_cultivation_recorded(
+    project: Project, preview: GeometryPreview, plans: list[PlantingPlan],
+) -> bool:
+    if _plans_that_may_have_started(plans):
+        return True
+    recorded = _recorded_interval_plan_ids(
+        project, preview.request.kind, preview.area.pk, date.min, None,
+    )
+    return any(plan.pk in recorded for plan in plans)
 
 
 def _token_payload(
     project: Project, request: GeometryChangeRequest, preview: GeometryPreview, user_id: int,
+    offer: PlanShorteningOffer | None = None,
 ) -> dict[str, Any]:
     return {
         'project': project.pk, 'user': user_id, 'kind': request.kind, 'id': request.area_id,
@@ -1499,14 +1634,16 @@ def _token_payload(
         'fingerprint': preview.fingerprint,
         **({'graphic_position_edit': True} if request.graphic_position_edit else {}),
         **({'graphic_resize': request.graphic_resize} if request.graphic_resize else {}),
+        **({'plan_shortening': offer.digest} if offer else {}),
     }
 
 
 def _token(
     project: Project, request: GeometryChangeRequest, preview: GeometryPreview, user_id: int,
+    offer: PlanShorteningOffer | None = None,
 ) -> str:
     return signing.dumps(
-        _token_payload(project, request, preview, user_id), salt=TOKEN_SALT, compress=True,
+        _token_payload(project, request, preview, user_id, offer), salt=TOKEN_SALT, compress=True,
     )
 
 
@@ -1677,10 +1814,13 @@ def confirm_geometry_change(
     with transaction.atomic():
         lock_crop_project(project.pk)
         preview = _build_preview(project, request, lock=True)
-        if _token_payload(project, request, preview, user_id) != payload:
+        offer = _plan_shortening(project, preview) if 'plan_shortening' in payload else None
+        if _token_payload(project, request, preview, user_id, offer) != payload:
             raise GeometryChangeConflict(
                 'geometry_preview_stale', 'The area or its plans changed; check the change again.',
             )
+        if offer is not None:
+            preview = offer.preview
         if not preview.can_confirm:
             raise GeometryChangeConflict(
                 'geometry_change_blocked', 'The change conflicts with existing plans.',
@@ -1702,6 +1842,7 @@ def confirm_geometry_change(
             graphic=bool(resize.get('automatic')), initial_setup=bool(resize.get('initial_setup')),
             placement=_previewed_resize_placement(request),
             pins=_previewed_pins(request),
+            plan_changes=_plan_changes(offer.plans) if offer else (),
         )
     # The batch ID lets the client undo exactly this change through the checked revert (#1780).
     return {**_public_context(batch.context), 'batch_id': batch.pk}
@@ -1726,9 +1867,88 @@ def _previewed_pins(request: GeometryChangeRequest) -> list[dict[str, Any]]:
     return []
 
 
+# --- Plans saved together with their bed (#3357) ------------------------------
+
+def _plan_values(plan: PlantingPlan) -> dict[str, Any]:
+    """The shortened fields as JSON; decimals stay exact strings."""
+    values = {name: getattr(plan, name) for name in SHORTENED_FIELDS}
+    return {
+        name: str(value) if isinstance(value, Decimal) else value for name, value in values.items()
+    }
+
+
+def _python_plan_values(values: dict[str, Any]) -> dict[str, Any]:
+    return {
+        name: PlantingPlan._meta.get_field(name).to_python(value) for name, value in values.items()
+    }
+
+
+def _plan_changes(shortened: list[ShortenedPlan]) -> list[dict[str, Any]]:
+    return [
+        {'id': item.before.pk, 'before': _plan_values(item.before),
+         'after': _plan_values(item.after)}
+        for item in shortened
+    ]
+
+
+def _with_plan_changes(
+    preview: GeometryPreview, changes: list[dict[str, Any]], *, source: str, target: str,
+) -> list[PlantingPlan]:
+    """Copies of the preview's plans with their ``target`` values.
+
+    Refused when a plan left the bed or its shortened values changed meanwhile.
+    """
+    plans = {plan.pk: plan for plan in preview.plans}
+    for change in changes:
+        plan = plans.get(change['id'])
+        current = plan and {name: getattr(plan, name) for name in change[source]}
+        if current != _python_plan_values(change[source]):
+            raise GeometryChangeConflict(
+                'geometry_undo_changed', 'A planting plan changed after this action.',
+            )
+        restored = copy(plan)
+        for name, value in _python_plan_values(change[target]).items():
+            setattr(restored, name, value)
+        plans[plan.pk] = restored
+    return list(plans.values())
+
+
+def _save_plan_changes(
+    project: Project, changes: list[dict[str, Any]], *, source: str, target: str,
+    actor_label: str, batch: BatchOperation,
+) -> None:
+    """Save the new values like an edit in the plan table, in the batch's history entry."""
+    plans = PlantingPlan.objects.select_for_update().filter(
+        project=project, pk__in=[change['id'] for change in changes],
+    ).in_bulk()
+    for change in changes:
+        plan = plans.get(change['id'])
+        current = plan and {name: getattr(plan, name) for name in change[source]}
+        if current != _python_plan_values(change[source]):
+            raise GeometryChangeConflict(
+                'geometry_preview_stale', 'A planting plan changed; check the change again.',
+            )
+        before = _serialize_instance(plan)
+        for name, value in _python_plan_values(change[target]).items():
+            setattr(plan, name, value)
+        if batch.initiated_by_id:
+            plan.updated_by_id = batch.initiated_by_id
+        plan.save()
+        synchronize_plan_tasks(plan)
+        plan.refresh_from_db()
+        snapshot = _serialize_instance(plan)
+        record_entity_revision(
+            project=project, entity_type='planting_plan', object_id=plan.pk,
+            action=EntityRevision.ACTION_UPDATED, snapshot=snapshot,
+            display_name=_entity_display_name(plan),
+            changed_fields=_diff_changed_fields(before, snapshot),
+            user_name=actor_label, batch_operation=batch,
+        )
+
+
 def _apply_geometry_batch(
     project, batch, preview, *, actor_label, request_hash=None, graphic=False, placement=None,
-    pins=(), prior_inverse=None, initial_setup=False,
+    pins=(), prior_inverse=None, initial_setup=False, plan_changes=(),
 ):
     request, area = preview.request, preview.area
     graphic_context = {}
@@ -1758,6 +1978,8 @@ def _apply_geometry_batch(
             apply_measurement_placement(sibling, {**pin, 'runs_across_parcel': False},
                                         actor_label=actor_label)
         _record(project, area, changed, actor_label=actor_label, batch=batch)
+        _save_plan_changes(project, plan_changes, source='before', target='after',
+                           actor_label=actor_label, batch=batch)
     if graphic:
         revision = graphic_history_revision(load_graphic_area_scene(measurement_location(area)))
         graphic_context['_after_history_revision'] = revision
@@ -1778,6 +2000,9 @@ def _apply_geometry_batch(
             request.action == ACTION_PHYSICAL_CHANGE and version.pk == preview.target.pk
         ),
         **({'_request_hash': request_hash} if request_hash is not None else {}),
+        **({'_plan_changes': list(plan_changes),
+            '_geometry_season': request.season.pk if request.season else None}
+           if plan_changes else {}),
         **graphic_context,
     }
     batch.completed_at = timezone.now()
@@ -1845,6 +2070,11 @@ def _checked_measurement_inverse(project, batch, kind, area):
         project, inverse, lock=True,
         child_placement=context.get('_placement_before', USE_CURRENT_POSITION),
     )
+    if changes := context.get('_plan_changes'):
+        preview = _rechecked_with_plans(
+            project, preview,
+            _with_plan_changes(preview, changes, source='after', target='before'),
+        )
     if context['action'] == ACTION_PHYSICAL_CHANGE and _physical_use_conflict(project, preview):
         preview.conflicts.append({'code': 'geometry_physical_use'})
     if not preview.can_confirm:
@@ -1909,6 +2139,10 @@ def undo_geometry_change(
             changed = _sync_mirror_after(area, kind, actor_label=actor_label)
             _undo_measurement_placements(project, kind, area, context, actor_label=actor_label)
             _record(project, area, changed, actor_label=actor_label, batch=revert)
+            _save_plan_changes(project, context.get('_plan_changes', []), source='after',
+                               target='before', actor_label=actor_label, batch=revert)
+        if '_plan_changes' in context:
+            revert.context[PLAN_SHORTENING_REDO] = batch.pk
         if graphic:
             scene = load_graphic_area_scene(measurement_location(area))
             revert.context.update({
@@ -1916,7 +2150,7 @@ def undo_geometry_change(
                 '_before_logical': context['_after_logical'],
                 '_after_logical': context['_before_logical'],
                 '_after_history_revision': graphic_history_revision(scene),
-                '_graphic_geometry_redo': batch.pk,
+                GRAPHIC_REDO: batch.pk,
             })
         batch.reverted_at = timezone.now()
         batch.save(update_fields=['reverted_at'])
@@ -1926,25 +2160,28 @@ def undo_geometry_change(
 
 
 @transaction.atomic
-def redo_graphic_measurement(
+def redo_checked_measurement(
     project: Project, inverse: BatchOperation, *, actor_id: int, actor_label: str,
 ) -> int:
-    """Reapply a checked Graphic measurement through the same proposal checks."""
+    """Reapply an undone Graphic measurement, or a bed saved with its plans, checked again."""
     lock_crop_project(project.pk)
     inverse.refresh_from_db(fields=['context', 'reverted_at'])
     if inverse.reverted_at is not None:
         raise GeometryChangeConflict('geometry_undo_done', 'This change was already reapplied.')
     inverse_context = inverse.context
+    graphic = GRAPHIC_REDO in inverse_context
     original = BatchOperation.objects.filter(
         project=project, operation_type=BatchOperation.TYPE_GEOMETRY_CHANGE,
-        pk=inverse_context['_graphic_geometry_redo'], reverted_at__isnull=False,
+        pk=inverse_context[GRAPHIC_REDO if graphic else PLAN_SHORTENING_REDO],
+        reverted_at__isnull=False,
     ).first()
     if original is None:
         raise GeometryChangeConflict('geometry_undo_changed', 'The original measurement changed.')
     context = original.context
     kind, area_id, action = context['kind'], context['id'], context['action']
     area = _load_area(project, kind, area_id, lock=True)
-    _check_graphic_history(area, inverse_context)
+    if graphic:
+        _check_graphic_history(area, inverse_context)
     previous = _facts_from_dict(context['previous'])
     season = Season.objects.filter(project=project, pk=context['_geometry_season']).first()
     effective = date.fromisoformat(context['effective_from'])
@@ -1958,7 +2195,7 @@ def redo_graphic_measurement(
             version_id = version.pk
     request = GeometryChangeRequest(
         kind=kind, area_id=area_id, action=action, season=season, version_id=version_id,
-        facts=_facts_from_dict(context['proposed']), graphic_position_edit=True,
+        facts=_facts_from_dict(context['proposed']), graphic_position_edit=graphic,
     )
     preview = _build_preview(
         project, request, lock=True,
@@ -1966,6 +2203,12 @@ def redo_graphic_measurement(
     )
     if preview.previous != previous or preview.effective_from != effective:
         raise GeometryChangeConflict('geometry_undo_changed', 'The original measurements changed.')
+    plan_changes = context.get('_plan_changes', [])
+    if plan_changes:
+        preview = _rechecked_with_plans(
+            project, preview,
+            _with_plan_changes(preview, plan_changes, source='before', target='after'),
+        )
     if not preview.can_confirm:
         raise GeometryChangeConflict(
             'geometry_undo_blocked', 'Current plans no longer fit these measurements.',
@@ -1975,9 +2218,10 @@ def redo_graphic_measurement(
         initiated_by_id=actor_id, user_name=actor_label,
     )
     _apply_geometry_batch(
-        project, batch, preview, actor_label=actor_label, graphic=True,
+        project, batch, preview, actor_label=actor_label, graphic=graphic,
         placement=context.get('_placement_after'), pins=context.get('_placements_inferred', []),
         prior_inverse=inverse, initial_setup=bool(context.get('_initial_setup')),
+        plan_changes=plan_changes,
     )
     inverse.reverted_at = timezone.now()
     inverse.save(update_fields=['reverted_at'])

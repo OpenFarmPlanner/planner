@@ -585,7 +585,9 @@ erDiagram
   differs from the rows rule (legacy plans from before #3177/#3355), the plan
   details keep the neutral suggestion with a one-click button to save the
   calculated area and clear the mark (leaving rows, spacings and plant count
-  unchanged). Existing plans are never recalculated automatically.
+  unchanged). Existing plans are never recalculated automatically; shortening
+  a bed offers to shorten its plans in the same step
+  ([rule](growing-area-geometry-history.md#implementation-status), #3357).
   The table shows a row plan's count exactly and read-only (`≈` marks only the
   area estimate) and still lets the grower edit the area directly; duplicated
   plans and copied seasons keep `row_area_is_explicit` together with the rows
@@ -621,8 +623,8 @@ erDiagram
   use the exact `row_plant_count`; placing such a plan in Graphic preserves the
   count via `layout.plant_limit` (and removing a capped placement carries
   `plant_limit` back into `row_plant_count`). The frontend preview and
-  calculation rules (`planting-plans/explicitRows.ts`) are pinned to the service
-  by `tests/fixtures/explicit_rows.json`.
+  calculation rules (`planting-plans/explicitRows.ts`), including the occupied
+  area, are pinned to the service (`farm/services/plant_count.py`) by `tests/fixtures/explicit_rows.json`.
   An area plan in a measured bed, parcel or location may carry a graphical
   `layout` (#1582, #2159). Direct plans use the `parcel` or `site` relation and
   the internal `direct_area` flag. Their API placement mode is `area`.

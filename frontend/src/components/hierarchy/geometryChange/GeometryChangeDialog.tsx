@@ -23,6 +23,7 @@ import { formatLocalizedNumber } from '../../../utils/numberLocalization';
 import { ConfirmationDialog } from '../../feedback/ConfirmationDialog';
 import { announceGeometryChange, type GeometryChangeResult } from './geometryChangeBridge';
 import { AffectedPlanList } from './AffectedPlanList';
+import { PlanShorteningOffer } from './PlanShorteningOffer';
 import { SuggestedSeasonAlert } from './SuggestedSeasonAlert';
 
 const STALE_CODES = new Set(['geometry_preview_stale', 'geometry_version_changed']);
@@ -201,12 +202,13 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
     proposal: GeometryChangePreview,
     committedAction: MeasurementAction,
     season: SuggestedSeason | null,
+    token: string | null = proposal.token,
   ) => {
-    if (!proposal.token) return;
+    if (!token) return;
     setBusy(true);
     setProblem(null);
     try {
-      const { data } = await growingAreaGeometryAPI.confirm(proposal.token, crypto.randomUUID());
+      const { data } = await growingAreaGeometryAPI.confirm(token, crypto.randomUUID());
       announceGeometryChange(data, request.graphic_resize?.view_season);
       showGlobalSnackbar({
         severity: 'success',
@@ -224,7 +226,8 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
         return;
       }
       if (code && STALE_CODES.has(code)) {
-        reload(committedAction, season, { message: t('hierarchy:geometryChange.errors.refreshed'), retryable: true });
+        reload(committedAction, season, { message: t('hierarchy:geometryChange.errors.refreshed'), retryable: true },
+          token !== proposal.token);
         return;
       }
       setBusy(false);
@@ -277,6 +280,7 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
   }, [load, reviewRequired]);
 
   const plans = preview?.affected_plans;
+  const planShortening = preview?.plan_shortening;
   const previous = preview?.previous ?? request.previous;
   const proposed = preview?.proposed ?? request.proposed;
   const isPhysicalUseBlocked = Boolean(
@@ -426,8 +430,10 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
             {plans && plans.count > 0 && <Typography variant="body2">{t('hierarchy:geometryChange.affectedPlans', {
               count: plans.count, formatted: formatLocalizedNumber(plans.count, locale) })}</Typography>}
             {preview.conflicts.map(item => <Alert severity="error" key={`c-${item.code}`}>{finding(item)}</Alert>)}
+            {planShortening && <PlanShorteningOffer offer={planShortening} disabled={busy}
+              onAccept={() => void commit(preview, action, laterSeason, planShortening.token)} />}
             {preview.warnings.map(item => <Alert severity="warning" key={`w-${item.code}`}>{finding(item)}</Alert>)}
-            {plans && <AffectedPlanList plans={plans} linked={hasPlanConflict} locale={locale} />}
+            {plans && !planShortening && <AffectedPlanList plans={plans} linked={hasPlanConflict} locale={locale} />}
             {hasPlanConflict && <Button size="small" sx={{ alignSelf: 'flex-start' }}
               disabled={busy} onClick={() => reload(action, laterSeason)}>{t('hierarchy:removal.recheck')}</Button>}
             {preview.suggested_season && <SuggestedSeasonAlert season={preview.suggested_season}

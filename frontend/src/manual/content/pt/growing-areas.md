@@ -25,6 +25,7 @@ Se cultivar em vários locais, crie mais em **Explorações**, com morada, coord
 - Edite os registos diretamente na tabela.
 - Não existe um tamanho máximo fixo. Um canteiro não pode ser maior do que a sua parcela, nem uma parcela maior do que a sua exploração; se um tamanho não couber, a mensagem indica a área do elemento superior.
 - Quando o cultivo iniciado ou tarefas concluídas bloqueiam uma alteração de medidas na época selecionada, o diálogo explica o motivo e o passo seguinte (escolher uma época posterior, criar a época seguinte ou registar o fim da colheita ou a data de fim da cultura). Se as medidas foram apenas introduzidas incorretamente, é possível passar diretamente para **Corrigir as medidas** no mesmo diálogo sem voltar a introduzir os valores.
+- Se encurtar um canteiro e as suas séries já não couberem, o diálogo mostra os novos valores. **Encurtar canteiro e séries** guarda tudo num só passo: cada série mantém a sua parte do canteiro e as linhas demasiado compridas ficam com o novo comprimento. É possível anular tudo em conjunto no histórico de versões. As culturas colocadas no gráfico e o cultivo já iniciado não são encurtados.
 - O ícone **Criar série para este canteiro** planeia diretamente num canteiro.
 - Mudar o nome, remover e outras ações estão no menu de contexto do botão direito.
 - Ao remover uma área, escolha se os registos se mantêm. Ao mantê-los, a área é preservada nos trabalhos registados e as atribuições apenas planeadas são limpas.

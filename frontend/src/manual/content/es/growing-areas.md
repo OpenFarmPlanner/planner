@@ -25,6 +25,7 @@ Si cultivas en varios lugares, añádelos en **Ubicaciones** con dirección, coo
 - Edita las entradas directamente en la tabla.
 - No hay un tamaño máximo fijo. Un bancal no puede ser más grande que su parcela ni una parcela más grande que su ubicación; si un tamaño no cabe, el mensaje indica la superficie del elemento superior.
 - Cuando un cultivo iniciado o tareas ejecutadas bloquean un cambio de medidas en la temporada seleccionada, el diálogo explica el motivo y el siguiente paso (elegir una temporada posterior, crear la próxima temporada o registrar el fin de cosecha o la fecha de fin del cultivo). Si las medidas simplemente se introdujeron mal, puedes pasar directamente a **Corregir las medidas** en el mismo diálogo sin volver a escribir los valores.
+- Si acortas un bancal y sus series ya no caben, el diálogo muestra los nuevos valores. **Acortar bancal y series** guarda todo en un solo paso: cada serie conserva su parte del bancal y las filas demasiado largas toman la nueva longitud. Puedes deshacer todo junto en el historial de versiones. Los cultivos colocados en el gráfico y los cultivos ya iniciados no se acortan.
 - El icono **Crear una serie para este bancal** planifica directamente sobre un bancal.
 - Renombrar, quitar y otras acciones están en el menú contextual del clic derecho.
 - Al quitar una superficie, eliges si conservas sus entradas. Si las conservas, el trabajo registrado mantiene su superficie y las asignaciones solo previstas quedan libres.

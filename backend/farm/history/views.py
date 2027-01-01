@@ -42,8 +42,10 @@ from farm.project_context import get_active_project_or_400, require_project_admi
 from farm.services.area_removal import AREA_REMOVAL_REDO, redo_area_removal, undo_area_removal
 from farm.services.crop_deletion import BulkCropDeletionConflict, recover_crop_deletion
 from farm.services.geometry_changes import (
+    GRAPHIC_REDO,
+    PLAN_SHORTENING_REDO,
     GeometryChangeConflict,
-    redo_graphic_measurement,
+    redo_checked_measurement,
     undo_geometry_change,
 )
 from farm.services.graphic_area_moves import revert_graphic_area_move
@@ -370,8 +372,8 @@ def _revert_checked_or_other_batch(project, batch, *, actor_id, actor_label):
             and '_placement_undo' in batch.context):
         return undo_individual_placement(project, batch, actor_label=actor_label, actor_id=actor_id)
     if (batch.operation_type == BatchOperation.TYPE_REVERTED
-            and '_graphic_geometry_redo' in batch.context):
-        return redo_graphic_measurement(project, batch, actor_id=actor_id, actor_label=actor_label)
+            and (GRAPHIC_REDO in batch.context or PLAN_SHORTENING_REDO in batch.context)):
+        return redo_checked_measurement(project, batch, actor_id=actor_id, actor_label=actor_label)
     if handler := _CHECKED_UNDO.get(batch.operation_type):
         return handler(project, batch, actor_label=actor_label)
     _revert_other_batch(project, batch, user_name=actor_label)

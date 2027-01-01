@@ -2818,7 +2818,7 @@ export interface SuggestedSeason {
   start_date: string;
 }
 
-interface GeometryDependency {
+export interface GeometryDependency {
   id: number;
   season?: SuggestedSeason | null;
   linkable?: boolean;
@@ -2930,6 +2930,25 @@ export type GeometryLaterSeasonBlock =
     source: 'plans' | 'tasks';
   };
 
+/** An old and a new value, or null when the value stays. */
+export type GeometryPlanValueChange = { old: number; new: number } | null;
+
+export interface GeometryShortenedPlan extends GeometryDependency {
+  label: string;
+  start: string | null;
+  area_sqm: GeometryPlanValueChange;
+  row_count: GeometryPlanValueChange;
+  row_length_m: GeometryPlanValueChange;
+  /** Only a plant count the grower entered; others are estimates. */
+  plant_count: GeometryPlanValueChange;
+}
+
+/** The offer to save a shorter bed together with its shortened plans (#3357). */
+export interface GeometryPlanShortening {
+  plans: GeometryShortenedPlan[];
+  token: string;
+}
+
 export interface GeometryChangePreview {
   kind: GrowingAreaKind;
   id: number;
@@ -2968,6 +2987,7 @@ export interface GeometryChangePreview {
   warnings: GeometryFinding[];
   can_confirm: boolean;
   token: string | null;
+  plan_shortening?: GeometryPlanShortening | null;
 }
 
 export interface Location extends SiteConditionFields, Partial<LocationPathSpacing> {
