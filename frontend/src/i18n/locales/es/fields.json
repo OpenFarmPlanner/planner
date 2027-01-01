@@ -29,6 +29,7 @@
     "graphical": "Gráfico"
   },
   "graphical": {
+    "linkedPlanUnavailable": "Esta serie no está disponible en el proyecto activo. Puede que pertenezca a otro proyecto.",
     "display": {
       "title": "Vista del gráfico",
       "layers": "Capas",

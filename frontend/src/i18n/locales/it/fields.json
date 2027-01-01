@@ -29,6 +29,7 @@
     "graphical": "Grafica"
   },
   "graphical": {
+    "linkedPlanUnavailable": "Questa serie non è disponibile nel progetto attivo. Potrebbe appartenere a un altro progetto.",
     "display": {
       "title": "Visualizzazione del grafico",
       "layers": "Livelli",

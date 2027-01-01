@@ -503,9 +503,46 @@ describe('FieldsBedsPage', () => {
     const [controls, setControls] = useState<ReactNode>(null);
     return <><Link to="/app/fields-beds">Open areas</Link><Link to="/app/graphic-planning">Open planner</Link><div data-testid="test-workspace-controls">{controls}</div><Outlet context={{ setTopbarWorkspaceControls: setControls }} /></>;
   }
-  const workspace = () => <RouterProvider router={createMemoryRouter([{
+  const workspace = (entry = '/app/graphic-planning') => <RouterProvider router={createMemoryRouter([{
     element: <WorkspaceShell />, children: [{ path: '*', element: <FieldsBedsPage /> }],
-  }], { initialEntries: ['/app/graphic-planning'] })} />;
+  }], { initialEntries: [entry] })} />;
+
+  const linkNotice = 'Dieser Anbauplan ist im aktiven Projekt nicht verfügbar. Vielleicht gehört er zu einem anderen Projekt.';
+
+  it.each(['cropLayoutPlan', 'individualPlan'])(
+    'says that a %s link leads outside the active project, only after the areas loaded (#3441)',
+    async (parameter) => {
+      let resolveLocations: (value: unknown) => void = () => undefined;
+      locationListMock.mockReturnValue(new Promise(resolve => { resolveLocations = resolve; }));
+      const user = userEvent.setup();
+      render(workspace(`/app/graphic-planning?${parameter}=5&locationId=99`));
+
+      expect(screen.getByRole('progressbar')).toBeInTheDocument();
+      expect(screen.queryByText(linkNotice)).not.toBeInTheDocument();
+
+      resolveLocations({ data: { results: [{ id: 1, name: 'Hofstelle' }] } });
+      expect(await screen.findByText(linkNotice)).toBeInTheDocument();
+      expect(screen.getAllByText(linkNotice)).toHaveLength(1);
+      expect(await screen.findByTestId('selected-graphical-location')).toHaveTextContent('1');
+
+      await user.click(within(screen.getByRole('alert')).getByRole('button'));
+      expect(screen.queryByText(linkNotice)).not.toBeInTheDocument();
+    },
+  );
+
+  it('shows no link notice for a location of the project, also after removing it (#3441)', async () => {
+    projectRequirementState.activeProjectMembership = { project_id: 1 };
+    locationListMock.mockResolvedValue({ data: { results: [{ id: 1, name: 'Hof Nord' }, { id: 2, name: 'Hof Süd' }] } });
+    fieldListMock.mockResolvedValue({ data: { results: [{ id: 11, name: 'Nord', location: 1 }, { id: 21, name: 'Süd', location: 2 }] } });
+    const user = userEvent.setup();
+    render(workspace('/app/graphic-planning?cropLayoutPlan=5&locationId=2'));
+
+    expect(await screen.findByTestId('selected-graphical-location')).toHaveTextContent('2');
+    await user.click(screen.getByRole('button', { name: 'Remove displayed location' }));
+
+    expect(screen.getByTestId('selected-graphical-location')).toHaveTextContent('1');
+    expect(screen.queryByText(linkNotice)).not.toBeInTheDocument();
+  });
 
   it('migrates the former planting detail preference for the account that chose it', async () => {
     const preference = 'growingAreas.graphic.displayMode:user:71';
