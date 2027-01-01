@@ -1910,6 +1910,8 @@ export interface BulkLibraryFieldGroup {
   pinnable: boolean;
   pin_blocked_reason: PublicCropSyncPinBlockedReason | null;
   local_inherited: boolean;
+  /** Whether taking the library side changes a value of the crop. */
+  writes_library_value: boolean;
   changes: BulkLibraryFieldChange[];
 }
 

@@ -242,6 +242,11 @@ The public Crop Library follows an open-data model:
   conflicts isolate via savepoints, writes record one grouped `BatchOperation`
   (`source="public_library_bulk_update"`, selectively undoable via project
   history), and the workflow never mutates public entries, proposals, or links.
+- **The preview counts the crops the current choice changes (#3366).** A crop
+  counts when a value is written (`writes_library_value` per group, pins
+  included, or through its updated general crop); moving only the synced version
+  on does not, and such a crop is reported `skipped` (`blocked`, `kept_local`
+  or `unchanged`). The result names kept values and every skipped crop once.
 - **Out-of-range library values are not pullable (#1252).** An older entry
   may still hold a number the crop ranges (`farm/crop_number_ranges.py`)
   refuse. Every pull (single update, field-by-field sync, bulk update) skips

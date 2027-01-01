@@ -2827,7 +2827,16 @@
       "completed_one": "Updated {{count}} crop from the crop library.",
       "completed_other": "Updated {{count}} crops from the crop library.",
       "completedNoChanges": "No changes were applied.",
-      "partialSummary": "{{updated}} updated · {{skipped}} skipped · {{conflicts}} conflicts · {{failed}} failed.",
+      "changeCount_one": "{{count}} of {{crops}} will be updated.",
+      "changeCount_other": "{{count}} of {{crops}} will be updated.",
+      "resultUpdated_one": "{{count}} updated",
+      "resultUpdated_other": "{{count}} updated",
+      "resultSkipped_one": "{{count}} skipped",
+      "resultSkipped_other": "{{count}} skipped",
+      "resultFailed_one": "{{count}} failed",
+      "resultFailed_other": "{{count}} failed",
+      "resultKept_one": "{{count}} own value kept",
+      "resultKept_other": "{{count}} own values kept",
       "historySummary_one": "Updated {{count}} crop from the crop library",
       "historySummary_other": "Updated {{count}} crops from the crop library",
       "historyUndone": "Crop library update undone",
@@ -2893,7 +2902,8 @@
         "entry_removed": "Entry removed",
         "entry_unpublished": "Entry not published",
         "crop_species_pending": "Crop species awaiting approval",
-        "error": "Entry unavailable"
+        "error": "Entry unavailable",
+        "unchanged": "No change"
       },
       "outcomeReasons": {
         "crop_name_conflict": "Another general crop with this name already exists in the project.",

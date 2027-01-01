@@ -2827,7 +2827,16 @@
       "completed_one": "{{count}} gewas bijgewerkt vanuit de gewassenbibliotheek.",
       "completed_other": "{{count}} gewassen bijgewerkt vanuit de gewassenbibliotheek.",
       "completedNoChanges": "Er zijn geen wijzigingen toegepast.",
-      "partialSummary": "{{updated}} bijgewerkt · {{skipped}} overgeslagen · {{conflicts}} conflicten · {{failed}} mislukt.",
+      "changeCount_one": "{{count}} van {{crops}} wordt bijgewerkt.",
+      "changeCount_other": "{{count}} van {{crops}} worden bijgewerkt.",
+      "resultUpdated_one": "{{count}} bijgewerkt",
+      "resultUpdated_other": "{{count}} bijgewerkt",
+      "resultSkipped_one": "{{count}} overgeslagen",
+      "resultSkipped_other": "{{count}} overgeslagen",
+      "resultFailed_one": "{{count}} mislukt",
+      "resultFailed_other": "{{count}} mislukt",
+      "resultKept_one": "{{count}} eigen waarde behouden",
+      "resultKept_other": "{{count}} eigen waarden behouden",
       "historySummary_one": "{{count}} gewas bijgewerkt vanuit de gewassenbibliotheek",
       "historySummary_other": "{{count}} gewassen bijgewerkt vanuit de gewassenbibliotheek",
       "historyUndone": "Update vanuit gewassenbibliotheek ongedaan gemaakt",
@@ -2893,7 +2902,8 @@
         "entry_removed": "Item verwijderd",
         "entry_unpublished": "Item niet gepubliceerd",
         "crop_species_pending": "Gewassoort wacht op goedkeuring",
-        "error": "Item niet beschikbaar"
+        "error": "Item niet beschikbaar",
+        "unchanged": "Geen wijziging"
       },
       "outcomeReasons": {
         "crop_name_conflict": "Er bestaat in dit project al een ander algemeen gewas met deze naam.",
