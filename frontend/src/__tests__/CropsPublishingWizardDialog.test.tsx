@@ -62,7 +62,7 @@ const CROP: Crop = {
   id: 1,
   name: 'Tomate',
   variety: 'Roma',
-  growth_duration_days: 90,
+  growth_duration_pre_cultivation_days: 90,
   harvest_duration_days: 60,
 };
 
@@ -920,7 +920,7 @@ describe('CropsPublishingWizardDialog', () => {
     });
     publicSyncPreviewMock.mockResolvedValue({ data: {
       public_version: 2, crop_updated_at: updatedAt, changes: [
-        change('growth_duration_days', 110, 100, true),
+        change('growth_duration_pre_cultivation_days', 110, 100, true),
         change('notes', null, 'Library note', false),
         change('name', 'Karotte', 'Möhre', false),
       ],
@@ -934,7 +934,7 @@ describe('CropsPublishingWizardDialog', () => {
     fireEvent.click(await findEnabledPublishButton());
     await waitFor(() => expect(onPublish).toHaveBeenCalledWith(expect.objectContaining({
       varietyParent: expect.objectContaining({
-        pull_fields: ['notes'], pin_fields: ['growth_duration_days'],
+        pull_fields: ['notes'], pin_fields: ['growth_duration_pre_cultivation_days'],
       }),
     })));
   });
@@ -1255,7 +1255,7 @@ describe('CropsPublishingWizardDialog', () => {
           public_version: 4,
           requires_moderation: false,
           changes: [
-            { field: 'growth_duration_days', local_value: 90, public_value: 80, pushable: true, pinnable: true },
+            { field: 'growth_duration_pre_cultivation_days', local_value: 90, public_value: 80, pushable: true, pinnable: true },
             { field: 'notes', local_value: 'Meine Notiz', public_value: '', pushable: true, pinnable: true },
           ],
         },
@@ -1286,7 +1286,7 @@ describe('CropsPublishingWizardDialog', () => {
       const linkSummary = await screen.findByTestId('public-crop-sync-summary');
       const replaced = '1 Wert wird in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert.';
       expect(linkSummary).toHaveTextContent(`${replaced} 1 Wert bleibt nur lokal.`);
-      const duration = within(screen.getByTestId('public-crop-sync-row-growth_duration_days'));
+      const duration = within(screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days'));
       for (const keep of ['Eigenen Wert behalten', 'Nur lokal behalten']) {
         fireEvent.click(duration.getByRole('radio', { name: keep }));
         expect(linkSummary).not.toHaveTextContent('davon ersetz');
@@ -1303,7 +1303,7 @@ describe('CropsPublishingWizardDialog', () => {
         cropSpeciesId: 1,
         originalLanguageCode: 'de',
         baseVersion: 4,
-        pullFields: ['growth_duration_days'],
+        pullFields: ['growth_duration_pre_cultivation_days'],
         pushFields: [],
         pinFields: ['notes'],
         varieties: [],
@@ -1463,7 +1463,7 @@ describe('CropsPublishingWizardDialog', () => {
           public_version: 6,
           requires_moderation: true,
           changes: [
-            { field: 'growth_duration_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
+            { field: 'growth_duration_pre_cultivation_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
             { field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: true, pinnable: true },
             {
               field: 'propagation_duration_days', local_value: null, public_value: 14,
@@ -1475,7 +1475,7 @@ describe('CropsPublishingWizardDialog', () => {
       const onSyncPublicCrop = vi.fn().mockResolvedValue({ success: true });
       const { unmount } = renderWizard({ ...CROP, variety: '', source_public_crop: 55 }, { onSyncPublicCrop });
 
-      const growthRow = await screen.findByTestId('public-crop-sync-row-growth_duration_days');
+      const growthRow = await screen.findByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
       expect(within(growthRow).getByRole('radio', { name: 'Meinen Wert übernehmen' })).toBeChecked();
       const propagationRow = screen.getByTestId('public-crop-sync-row-propagation_duration_days');
       expect(within(propagationRow).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).toBeChecked();
@@ -1489,14 +1489,14 @@ describe('CropsPublishingWizardDialog', () => {
       fireEvent.click(screen.getByRole('button', { name: /^(Beitragen|Übernehmen)$/ }));
       await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledWith(expect.objectContaining({
         pullFields: ['propagation_duration_days'],
-        pushFields: ['growth_duration_days', 'harvest_duration_days'],
+        pushFields: ['growth_duration_pre_cultivation_days', 'harvest_duration_days'],
         pinFields: [],
       })));
       unmount();
 
       // Choosing Bibliothek for own values reports singular and plural replaced-own counts.
       renderWizard({ ...CROP, variety: '', source_public_crop: 55 }, { onSyncPublicCrop: vi.fn().mockResolvedValue({ success: true }) });
-      const row1 = await screen.findByTestId('public-crop-sync-row-growth_duration_days');
+      const row1 = await screen.findByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
       fireEvent.click(within(row1).getByRole('radio', { name: 'Aus Bibliothek übernehmen' }));
       expect(screen.getByTestId('public-crop-sync-summary')).toHaveTextContent(
         '2 Werte werden in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert. 1 Wert wird zur Prüfung eingereicht.',
@@ -1965,7 +1965,7 @@ describe('CropsPublishingWizardDialog', () => {
       const cropWithoutTiming: Crop = {
         ...GENERAL_CROP,
         updated_at: '2026-12-12T10:00:00Z',
-        growth_duration_days: undefined,
+        growth_duration_pre_cultivation_days: undefined,
         harvest_duration_days: undefined,
       };
       renderWizard(cropWithoutTiming, { onPublish });
@@ -2025,7 +2025,7 @@ describe('CropsPublishingWizardDialog', () => {
       });
 
       const onPublish = vi.fn().mockResolvedValue(true);
-      renderWizard({ ...GENERAL_CROP, growth_duration_days: 60, harvest_duration_days: undefined }, { onPublish });
+      renderWizard({ ...GENERAL_CROP, growth_duration_pre_cultivation_days: 60, harvest_duration_days: undefined }, { onPublish });
 
       const publishButton = await findEnabledPublishButton();
       expect(screen.queryByLabelText(/Erntedauer|Wachstumsdauer/)).not.toBeInTheDocument();
@@ -2145,7 +2145,7 @@ describe('CropsPublishingWizardDialog', () => {
 
       await waitFor(() => expect(onPublish).toHaveBeenCalled());
       expect(onPublish.mock.calls[0][0].proposedProvenance).toEqual({
-        growth_duration_days: { sources: [{ kind: 'community', title: '', url: '' }], scope: '' },
+        growth_duration_pre_cultivation_days: { sources: [{ kind: 'community', title: '', url: '' }], scope: '' },
         harvest_duration_days: { sources: [{ kind: 'community', title: '', url: '' }], scope: '' },
       });
     });
@@ -2189,7 +2189,7 @@ describe('CropsPublishingWizardDialog', () => {
 
       await waitFor(() => expect(onPublish).toHaveBeenCalled());
       expect(onPublish.mock.calls[0][0].proposedProvenance).toEqual({
-        growth_duration_days: { sources: [{ kind: 'reference', title: '', url: '' }], scope: '' },
+        growth_duration_pre_cultivation_days: { sources: [{ kind: 'reference', title: '', url: '' }], scope: '' },
         harvest_duration_days: { sources: [{ kind: 'seed_supplier', title: '', url: '' }], scope: '' },
       });
     });
@@ -2228,12 +2228,12 @@ describe('CropsPublishingWizardDialog', () => {
         variety: 'San Marzano',
         seed_type: 'open_pollinated',
         notes: 'Aromatisch',
-        growth_duration_days: undefined,
+        growth_duration_pre_cultivation_days: undefined,
         harvest_duration_days: undefined,
         crop_family: '',
         effective_values: {
           crop_family: 'Solanaceae',
-          growth_duration_days: 75,
+          growth_duration_pre_cultivation_days: 75,
           harvest_duration_days: 30,
         },
       };
@@ -2275,7 +2275,7 @@ describe('CropsPublishingWizardDialog', () => {
         ...GENERAL_CROP,
         id: 22,
         variety: 'Frühsorte',
-        growth_duration_days: undefined,
+        growth_duration_pre_cultivation_days: undefined,
         harvest_duration_days: undefined,
         notes: 'Frühe Reife',
         effective_values: { crop_family: 'Fabaceae' },
@@ -2294,7 +2294,7 @@ describe('CropsPublishingWizardDialog', () => {
             can_publish: hasDuration,
             blocking_reasons: hasDuration ? [] : ['missing_required_fields'],
             general_crop_notice: null,
-            contributed_provenance_groups: hasDuration ? ['growth_duration_days', 'notes'] : ['notes'],
+            contributed_provenance_groups: hasDuration ? ['growth_duration_pre_cultivation_days', 'notes'] : ['notes'],
           },
         });
       });
@@ -2317,7 +2317,7 @@ describe('CropsPublishingWizardDialog', () => {
 
       await waitFor(() => expect(onPublish).toHaveBeenCalled());
       expect(onPublish.mock.calls[0][0].proposedProvenance).toEqual({
-        growth_duration_days: { sources: [{ kind: 'reference', title: '', url: '' }], scope: '' },
+        growth_duration_pre_cultivation_days: { sources: [{ kind: 'reference', title: '', url: '' }], scope: '' },
         notes: { sources: [{ kind: 'reference', title: '', url: '' }], scope: '' },
       });
     });

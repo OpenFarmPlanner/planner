@@ -26,7 +26,7 @@ const renderDetails = (options: RenderOptions = {}) =>
   render(
     <>
     <CropTimingDetails cultivationTypes={options.activeCultivationTypes ?? []} cultivationSource={options.cultivationTypeSource}
-      value={() => undefined} locale="de-DE" t={t} />
+      value={() => undefined} growthDurations={[]} locale="de-DE" t={t} />
     <CropSeedDetails
       activeCultivationTypes={options.activeCultivationTypes ?? []}
       seedRateRows={options.seedRateRows ?? []}

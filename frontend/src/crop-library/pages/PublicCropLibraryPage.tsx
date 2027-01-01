@@ -94,6 +94,9 @@ import { dataCeilingMessage, extractApiErrorCode, LIBRARY_EDITOR_MODERATOR_REQUI
 import { LocalizedMarkdownNotes } from '../components/LocalizedMarkdownNotes';
 import { formatSpeciesChangePointer } from '../speciesChangePointer';
 import { buildCropHierarchy, findSpeciesCrop, getCropSpeciesKey, type CropHierarchyItemKind } from '../../crops/cropHierarchy';
+import {
+  GROWTH_DURATION_FIELDS, growthDurationLabelKey, publicCropGrowthDurationTypes,
+} from '../../crops/growthDurations';
 import { filterCropGroupsForSearch } from '../../crops/cropGroupSearch';
 import { CropForm } from '../../crops/CropForm';
 import { CropTitleSelectorButton } from '../../crops/CropTitleSelectorButton';
@@ -706,6 +709,10 @@ export default function PublicCropLibraryPage() {
       || (selectedSpeciesViewKey !== null && selectedSpeciesViewKey === selectedCropSpeciesKey)
     ),
   );
+  const selectedSpeciesCrop = useMemo(
+    () => findSpeciesCrop(selectedCrop, crops),
+    [crops, selectedCrop],
+  );
   // Converted to the project `Crop` shape (matching units/field names) so the edit
   // form can reuse the same crop/variety inheritance highlighting as the project side.
   const editFormCrops = useMemo(
@@ -719,8 +726,8 @@ export default function PublicCropLibraryPage() {
   // would silently discard in-progress edits (e.g. a variety rename) the
   // moment any unrelated state in this component updates.
   const editFormCrop = useMemo(
-    () => (selectedCrop ? publicCropToCropFormData(selectedCrop, unitSystem) : undefined),
-    [selectedCrop, unitSystem],
+    () => (selectedCrop ? publicCropToCropFormData(selectedCrop, unitSystem, selectedSpeciesCrop) : undefined),
+    [selectedCrop, selectedSpeciesCrop, unitSystem],
   );
   const publicCropHierarchyItems = useMemo(
     () => buildCropHierarchy(crops, language),
@@ -742,14 +749,10 @@ export default function PublicCropLibraryPage() {
     () => publicVarietySiblings
       .filter((variety): variety is typeof variety & { crop: PublicCrop } => Boolean(variety.crop))
       .map((variety) => ({
-        crop: publicCropToCropFormData(variety.crop, unitSystem),
+        crop: publicCropToCropFormData(variety.crop, unitSystem, selectedSpeciesCrop),
         label: variety.label,
       })),
-    [publicVarietySiblings, unitSystem],
-  );
-  const selectedSpeciesCrop = useMemo(
-    () => findSpeciesCrop(selectedCrop, crops),
-    [crops, selectedCrop],
+    [publicVarietySiblings, selectedSpeciesCrop, unitSystem],
   );
   // The full page loads the entire catalog with listAll. Its filters only affect the browser.
   const varietyCounts = useMemo(() => isSelectedSpeciesEntry
@@ -865,6 +868,19 @@ export default function PublicCropLibraryPage() {
         )
     ).filter((item): item is CultivationType => item === 'direct_sowing' || item === 'pre_cultivation')
     : []), [getPublicFieldValue, isSpeciesView, selectedCrop, selectedSpeciesCrop]);
+  const publicGrowthDurationTypes = selectedCrop
+    ? publicCropGrowthDurationTypes(selectedCrop, isSpeciesView ? null : selectedSpeciesCrop) : [];
+  const publicGrowthDurations = selectedCrop ? publicGrowthDurationTypes.map((type) => {
+    const field = GROWTH_DURATION_FIELDS[type];
+    const labelKey = growthDurationLabelKey(type, publicGrowthDurationTypes);
+    return {
+      key: field,
+      labelKey,
+      days: getPublicFieldValue(field, selectedCrop[field]),
+      source: getPublicFieldSource(field),
+      endAdornment: renderFieldProvenance(field, t(labelKey)),
+    };
+  }) : [];
   const publicSeedRateRows: CropSeedRateRow[] = useMemo(() => (selectedCrop
     ? (() => {
       const isDirectActive = publicActiveCultivationTypes.includes('direct_sowing');
@@ -2567,7 +2583,7 @@ export default function PublicCropLibraryPage() {
                           ) : null,
                           hasAnyDetailValue(
                             publicActiveCultivationTypes,
-                            getPublicFieldValue('growth_duration_days', selectedCrop.growth_duration_days),
+                            ...publicGrowthDurations.map(({ days }) => days),
                             getPublicFieldValue('harvest_duration_days', selectedCrop.harvest_duration_days),
                             getPublicFieldValue('propagation_duration_days', selectedCrop.propagation_duration_days),
                             getPublicFieldValue('annual_harvest_window', selectedCrop.annual_harvest_window),
@@ -2582,6 +2598,7 @@ export default function PublicCropLibraryPage() {
                                 annualWindow={getPublicFieldValue('annual_harvest_window', selectedCrop.annual_harvest_window)}
                                 delay={getPublicFieldValue('first_harvest_delay_years', selectedCrop.first_harvest_delay_years)}
                                 value={field => getPublicFieldValue(field, selectedCrop[field])}
+                                growthDurations={publicGrowthDurations}
                                 source={getPublicFieldSource}
                                 valueEndAdornment={(field, label) => (field === 'propagation_duration_days' && publicActiveCultivationTypes.length > 0
                                   ? null

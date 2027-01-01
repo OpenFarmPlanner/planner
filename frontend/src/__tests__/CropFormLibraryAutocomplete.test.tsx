@@ -63,7 +63,7 @@ const GENERAL_TOMATO = {
   variety: '',
   crop_species: 7,
   crop_family: 'Nachtschattengewächse',
-  growth_duration_days: 80,
+  growth_duration_pre_cultivation_days: 80,
   version: 2,
 } as PublicCrop;
 
@@ -845,12 +845,12 @@ const save = async (onSave: ReturnType<typeof vi.fn>) => {
 describe('CropForm keeps own values the library entry does not have (#3454)', () => {
   const RUCOLA = {
     id: 50, status: 'published', name: 'Rucola', display_name: 'Rucola', variety: '', crop_species: 7,
-    crop_family: null, nutrient_demand: '', growth_duration_days: 55, version: 1,
+    crop_family: null, nutrient_demand: '', growth_duration_pre_cultivation_days: 55, version: 1,
   } as unknown as PublicCrop;
 
   const RAUKE: Crop = {
     id: 301, name: 'Rauke', variety: '', crop_species: null, crop_family: 'Brassicaceae',
-    nutrient_demand: 'low', growth_duration_days: 30, harvest_duration_days: 20,
+    nutrient_demand: 'low', growth_duration_pre_cultivation_days: 30, harvest_duration_days: 20,
     rotation_break_years: 2, notes: 'Own note',
   };
 
@@ -941,7 +941,7 @@ describe('CropForm keeps own values the library entry does not have (#3454)', ()
 describe('CropForm drops the link of a pick when an own name is typed again (#3502)', () => {
   const RUCOLA = {
     id: 50, status: 'published', name: 'Rucola', display_name: 'Rucola', variety: '', crop_species: 7,
-    growth_duration_days: 55, version: 4,
+    growth_duration_pre_cultivation_days: 55, version: 4,
   } as unknown as PublicCrop;
 
   const OWN: Crop = {

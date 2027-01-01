@@ -52,6 +52,7 @@ import {
 import type { PublicCropUpdateController } from './usePublicCropUpdate';
 import { useMeasurements } from '../hooks/useMeasurements';
 import { splitRoundingDifferences } from './cropMeasurements';
+import { cropGrowthDurationTypes } from './growthDurations';
 
 interface PublicCropUpdateDialogProps {
   crop: Crop;
@@ -142,7 +143,7 @@ export function PublicCropUpdateDialog({ crop, controller }: PublicCropUpdateDia
               choices={choices}
               onChoicesChange={(next) => setEdited({ update, choices: next })}
               requiresModeration={false}
-              cropValues={{ ...crop }}
+              cropValues={{ ...crop, cultivation_types: cropGrowthDurationTypes(crop) }}
               disabled={isBusy}
               allowLocal
               allowShare={false}

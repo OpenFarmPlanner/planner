@@ -29,6 +29,7 @@ from farm.agent_api.permissions import is_ordinary_api_credential
 from farm.common.serializer_fields import (
     CentimetersField,
     CropLightField,
+    EntryGrowthDurationAliasField,
     KeepStoredValuesMixin,
     LocalizedDecimalField,
     merge_field_kwargs,
@@ -41,6 +42,7 @@ from farm.companion_notes import (
 )
 from farm.crop_number_ranges import CROP_NUMBER_RANGES
 from farm.germination import complete_germination_write, germination_errors
+from farm.growth_durations import GROWTH_DURATION_ALIAS, GROWTH_DURATION_FIELDS
 from farm.models import (
     CropCompanion,
     PublicCrop,
@@ -72,6 +74,7 @@ from farm.services.public_crop_sync_state import LibrarySyncIndex, attach_librar
 from farm.services.public_crops import (
     IMPORT_CANDIDATE_MATCH_TYPE_CHOICES,
     PUBLIC_CROP_EDITABLE_FIELDS,
+    expand_entry_growth_duration,
     find_general_public_crop,
     is_project_crop_up_to_date,
     is_public_crop_contributor,
@@ -92,7 +95,7 @@ PUBLIC_CROP_PROPOSABLE_FIELDS = {
     'nutrient_demand',
     'cultivation_type',
     'cultivation_types',
-    'growth_duration_days',
+    *GROWTH_DURATION_FIELDS.values(),
     'harvest_duration_days',
     'annual_harvest_window',
     'first_harvest_delay_years',
@@ -210,6 +213,7 @@ class PublicCropSerializer(serializers.ModelSerializer):
     language, when one exists, without any language fallback.
     """
 
+    growth_duration_days = EntryGrowthDurationAliasField(read_only=True)
     created_by_label = serializers.SerializerMethodField()
     is_contributor = serializers.SerializerMethodField(
         help_text='Whether the requesting user is the contributor who published this entry.',
@@ -352,6 +356,7 @@ class PublicCropSerializer(serializers.ModelSerializer):
             'cultivation_types',
             'cultivation_type',
             'growth_duration_days',
+            *GROWTH_DURATION_FIELDS.values(),
             'harvest_duration_days',
             'annual_harvest_window',
             'first_harvest_delay_years',
@@ -689,10 +694,17 @@ class PublicCropUpdateSerializer(KeepStoredValuesMixin, serializers.ModelSeriali
     companions = PublicCropCompanionSerializer(many=True, required=False)
     crop_family = PlantFamilyField()
     light_requirement = CropLightField(required=False)
+    growth_duration_days = serializers.IntegerField(
+        required=False, allow_null=True, **CROP_NUMBER_RANGES[GROWTH_DURATION_ALIAS],
+        help_text='Deprecated alias for the growth duration of the default cultivation type.',
+    )
 
     class Meta:
         model = PublicCrop
-        fields = [*PUBLIC_CROP_EDITABLE_FIELDS, 'base_version', 'field_provenance']
+        fields = [
+            *PUBLIC_CROP_EDITABLE_FIELDS, GROWTH_DURATION_ALIAS, 'base_version',
+            'field_provenance',
+        ]
         extra_kwargs = merge_field_kwargs({
             'notes': {'required': False, 'allow_blank': True},
             'nutrient_demand': {'required': False, 'allow_blank': True},
@@ -731,6 +743,8 @@ class PublicCropUpdateSerializer(KeepStoredValuesMixin, serializers.ModelSeriali
         ]
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if self.instance is not None:
+            attrs = expand_entry_growth_duration(self.instance, attrs)
         complete_germination_write(attrs, self.instance)
         complete_single_depth_write(attrs)
         errors = {
@@ -746,7 +760,7 @@ class PublicCropUpdateSerializer(KeepStoredValuesMixin, serializers.ModelSeriali
         if errors:
             raise serializers.ValidationError(errors)
         incoming_fields = set(getattr(self, 'initial_data', {}) or {})
-        allowed_fields = set(PUBLIC_CROP_EDITABLE_FIELDS) | {'base_version', 'field_provenance'}
+        allowed_fields = set(self.Meta.fields)
         unknown_fields = sorted(incoming_fields - allowed_fields)
         if unknown_fields:
             raise serializers.ValidationError({
@@ -1463,7 +1477,9 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     def validate_proposed_data(self, value: Any) -> dict[str, Any]:
         if not isinstance(value, dict):
             raise serializers.ValidationError('Proposed data must be an object.')
-        unknown_fields = sorted(set(value) - PUBLIC_CROP_PROPOSABLE_FIELDS)
+        unknown_fields = sorted(
+            set(value) - PUBLIC_CROP_PROPOSABLE_FIELDS - {GROWTH_DURATION_ALIAS},
+        )
         if unknown_fields:
             raise serializers.ValidationError(f"Unsupported proposal fields: {', '.join(unknown_fields)}")
         if not value:
@@ -1472,9 +1488,15 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             self.context.get('public_crop'), data=value, partial=True, context=self.context,
         )
         typed_serializer.is_valid(raise_exception=True)
-        cleaned = dict(value)
-        # Persist both depth bounds and the normalized perennial timing inputs.
-        for field in (*SOWING_DEPTH_FIELDS, 'annual_harvest_window', 'first_harvest_delay_years'):
+        cleaned = {
+            field: item for field, item in value.items() if field != GROWTH_DURATION_ALIAS
+        }
+        # Persist both depth bounds, the normalized perennial timing inputs and the
+        # duration an old client named by its alias.
+        for field in (
+            *SOWING_DEPTH_FIELDS, 'annual_harvest_window', 'first_harvest_delay_years',
+            *GROWTH_DURATION_FIELDS.values(),
+        ):
             if field in typed_serializer.validated_data:
                 cleaned[field] = typed_serializer.validated_data[field]
         if 'crop_family' in typed_serializer.validated_data:
@@ -1774,6 +1796,7 @@ class CompactPublicCropSerializer(PublicCropSerializer):
             'original_language_code',
             'cultivation_types',
             'growth_duration_days',
+            *GROWTH_DURATION_FIELDS.values(),
             'version',
             'project_import_status',
         ]

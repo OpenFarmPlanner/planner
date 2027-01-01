@@ -16,6 +16,7 @@ from farm.dev_fixtures.library_state_matrix import (
     CELL_SPECS,
     CONTRIBUTION_NOTE,
     ESTABLISHED_USERNAME,
+    GROWTH_FIELD,
     PINNED_FIELD,
     PINNED_HARVEST_DAYS,
     PUBLISHER_USERNAME,
@@ -93,7 +94,7 @@ class LibraryStateMatrixTest(DRFAPITestCase):
             with self.subTest(cell=key, action='sync-apply'):
                 response = self.client.post(
                     f'{API}/crops/{cell.crop_id}/public-sync/',
-                    {'public_crop_id': cell.public_crop_id, 'push_fields': ['growth_duration_days']},
+                    {'public_crop_id': cell.public_crop_id, 'push_fields': [GROWTH_FIELD]},
                     format='json',
                 )
                 self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
@@ -216,7 +217,7 @@ class LibraryStateMatrixTest(DRFAPITestCase):
     def test_decided_contributions_mark_the_values_that_were_not_accepted(self) -> None:
         for key, fields in (
             ('contribution_partly_accepted', {'harvest_duration_days'}),
-            ('contribution_rejected', {'growth_duration_days', 'harvest_duration_days'}),
+            ('contribution_rejected', {GROWTH_FIELD, 'harvest_duration_days'}),
         ):
             cell = self.fixture.cells[key]
             with self.subTest(cell=key):
@@ -252,8 +253,8 @@ class LibraryStateMatrixTest(DRFAPITestCase):
         update = self.client.get(f'{API}/crops/{cell.crop_id}/public-update/').data
 
         changes = {change['field']: change for change in update['changes']}
-        self.assertEqual(set(changes), {'growth_duration_days', 'harvest_duration_days'})
-        self.assertTrue(changes['growth_duration_days']['can_keep_local'])
+        self.assertEqual(set(changes), {GROWTH_FIELD, 'harvest_duration_days'})
+        self.assertTrue(changes['growth_duration_pre_cultivation_days']['can_keep_local'])
         self.assertFalse(changes['harvest_duration_days']['locally_changed'])
 
     def test_pinned_sorte_inherits_the_value_its_kultur_pins(self):

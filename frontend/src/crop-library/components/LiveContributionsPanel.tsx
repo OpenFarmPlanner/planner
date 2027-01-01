@@ -410,7 +410,7 @@ function LiveContributionRow({
   const prefix = 'library.moderation.live';
   const busyReason = busy ? t('common:disabledReasons.busy') : '';
   const contributorName = formatModeratedContributorLabel(t, row.contributor.display_name, row.contributor.id);
-  const fields = row.changed_fields.map((field) => getCropFieldLabel(field, t, measurements)).join(', ');
+  const fields = row.changed_fields.map((field) => getCropFieldLabel(field, t, measurements, row.growth_duration_types)).join(', ');
   const sources = summarizeProposedProvenance(row.proposed_provenance);
   const contributorId = row.contributor.id;
   return (

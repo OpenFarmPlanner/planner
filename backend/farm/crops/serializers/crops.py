@@ -38,7 +38,8 @@ from farm.germination import complete_germination_write
 from farm.growth_durations import (
     GROWTH_DURATION_ALIAS,
     GROWTH_DURATION_FIELDS,
-    growth_duration_type,
+    apply_growth_duration_alias,
+    rename_growth_duration_alias,
 )
 from farm.history.records import (
     _serialize_instance,
@@ -1340,7 +1341,10 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
                     status=PublicCropChangeProposal.STATUS_PENDING,
                 )
                 .order_by('created_at', 'id')
-                .values('public_crop_id', 'source_crop_id', 'kind', 'proposed_data', 'updated_at')
+                .values(
+                    'public_crop_id', 'source_crop_id', 'kind', 'proposed_data', 'base_version',
+                    'updated_at',
+                )
             )
             for row in rows:
                 self._record_pending_proposal_row(row, edit_by_entry, draft_by_crop)
@@ -2122,11 +2126,19 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
     def validate_library_pinned_fields(self, value: list[str]) -> list[str]:
         return list(dict.fromkeys(value))
 
+    def _named_library_pins(self, attrs: dict[str, Any]) -> list[str]:
+        """The requested pins; the deprecated alias names the default type's duration (#3500)."""
+        if GROWTH_DURATION_ALIAS in attrs['library_pinned_fields'] and self.instance is not None:
+            attrs['library_pinned_fields'] = list(dict.fromkeys(rename_growth_duration_alias(
+                attrs['library_pinned_fields'], self.instance.default_growth_duration_type(),
+            )))
+        return attrs['library_pinned_fields']
+
     def _validate_library_pinned_fields(self, attrs: dict[str, Any]) -> None:
         """Check the requested pins against the crop as this write will save it."""
         if 'library_pinned_fields' not in attrs:
             return
-        requested = attrs['library_pinned_fields']
+        requested = self._named_library_pins(attrs)
         if self.instance is None:
             # The create-time link is recorded inside the create transaction;
             # pins are set afterwards, on the linked crop.
@@ -2501,40 +2513,19 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
         return normalized_types
 
     def _apply_growth_duration_alias(self, attrs: dict[str, Any], errors: dict) -> None:
-        """Write ``growth_duration_days`` to the duration of the default type (#3500).
-
-        A client that sends back every field it read must not undo another one: an
-        unchanged alias is no edit, and a changed one wins over the unchanged field.
-        """
+        """Write ``growth_duration_days`` to the duration of the default type (#3500)."""
         if GROWTH_DURATION_ALIAS not in attrs:
             return
-        value = attrs.pop(GROWTH_DURATION_ALIAS)
         types, default = attrs.get('cultivation_types'), attrs.get('cultivation_type')
         if not types and self._is_variety(attrs):
             general = self._resolve_validation_general_crop(attrs)
             types = general.cultivation_types if general is not None else None
             default = general.cultivation_type if general is not None else None
-        field = GROWTH_DURATION_FIELDS[growth_duration_type(types, default)]
-        stored = self.instance
-        if stored is not None and value == stored.growth_duration_days:
-            previous_type = stored.default_growth_duration_type()
-            per_type_sent = not attrs.keys().isdisjoint(GROWTH_DURATION_FIELDS.values())
-            # A client that knows one duration replaces the cultivation type: it stays the
-            # crop's duration. It is never copied to a type offered beside the previous one.
-            if per_type_sent or previous_type in (types or ()) or (
-                getattr(stored, field) is not None
-            ):
-                return
-            attrs[field] = value
-            return
-        sent = attrs.get(field)
-        if sent is not None and sent != value and (
-            (stored is None and value is not None)
-            or (stored is not None and sent != getattr(stored, field))
-        ):
-            errors[GROWTH_DURATION_ALIAS] = f'{GROWTH_DURATION_ALIAS} conflicts with {field}.'
-        elif value is not None or stored is not None:
-            attrs[field] = value
+        conflict = apply_growth_duration_alias(
+            attrs, self.instance, types=types, default_type=default,
+        )
+        if conflict is not None:
+            errors[GROWTH_DURATION_ALIAS] = f'{GROWTH_DURATION_ALIAS} conflicts with {conflict}.'
 
     def _apply_seed_requirements_alias(
         self,

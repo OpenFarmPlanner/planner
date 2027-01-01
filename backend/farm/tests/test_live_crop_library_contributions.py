@@ -47,6 +47,9 @@ from farm.services.public_crops import (
 )
 from notifications.models import Notification
 
+GROWTH_FIELD = 'growth_duration_pre_cultivation_days'
+SOWN_GROWTH_FIELD = 'growth_duration_direct_sowing_days'
+
 User = get_user_model()
 
 API = '/openfarmplanner/api'
@@ -189,7 +192,7 @@ class ContributionPolicyMatrixTests(LiveContributionTestBase):
             for group in response.data['contribution']['pending_groups']
         }
         self.assertEqual(reasons['germination_temperature_optimal'], 'protected')
-        self.assertEqual(reasons['growth_duration_days'], 'overrides_inherited')
+        self.assertEqual(reasons['growth_duration_direct_sowing_days'], 'overrides_inherited')
         pending = self._pending(entry)
         self.assertEqual(
             pending.proposed_data['germination_temperature_optimal_min_c'], 16.0,
@@ -208,14 +211,14 @@ class ContributionPolicyMatrixTests(LiveContributionTestBase):
 
         response = self._push(
             self._client(self.ordinary), local,
-            ['thousand_kernel_weight_g', 'growth_duration_days'],
+            ['thousand_kernel_weight_g', 'growth_duration_direct_sowing_days'],
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.general.refresh_from_db()
         self.assertAlmostEqual(self.general.thousand_kernel_weight_g, 9.5)
         self.assertEqual(self.general.growth_duration_days, 45)
-        self.assertEqual(self._pending(self.general).proposed_data, {'growth_duration_days': 60})
+        self.assertEqual(self._pending(self.general).proposed_data, {SOWN_GROWTH_FIELD: 60})
         [live] = self._live(self.general)
         self.assertEqual(live.proposed_data, {'thousand_kernel_weight_g': '9.50'})
         contribution = response.data['contribution']
@@ -638,6 +641,7 @@ class LiveFeedAndRevertTests(LiveContributionTestBase):
         row = feed.data['results'][0]
         self.assertEqual(row['contributor']['display_name'], 'Fresh Grower')
         self.assertEqual(row['changed_fields'], ['thousand_kernel_weight_g'])
+        self.assertEqual(row['growth_duration_types'], ['direct_sowing'])
         self.assertEqual([item['id'] for item in by_author.data['results']], [live.pk])
         self.assertEqual(other_author.data['results'], [])
         self.assertNotIn(live.pk, [item['id'] for item in queue.data['results']])
@@ -709,12 +713,12 @@ class LiveFeedAndRevertTests(LiveContributionTestBase):
     def test_revert_drops_provenance_the_contribution_brought_in(self) -> None:
         local = self._local_spinach(linked=True, growth_duration_days=52)
         response = self._push(
-            self._client(self.trusted), local, ['growth_duration_days'],
-            proposed_provenance={'growth_duration_days': {'sources': [SOURCE], 'scope': 'Trial'}},
+            self._client(self.trusted), local, ['growth_duration_direct_sowing_days'],
+            proposed_provenance={SOWN_GROWTH_FIELD: {'sources': [SOURCE], 'scope': 'Trial'}},
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.general.refresh_from_db()
-        self.assertIn('growth_duration_days', self.general.field_provenance)
+        self.assertIn('growth_duration_direct_sowing_days', self.general.field_provenance)
         live_id = response.data['contribution']['live_contribution']
 
         reverted = self._client(self.moderator).post(
@@ -725,7 +729,7 @@ class LiveFeedAndRevertTests(LiveContributionTestBase):
         self.assertEqual(reverted.status_code, status.HTTP_200_OK, reverted.data)
         self.general.refresh_from_db()
         self.assertEqual(self.general.growth_duration_days, 45)
-        self.assertNotIn('growth_duration_days', self.general.field_provenance)
+        self.assertNotIn('growth_duration_direct_sowing_days', self.general.field_provenance)
         self.assertIn('germination_temperature_optimal', self.general.field_provenance)
 
     def test_reverting_a_live_variety_removes_it_once_its_reviewed_half_is_decided(self) -> None:
@@ -921,7 +925,8 @@ class ContributorTrustInactiveTests(LiveContributionTestBase):
         own_entry = PublicCrop.objects.create(
             name='Pastinake', variety='', status=PublicCrop.STATUS_PUBLISHED,
             crop_species=species, original_language_code='de', created_by=self.ordinary,
-            version=1, growth_duration_days=120,
+            version=1, growth_duration_days=120, cultivation_types=['direct_sowing'],
+            cultivation_type='direct_sowing',
         )
         ensure_public_crop_revision(own_entry)
         Crop.objects.filter(pk=local.pk).update(
@@ -933,10 +938,10 @@ class ContributorTrustInactiveTests(LiveContributionTestBase):
         )
         self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
         by_field = {row['field']: row for row in preview.data['changes']}
-        self.assertIsNone(by_field['growth_duration_days']['push_live_reason'])
+        self.assertIsNone(by_field['growth_duration_direct_sowing_days']['push_live_reason'])
         sync = client.post(f'{API}/crops/{local.id}/public-sync/', {
             'public_crop_id': own_entry.id, 'base_version': own_entry.version,
-            'pull_fields': [], 'push_fields': ['growth_duration_days'],
+            'pull_fields': [], 'push_fields': ['growth_duration_direct_sowing_days'],
         }, format='json')
         self.assertEqual(sync.status_code, status.HTTP_200_OK, sync.data)
         self.assertEqual(sync.data['operation'], 'pending_moderation')
@@ -1164,7 +1169,7 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
             group['group']: group['reason']
             for group in response.data['contribution']['pending_groups']
         }
-        self.assertEqual(pending_reasons['growth_duration_days'], 'overrides_inherited')
+        self.assertEqual(pending_reasons[SOWN_GROWTH_FIELD], 'overrides_inherited')
         self.assertEqual(pending_reasons['notes'], 'risky_group')
         parent.refresh_from_db()
         self.assertEqual(parent.source_public_crop_id, general_entry.pk)
@@ -1209,11 +1214,11 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
         )
         self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
         by_field = {row['field']: row for row in preview.data['changes']}
-        self.assertFalse(by_field['growth_duration_days']['requires_review_for_push'])
-        self.assertEqual(by_field['growth_duration_days']['push_live_reason'], 'own_unused_entry')
+        self.assertFalse(by_field[GROWTH_FIELD]['requires_review_for_push'])
+        self.assertEqual(by_field[GROWTH_FIELD]['push_live_reason'], 'own_unused_entry')
 
         # Changing growth_duration_days via sync goes live and records a live contribution.
-        sync = self._sync_entry(client, local, entry, ['growth_duration_days'])
+        sync = self._sync_entry(client, local, entry, ['growth_duration_pre_cultivation_days'])
         self.assertEqual(sync.status_code, status.HTTP_200_OK, sync.data)
         self.assertEqual(sync.data['operation'], 'synced')
         entry.refresh_from_db()
@@ -1544,7 +1549,7 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
             variety,
             species,
             as_general=False,
-            proposed_provenance={'growth_duration_days': {'sources': [SOURCE], 'scope': ''}},
+            proposed_provenance={GROWTH_FIELD: {'sources': [SOURCE], 'scope': ''}},
         )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
@@ -1556,7 +1561,7 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
         self.assertEqual(general_entry.growth_duration_days, 125)
         self.assertEqual(general_entry.harvest_duration_days, 40)
         self.assertIsNone(self._pending(general_entry))
-        general_prov = general_entry.field_provenance['growth_duration_days']
+        general_prov = general_entry.field_provenance['growth_duration_pre_cultivation_days']
         self.assertEqual(general_prov['status'], 'community')
         self.assertFalse(general_prov['protected'])
         self.assertEqual(general_prov['sources'][0]['title'], SOURCE['title'])
@@ -1656,7 +1661,7 @@ class ContributorSourcesTests(LiveContributionTestBase):
             notes='Good overwintering',
         )
         source_payload = {
-            'growth_duration_days': {
+            'growth_duration_pre_cultivation_days': {
                 'sources': [{
                     'title': 'Own farm trial 2026',
                     'url': '',
@@ -1685,7 +1690,7 @@ class ContributorSourcesTests(LiveContributionTestBase):
         entry = PublicCrop.objects.get(crop_species=species, variety='')
         # Low-risk growth_duration_days went live with unreviewed community provenance.
         self.assertEqual(entry.growth_duration_days, 65)
-        live_prov = entry.field_provenance['growth_duration_days']
+        live_prov = entry.field_provenance['growth_duration_pre_cultivation_days']
         self.assertEqual(live_prov['status'], 'community')
         self.assertFalse(live_prov['protected'])
         self.assertEqual(live_prov['author_id'], self.ordinary.pk)
@@ -1712,7 +1717,7 @@ class ContributorSourcesTests(LiveContributionTestBase):
             row for row in feed.data['results']
             if row['public_crop']['id'] == entry.pk
         )
-        self.assertIn('growth_duration_days', live_row['proposed_provenance'])
+        self.assertIn('growth_duration_pre_cultivation_days', live_row['proposed_provenance'])
         self.assertNotIn('notes', live_row['proposed_provenance'])
 
         # Approving the pending proposal applies its source as community (not reviewed/protected).
@@ -1919,7 +1924,7 @@ class ContributorSourcesTests(LiveContributionTestBase):
             species,
             as_general=True,
             proposed_provenance={
-                'growth_duration_days': {'sources': [SOURCE], 'scope': 'Farm 2026'},
+                'growth_duration_pre_cultivation_days': {'sources': [SOURCE], 'scope': 'Farm 2026'},
                 'harvest_duration_days': {'sources': [SOURCE], 'scope': 'Farm 2026'},
             },
         )
@@ -1927,7 +1932,7 @@ class ContributorSourcesTests(LiveContributionTestBase):
         entry.refresh_from_db()
         self.assertEqual(entry.status, PublicCrop.STATUS_PUBLISHED)
         # Unreviewed group gets the newly supplied contributor source.
-        growth_prov = entry.field_provenance['growth_duration_days']
+        growth_prov = entry.field_provenance['growth_duration_pre_cultivation_days']
         self.assertEqual(growth_prov['status'], 'community')
         self.assertEqual(growth_prov['sources'][0]['title'], SOURCE['title'])
         self.assertEqual(growth_prov['scope'], 'Farm 2026')
@@ -1980,7 +1985,7 @@ class ContributorSourcesTests(LiveContributionTestBase):
             species,
             as_general=False,
             proposed_provenance={
-                'growth_duration_days': {'sources': [SOURCE], 'scope': 'Farm 2026'},
+                'growth_duration_pre_cultivation_days': {'sources': [SOURCE], 'scope': 'Farm 2026'},
             },
         )
         self.assertEqual(queued.status_code, status.HTTP_202_ACCEPTED, queued.data)
@@ -1998,8 +2003,8 @@ class ContributorSourcesTests(LiveContributionTestBase):
         )
         self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
         general_entry = PublicCrop.objects.get(crop_species=species, variety='')
-        self.assertIn('growth_duration_days', general_entry.field_provenance)
-        prov = general_entry.field_provenance['growth_duration_days']
+        self.assertIn('growth_duration_pre_cultivation_days', general_entry.field_provenance)
+        prov = general_entry.field_provenance['growth_duration_pre_cultivation_days']
         self.assertEqual(prov['status'], 'community')
         self.assertFalse(prov['protected'])
         self.assertEqual(prov['sources'][0]['title'], SOURCE['title'])
@@ -2114,7 +2119,7 @@ class ContributorSourcesTests(LiveContributionTestBase):
 
         self.assertIn('crop_family', groups)
         self.assertIn('nutrient_demand', groups)
-        self.assertIn('growth_duration_days', groups)
+        self.assertIn('growth_duration_pre_cultivation_days', groups)
         self.assertIn('harvest_duration_days', groups)
         self.assertIn('row_spacing_m', groups)
         self.assertIn('seed_type', groups)
@@ -2179,7 +2184,7 @@ class ContributorSourcesTests(LiveContributionTestBase):
 
         groups = self._preview_groups(self._client(self.trusted), variety, species)
 
-        self.assertEqual(groups, ['notes', 'growth_duration_days'])
+        self.assertEqual(groups, ['notes', 'growth_duration_pre_cultivation_days'])
 
         published = self._publish_species(
             self._client(self.trusted),
@@ -2187,7 +2192,7 @@ class ContributorSourcesTests(LiveContributionTestBase):
             species,
             as_general=False,
             proposed_provenance={
-                'growth_duration_days': {'sources': [SOURCE], 'scope': 'Trial'},
+                'growth_duration_pre_cultivation_days': {'sources': [SOURCE], 'scope': 'Trial'},
                 'notes': {'sources': [SOURCE], 'scope': ''},
             },
         )
@@ -2195,9 +2200,9 @@ class ContributorSourcesTests(LiveContributionTestBase):
         general_entry.refresh_from_db()
         variety_entry = PublicCrop.objects.get(crop_species=species, variety='Gap Filler')
         self.assertEqual(variety_entry.growth_duration_days, 80)
-        self.assertIn('growth_duration_days', variety_entry.field_provenance)
+        self.assertIn('growth_duration_pre_cultivation_days', variety_entry.field_provenance)
         self.assertIn('notes', variety_entry.field_provenance)
-        self.assertNotIn('growth_duration_days', general_entry.field_provenance or {})
+        self.assertNotIn(GROWTH_FIELD, general_entry.field_provenance or {})
 
     def test_preview_omits_pinned_fields_and_includes_inline_required_updates(self) -> None:
         species = self._fresh_species('pinned-and-inline-groups')
@@ -2259,7 +2264,7 @@ class ContributorSourcesTests(LiveContributionTestBase):
             species,
             field_updates={'growth_duration_days': 68},
         )
-        self.assertEqual(with_inline, ['notes', 'growth_duration_days'])
+        self.assertEqual(with_inline, ['notes', 'growth_duration_pre_cultivation_days'])
 
     def test_queued_variety_under_existing_general_drops_non_contributed_sources(self) -> None:
         species = self._fresh_species('queued-existing-general-filter')
@@ -2354,7 +2359,7 @@ class ContributorSourcesTests(LiveContributionTestBase):
             as_general=False,
             proposed_provenance={
                 'crop_family': {'sources': [SOURCE], 'scope': 'Family'},
-                'growth_duration_days': {'sources': [SOURCE], 'scope': 'Duration'},
+                'growth_duration_pre_cultivation_days': {'sources': [SOURCE], 'scope': 'Duration'},
                 'notes': {'sources': [SOURCE], 'scope': 'Own'},
                 'sowing_depth': {'sources': [SOURCE], 'scope': 'Unset'},
             },
@@ -2364,7 +2369,7 @@ class ContributorSourcesTests(LiveContributionTestBase):
         [proposal] = PublicCropChangeProposal.objects.filter(public_crop=entry)
         self.assertEqual(
             set(proposal.proposed_provenance.keys()),
-            {'crop_family', 'growth_duration_days', 'notes'},
+            {'crop_family', 'growth_duration_pre_cultivation_days', 'notes'},
         )
 
         approved = self._client(self.moderator).post(
@@ -2380,7 +2385,7 @@ class ContributorSourcesTests(LiveContributionTestBase):
         general_entry = PublicCrop.objects.get(crop_species=species, variety='')
         entry.refresh_from_db()
         self.assertIn('crop_family', general_entry.field_provenance)
-        self.assertIn('growth_duration_days', general_entry.field_provenance)
+        self.assertIn('growth_duration_pre_cultivation_days', general_entry.field_provenance)
         self.assertIn('notes', entry.field_provenance)
         self.assertNotIn('crop_family', entry.field_provenance or {})
         self.assertNotIn('sowing_depth', general_entry.field_provenance or {})

@@ -119,15 +119,13 @@ export function TimingSection({
     ? formData.cultivation_types
     : (formData.cultivation_type ? [formData.cultivation_type as CultivationType] : []);
   const isDirectSowingOnly = selectedCultivationTypes.length === 1 && selectedCultivationTypes[0] === 'direct_sowing';
-  const growthDurations = growthDurationInputs(formData, errors, isRecommendation);
+  const growthDurations = growthDurationInputs(formData, errors);
   // Only transplants are propagated, so their duration is the one to compare.
-  const plantingGrowthDuration = isRecommendation
-    ? formData.growth_duration_days : formData.growth_duration_pre_cultivation_days;
+  const plantingGrowthDuration = formData.growth_duration_pre_cultivation_days;
   const propagationTooLong = !effectivePerennial && !isDirectSowingOnly
     && formData.propagation_duration_days != null && plantingGrowthDuration != null
     && formData.propagation_duration_days > plantingGrowthDuration;
   const cultivationTypePin = getFieldPinProps?.('cultivation_types');
-  const growthDurationPin = getFieldPinProps?.('growth_duration_days');
   const harvestDurationPin = getFieldPinProps?.('harvest_duration_days');
   const propagationDurationPin = getFieldPinProps?.('propagation_duration_days');
   const standingTimePin = getFieldPinProps?.('standing_time_years');
@@ -153,8 +151,8 @@ export function TimingSection({
   const singleCycleFields = (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       <Box sx={formGridSx}>
-        {growthDurations.map(({ field, labelKey, helpKey, isLibraryValue }) => {
-          const pin = isLibraryValue ? growthDurationPin : undefined;
+        {growthDurations.map(({ field, labelKey, helpKey }) => {
+          const pin = getFieldPinProps?.(field);
           return (
             <TextField
               key={field}

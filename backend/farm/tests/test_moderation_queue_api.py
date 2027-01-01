@@ -51,6 +51,8 @@ from farm.services.public_crops import (
 from farm.tests.api_base import User
 from farm.tests.mcp_helpers import create_mcp_client, create_mcp_grant
 
+GROWTH_FIELD = 'growth_duration_pre_cultivation_days'
+
 QUEUE_URL = '/api/public-crops/moderation-queue/'
 PUBLIC_CROPS_URL = '/api/public-crops/'
 TOKENS_URL = '/api/api-tokens/'
@@ -581,7 +583,7 @@ class ModerationQueueDetailPrivacyAndActionsTests(ModerationQueueTestBase):
         conflict_prop = self._create_edit_proposal(
             entry=self.tomato_entry,
             proposed_by=self.normal_user,
-            data={'notes': 'Proposed notes', 'growth_duration_days': 90},
+            data={'notes': 'Proposed notes', 'growth_duration_pre_cultivation_days': 90},
         )
         update_public_crop_directly(
             public_crop=self.tomato_entry,
@@ -614,12 +616,12 @@ class ModerationQueueDetailPrivacyAndActionsTests(ModerationQueueTestBase):
         lone_conflict = self._create_edit_proposal(
             entry=self.spinach_entry,
             proposed_by=self.normal_user,
-            data={'growth_duration_days': 48},
+            data={'growth_duration_pre_cultivation_days': 48},
         )
         update_public_crop_directly(
             public_crop=self.spinach_entry,
             user=self.moderator,
-            data={'growth_duration_days': 49},
+            data={'growth_duration_pre_cultivation_days': 49},
         )
         lone_detail = session.get(f'{QUEUE_URL}{lone_conflict.pk}/')
         lone_row = next(
@@ -656,7 +658,7 @@ class ModerationQueueDetailPrivacyAndActionsTests(ModerationQueueTestBase):
         two_group_prop = self._create_edit_proposal(
             entry=self.spinach_entry,
             proposed_by=self.normal_user,
-            data={'notes': 'Two clean changes', 'growth_duration_days': 55},
+            data={'notes': 'Two clean changes', 'growth_duration_pre_cultivation_days': 55},
         )
         two_detail = token_client.get(f'{QUEUE_URL}{two_group_prop.pk}/')
         self.assertEqual(
@@ -675,7 +677,7 @@ class ModerationQueueDetailPrivacyAndActionsTests(ModerationQueueTestBase):
             expected_proposal_updated_at=two_group_prop.updated_at.isoformat(),
             group_decisions=[
                 {'group': 'notes', 'decision': 'reject', 'note': 'Too brief.'},
-                {'group': 'growth_duration_days', 'decision': 'accept', 'note': 'Confirmed.'},
+                {'group': GROWTH_FIELD, 'decision': 'accept', 'note': 'Confirmed.'},
             ],
         )
         PublicCropStatusEvent.objects.create(
@@ -706,7 +708,7 @@ class ModerationQueueDetailPrivacyAndActionsTests(ModerationQueueTestBase):
                 (item['group'], item['decision'], item['has_note'])
                 for item in decided_detail.data['group_decisions']
             ],
-            [('notes', 'reject', True), ('growth_duration_days', 'accept', True)],
+            [('notes', 'reject', True), ('growth_duration_pre_cultivation_days', 'accept', True)],
         )
         for detail_data in (decided_detail.data, session_decided.data):
             event_types = {e['event_type'] for e in detail_data['decision_history']}
@@ -1034,7 +1036,7 @@ class ModerationQueuePersonalDataTests(ModerationQueueTestBase):
         self.p_edit_a2 = self._create_edit_proposal(
             entry=self.tomato_entry,
             proposed_by=self.contributor_a,
-            data={'growth_duration_days': 77},
+            data={'growth_duration_pre_cultivation_days': 77},
         )
         self.p_edit_b = self._create_edit_proposal(
             entry=self.tomato_entry,
@@ -1052,7 +1054,7 @@ class ModerationQueuePersonalDataTests(ModerationQueueTestBase):
         self.p_decided = self._create_edit_proposal(
             entry=self.spinach_entry,
             proposed_by=self.contributor_b,
-            data={'notes': 'Field notes', 'growth_duration_days': 50},
+            data={'notes': 'Field notes', 'growth_duration_pre_cultivation_days': 50},
         )
         self.p_decided.refresh_from_db()
         approve_change_proposal(
@@ -1064,7 +1066,7 @@ class ModerationQueuePersonalDataTests(ModerationQueueTestBase):
             expected_proposal_updated_at=self.p_decided.updated_at.isoformat(),
             group_decisions=[
                 {'group': 'notes', 'decision': 'reject', 'note': self.GROUP_NOTE},
-                {'group': 'growth_duration_days', 'decision': 'accept', 'note': ''},
+                {'group': 'growth_duration_pre_cultivation_days', 'decision': 'accept', 'note': ''},
             ],
         )
         for entry in (self.tomato_entry, self.spinach_entry):
@@ -1083,7 +1085,7 @@ class ModerationQueuePersonalDataTests(ModerationQueueTestBase):
             'reviewed_at': timezone.now().isoformat(), 'revision': 1,
         }
         PublicCrop.objects.filter(pk__in=[self.tomato_entry.pk, self.spinach_entry.pk]).update(
-            field_provenance={'notes': provenance, 'growth_duration_days': provenance},
+            field_provenance={'notes': provenance, GROWTH_FIELD: provenance},
         )
         self.proposal_ids = [
             self.p_edit_a.pk, self.p_edit_a2.pk, self.p_edit_b.pk, self.p_new_a.pk,
@@ -1217,7 +1219,7 @@ class ModerationQueuePersonalDataTests(ModerationQueueTestBase):
         self.assertTrue(decided['has_review_note'])
         self.assertEqual(
             [(item['group'], item['has_note']) for item in decided['group_decisions']],
-            [('notes', True), ('growth_duration_days', False)],
+            [('notes', True), ('growth_duration_pre_cultivation_days', False)],
         )
         self.assertEqual(decided['review']['decisions'], decided['group_decisions'])
         decision = next(

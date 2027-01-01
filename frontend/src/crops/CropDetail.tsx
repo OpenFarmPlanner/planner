@@ -86,7 +86,7 @@ import { projectViewStateKey } from '../utils/viewStateStorage';
 import { usePreservedScrollPosition } from '../hooks/usePreservedScrollPosition';
 import { CropTimingDetails } from './CropTimingDetails';
 import {
-  cropGrowthDurationTypes, GROWTH_DURATION_FIELDS, growthDurationLabelKey, growthDurationType, offeredGrowthDurationTypes,
+  cropGrowthDurationTypes, GROWTH_DURATION_FIELDS, growthDurationLabelKey, offeredGrowthDurationTypes,
 } from './growthDurations';
 import { CropSeedDetails, type CropSeedRateRow, type ValueSource } from './CropSeedDetails';
 import { VarietyValueLegend } from './VarietyValueLegend';
@@ -730,8 +730,7 @@ const detailSectionGridSx = {
       labelKey: growthDurationLabelKey(type, growthDurationTypes),
       days: getCropValue(field, selectedCrop?.[field]),
       source: getCropValueSource(field),
-      // The library entry's one growth duration is that of the default cultivation type (#3500).
-      pin: type === growthDurationType(...cultivation) ? getLibraryPin('growth_duration_days') : null,
+      pin: getLibraryPin(field),
     };
   });
 

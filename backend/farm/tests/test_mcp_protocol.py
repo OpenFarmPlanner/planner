@@ -837,7 +837,7 @@ class McpSeasonAndLibraryTests(McpProtocolTestBase):
             growth_duration_days=60,
         )
         PublicCrop.objects.filter(pk=self.tomato_entry.pk).update(
-            growth_duration_days=85, version=self.tomato_entry.version + 1,
+            growth_duration_pre_cultivation_days=85, version=self.tomato_entry.version + 1,
         )
 
         ambiguous = self._call_tool(

@@ -91,7 +91,7 @@ const liveContribution = (overrides: Record<string, unknown> = {}) => ({
     crop_species_id: 3, crop_species_name: 'Spinat',
   },
   contributor: { id: 77, display_name: 'Mara', trust_level: 'new' },
-  changed_fields: ['growth_duration_days'],
+  changed_fields: ['growth_duration_pre_cultivation_days'],
   base_version: 5,
   live_version: 6,
   routing: null,
@@ -136,13 +136,13 @@ const growthReview = (overrides: Record<string, unknown> = {}) => ({
   current_version: 4,
   bulk_eligible: true,
   groups: [{
-    key: 'growth_duration_days',
-    fields: ['growth_duration_days'],
+    key: 'growth_duration_pre_cultivation_days',
+    fields: ['growth_duration_pre_cultivation_days'],
     status: 'apply',
-    base: { growth_duration_days: { value: 50, effective: 50, inherited_from: null } },
-    current: { growth_duration_days: { value: 50, effective: 50, inherited_from: null } },
-    proposed: { growth_duration_days: 55 },
-    changes: { growth_duration_days: 'changed' },
+    base: { growth_duration_pre_cultivation_days: { value: 50, effective: 50, inherited_from: null } },
+    current: { growth_duration_pre_cultivation_days: { value: 50, effective: 50, inherited_from: null } },
+    proposed: { growth_duration_pre_cultivation_days: 55 },
+    changes: { growth_duration_pre_cultivation_days: 'changed' },
     decidable: true,
     rejectable: true,
   }],
@@ -327,7 +327,7 @@ describe('PublicLibraryModerationPage', () => {
             origin_api: true,
             origin_declared_agent: true,
             summary: 'Direct edit awaiting moderation (1 field(s) changed)',
-            proposed_data: { growth_duration_days: 55 },
+            proposed_data: { growth_duration_pre_cultivation_days: 55 },
             public_crop_version: 4,
             base_version: 3,
             base_status: 'recorded',
@@ -463,8 +463,8 @@ describe('PublicLibraryModerationPage', () => {
       review_note: 'Danke für den Vorschlag.',
       group_decisions: [
         {
-          group: 'growth_duration_days',
-          fields: ['growth_duration_days'],
+          group: 'growth_duration_pre_cultivation_days',
+          fields: ['growth_duration_pre_cultivation_days'],
           decision: 'accept' as const,
           note: '',
         },
@@ -706,7 +706,7 @@ describe('PublicLibraryModerationPage', () => {
         expected_version: 5,
         expected_proposal_updated_at: '2026-07-28T09:00:00Z',
       }, [
-        { group: 'growth_duration_days', decision: 'accept', note: '' },
+        { group: 'growth_duration_pre_cultivation_days', decision: 'accept', note: '' },
         { group: 'notes', decision: 'reject', note: 'Zu ungenau' },
       ]));
       await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
@@ -1128,7 +1128,7 @@ describe('PublicLibraryModerationPage', () => {
             public_crop_label: 'Tomate (Roma)',
             kind: 'edit',
             summary: 'First edit',
-            proposed_data: { growth_duration_days: 55 },
+            proposed_data: { growth_duration_pre_cultivation_days: 55 },
             public_crop_version: 4,
             base_version: 3,
             base_status: 'recorded',
@@ -1144,7 +1144,7 @@ describe('PublicLibraryModerationPage', () => {
             public_crop_label: 'Spinat (Matador)',
             kind: 'edit',
             summary: 'Second edit',
-            proposed_data: { growth_duration_days: 60 },
+            proposed_data: { growth_duration_pre_cultivation_days: 60 },
             public_crop_version: 2,
             base_version: 1,
             base_status: 'recorded',
@@ -2164,9 +2164,9 @@ describe('PublicLibraryModerationPage', () => {
         later_versions: 0,
         groups: [
           {
-            group: 'growth_duration_days', fields: ['growth_duration_days'], status: 'revertible',
-            live: { growth_duration_days: 49 }, previous: { growth_duration_days: null },
-            current: { growth_duration_days: 49 },
+            group: 'growth_duration_pre_cultivation_days', fields: ['growth_duration_pre_cultivation_days'], status: 'revertible',
+            live: { growth_duration_pre_cultivation_days: 49 }, previous: { growth_duration_pre_cultivation_days: null },
+            current: { growth_duration_pre_cultivation_days: 49 },
           },
           {
             group: 'notes', fields: ['notes'], status: 'conflict',
@@ -2185,7 +2185,7 @@ describe('PublicLibraryModerationPage', () => {
     await user.click(within(row).getByRole('button', { name: 'Zurücknehmen' }));
     const dialog = await screen.findByRole('dialog', { name: /Beitrag zu „Spinat \(Matador\)“ zurücknehmen/ });
     expect(await within(dialog).findByTestId('live-contribution-revert-group-notes')).toHaveTextContent('Später geändert – bleibt');
-    expect(within(dialog).getByTestId('live-contribution-revert-group-growth_duration_days')).toHaveTextContent('Wird zurückgesetzt');
+    expect(within(dialog).getByTestId('live-contribution-revert-group-growth_duration_pre_cultivation_days')).toHaveTextContent('Wird zurückgesetzt');
 
     await user.click(within(dialog).getByRole('button', { name: 'Zurücknehmen' }));
     await waitFor(() => expect(apiMocks.revertLiveContribution).toHaveBeenCalledWith(21, 7));

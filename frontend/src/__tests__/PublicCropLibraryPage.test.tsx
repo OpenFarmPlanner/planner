@@ -137,7 +137,7 @@ const publicCrops: PublicCrop[] = [
     translations: {
       de: 'Robuste Sorte.',
     },
-    growth_duration_days: 70,
+    growth_duration_pre_cultivation_days: 70,
     harvest_duration_days: 28,
     display_color: '#7cb342',
     version: 1,
@@ -153,7 +153,7 @@ const publicCrops: PublicCrop[] = [
     name: 'Salat',
     variety: 'Maikönig',
     crop_species_name: 'Salat',
-    growth_duration_days: 45,
+    growth_duration_pre_cultivation_days: 45,
     harvest_duration_days: 10,
     version: 1,
     original_language_code: 'de',
@@ -336,7 +336,7 @@ describe('PublicCropLibraryPage', () => {
     publicCropApiMocks.update.mockResolvedValue({
       data: {
         ...publicCrops[0],
-        growth_duration_days: 48,
+        growth_duration_pre_cultivation_days: 48,
         display_color: '#123456',
         version: 2,
       },
@@ -577,7 +577,7 @@ describe('PublicCropLibraryPage', () => {
         nutrient_demand: 'medium',
         life_cycle: 'annual',
         standing_time_years: 4,
-        growth_duration_days: 90,
+        growth_duration_pre_cultivation_days: 90,
         distance_within_row_m: 0.03,
         harvest_method: 'per_sqm',
         expected_yield: 4,
@@ -671,7 +671,7 @@ describe('PublicCropLibraryPage', () => {
         name: 'Radieschen',
         variety: '',
         crop_species_name: 'Radieschen',
-        growth_duration_days: 28,
+        growth_duration_pre_cultivation_days: 28,
         harvest_duration_days: null,
         propagation_duration_days: 0,
         botanical_name: '  ',
@@ -814,7 +814,7 @@ describe('PublicCropLibraryPage', () => {
         crop_family: 'Nachtschattengewächse',
         nutrient_demand: 'high',
         cultivation_types: ['pre_cultivation'],
-        growth_duration_days: 78,
+        growth_duration_pre_cultivation_days: 78,
         harvest_duration_days: 56,
         row_spacing_m: 0.80,
         distance_within_row_m: 0.50,
@@ -837,7 +837,7 @@ describe('PublicCropLibraryPage', () => {
         variety: 'Roma',
         crop_species: 7,
         crop_species_name: 'Tomate',
-        growth_duration_days: 72,
+        growth_duration_pre_cultivation_days: 72,
         row_spacing_m: 0.70,
         thousand_kernel_weight_g: 3.2,
         version: 1,
@@ -862,6 +862,33 @@ describe('PublicCropLibraryPage', () => {
     expect(screen.queryByText('Aus der Kultur')).not.toBeInTheDocument();
   });
 
+  it('shows and edits both growth durations of an entry, a missing one without a warning (#3500)', async () => {
+    const user = userEvent.setup();
+    authMocks.user.is_public_library_moderator = true;
+    const general: PublicCrop = {
+      ...publicCrops[0], id: 30, variety: '', crop_species: 7, cultivation_types: ['pre_cultivation', 'direct_sowing'],
+      cultivation_type: 'pre_cultivation', growth_duration_pre_cultivation_days: 52, growth_duration_direct_sowing_days: 66,
+    };
+    const roma: PublicCrop = { ...publicCrops[0], id: 31, crop_species: 7, growth_duration_pre_cultivation_days: 48 };
+    publicCropApiMocks.list.mockResolvedValue(paginated([general, roma]));
+
+    // The variety names no types itself: it shows its general entry's.
+    renderPage(['/app/crop-library?cropId=31']);
+
+    expect(await screen.findByText('Pflanzung: Wachstumsdauer (Tage)')).toBeInTheDocument();
+    expect(screen.getByText('Direktsaat: Wachstumsdauer (Tage)')).toBeInTheDocument();
+    expect(screen.getByText('48 Tage')).toBeInTheDocument();
+    expect(screen.getByText('66 Tage')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Öffentliche Kultur bearbeiten' });
+    fireEvent.change(within(dialog).getByLabelText('Direktsaat: Wachstumsdauer (Tage)'), { target: { value: '60' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Bibliothek aktualisieren' }));
+    await waitFor(() => expect(publicCropApiMocks.update).toHaveBeenCalledTimes(1));
+    expect(publicCropApiMocks.update.mock.calls[0][1]).toMatchObject({ growth_duration_direct_sowing_days: 60 });
+    expect(publicCropApiMocks.update.mock.calls[0][1]).not.toHaveProperty('growth_duration_pre_cultivation_days');
+  }, 30000);
+
   it('shows the shared varieties overview on public crop species details', async () => {
     const user = userEvent.setup();
     publicCropApiMocks.list.mockResolvedValue(paginated([
@@ -872,7 +899,7 @@ describe('PublicCropLibraryPage', () => {
         variety: '',
         crop_species: 7,
         crop_species_name: 'Tomate',
-        growth_duration_days: 78,
+        growth_duration_pre_cultivation_days: 78,
         harvest_duration_days: 56,
         thousand_kernel_weight_g: 3.1,
         version: 1,
@@ -888,7 +915,7 @@ describe('PublicCropLibraryPage', () => {
         variety: 'Roma',
         crop_species: 7,
         crop_species_name: 'Tomate',
-        growth_duration_days: 72,
+        growth_duration_pre_cultivation_days: 72,
         thousand_kernel_weight_g: 3.2,
         version: 1,
         original_language_code: 'de',
@@ -903,7 +930,7 @@ describe('PublicCropLibraryPage', () => {
         variety: 'Cherry',
         crop_species: 7,
         crop_species_name: 'Tomate',
-        growth_duration_days: 65,
+        growth_duration_pre_cultivation_days: 65,
         thousand_kernel_weight_g: 2.8,
         version: 1,
         original_language_code: 'de',
@@ -2601,7 +2628,7 @@ describe('PublicCropLibraryPage', () => {
       pendingUpdate.resolve({
         data: {
           ...publicCrops[0],
-          growth_duration_days: 48,
+          growth_duration_pre_cultivation_days: 48,
           display_color: '#123456',
           version: 2,
         },
@@ -4057,8 +4084,8 @@ describe('PublicCropLibraryPage', () => {
       expect(withinRowIcon.querySelector('[data-testid="MenuBookOutlinedIcon"]')).not.toBeNull();
       expect(withinRowIcon).toHaveAccessibleName(/Pflanzabstand.*Quelle angegeben/i);
 
-      // Value without provenance (e.g. growth_duration_days) renders no icon.
-      expect(screen.queryByTestId('field-provenance-growth_duration_days')).not.toBeInTheDocument();
+      // Value without provenance (e.g. growth_duration_pre_cultivation_days) renders no icon.
+      expect(screen.queryByTestId('field-provenance-growth_duration_pre_cultivation_days')).not.toBeInTheDocument();
 
       // Citation text is NOT shown inline in the detail view.
       expect(screen.queryByText('LfL Kulturanleitung Tomate')).not.toBeInTheDocument();

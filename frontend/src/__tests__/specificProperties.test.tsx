@@ -64,10 +64,10 @@ describe('crop-specific properties', () => {
     const crop = { name: 'Potato', specific_property_profile: profile, specific_properties: values } as Crop;
     expect(validateCrop(crop, t).errors['specific_properties.cooking_type']).toBeUndefined();
     expect(validateCrop({ ...crop, specific_property_profile: '' }, t).errors['specific_properties.cooking_type']).toBeDefined();
-    const draft = publicCropToCropFormData({ id: 1, ...crop, growth_duration_days: 120 } as PublicCrop, 'metric');
+    const draft = publicCropToCropFormData({ id: 1, ...crop, growth_duration_pre_cultivation_days: 120 } as PublicCrop, 'metric');
     const payload = buildPublicCropUpdatePayload(draft, 1);
     expect(payload.specific_properties).toEqual(values);
-    expect(payload.growth_duration_days).toBe(120);
+    expect(payload.growth_duration_pre_cultivation_days).toBe(120);
     expect(payload).not.toHaveProperty('specific_property_profile');
   });
 

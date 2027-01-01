@@ -92,10 +92,10 @@ const PARTIAL_DETAIL: CropLibraryContributionDetail = {
   reviewer: { display_name: 'Mona Reviewer' },
   reviewed_at: '2026-12-10T12:00:00Z',
   review_note: 'Danke für die Beschreibung.',
-  proposed_data: { growth_duration_days: 85, notes: 'Neue Notiz' },
+  proposed_data: { growth_duration_pre_cultivation_days: 85, notes: 'Neue Notiz' },
   group_decisions: [
     { group: 'notes', fields: ['notes'], decision: 'accept', note: '' },
-    { group: 'growth_duration_days', fields: ['growth_duration_days'], decision: 'reject', note: 'Bewährter Wert' },
+    { group: 'growth_duration_pre_cultivation_days', fields: ['growth_duration_pre_cultivation_days'], decision: 'reject', note: 'Bewährter Wert' },
   ],
   review: {
     proposal: 102,
@@ -119,13 +119,13 @@ const PARTIAL_DETAIL: CropLibraryContributionDetail = {
         rejectable: true,
       },
       {
-        key: 'growth_duration_days',
-        fields: ['growth_duration_days'],
+        key: 'growth_duration_pre_cultivation_days',
+        fields: ['growth_duration_pre_cultivation_days'],
         status: 'apply',
-        base: { growth_duration_days: { value: 75, effective: 75, inherited_from: null } },
-        current: { growth_duration_days: { value: 75, effective: 75, inherited_from: null } },
-        proposed: { growth_duration_days: 85 },
-        changes: { growth_duration_days: 'changed' },
+        base: { growth_duration_pre_cultivation_days: { value: 75, effective: 75, inherited_from: null } },
+        current: { growth_duration_pre_cultivation_days: { value: 75, effective: 75, inherited_from: null } },
+        proposed: { growth_duration_pre_cultivation_days: 85 },
+        changes: { growth_duration_pre_cultivation_days: 'changed' },
         decidable: true,
         rejectable: true,
       },
@@ -135,7 +135,7 @@ const PARTIAL_DETAIL: CropLibraryContributionDetail = {
     identity_conflict: null,
     decisions: [
       { group: 'notes', fields: ['notes'], decision: 'accept', note: '' },
-      { group: 'growth_duration_days', fields: ['growth_duration_days'], decision: 'reject', note: 'Bewährter Wert' },
+      { group: 'growth_duration_pre_cultivation_days', fields: ['growth_duration_pre_cultivation_days'], decision: 'reject', note: 'Bewährter Wert' },
     ],
   },
   moderator_comments: [],
@@ -185,7 +185,7 @@ const DECISION_ENTRY: ContributionMessageEntry = {
   body: 'Danke für die Beschreibung.',
   groups: [
     { fields: ['notes'], decision: 'accept' },
-    { fields: ['growth_duration_days'], decision: 'reject', note: 'Bewährter Wert' },
+    { fields: ['growth_duration_pre_cultivation_days'], decision: 'reject', note: 'Bewährter Wert' },
   ],
   created_at: '2026-12-10T12:00:00Z',
   handled: true,
@@ -264,8 +264,8 @@ describe('MyContributionsView', () => {
     const dialog = await screen.findByTestId('contribution-detail-dialog');
     expect(await within(dialog).findByTestId('contribution-moderator-comment')).toHaveTextContent('Danke für die Beschreibung.');
     expect(within(dialog).getByTestId('proposal-group-decision-notes')).toHaveTextContent('Übernommen');
-    expect(within(dialog).getByTestId('proposal-group-decision-growth_duration_days')).toHaveTextContent('Nicht übernommen');
-    expect(within(dialog).getByTestId('proposal-group-note-growth_duration_days')).toHaveTextContent('Bewährter Wert');
+    expect(within(dialog).getByTestId('proposal-group-decision-growth_duration_pre_cultivation_days')).toHaveTextContent('Nicht übernommen');
+    expect(within(dialog).getByTestId('proposal-group-note-growth_duration_pre_cultivation_days')).toHaveTextContent('Bewährter Wert');
     expect(within(dialog).getByTestId('contribution-open-library-entry')).toHaveAttribute('href', '/app/crop-library?cropId=7');
     expect(within(dialog).queryByTestId('contribution-detail-withdraw')).not.toBeInTheDocument();
   });
@@ -359,7 +359,7 @@ describe('MyContributionsView', () => {
       routing: {
         whole_review_reason: null,
         groups: [
-          { group: 'growth_duration_days', fields: ['growth_duration_days'], route: 'live', reason: 'own_unused_entry' },
+          { group: 'growth_duration_pre_cultivation_days', fields: ['growth_duration_pre_cultivation_days'], route: 'live', reason: 'own_unused_entry' },
         ],
       },
     };
@@ -372,7 +372,7 @@ describe('MyContributionsView', () => {
       routing: {
         whole_review_reason: 'species_pending',
         groups: [
-          { group: 'growth_duration_days', fields: ['growth_duration_days'], route: 'review', reason: 'account_review_required' },
+          { group: 'growth_duration_pre_cultivation_days', fields: ['growth_duration_pre_cultivation_days'], route: 'review', reason: 'account_review_required' },
         ],
       },
     };
@@ -559,7 +559,7 @@ describe('MyContributionsView', () => {
       expect(entry).toHaveTextContent('Rückmeldung der Moderation');
       expect(within(entry).getByText('Teilweise angenommen')).toBeInTheDocument();
       expect(within(entry).getByText('Übernommen: Notizen')).toBeInTheDocument();
-      expect(within(entry).getByText('Nicht übernommen: Wachstumsdauer (Tage) – Bewährter Wert')).toBeInTheDocument();
+      expect(within(entry).getByText('Nicht übernommen: Pflanzung: Wachstumsdauer (Tage) – Bewährter Wert')).toBeInTheDocument();
       const reply = within(dialog).getByRole('button', { name: 'Antworten' });
       expect(entry.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
@@ -602,7 +602,7 @@ describe('MyContributionsView', () => {
         const box = await within(dialog).findByTestId('contribution-moderator-comment');
         expect(within(box).getByText('Teilweise angenommen')).toBeInTheDocument();
         expect(within(box).getByText('Übernommen: Notizen')).toBeInTheDocument();
-        expect(within(box).getByText('Nicht übernommen: Wachstumsdauer (Tage) – Bewährter Wert')).toBeInTheDocument();
+        expect(within(box).getByText('Nicht übernommen: Pflanzung: Wachstumsdauer (Tage) – Bewährter Wert')).toBeInTheDocument();
         expect(within(box).queryAllByText('Danke für die Beschreibung.')).toHaveLength(note ? 1 : 0);
       },
     );

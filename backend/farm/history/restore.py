@@ -14,7 +14,11 @@ from rest_framework.exceptions import APIException
 
 from crops.plant_families import coerce_plant_family_key
 from crops.specific_properties import crop_specific_property_errors
-from farm.growth_durations import GROWTH_DURATION_ALIAS, upgrade_growth_duration_snapshot
+from farm.growth_durations import (
+    GROWTH_DURATION_ALIAS,
+    GROWTH_DURATION_FIELDS,
+    upgrade_growth_duration_snapshot,
+)
 from farm.models import (
     Crop,
     CropCompanion,
@@ -421,6 +425,17 @@ def _current_general_crop_row(snapshot: dict) -> dict[str, Any] | None:
     ).first()
 
 
+def _with_named_duration_pin(snapshot: dict) -> dict:
+    """Let an old pin on the single growth duration keep the duration the snapshot holds (#3500)."""
+    pins = snapshot.get('library_pinned_fields') or []
+    if GROWTH_DURATION_ALIAS not in pins:
+        return snapshot
+    held = [field for field in GROWTH_DURATION_FIELDS.values() if snapshot.get(field) is not None]
+    return {**snapshot, 'library_pinned_fields': sorted(
+        {*pins, *(held or GROWTH_DURATION_FIELDS.values())} - {GROWTH_DURATION_ALIAS},
+    )}
+
+
 def _with_legacy_snapshot_fields(
     model: type, snapshot: dict, *, general_row: dict[str, Any] | None = None,
 ) -> dict:
@@ -436,6 +451,7 @@ def _with_legacy_snapshot_fields(
         snapshot = upgrade_growth_duration_snapshot(
             snapshot, general_row or _current_general_crop_row(snapshot),
         )
+        snapshot = _with_named_duration_pin(snapshot)
         snapshot.setdefault('plant_health', None)
         snapshot.setdefault('specific_properties', {})
         snapshot.setdefault('first_harvest_delay_years', None)

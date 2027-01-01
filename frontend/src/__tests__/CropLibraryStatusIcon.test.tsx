@@ -136,7 +136,7 @@ describe('CropLibraryStatusIcon', () => {
   it('shows only the check for a synced crop with pinned fields, never mentioning the pins', () => {
     const { icon } = renderIcon({
       ...upToDateCrop,
-      library_pinned_fields: ['cultivation_type', 'cultivation_types', 'growth_duration_days'],
+      library_pinned_fields: ['cultivation_type', 'cultivation_types', 'growth_duration_pre_cultivation_days'],
     });
 
     expect(icon).toHaveAttribute('data-status', 'upToDate');
@@ -146,7 +146,7 @@ describe('CropLibraryStatusIcon', () => {
   });
 
   it('shows no pin on the other states either', () => {
-    renderIcon({ ...pushCrop, library_pinned_fields: ['growth_duration_days'] });
+    renderIcon({ ...pushCrop, library_pinned_fields: ['growth_duration_pre_cultivation_days'] });
 
     expect(screen.queryByTestId('PushPinIcon')).not.toBeInTheDocument();
     expect(screen.getByTestId('crop-list-library-status')).toHaveAttribute('aria-label', PUSH_TOOLTIP);
