@@ -237,3 +237,78 @@ describe('FieldsBedsHierarchyMobile', () => {
     }
   });
 });
+
+describe('FieldsBedsHierarchyMobile sheet of a phone (#3473)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  const openSheet = async (
+    user: ReturnType<typeof userEvent.setup>,
+    row: RegExp,
+  ): Promise<HTMLElement> => {
+    await user.click(screen.getByRole('button', { name: row }));
+    return screen.findByRole('dialog');
+  };
+
+  const renderHierarchy = (parcelArea: number | null) => render(
+    <MobileHierarchyHarness
+      initialLocations={[{ id: 1, name: 'Hofstelle' }]}
+      initialFields={[{ id: 10, name: 'Nordfeld', location: 1, area_sqm: parcelArea as number }]}
+      initialBeds={[{ id: 101, name: 'Beet 1', field: 10, area_sqm: null as unknown as number }]}
+      initialEntry="/app/fields-beds"
+    />,
+  );
+
+  it('shows "—" for an unknown area and the area of entered dimensions', async () => {
+    const user = userEvent.setup();
+    renderHierarchy(null);
+    await user.click(screen.getByRole('button', { name: 'Aufklappen: Hofstelle' }));
+    const sheet = await openSheet(user, /^Nordfeld/);
+    const area = () => within(sheet).getByText(/^Fläche \(berechnet\)/);
+
+    expect(area()).toHaveTextContent('Fläche (berechnet): —');
+    await user.type(within(sheet).getByLabelText('Länge (m)'), '10');
+    await user.type(within(sheet).getByLabelText('Breite (m)'), '5');
+    expect(area()).toHaveTextContent('Fläche (berechnet): 50 m²');
+    await user.clear(within(sheet).getByLabelText('Breite (m)'));
+    expect(area()).toHaveTextContent('Fläche (berechnet): —');
+  });
+
+  it('shows "—" for a bed without an area', async () => {
+    const user = userEvent.setup();
+    renderHierarchy(null);
+    await user.click(screen.getByRole('button', { name: 'Aufklappen: Hofstelle' }));
+    await user.click(screen.getByRole('button', { name: 'Aufklappen: Nordfeld' }));
+    const sheet = await openSheet(user, /^Beet 1/);
+
+    expect(within(sheet).getByText(/^Fläche \(berechnet\)/)).toHaveTextContent('Fläche (berechnet): —');
+  });
+
+  it.each([[30, '30 m²'], [0, '0 m²']])('shows a stored area of %s without dimensions', async (stored, shown) => {
+    const user = userEvent.setup();
+    renderHierarchy(stored);
+    await user.click(screen.getByRole('button', { name: 'Aufklappen: Hofstelle' }));
+    const sheet = await openSheet(user, /^Nordfeld/);
+
+    expect(within(sheet).getByText(/^Fläche \(berechnet\)/)).toHaveTextContent(`Fläche (berechnet): ${shown}`);
+  });
+
+  it.each([
+    ['location', /^Hofstelle/],
+    ['parcel', /^Nordfeld/],
+    ['bed', /^Beet 1/],
+  ])('lists the actions of a %s without keyboard shortcuts', async (_type, row) => {
+    const user = userEvent.setup();
+    renderHierarchy(null);
+    await user.click(screen.getByRole('button', { name: 'Aufklappen: Hofstelle' }));
+    await user.click(screen.getByRole('button', { name: 'Aufklappen: Nordfeld' }));
+    const sheet = await openSheet(user, row);
+    await user.click(within(sheet).getByRole('button', { name: 'Weitere Aktionen' }));
+
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.length).toBeGreaterThan(1);
+    items.forEach((item) => expect(item).not.toHaveTextContent(/Einfg|Strg\+|⌘/));
+  });
+});
