@@ -1,0 +1,28 @@
+id = "3298-crop-filter-min-max-fields"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "In den Kulturfiltern stehen Minimum- und Maximumfelder untereinander, sodass „min“ und „max“ immer lesbar sind."
+
+[text.en]
+summary = "Minimum and maximum fields in the crop filters now each take a full row, so you can always tell them apart."
+
+[text.fr]
+summary = "Dans les filtres de cultures, les champs minimum et maximum occupent chacun une ligne et restent faciles à distinguer."
+
+[text.es]
+summary = "En los filtros de cultivos, los campos de mínimo y máximo ocupan cada uno una fila y se distinguen siempre."
+
+[text.it]
+summary = "Nei filtri delle colture, i campi minimo e massimo occupano ciascuno una riga e si distinguono sempre."
+
+[text.pt]
+summary = "Nos filtros de culturas, os campos de mínimo e máximo ocupam cada um uma linha e distinguem-se sempre."
+
+[text.nl]
+summary = "In de gewasfilters staan de minimum- en maximumvelden elk op een eigen regel, zodat je ze altijd kunt onderscheiden."
+
+[text.sv]
+summary = "I grödfiltren ligger fälten för lägsta och högsta värde på varsin rad, så att de alltid går att skilja åt."

@@ -63,9 +63,10 @@ export function getCropReference(
   if (selection?.kind === 'date' && isCropDateInSeason(selection.date, season)) {
     return { kind: 'date', date: selection.date, today: false };
   }
+  // Outside the shown season no single day is a good guess: the season's first day is often bare (#3329).
   return isCropDateInSeason(today, season)
     ? { kind: 'date', date: today, today: true }
-    : { kind: 'date', date: season.start_date, today: false };
+    : { kind: 'season' };
 }
 
 export function stepCropDate(date: string, days: number, season: SeasonBounds): string {
@@ -177,7 +178,9 @@ export function plantingLabels(
 
 export const plantingLabelText = ({ name, planNumber }: PlantingLabel) => [name, planNumber].filter(Boolean).join(' · ');
 
-export function bedCropPhaseLabel(entry: BedCultivationEntry, t: (key: string) => string): string | null {
+export function bedCropPhaseLabel(
+  entry: { phase: CropPhase | null; recordedHarvest?: boolean }, t: (key: string) => string,
+): string | null {
   if (!entry.phase) return null;
   return t(entry.recordedHarvest ? 'graphical.display.recordedHarvest' : `graphical.display.phase.${entry.phase}`);
 }

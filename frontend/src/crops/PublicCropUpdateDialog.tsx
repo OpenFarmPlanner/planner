@@ -31,6 +31,8 @@ import {
   DialogTitle,
   Stack,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
 import { useTranslation } from '../i18n';
 import { wholeWordWrapSx } from '../components/text/wholeWordWrapStyles';
@@ -59,6 +61,8 @@ interface PublicCropUpdateDialogProps {
 export function PublicCropUpdateDialog({ crop, controller }: PublicCropUpdateDialogProps) {
   const { t } = useTranslation(['crops', 'common']);
   const measurements = useMeasurements();
+  const theme = useTheme();
+  const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
   const {
     update,
     isApplying,
@@ -106,7 +110,7 @@ export function PublicCropUpdateDialog({ crop, controller }: PublicCropUpdateDia
     .join(' ');
 
   return (
-    <Dialog open={update !== null} onClose={closeDiff} maxWidth="sm" fullWidth>
+    <Dialog open={update !== null} onClose={closeDiff} maxWidth="sm" fullWidth fullScreen={fullScreen}>
       <DialogTitle>{t('library.publicUpdate.dialogTitle')}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2.25} sx={{ pt: 0.5 }}>

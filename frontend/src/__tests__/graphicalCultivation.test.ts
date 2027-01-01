@@ -20,9 +20,7 @@ const projectRange = (plans: PlantingPlan[], start: string, end: string) =>
 describe('crop reference dates', () => {
   it('uses local today only inside the selected season and keeps valid explicit dates', () => {
     expect(getCropReference(null, season, '2026-02-01')).toEqual({ kind: 'date', date: '2026-02-01', today: true });
-    expect(getCropReference({ kind: 'today' }, season, '2027-05-01')).toEqual({
-      kind: 'date', date: '2025-10-01', today: false,
-    });
+    expect(getCropReference({ kind: 'today' }, season, '2027-05-01')).toEqual({ kind: 'season' });
     expect(getCropReference({ kind: 'date', date: '2026-03-31' }, season, '2026-02-01')).toEqual({
       kind: 'date', date: '2026-03-31', today: false,
     });
@@ -34,6 +32,22 @@ describe('crop reference dates', () => {
     expect(stepCropDate(season.end_date, 1, season)).toBe(season.end_date);
   });
 
+  it.each([
+    ['a future season', '2025-09-30'],
+    ['a past season', '2026-10-01'],
+  ])('shows the entire season by default in %s (#3329)', (_, today) => {
+    expect(getCropReference(null, season, today)).toEqual({ kind: 'season' });
+    // A day the user chose inside the season still wins.
+    expect(getCropReference({ kind: 'date', date: '2026-05-01' }, season, today))
+      .toEqual({ kind: 'date', date: '2026-05-01', today: false });
+  });
+
+  it('opens on today from the first to the last day of the season (#3329)', () => {
+    for (const day of [season.start_date, season.end_date]) {
+      expect(getCropReference(null, season, day)).toEqual({ kind: 'date', date: day, today: true });
+    }
+  });
+
   it('counts inclusive season positions over a leap day and keeps only valid custom selections', () => {
     const crossYear = { start_date: '2023-12-31', end_date: '2024-03-01' };
     const range = { kind: 'range', start: '2023-12-31', end: '2024-02-29' } as const;
@@ -43,7 +57,7 @@ describe('crop reference dates', () => {
     expect(stepCropDate(crossYear.start_date, 60, crossYear)).toBe('2024-02-29');
     expect(stepCropDate(crossYear.start_date, 62, crossYear)).toBe(crossYear.end_date);
     expect(getCropReference(range, crossYear, '2024-01-15')).toEqual(range);
-    expect(getCropReference(range, season, '2027-05-01')).toEqual({ kind: 'date', date: season.start_date, today: false });
+    expect(getCropReference(range, season, '2027-05-01')).toEqual({ kind: 'season' });
     expect(isCropRangeInSeason('2024-02-29', '2024-02-29', crossYear)).toBe(true);
     expect(isCropRangeInSeason('2024-02-29', '2024-02-28', crossYear)).toBe(false);
     expect(isCropRangeInSeason('2024-01-01', '2024-02-30', crossYear)).toBe(false);

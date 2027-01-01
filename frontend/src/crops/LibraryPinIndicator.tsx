@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
 import PushPinIcon from '@mui/icons-material/PushPin';
 import type { TFunction } from 'i18next';
-import { AppTooltip } from '../components/AppTooltip';
+import { TapTooltip } from '../components/TapTooltip';
 import { getLibraryPinTooltip } from './libraryFieldPin';
 
 interface LibraryPinIndicatorProps {
@@ -19,7 +19,7 @@ interface LibraryPinIndicatorProps {
 export function LibraryPinIndicator({ libraryValue, t }: LibraryPinIndicatorProps) {
   const tooltip = getLibraryPinTooltip(libraryValue, t);
   return (
-    <AppTooltip title={tooltip} enterTouchDelay={0}>
+    <TapTooltip title={tooltip}>
       <Box
         component="span"
         role="img"
@@ -35,7 +35,7 @@ export function LibraryPinIndicator({ libraryValue, t }: LibraryPinIndicatorProp
       >
         <PushPinIcon fontSize="small" />
       </Box>
-    </AppTooltip>
+    </TapTooltip>
   );
 }
 

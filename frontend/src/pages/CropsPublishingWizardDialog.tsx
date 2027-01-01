@@ -84,6 +84,8 @@ import {
   validateContributorSourcesState,
   type ContributorSourcesState,
 } from '../crop-library/contributorSources';
+import { ReservedWidthLabel } from '../components/buttons/ReservedWidthLabel';
+import { resolveCropLibraryAction, type CropLibraryActionKind } from '../crops/cropLibraryAction';
 import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formValidation';
 
 interface CropsPublishingWizardDialogProps {
@@ -269,6 +271,12 @@ export function CropsPublishingWizardDialog({
   // sync with that entry ("Mit Kulturbibliothek abgleichen").
   const linkedPublicCropId = ownedPublicCropId ?? crop?.source_public_crop ?? null;
   const isSyncFlow = Boolean(linkedPublicCropId);
+  // The state whose action opened the dialog names it. Kept until the next
+  // opening, so a saved crop does not rename the dialog while it closes.
+  const [opening, setOpening] = useState<{ open: boolean; kind?: CropLibraryActionKind }>({ open: false });
+  if (opening.open !== open) {
+    setOpening({ open, kind: open ? resolveCropLibraryAction(crop).kind : opening.kind });
+  }
   const isCropLevelPublish = !crop?.variety?.trim();
   const localParent = isCropLevelPublish ? undefined : projectCrops.find(candidate => (
     crop?.general_crop ? candidate.id === crop.general_crop
@@ -1323,6 +1331,14 @@ export function CropsPublishingWizardDialog({
         : !syncPreviewLoaded
           ? t('library.sync.loading')
           : '';
+    const syncTitle = opening.kind === 'pushUpdate' || opening.kind === 'updateProposal'
+      ? t(`library.libraryAction.${opening.kind}`)
+      : t('library.sync.dialogTitle');
+    const contributeLabel = t('library.publishWizard.contribute');
+    const applyLabel = t('library.publicUpdate.apply');
+    const sharesValues = syncSelection.pushFields.length > 0;
+    const idleSubmitLabel = sharesValues ? contributeLabel : applyLabel;
+    const submittingLabel = sharesValues ? t('library.publishing') : t('library.publicUpdate.applying');
     return (
       <Dialog {...dialogProps} onClose={publishing || syncSubmitting || healthMappingBusy ? undefined : onClose}>
         <Box
@@ -1332,7 +1348,7 @@ export function CropsPublishingWizardDialog({
           onSubmit={handleSyncFormSubmit}
           sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}
         >
-          <DialogTitle>{t('library.sync.dialogTitle')}</DialogTitle>
+          <DialogTitle>{syncTitle}</DialogTitle>
           <DialogContent dividers>
             <Stack spacing={2.25} sx={{ pt: 0.5 }}>
               <Typography variant="body2" color="text.secondary" sx={wholeWordWrapSx}>
@@ -1373,7 +1389,10 @@ export function CropsPublishingWizardDialog({
                 variant="contained"
                 disabled={Boolean(syncDisabledReason)}
               >
-                {syncSubmitting ? t('library.sync.submitting') : t('library.sync.submit')}
+                <ReservedWidthLabel
+                  label={syncSubmitting ? submittingLabel : idleSubmitLabel}
+                  reserve={[contributeLabel, applyLabel]}
+                />
               </Button>
             </DisabledActionTooltip>
           </DialogActions>

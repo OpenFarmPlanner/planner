@@ -28,6 +28,7 @@ import type { MetreGrid } from '../utils/metreGrid';
 export interface CropLayoutEntry {
   plan: PlantingPlan & { id: number };
   phase: BedCultivationEntry['phase'];
+  recordedHarvest?: boolean;
   taskOnly?: boolean;
   proposed?: boolean;
 }

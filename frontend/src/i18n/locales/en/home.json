@@ -246,6 +246,7 @@
   },
   "closing": {
     "title": "Try it out on a sample farm.",
+    "titleSignedIn": "Continue with your plan.",
     "startDemo": "Start demo",
     "aboutLink": "More about OpenFarmPlanner and who is behind it"
   },

@@ -1,0 +1,28 @@
+id = "3356-direct-sowing-date-label"
+category = "fixed"
+highlight = false
+link = "/app/gantt-chart"
+
+[text.de]
+summary = "Kalender und Grafik nennen den Termin einer Direktsaat jetzt Aussaattermin statt Pflanztermin."
+
+[text.en]
+summary = "Calendar and Graphic now call the date of a direct sowing a sowing date instead of a planting date."
+
+[text.fr]
+summary = "Le calendrier et le graphique appellent désormais la date d’un semis direct « date de semis »."
+
+[text.es]
+summary = "El calendario y el gráfico ahora llaman «fecha de siembra» a la fecha de una siembra directa."
+
+[text.it]
+summary = "Calendario e grafico ora chiamano «data di semina» la data di una semina diretta."
+
+[text.pt]
+summary = "O calendário e o gráfico chamam agora «data de sementeira» à data de uma sementeira direta."
+
+[text.nl]
+summary = "Kalender en grafiek noemen de datum van een directe zaai nu zaaidatum in plaats van plantdatum."
+
+[text.sv]
+summary = "Kalendern och grafiken kallar nu datumet för en direktsådd för sådatum i stället för planteringsdatum."

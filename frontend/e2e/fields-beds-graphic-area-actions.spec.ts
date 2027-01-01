@@ -1891,7 +1891,7 @@ test('creates a planting plan for the exact bed from its Graphic menu without le
   await expect(editor.getByTestId('planting-target')).toHaveText('Ziel: Planbeet');
   await continueIndividualPlacement(page, 'Grafiksalat');
   await expect(editor.getByRole('combobox', { name: 'Anbauart' })).toContainText('Direktsaat');
-  await editor.getByLabel('Pflanztermin').fill(`${year}-05-15`);
+  await editor.getByLabel('Aussaattermin').fill(`${year}-05-15`);
   await editor.getByRole('button', { name: 'Ganze Fläche füllen' }).click();
   const toolbar = page.getByTestId('graphical-crop-layout');
   await expect(toolbar.getByText(/6 m²/)).toBeVisible();

@@ -64,8 +64,8 @@ for (const phone of [false, true]) {
       const preview = page.getByTestId('graphical-object-preview');
       const rows = preview.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: /als erledigt markieren/ }) });
       for (const [kind, shape, count, header] of [
-        ['bed', `bed-rect-${fixture.bed}`, 3, ['Mischbeet', 'Beet · Nordparzelle', '4 × 6 m · 24 m²']],
-        ['layout', `crop-layout-region-${fixture.layout}`, 3, ['Blattgemüse', 'Pflanzmuster · Mischbeet', '1 × 1,5 m']],
+        ['bed', `bed-rect-${fixture.bed}`, 3, ['Mischbeet', 'Beet · Nordparzelle', '6 × 4 m · 24 m²']],
+        ['layout', `crop-layout-region-${fixture.layout}`, 3, ['Blattgemüse', 'Pflanzmuster · Mischbeet', '1,5 × 1 m']],
         ['plant', `individual-stem-${fixture.stem}`, 1, ['Blattgemüse', 'Pflanze 1 von 1 · Mischbeet']],
       ] as const) {
         const { x, y } = await canvasInteractionPoint(page, shape);

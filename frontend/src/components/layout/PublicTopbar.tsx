@@ -22,6 +22,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router';
 import type { PublicSession } from '../../auth/usePublicSession';
 import AppIcon from './AppIcon';
+import { ReservedWidthLabel } from '../buttons/ReservedWidthLabel';
 import { PublicLanguageSwitcher } from '../../i18n/LanguageSwitcher';
 import { usePublicPagePath } from '../../seo/usePublicPagePath';
 import { usePublicAccountMenuItems } from './usePublicAccountMenuItems';
@@ -310,14 +311,11 @@ export default function PublicTopbar({
             size="small"
             sx={{ px: { xs: 1.25, sm: 3 }, whiteSpace: 'nowrap' }}
           >
-            {session.user ? (
-              // Never narrower than the sign-in button, so its neighbours stay
-              // put where the label allows it.
-              <Box component="span" sx={{ display: 'grid', justifyItems: 'center', '& > span': { gridArea: '1 / 1' } }}>
-                <Box component="span" aria-hidden="true" sx={{ visibility: 'hidden' }}>{signInLabel}</Box>
-                <span>{goToAppLabel}</span>
-              </Box>
-            ) : signInLabel}
+            {/* Both widths are kept free, so the session answer moves no control. */}
+            <ReservedWidthLabel
+              label={session.user ? goToAppLabel : signInLabel}
+              reserve={[signInLabel, goToAppLabel]}
+            />
           </Button>
           <IconButton
             aria-label={menuAriaLabel}

@@ -213,7 +213,7 @@ test('a metric library entry has no difference to its crop in a US customary pro
   await apiRequest(page, 'PATCH', `/crops/${crop.id}/`, { row_spacing_m: 0.29997, distance_within_row_m: 0.254 });
   await page.reload();
   await page.getByTestId('crop-detail-publish-action').click();
-  const comparison = page.getByRole('dialog', { name: 'Mit Kulturbibliothek abgleichen' });
+  const comparison = page.getByRole('dialog', { name: 'Zur Bibliothek beitragen' });
   const row = comparison.getByTestId('public-crop-sync-row-distance_within_row_m');
   await expect(row).toContainText('9,84');
   await expect(row).toContainText('10');

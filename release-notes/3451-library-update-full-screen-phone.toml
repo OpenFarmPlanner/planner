@@ -1,0 +1,28 @@
+id = "3451-library-update-full-screen-phone"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Auf dem Handy füllt die Aktualisierung aus der Bibliothek den ganzen Bildschirm, sodass mehr Werte sichtbar sind."
+
+[text.en]
+summary = "On phones, the library update for a crop now fills the screen, so you can see more values at once."
+
+[text.fr]
+summary = "Sur téléphone, la mise à jour depuis la bibliothèque occupe tout l’écran et montre davantage de valeurs."
+
+[text.es]
+summary = "En el móvil, la actualización desde la biblioteca ocupa toda la pantalla y muestra más valores."
+
+[text.it]
+summary = "Sul telefono, l’aggiornamento dalla biblioteca occupa tutto lo schermo e mostra più valori."
+
+[text.pt]
+summary = "No telemóvel, a atualização da biblioteca ocupa o ecrã inteiro e mostra mais valores."
+
+[text.nl]
+summary = "Op de telefoon vult de update uit de bibliotheek het hele scherm, zodat je meer waarden ziet."
+
+[text.sv]
+summary = "På mobilen fyller uppdateringen från biblioteket hela skärmen så att fler värden syns."

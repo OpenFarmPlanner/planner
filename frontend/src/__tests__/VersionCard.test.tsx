@@ -342,7 +342,7 @@ describe('VersionCard', () => {
 
     it('names an added language and leaves the unchanged one out', () => {
       renderChanges(noteChanges({ en: 'Chard' }, { de: 'Mangold', en: 'Chard' }));
-      expect(diffRows()).toEqual(['Beschreibung (Deutsch): Nicht angegeben → Mangold']);
+      expect(diffRows()).toEqual(['Notizen (Deutsch): Nicht angegeben → Mangold']);
       expect(document.body.textContent).not.toMatch(/[{}]|Übersetzungen/);
     });
 
@@ -350,7 +350,7 @@ describe('VersionCard', () => {
       renderChanges(noteChanges(
         { en: 'Old text' }, { en: 'New text' }, { old_value: 'Old text', new_value: 'New text' },
       ));
-      expect(diffRows()).toEqual(['Beschreibung (Englisch): Old text → New text']);
+      expect(diffRows()).toEqual(['Notizen (Englisch): Old text → New text']);
       expect(document.body.textContent).not.toContain('{');
     });
 
@@ -359,8 +359,8 @@ describe('VersionCard', () => {
         { de: 'Alt', en: 'Old', fr: 'Vieux' }, { de: 'Neu', en: 'Old' },
       ));
       expect(diffRows()).toEqual([
-        'Beschreibung (Deutsch): Alt → Neu',
-        'Beschreibung (Französisch): Vieux → Nicht angegeben',
+        'Notizen (Deutsch): Alt → Neu',
+        'Notizen (Französisch): Vieux → Nicht angegeben',
       ]);
       expect(document.body.textContent).not.toContain('{');
     });
@@ -371,19 +371,19 @@ describe('VersionCard', () => {
         translate: i18n.getFixedT('en', ['crops', 'common']) as unknown as (key: string) => string,
         locale: 'en-US',
       });
-      expect(diffRows()).toEqual(['Description (German): Not specified → Mangold']);
+      expect(diffRows()).toEqual(['Notes (German): Not specified → Mangold']);
     });
 
     it.each(['xx', 'not a code'])('shows no code for the unknown language "%s"', (code) => {
       renderChanges(noteChanges({}, { [code]: 'Text' }));
-      expect(diffRows()).toEqual(['Beschreibung: Nicht angegeben → Text']);
+      expect(diffRows()).toEqual(['Notizen: Nicht angegeben → Text']);
     });
 
     it('keeps the notes row when the translations do not cover it', () => {
       renderChanges(noteChanges(
         { en: 'Same' }, { en: 'Same', de: 'Neu' }, { old_value: 'a', new_value: 'b' },
       ));
-      expect(diffRows()).toEqual(['Beschreibung: a → b', 'Beschreibung (Deutsch): Nicht angegeben → Neu']);
+      expect(diffRows()).toEqual(['Notizen: a → b', 'Notizen (Deutsch): Nicht angegeben → Neu']);
     });
 
     it('reads the same in the one-line diff of notifications and species changes', () => {
@@ -393,7 +393,7 @@ describe('VersionCard', () => {
         testMeasurements('metric', 'de-DE'),
       );
       expect(line).toBe(
-        'Beschreibung (Deutsch): Nicht angegeben → Neu; Beschreibung (Englisch): Old → New',
+        'Notizen (Deutsch): Nicht angegeben → Neu; Notizen (Englisch): Old → New',
       );
     });
   });

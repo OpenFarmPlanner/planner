@@ -1395,18 +1395,18 @@ describe('CropsPublishingWizardDialog', () => {
       });
       renderWizard(ownedGeneralCrop, { onSyncPublicCrop, onClose });
       fireEvent.click(await screen.findByRole('button', { name: 'Alle teilen' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Abgleichen' }));
+      fireEvent.click(screen.getByRole('button', { name: /^(Beitragen|Übernehmen)$/ }));
       expect(await screen.findByRole('alert')).toHaveTextContent(message);
       expect(onClose).not.toHaveBeenCalled();
       expect(publicSyncPreviewMock).toHaveBeenCalledTimes(1);
       expect(onSyncPublicCrop).toHaveBeenLastCalledWith(expect.objectContaining({
         pullFields: [], pushFields: ['thousand_kernel_weight_g', 'harvest_duration_days'],
       }));
-      fireEvent.click(screen.getByRole('button', { name: 'Abgleichen' }));
+      fireEvent.click(screen.getByRole('button', { name: /^(Beitragen|Übernehmen)$/ }));
       await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledTimes(2));
       expect(onSyncPublicCrop.mock.calls[1][0]).toEqual(onSyncPublicCrop.mock.calls[0][0]);
       fireEvent.click(screen.getByRole('button', { name: 'Alle aus Bibliothek' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Abgleichen' }));
+      fireEvent.click(screen.getByRole('button', { name: /^(Beitragen|Übernehmen)$/ }));
       await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledTimes(3));
       expect(onSyncPublicCrop).toHaveBeenLastCalledWith(expect.objectContaining({
         pullFields: ['thousand_kernel_weight_g', 'harvest_duration_days'], pushFields: [],
@@ -1421,7 +1421,7 @@ describe('CropsPublishingWizardDialog', () => {
       });
       renderWizard(ownedGeneralCrop, { onSyncPublicCrop });
       fireEvent.click(await screen.findByRole('button', { name: 'Alle aus Bibliothek' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Abgleichen' }));
+      fireEvent.click(screen.getByRole('button', { name: /^(Beitragen|Übernehmen)$/ }));
       await waitFor(() => expect(publicSyncPreviewMock).toHaveBeenCalledTimes(2));
       expect(screen.getByRole('alert')).toHaveTextContent('The library entry changed.');
     });
@@ -1445,7 +1445,7 @@ describe('CropsPublishingWizardDialog', () => {
       renderWizard(ownedGeneralCrop, { onSyncPublicCrop });
 
       expect(await screen.findByText('bisher lokal fixiert')).toBeInTheDocument();
-      const submit = screen.getByRole('button', { name: 'Abgleichen' });
+      const submit = screen.getByRole('button', { name: /^(Beitragen|Übernehmen)$/ });
       await waitFor(() => expect(submit).toBeEnabled());
       fireEvent.click(submit);
 
@@ -1486,7 +1486,7 @@ describe('CropsPublishingWizardDialog', () => {
       );
 
       // Confirming without changing anything submits the grower's own changed values.
-      fireEvent.click(screen.getByRole('button', { name: 'Abgleichen' }));
+      fireEvent.click(screen.getByRole('button', { name: /^(Beitragen|Übernehmen)$/ }));
       await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledWith(expect.objectContaining({
         pullFields: ['propagation_duration_days'],
         pushFields: ['growth_duration_days', 'harvest_duration_days'],
@@ -1509,16 +1509,42 @@ describe('CropsPublishingWizardDialog', () => {
       );
     });
 
+    it.each([
+      ['Zur Bibliothek beitragen', {}],
+      ['Vorschlag aktualisieren', { public_change_proposal_pending: true, public_change_proposal_has_updates: true }],
+      ['Mit Kulturbibliothek abgleichen', {
+        public_publish_blocked_reason: 'values_not_accepted' as const, public_not_accepted_count: 2,
+      }],
+    ])('is titled "%s" after the action that opened it', async (title, state) => {
+      renderWizard({ ...ownedGeneralCrop, ...state });
+
+      expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+    });
+
+    it('names the submit button after whether anything is shared', async () => {
+      renderWizard(ownedGeneralCrop);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Alle teilen' }));
+      expect(screen.getByRole('button', { name: 'Beitragen' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Übernehmen' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Alle nur lokal' }));
+      expect(screen.getByRole('button', { name: 'Übernehmen' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Alle teilen' }));
+      expect(screen.getByRole('button', { name: 'Beitragen' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Alle aus Bibliothek' }));
+      expect(screen.getByRole('button', { name: 'Übernehmen' })).toBeInTheDocument();
+    });
+
     it('offers the field-by-field sync instead of pushing every difference', async () => {
       const onSyncPublicCrop = vi.fn().mockResolvedValue({ success: true });
       renderWizard(ownedGeneralCrop, { onSyncPublicCrop });
 
-      expect(await screen.findByText('Mit Kulturbibliothek abgleichen')).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Zur Bibliothek beitragen' })).toBeInTheDocument();
       await waitFor(() => expect(publicSyncPreviewMock).toHaveBeenCalledWith(ownedGeneralCrop.id, 55));
       expect(screen.queryByRole('combobox', { name: /Offizielle Kulturart/i })).not.toBeInTheDocument();
 
       fireEvent.click(await screen.findByRole('button', { name: 'Alle aus Bibliothek' }));
-      const submit = screen.getByRole('button', { name: 'Abgleichen' });
+      const submit = screen.getByRole('button', { name: /^(Beitragen|Übernehmen)$/ });
       await waitFor(() => expect(submit).toBeEnabled());
       fireEvent.click(submit);
 
@@ -1538,7 +1564,7 @@ describe('CropsPublishingWizardDialog', () => {
       renderWizard({ ...CROP, variety: '', source_public_crop: 55 }, { onSyncPublicCrop });
 
       fireEvent.click(await screen.findByRole('button', { name: 'Alle teilen' }));
-      const submit = screen.getByRole('button', { name: 'Abgleichen' });
+      const submit = screen.getByRole('button', { name: /^(Beitragen|Übernehmen)$/ });
       await waitFor(() => expect(submit).toBeEnabled());
       fireEvent.click(submit);
 
@@ -1552,14 +1578,14 @@ describe('CropsPublishingWizardDialog', () => {
       const onSyncPublicCrop = vi.fn().mockResolvedValue({ success: true });
       renderWizard(ownedGeneralCrop, { onSyncPublicCrop, termsAlreadyAccepted: false });
 
-      const submit = await screen.findByRole('button', { name: 'Abgleichen' });
+      const submit = await screen.findByRole('button', { name: /^(Beitragen|Übernehmen)$/ });
       await waitFor(() => expect(submit).toBeEnabled());
       fireEvent.click(submit);
 
       const licenseCheckbox = await screen.findByRole('checkbox', { name: /Lizenz|CC BY-SA|akzeptiere/i });
       expect(onSyncPublicCrop).not.toHaveBeenCalled();
       fireEvent.click(licenseCheckbox);
-      fireEvent.click(screen.getByRole('button', { name: 'Abgleichen' }));
+      fireEvent.click(screen.getByRole('button', { name: /^(Beitragen|Übernehmen)$/ }));
 
       await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledWith(expect.objectContaining({
         acceptedPublicLibraryTerms: true,
@@ -1575,7 +1601,7 @@ describe('CropsPublishingWizardDialog', () => {
       renderWizard(ownedGeneralCrop);
 
       expect(await screen.findByText('Keine Abweichungen zum öffentlichen Eintrag.')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Abgleichen' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /^(Beitragen|Übernehmen)$/ })).toBeDisabled();
       expect(screen.queryByRole('button', { name: 'Alle aus Bibliothek' })).not.toBeInTheDocument();
     });
 
@@ -1606,7 +1632,7 @@ describe('CropsPublishingWizardDialog', () => {
       expect(improveRadio).toBeChecked();
       expect(addRadio).not.toBeChecked();
 
-      const submit = screen.getByRole('button', { name: 'Abgleichen' });
+      const submit = screen.getByRole('button', { name: /^(Beitragen|Übernehmen)$/ });
       await waitFor(() => expect(submit).toBeEnabled());
       fireEvent.click(submit);
 
@@ -1643,7 +1669,7 @@ describe('CropsPublishingWizardDialog', () => {
       expect(addRadio).toBeChecked();
       expect(improveRadio).not.toBeChecked();
 
-      const submit = screen.getByRole('button', { name: 'Abgleichen' });
+      const submit = screen.getByRole('button', { name: /^(Beitragen|Übernehmen)$/ });
       await waitFor(() => expect(submit).toBeEnabled());
       fireEvent.click(submit);
 
@@ -1688,7 +1714,7 @@ describe('CropsPublishingWizardDialog', () => {
       expect(within(screen.getByTestId('public-crop-sync-notes-language-choice'))
         .getByRole('radio', { name: 'Als Version auf Deutsch hinzufügen' })).toBeChecked();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Abgleichen' }));
+      fireEvent.click(screen.getByRole('button', { name: /^(Beitragen|Übernehmen)$/ }));
       await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalledWith(expect.objectContaining({
         pushFields: ['notes'],
         notesLanguageCode: 'de',
@@ -2084,7 +2110,7 @@ describe('CropsPublishingWizardDialog', () => {
       await user.click(screen.getByRole('button', { name: 'Quelle für bestimmte Werte hinzufügen' }));
       await user.click(within(screen.getByTestId('contributor-source-specific')).getByRole('button', { name: 'Andere' }));
 
-      const syncButton = screen.getByRole('button', { name: 'Abgleichen' });
+      const syncButton = screen.getByRole('button', { name: /^(Beitragen|Übernehmen)$/ });
       expect(syncButton).toBeEnabled();
       await user.click(syncButton);
       expect(onSyncPublicCrop).not.toHaveBeenCalled();
@@ -2356,7 +2382,7 @@ describe('CropsPublishingWizardDialog', () => {
       expect(screen.getByTestId('contributor-source-toggle')).toHaveAttribute('aria-expanded', 'true');
       expect(proposeAgainRadio).toHaveFocus();
 
-      await user.click(screen.getByRole('button', { name: 'Abgleichen' }));
+      await user.click(screen.getByRole('button', { name: /^(Beitragen|Übernehmen)$/ }));
       await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalled());
       expect(onSyncPublicCrop.mock.calls[0][0].pushFields).toEqual(['row_spacing_m']);
       expect(onSyncPublicCrop.mock.calls[0][0]).not.toHaveProperty('proposedProvenance');

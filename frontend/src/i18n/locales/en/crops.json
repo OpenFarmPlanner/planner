@@ -2288,7 +2288,7 @@
         "fields": {
           "name": "Crop",
           "variety": "Variety",
-          "notes": "Description",
+          "notes": "Notes",
           "seed_supplier": "Seed supplier",
           "crop_family": "Crop family",
           "nutrient_demand": "Nutrient demand",
@@ -2531,8 +2531,6 @@
     "sync": {
       "dialogTitle": "Sync with crop library",
       "intro": "Your crop differs from the public entry \"{{name}}\". Choose which value applies for each difference.",
-      "submit": "Sync",
-      "submitting": "Syncing …",
       "ariaLabel": "Differing values",
       "columnLibrary": "Library",
       "columnMine": "My crop",

@@ -3,6 +3,10 @@ import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import en from '../src/i18n/locales/en/crops.json' with { type: 'json' };
 import fr from '../src/i18n/locales/fr/crops.json' with { type: 'json' };
 import es from '../src/i18n/locales/es/crops.json' with { type: 'json' };
+import it from '../src/i18n/locales/it/crops.json' with { type: 'json' };
+import nl from '../src/i18n/locales/nl/crops.json' with { type: 'json' };
+import pt from '../src/i18n/locales/pt/crops.json' with { type: 'json' };
+import sv from '../src/i18n/locales/sv/crops.json' with { type: 'json' };
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
 const languages = { de, en, fr, es };
@@ -80,9 +84,9 @@ async function checkTagFilter(
   await expect(tags).toHaveText(text.filters.tagsSelected_other.replace('{{count}}', '2'));
   await page.screenshot({ path: testInfo.outputPath('tag-summary.png'), animations: 'disabled' });
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('option', { name: 'Both tags', exact: true })).toBeVisible();
-  await expect(page.getByRole('option', { name: 'First tag only', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('option', { name: 'Second tag only', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('option', { name: /^Both tags(,|$)/ })).toBeVisible();
+  await expect(page.getByRole('option', { name: /^First tag only(,|$)/ })).toHaveCount(0);
+  await expect(page.getByRole('option', { name: /^Second tag only(,|$)/ })).toHaveCount(0);
 
   await openTagMenu();
   await choose(tagB);
@@ -91,8 +95,8 @@ async function checkTagFilter(
   await expect(menu).toBeVisible();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('option', { name: 'First tag only', exact: true })).toBeVisible();
-  await expect(page.getByRole('option', { name: 'Second tag only', exact: true })).toBeVisible();
+  await expect(page.getByRole('option', { name: /^First tag only(,|$)/ })).toBeVisible();
+  await expect(page.getByRole('option', { name: /^Second tag only(,|$)/ })).toBeVisible();
 
   await openTagMenu();
   await choose(tagA);
@@ -101,8 +105,8 @@ async function checkTagFilter(
   const reset = page.getByRole('button', { name: text.filters.reset, exact: true });
   if (touch) await reset.tap();
   else await reset.click();
-  await expect(page.getByRole('option', { name: 'First tag only', exact: true })).toBeVisible();
-  await expect(page.getByRole('option', { name: 'Second tag only', exact: true })).toBeVisible();
+  await expect(page.getByRole('option', { name: /^First tag only(,|$)/ })).toBeVisible();
+  await expect(page.getByRole('option', { name: /^Second tag only(,|$)/ })).toBeVisible();
 }
 
 for (const [language, width, height] of [
@@ -119,4 +123,34 @@ test.describe('touch tag filtering', () => {
   test('selects, deselects, clears and resets tags by touch', async ({ page, request }, testInfo) => {
     await checkTagFilter(page, request, testInfo, 'en', 375, 800, true);
   });
+});
+
+test('minimum and maximum filter labels are shown in full in every language', async ({ page, request }, testInfo) => {
+  test.setTimeout(150_000);
+  await loginWithDeterministicProject(page, request, 'filter-bound-labels', { loginAsAdmin: true });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', { name: 'Bound labels' });
+  for (const [language, text] of Object.entries({ de, en, fr, es, it, pt, nl, sv })) {
+    await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: language });
+    await page.evaluate(choice => {
+      localStorage.setItem('ui.language', choice);
+      localStorage.setItem('ui.language.pendingChoice', choice);
+    }, language);
+    for (const width of [1024, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      // The app may still be reloading itself after the language change.
+      await expect(async () => { await page.goto(`/app/crops?cropId=${crop.id}`); }).toPass();
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      if (width < 600) await page.getByRole('button', { name: text.selectCrop, exact: true }).click();
+      await page.getByRole('button', { name: text.filters.openAdvanced, exact: true }).click();
+      const popover = page.locator('#crop-filters-popover');
+      const labels = [text.filters.growthDaysMin, text.filters.growthDaysMax,
+        text.filters.yieldMin.replace('{{area}}', 'm²'), text.filters.yieldMax.replace('{{area}}', 'm²')]
+        .map(label => popover.locator('label', { hasText: label }))
+        .reduce((all, label) => all.or(label));
+      await expect(labels).toHaveCount(4);
+      expect(await labels.evaluateAll(nodes => nodes.filter(node => node.scrollWidth > node.clientWidth)
+        .map(node => node.textContent)), `${language} at ${width}px`).toEqual([]);
+      await page.screenshot({ path: testInfo.outputPath(`filter-bounds-${language}-${width}.png`), animations: 'disabled' });
+    }
+  }
 });

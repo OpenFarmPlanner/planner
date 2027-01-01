@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
 import { TextField } from '@mui/material';
 
+import { filterBoundFieldSx } from './filterFieldStyles';
+
 interface FilterNumberFieldProps {
   label: string;
   value: string;
@@ -24,6 +26,7 @@ export function FilterNumberField({
       value={value}
       onChange={(event) => onValueChange(event.target.value)}
       slotProps={{ htmlInput: { inputMode } }}
+      sx={filterBoundFieldSx}
     />
   );
 }

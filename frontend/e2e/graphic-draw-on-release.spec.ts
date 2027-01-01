@@ -387,11 +387,13 @@ test('resumes drawing into a saved plan and says why it is unavailable where the
   };
   await selectPlan();
   await page.getByRole('button', { name: 'Weitere Reihe zeichnen', exact: true }).click();
-  await expect(status(page)).toBeVisible();
   await expect(done(page)).toBeVisible();
+  // Nothing of this form is saved yet, so it does not repeat the earlier plan's saved status (#3507).
+  await expect(status(page)).toHaveCount(0);
   await expect(layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true })).toHaveCount(0);
   await drawRow(0.4, 0.5);
   await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([2]);
+  await expect(status(page)).toHaveAttribute('data-status', 'saved');
   expect(await plansOf(page, lettuce.id)).toHaveLength(1);
   const [resumed] = await plansOf(page, lettuce.id);
   expect(resumed).toMatchObject({ id: plan.id, crop: lettuce.id, planting_date: plan.planting_date });
