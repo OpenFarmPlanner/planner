@@ -164,6 +164,8 @@ interface MobilePlanFormDialogProps {
   submitting?: boolean;
 }
 
+const wrappingOptionSx = { whiteSpace: "normal", overflowWrap: "anywhere" } as const;
+
 /** The bed or parcel whose growing environment selects the crop's timing windows. */
 function timingWindowCheckTarget(
   bedId: number | null, individual: PlacementParent | null, parcelId: number | null | undefined,
@@ -535,14 +537,13 @@ export function MobilePlanFormDialog({
               }}
               value={form.bed}
               label={t("plantingPlans:columns.bed")}
-              // A long removed name yields to its suffix, which stays visible.
+              // Long entries wrap, so the closed field still ends with the bed's name (#3369).
+              sx={{ "& .MuiSelect-select": wrappingOptionSx }}
               renderValue={removedBed && (() => (
-                <Box component="span" sx={{ display: "flex", minWidth: 0 }}>
-                  <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis" }}>{removedBed.label}</Box>
-                  <Box component="span" sx={{ flexShrink: 0, ml: 0.5, color: "text.secondary" }}>
-                    {` ${removedBed.historicalSuffix}`}
-                  </Box>
-                </Box>
+                <>
+                  {removedBed.label}{" "}
+                  <Box component="span" sx={{ color: "text.secondary" }}>{removedBed.historicalSuffix}</Box>
+                </>
               ))}
               onChange={(event) => {
                 const bed = String(event.target.value);
@@ -553,7 +554,7 @@ export function MobilePlanFormDialog({
               }}
             >
               {bedOptions.map((option) => (
-                <MenuItem key={option.value} value={option.value}
+                <MenuItem key={option.value} value={option.value} sx={wrappingOptionSx}
                   disabled={Boolean(option.historicalSuffix)} divider={Boolean(option.historicalSuffix)}>
                   {option.historicalSuffix ? `${option.label} ${option.historicalSuffix}` : option.label}
                 </MenuItem>

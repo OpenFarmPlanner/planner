@@ -1,0 +1,28 @@
+id = "3369-phone-plan-form-long-bed-names"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Im Anbauplan-Formular auf dem Handy brechen lange Beetnamen um, sodass sich alle Beete unterscheiden lassen, auch im ausgewählten Feld."
+
+[text.en]
+summary = "In the planting-plan form on phones, long bed names now wrap, so beds can be told apart in the list and in the chosen field."
+
+[text.fr]
+summary = "Dans le formulaire de planification sur téléphone, les longs noms de planche passent à la ligne, dans la liste comme dans le champ choisi."
+
+[text.es]
+summary = "En el formulario del plan de cultivo en el móvil, los nombres largos de bancal se ajustan en varias líneas, en la lista y en el campo elegido."
+
+[text.it]
+summary = "Nel modulo del piano di coltivazione su telefono i nomi lunghi delle aiuole vanno a capo, nell’elenco e nel campo scelto."
+
+[text.pt]
+summary = "No formulário do plano de cultivo no telemóvel, os nomes longos de canteiro passam para várias linhas, na lista e no campo escolhido."
+
+[text.nl]
+summary = "In het teeltplanformulier op de telefoon lopen lange bednamen door op meer regels, in de lijst en in het gekozen veld."
+
+[text.sv]
+summary = "I odlingsplanformuläret på mobilen radbryts långa bäddnamn, så att bäddarna går att skilja åt i listan och i det valda fältet."

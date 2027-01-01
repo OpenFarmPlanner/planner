@@ -387,6 +387,19 @@ describe("MobilePlanFormDialog", () => {
     expect(bed).toHaveTextContent(/^Parzelle \| Beet$/);
   });
 
+  it("wraps long bed entries, also in the closed field (#3369)", async () => {
+    const user = userEvent.setup();
+    const label = "Einzelpflanzen im Beet · Hofgemeinschaft › Gewächshausparzelle › Hochbeet 5";
+    renderDialog({ ...initialForm, bed: "individual:bed:105" }, {
+      bedOptions: [{ value: "individual:bed:105", label }],
+    });
+
+    const bed = screen.getAllByRole("combobox").find((select) => select.textContent === label)!;
+    expect(bed).toHaveStyle({ whiteSpace: "normal" });
+    await user.click(bed);
+    expect(screen.getByRole("option", { name: label })).toHaveStyle({ whiteSpace: "normal" });
+  });
+
   it("shows the crop's planning type until one is chosen and resets it with another crop", async () => {
     const user = userEvent.setup();
     renderDialog();
