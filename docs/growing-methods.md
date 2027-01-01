@@ -157,6 +157,36 @@ A plan never keeps or reports a method its crop does not offer:
   ignore a method the crop does not offer, should a stored link still point to
   one.
 
+### A growth duration meant for the other cultivation type (#3500)
+
+A crop stores one `growth_duration_days`. It belongs to the crop's only
+cultivation type or, when the crop offers both, to its default
+(`cultivation_type`, the first of `cultivation_types`). An inherited duration
+belongs to the type of the general Kultur, which owns the value, even when the
+Sorte names other types (`growth_duration_cultivation_type()` in
+`crop_inheritance.py`).
+
+A plan of the other type is still calculated with that duration.
+`missing_growth_duration_type()`, next to the resolver, then names the type
+whose duration the crop lacks: `direct_sowing`, or `pre_cultivation` for both
+kinds of transplanting. It only informs and changes no date. There is nothing to
+name when the method supplies the duration, the plan has no cultivation type,
+no crop duration or no start to count from, the harvest start is fixed or
+recorded, or a perennial follows its annual harvest window. A perennial without
+such a window, a carried-over plan and individual plants are calculated like
+any other plan and get the note.
+
+- The plan detail endpoint returns it as `missing_growth_duration_type`, for
+  the plan details, agents and MCP. The plan lists do not.
+- Table, phone card and plan form decide in the browser from the loaded crops,
+  so the note follows an open edit without a request:
+  `missingGrowthDurationType()` in `planting-plans/plantingPlanActualDates.ts`
+  with `cropGrowthDurationGap()` in `planGrowingMethod.ts`.
+- `tests/fixtures/growth_duration_types.json` pins both sides to the same cases.
+- The table marks the harvest start with the dotted hint underline and explains
+  it in the tooltip, or below the date editor; form, phone card and details show
+  the text. The calendar, Graphic, filters and exports do not.
+
 A later seasonal duration (#2776) attaches to the method, or to the crop when
 no method is chosen.
 

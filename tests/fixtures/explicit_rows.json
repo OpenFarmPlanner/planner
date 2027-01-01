@@ -41,5 +41,13 @@
     { "row_count": 6, "row_length_m": "10", "row_spacing_m": "0.25", "bed_length_m": "10", "bed_width_m": "1.88", "bed_area_sqm": "18.8", "area_sqm": "15" },
     { "row_count": 4, "row_length_m": "1.2", "row_spacing_m": "0.3", "bed_length_m": "1.2", "bed_width_m": "10", "bed_area_sqm": "12", "area_sqm": "1.44" },
     { "row_count": 3, "row_length_m": "30.48", "row_spacing_m": "0.254", "bed_length_m": "30.48", "bed_width_m": "0.762", "bed_area_sqm": "23.22576", "area_sqm": "23.22576" }
+  ],
+  "inferRowDirection": [
+    { "row_count": 33, "row_length_m": "1.2", "row_spacing_m": "0.3", "bed_length_m": "20", "bed_width_m": "1.2", "direction": "across_width" },
+    { "row_count": 2, "row_length_m": "20", "row_spacing_m": "0.3", "bed_length_m": "20", "bed_width_m": "1.2", "direction": "along_length" },
+    { "row_count": 2, "row_length_m": "1.2", "row_spacing_m": "0.3", "bed_length_m": "20", "bed_width_m": "1.2", "direction": "across_width" },
+    { "row_count": 4, "row_length_m": "1", "row_spacing_m": "0.25", "bed_length_m": "10", "bed_width_m": "2", "direction": "along_length" },
+    { "row_count": 5, "row_length_m": "30", "row_spacing_m": "0.3", "bed_length_m": "20", "bed_width_m": "1.2", "direction": "along_length" },
+    { "row_count": 5, "row_length_m": "30", "row_spacing_m": "0.3", "bed_length_m": "1.2", "bed_width_m": "20", "direction": "across_width" }
   ]
 }

@@ -1096,10 +1096,14 @@ def plan_cultivation_type(
     plan: PlantingPlan, crop_index: GeneralCropIndex | None = None,
 ) -> str:
     """Use the plan's cultivation choice or the crop's effective defaults."""
-    crop = plan.crop
-    cultivation_type = plan.cultivation_type or resolve_crop_field(
-        crop, 'cultivation_type', crop_index,
-    )
+    return plan.cultivation_type or default_cultivation_type(plan.crop, crop_index)
+
+
+def default_cultivation_type(
+    crop: Crop | None, crop_index: GeneralCropIndex | None = None,
+) -> str:
+    """The cultivation type a crop is grown with unless a plan chooses another one."""
+    cultivation_type = resolve_crop_field(crop, 'cultivation_type', crop_index)
     if not cultivation_type:
         types = resolve_crop_field(crop, 'cultivation_types', crop_index) or []
         if 'pre_cultivation' in types:
@@ -1107,6 +1111,21 @@ def plan_cultivation_type(
         elif 'direct_sowing' in types:
             cultivation_type = 'direct_sowing'
     return cultivation_type or ''
+
+
+def growth_duration_cultivation_type(
+    crop: Crop | None, crop_index: GeneralCropIndex | None = None,
+) -> str:
+    """The cultivation type the crop's growth duration belongs to (#3500), '' if unknown.
+
+    A crop stores one duration: it belongs to the crop's only cultivation type, or to the
+    default type when it offers both. An inherited duration belongs to the general crop's type.
+    """
+    owner = crop
+    if crop is not None and is_unset_crop_value(crop.growth_duration_days):
+        owner = get_general_crop(crop, crop_index) or crop
+    types = resolve_crop_field(owner, 'cultivation_types', crop_index) or []
+    return types[0] if len(types) == 1 else default_cultivation_type(owner, crop_index)
 
 
 def build_inherited_crop_values(

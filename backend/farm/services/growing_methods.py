@@ -37,9 +37,11 @@ from farm.services.crop_inheritance import (
     build_general_crop_index,
     compute_plants_per_m2,
     get_general_crop,
+    growth_duration_cultivation_type,
     inherits_from_general_crop,
     resolve_crop_field,
 )
+from farm.services.operational_dates import has_recurring_harvest, recorded_field_start
 from farm.services.timing_windows import (
     TimingWindow,
     load_method_timing_window_index,
@@ -188,6 +190,33 @@ def resolve_plan_crop_field(
     if value is not None:
         return value
     return resolve_crop_field(plan.crop, field, index)
+
+
+def missing_growth_duration_type(
+    plan: PlantingPlan, index: GeneralCropIndex | None = None,
+) -> str | None:
+    """The cultivation type whose growth duration ``plan`` lacks (#3500), else ``None``.
+
+    Set when the expected harvest start is calculated with a crop duration that belongs to
+    the other cultivation type. Only informs; the dates stay as calculated. The browser
+    decides the same in ``missingGrowthDurationType``; ``growth_duration_types.json`` pins both.
+    """
+    if plan.crop is None or not plan.cultivation_type:
+        return None
+    if plan.harvest_date_is_explicit or plan.actual_harvest_start_date:
+        return None
+    if plan_method_value(plan, 'growth_duration_days', index) is not None:
+        return None
+    if resolve_crop_field(plan.crop, 'growth_duration_days', index) is None:
+        return None
+    if has_recurring_harvest(plan, index):
+        return None
+    if not (plan.planting_date or recorded_field_start(plan, index)):
+        return None
+    # Bought-in plants are transplanted.
+    needed = DIRECT_SOWING if plan.cultivation_type == DIRECT_SOWING else PRE_CULTIVATION
+    entered_for = growth_duration_cultivation_type(plan.crop, index)
+    return needed if entered_for and entered_for != needed else None
 
 
 def resolve_plan_plants_per_m2(

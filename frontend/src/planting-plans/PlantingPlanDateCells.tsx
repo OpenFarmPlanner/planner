@@ -98,10 +98,12 @@ const EXPECTED_HARVEST_KEYS = {
 export function PlannedHarvestTooltipText({
   dates,
   missingReason,
+  note,
   readOnlyReason,
 }: {
   dates: PlantingPlanDateComparison;
   missingReason?: string | null;
+  note?: string | null;
   readOnlyReason?: string | null;
 }) {
   const { t } = useTranslation('plantingPlans');
@@ -121,6 +123,7 @@ export function PlannedHarvestTooltipText({
       : null,
     missingReason || null,
     expectedLine,
+    note || null,
     readOnlyReason || null,
   ].filter((line): line is string => Boolean(line));
 

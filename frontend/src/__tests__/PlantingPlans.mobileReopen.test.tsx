@@ -15,6 +15,7 @@ const apiMocks = vi.hoisted(() => ({
   planUpdate: vi.fn(),
   planCreate: vi.fn(),
   remainingArea: vi.fn(),
+  checkBedChange: vi.fn(),
 }));
 
 vi.mock("../hooks/useProjectRequirement", () => ({
@@ -48,7 +49,7 @@ vi.mock("../api/api", async () => {
     locationAPI: { ...actual.locationAPI, list: apiMocks.locationList, listAll: async () => (await apiMocks.locationList()).data },
     fieldAPI: { ...actual.fieldAPI, list: apiMocks.fieldList, listAll: async () => (await apiMocks.fieldList()).data },
     bedAPI: { ...actual.bedAPI, list: apiMocks.bedList, listAll: async () => (await apiMocks.bedList()).data },
-    plantingPlanAPI: { ...actual.plantingPlanAPI, list: apiMocks.planList, listAll: async () => (await apiMocks.planList()).data, update: apiMocks.planUpdate, create: apiMocks.planCreate, remainingArea: apiMocks.remainingArea },
+    plantingPlanAPI: { ...actual.plantingPlanAPI, list: apiMocks.planList, listAll: async () => (await apiMocks.planList()).data, update: apiMocks.planUpdate, create: apiMocks.planCreate, remainingArea: apiMocks.remainingArea, checkBedChange: apiMocks.checkBedChange },
   };
 });
 
@@ -216,29 +217,72 @@ describe("PlantingPlans mobile edit after a save", () => {
     expect(plantingDateOf(screen.getByRole("dialog", { name: "Anbauplan bearbeiten" }))).toHaveValue("20.06.2026");
   });
 
-  it("locks the bed picker with the reason when editing a plan placed in Graphic on phone (#3309)", async () => {
-    const placedPlan = {
-      ...PLAN_BEFORE,
-      layout: { kind: "rows", x_m: 0, y_m: 0, width_m: 1, length_m: 2 },
+  describe("moving a plan placed in Graphic to another bed (#3505)", () => {
+    const PLACED = { ...PLAN_BEFORE, layout: { kind: "rows", x_m: 0, y_m: 0, width_m: 1, length_m: 2 } };
+
+    beforeEach(() => {
+      apiMocks.bedList.mockResolvedValue({
+        data: { results: [
+          { id: 101, name: "Beet 1", field: 11, field_name: "Nordfeld", area_sqm: 10 },
+          { id: 102, name: "Beet 2", field: 11, field_name: "Nordfeld", area_sqm: 10 },
+        ] },
+      });
+      apiMocks.planList.mockResolvedValue({ data: { results: [PLACED] } });
+      apiMocks.planUpdate.mockResolvedValue({ data: { ...PLACED, bed: 102, notes: "Geprüft" } });
+    });
+
+    const moveAndSave = async () => {
+      const user = await renderMobile();
+      await user.click(await actionsButton());
+      const dialog = await chooseEdit(user);
+      await user.type(within(dialog).getByRole("textbox", { name: /Notizen/ }), "Geprüft");
+      await user.click(within(dialog).getByRole("combobox", { name: "Beet" }));
+      await user.click(await screen.findByRole("option", { name: /Beet 2/ }));
+      await user.click(within(dialog).getByRole("button", { name: "Speichern", exact: true }));
+      return { user, dialog };
     };
-    apiMocks.planList.mockResolvedValue({ data: { results: [placedPlan] } });
-    apiMocks.planUpdate.mockResolvedValue({ data: { ...placedPlan, notes: "Geprüft" } });
-    const user = await renderMobile();
+    const question = (): Promise<HTMLElement> => screen.findByRole("dialog", { name: "Ohne Platzierung verschieben?" });
 
-    await user.click(await actionsButton());
-    const dialog = await chooseEdit(user);
+    it("saves a layout that moves along without asking", async () => {
+      apiMocks.checkBedChange.mockResolvedValue({ data: { code: null } });
+      await moveAndSave();
 
-    const bedSelect = within(dialog).getByRole("combobox", { name: "Beet" });
-    expect(bedSelect).toHaveAttribute("aria-disabled", "true");
-    expect(bedSelect).toHaveAccessibleDescription(
-      "Entferne zuerst die Platzierung in der Grafik, bevor du den Anbauplan in ein anderes Beet verschiebst.",
-    );
-    expect(within(dialog).queryByRole("button", { name: /Passende Beete anzeigen/i })).not.toBeInTheDocument();
+      await waitFor(() => expect(apiMocks.planUpdate).toHaveBeenCalledTimes(1));
+      expect(apiMocks.checkBedChange).toHaveBeenCalledWith(10, expect.objectContaining({ bed: 102 }));
+      expect(apiMocks.planUpdate.mock.calls[0][1]).toMatchObject({ bed: 102, notes: "Geprüft" });
+      expect(apiMocks.planUpdate.mock.calls[0][1]).not.toHaveProperty("allow_placement_removal");
+      expect(apiMocks.planUpdate.mock.calls[0][1]).not.toHaveProperty("area_input_value");
+      expect(screen.queryByRole("dialog", { name: "Ohne Platzierung verschieben?" })).not.toBeInTheDocument();
+    });
 
-    await user.type(within(dialog).getByRole("textbox", { name: /Notizen/ }), "Geprüft");
-    await user.click(within(dialog).getByRole("button", { name: "Speichern", exact: true }));
-    await waitFor(() => expect(apiMocks.planUpdate).toHaveBeenCalledTimes(1));
-    expect(apiMocks.planUpdate.mock.calls[0][1]).toMatchObject({ bed: 101, notes: "Geprüft" });
+    it("puts the old bed back on Cancel and keeps the other input", async () => {
+      apiMocks.checkBedChange.mockResolvedValue({ data: { code: "layout_move_position_occupied" } });
+      const { user, dialog } = await moveAndSave();
+
+      const asked = await question();
+      expect(asked).toHaveTextContent(
+        "Die Platzierung kann nicht von „Beet 1“ nach „Beet 2“ mitwandern. Die Position ist dort in diesem Zeitraum belegt.",
+      );
+      await user.click(within(asked).getByRole("button", { name: "Abbrechen" }));
+
+      const bedSelect = await within(dialog).findByRole("combobox", { name: "Beet" });
+      await waitFor(() => expect(bedSelect).toHaveTextContent("Beet 1"));
+      await waitFor(() => expect(bedSelect).toHaveFocus());
+      expect(within(dialog).getByRole("textbox", { name: /Notizen/ })).toHaveValue("Geprüft");
+      expect(apiMocks.planUpdate).not.toHaveBeenCalled();
+    });
+
+    it("moves without the placement once confirmed", async () => {
+      apiMocks.checkBedChange.mockResolvedValue({ data: { code: "layout_move_bed_too_small" } });
+      const { user } = await moveAndSave();
+
+      await user.click(within(await question()).getByRole("button", { name: "Ohne Platzierung verschieben" }));
+
+      await waitFor(() => expect(apiMocks.planUpdate).toHaveBeenCalledTimes(1));
+      expect(apiMocks.planUpdate.mock.calls[0][1]).toMatchObject({
+        bed: 102, notes: "Geprüft", allow_placement_removal: true,
+      });
+    });
   });
 });
 

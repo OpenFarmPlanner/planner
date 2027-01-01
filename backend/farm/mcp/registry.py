@@ -842,9 +842,12 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
             'is saved and the error carries the current state to retry from. Any other field '
             'is refused, not ignored. The bed\'s free area is always checked (suggest_beds with '
             'exclude_plan_id shows it); crop rotation and timing-window findings come back '
-            'with the plan and never block, so report them to the user. Plans with recorded '
-            'work, individual plants or a drawn layout, crops, seasons, actual dates and '
-            'accepting a rotation conflict are left to the app. The change appears in the '
+            'with the plan and never block, so report them to the user. A plan with a crop '
+            'layout in a bed can only change its bed (and notes): the layout moves along if it '
+            'fits at the same position and is free there, otherwise nothing is saved and '
+            'placement_code names the reason. Every other change of such a plan, plans with '
+            'recorded work or individual plants, crops, seasons, actual dates and accepting a '
+            'rotation conflict are left to the app. The change appears in the '
             'project history named after this connection, and the user can undo it there.'
         ),
         path='/api/planting-plans/{id}/',

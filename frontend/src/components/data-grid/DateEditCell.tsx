@@ -20,6 +20,7 @@ import {
 } from 'react';
 import { useTranslation } from '../../i18n';
 import { DateEditHint } from './DateEditHint';
+import { cellHintUnderlineSx } from './styles';
 import {
   formatEditableDate,
   getDatePlaceholder,
@@ -104,6 +105,8 @@ export interface DateEditCellBoundsProps {
   ariaLabel?: string;
   /** A short note about the date being edited, shown below the field and announced with it. */
   hint?: string;
+  /** Underline the date while it has a `hint`, as the table marks a date with a note. */
+  markHint?: boolean;
   standalone?: {
     initialText?: string;
     onChange: (text: string) => void;
@@ -368,6 +371,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
             paddingInlineEnd: 0,
             fontSize: '0.875rem',
             ...(standalone && { paddingBlock: 0 }),
+            ...(params.markHint && params.hint && cellHintUnderlineSx),
           },
         }}
         slotProps={{
@@ -446,5 +450,6 @@ export const DateEditCell = memo(DateEditCellComponent, (previous, next) => (
   && previous.maxDate === next.maxDate
   && previous.ariaLabel === next.ariaLabel
   && previous.hint === next.hint
+  && previous.markHint === next.markHint
   && previous.standalone === next.standalone
 ));

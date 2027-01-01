@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { TFunction } from "i18next";
 
 import { MobilePlanFormDialog } from "../components/planting-plans/MobilePlanFormDialog";
-import { planFormHarvestStart, plantingDateFromHarvestStart, validatePlanForm, type PlanFormField, type PlanFormFieldErrors } from "../pages/planFormRules";
+import { planFormHarvestStart, planFormMissingGrowthDurationType, plantingDateFromHarvestStart, validatePlanForm, type PlanFormField, type PlanFormFieldErrors } from "../pages/planFormRules";
 import { buildMobileCreateForm, type MobileCreateFormState } from "../pages/plantingPlansUtils";
 import type { Crop, PlantingPlan } from "../api/types";
 import { planPlantDensity } from "../planting-plans/plantDensity";
@@ -49,7 +49,15 @@ const inheritingVariety: Crop = {
   id: 5, name: "Karotte", variety: "Nantaise", cultivation_type: "", cultivation_types: [],
   effective_values: { cultivation_type: "direct_sowing", cultivation_types: ["direct_sowing"] },
 };
-const crops: Crop[] = [anzuchtCrop, anzuchtCropWithoutDuration, directCrop, onionCrop, inheritingVariety];
+/** Its one growth duration is for transplanting, the default type (#3500). */
+const lettuceCrop: Crop = {
+  id: 6, name: "Salat", cultivation_type: "pre_cultivation", cultivation_types: ["pre_cultivation", "direct_sowing"],
+  growth_duration_days: 60,
+  effective_growing_methods: [
+    { ...methodFields, id: 61, name: "Gesät", cultivation_type: "direct_sowing", growth_duration_days: 75 },
+  ],
+};
+const crops: Crop[] = [anzuchtCrop, anzuchtCropWithoutDuration, directCrop, onionCrop, inheritingVariety, lettuceCrop];
 
 const findCrop = (form: MobileCreateFormState): Crop | undefined =>
   crops.find((item) => item.id === Number(form.crop));
@@ -100,7 +108,6 @@ function renderDialog(
     getRecalculatedValues?: ComponentProps<typeof MobilePlanFormDialog>["getRecalculatedValues"];
     placementAreaSqm?: number | null;
     bedOptions?: { value: string | number; label: string; historicalSuffix?: string }[];
-    bedDisabledReason?: string;
     rotation?: ComponentProps<typeof MobilePlanFormDialog>["rotation"];
     cropHelperText?: string;
     plantingDateHelperText?: string;
@@ -177,11 +184,11 @@ function renderDialog(
           { value: "3", label: "Karotte" },
           { value: "4", label: "Zwiebel" },
           { value: "5", label: "Möhre (Nantaise)" },
+          { value: "6", label: "Salat" },
         ]}
         findCrop={(cropId) => crops.find((item) => item.id === Number(cropId))}
         cropHelperText={options.cropHelperText}
         bedOptions={options.bedOptions ?? [{ value: "101", label: "Parzelle | Beet" }]}
-        bedDisabledReason={options.bedDisabledReason}
         rotation={options.rotation}
         cultivationTypeOptions={[
           { value: "pre_cultivation", label: "Vorkultur", shortLabel: "Vorkultur" },
@@ -211,6 +218,7 @@ function renderDialog(
             disabledReason: harvest.lock && harvestStartLockText(harvest.lock, t as unknown as TFunction),
           };
         } : undefined}
+        getMissingGrowthDurationType={(candidate) => planFormMissingGrowthDurationType(candidate, crops, options.plan, "de")}
         getPlantingDateFromHarvestStart={(candidate) => plantingDateFromHarvestStart(candidate, findCrop(candidate), "de")}
         onLinkedFieldEdited={vi.fn()}
         onClose={vi.fn()}
@@ -480,6 +488,37 @@ describe("MobilePlanFormDialog", () => {
       expect(field("Erntebeginn")).toHaveAccessibleDescription(/keine Wachstumsdauer/);
     });
 
+    it("names a growth duration meant for the other cultivation type while the form changes (#3500)", async () => {
+      const user = userEvent.setup();
+      const note = () => screen.queryByTestId("growth-duration-alert");
+      const chooseType = async (option: RegExp) => {
+        await user.click(screen.getByRole("combobox", { name: "Anbauart" }));
+        await user.click(screen.getByRole("option", { name: option }));
+      };
+      renderDialog({ ...initialForm, crop: "6" }, { withHarvestStart: true });
+      expect(note()).toBeNull();
+
+      await chooseType(/^Direktsaat · ohne/);
+      expect(note()).toHaveTextContent(
+        "Der Erntebeginn ist mit der Wachstumsdauer für Pflanzung berechnet. In der Kultur fehlt die Wachstumsdauer für Direktsaat.",
+      );
+      expect(field("Erntebeginn")).toHaveValue("30.09.2026");
+
+      await chooseType(/· Gesät$/);
+      expect(note()).toBeNull();
+      await chooseType(/^Direktsaat · ohne/);
+      expect(note()).not.toBeNull();
+      fireEvent.change(field("Aussaattermin"), { target: { value: "" } });
+      expect(note()).toBeNull();
+    });
+
+    it("leaves the growth duration out of a plan with a fixed harvest date (#3500)", () => {
+      renderDialog({ ...initialForm, crop: "6", cultivation_type: "direct_sowing" }, {
+        withHarvestStart: true, plan: { crop: 6, planting_date: "2026-08-01", harvest_date: "2026-09-30", harvest_date_is_explicit: true },
+      });
+      expect(screen.queryByTestId("growth-duration-alert")).toBeNull();
+    });
+
     it.each([
       ["a fixed harvest date", { harvest_date_is_explicit: true }, /^Der Erntetermin ist fest eingetragen\./],
       ["a recorded planting", { actual_transplanting_date: "2026-08-02" }, /^Der Erntebeginn lässt sich nicht mehr verschieben/],
@@ -711,34 +750,6 @@ describe("MobilePlanFormDialog", () => {
     } finally {
       await i18n.changeLanguage("de");
     }
-  });
-
-  it("locks the bed picker with the reason and hides bed suggestions when placed in Graphic (#3309)", async () => {
-    const user = userEvent.setup();
-    const onSubmit = vi.fn();
-    const reason = "Entferne zuerst die Platzierung in der Grafik, bevor du den Anbauplan in ein anderes Beet verschiebst.";
-    renderDialog(initialForm, {
-      bedOptions: [
-        { value: "101", label: "Parzelle | Beet 1" },
-        { value: "102", label: "Parzelle | Beet 2" },
-      ],
-      bedDisabledReason: reason,
-      rotation: {
-        planId: 1,
-        cultureLabel: "Tomate",
-        bedLabel: "Beet 1",
-        acceptance: { accepted: false, persisted: null, onChange: vi.fn() },
-      },
-      onSubmit,
-    });
-
-    const bedSelect = screen.getByRole("combobox", { name: "Beet" });
-    expect(bedSelect).toHaveAttribute("aria-disabled", "true");
-    expect(bedSelect).toHaveAccessibleDescription(reason);
-    expect(screen.queryByRole("button", { name: /Passende Beete anzeigen/i })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Hinzufügen" }));
-    expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
   describe("preselected cultivation type (#3311)", () => {

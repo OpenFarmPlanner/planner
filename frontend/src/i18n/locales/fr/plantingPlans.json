@@ -89,6 +89,10 @@
     "noOwnPropagation": "Pas de pépinière, les plants sont achetés.",
     "directSowingUnderSowing": "Semis direct : la date figure sous « Semis »."
   },
+  "growthDurationNote": {
+    "direct_sowing": "Le début de récolte est calculé avec la durée de culture pour la plantation. Il manque à la culture la durée de culture pour le semis direct.",
+    "pre_cultivation": "Le début de récolte est calculé avec la durée de culture pour le semis direct. Il manque à la culture la durée de culture pour la plantation."
+  },
   "hints": {
     "plantingDateSeasonRange": "Dans la saison : {{start}} – {{end}}"
   },
@@ -780,11 +784,18 @@
     "tooManyPlants_one": "Au maximum {{max}} plants tiennent sur {{count}} rang avec un espacement de {{spacing}}.",
     "tooManyPlants_many": "Au maximum {{max}} plants tiennent sur {{count}} rangs avec un espacement de {{spacing}}.",
     "tooManyPlants_other": "Au maximum {{max}} plants tiennent sur {{count}} rangs avec un espacement de {{spacing}}.",
+    "rowsTooWide_one": "Avec un espacement de {{spacing}}, {{formatted}} rang au maximum tient.",
+    "rowsTooWide_many": "Avec un espacement de {{spacing}}, {{formatted}} rangs au maximum tiennent côte à côte.",
+    "rowsTooWide_other": "Avec un espacement de {{spacing}}, {{formatted}} rangs au maximum tiennent côte à côte.",
+    "noPlantFits_one": "Aucun plant ne tient dans ce rang.",
+    "noPlantFits_many": "Aucun plant ne tient dans ces rangs.",
+    "noPlantFits_other": "Aucun plant ne tient dans ces rangs.",
     "areaMismatch": "La surface occupée ne correspond pas aux rangs.",
     "adjustArea": "Ajuster la surface aux rangs ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Surface libre insuffisante sur la planche ({{requested}} nécessaires, {{available}} libres). Rien n’a été enregistré.",
     "invalid": {
       "rowCount": "Nombre entier à partir de 1",
+      "tooLarge": "{{max}} au maximum",
       "positive": "Valeur supérieure à 0"
     },
     "previewMetres": "{{value}} m de rangs",
@@ -1018,6 +1029,11 @@
       "standing_time_expired": "Durée productive habituelle terminée le {{date}} ; si la culture est toujours en place, saisissez la date de fin de culture après l’import.",
       "fallback": "Valeur invalide."
     }
+  },
+  "placementMove": {
+    "title": "Déplacer sans placement ?",
+    "message": "Le placement ne peut pas suivre de « {{from}} » vers « {{to}} ». {{reason}} La surface, les rangs et le nombre de plants sont conservés.",
+    "confirm": "Déplacer sans placement"
   },
   "lockedCellReasons": {
     "individualArea": "Les plantes individuelles n’ont pas de surface de culture. Saisissez le nombre sous « Plants ».",

@@ -231,3 +231,25 @@ export function parseLocalizedNumber(
 
   return null;
 }
+
+/**
+ * A whole number as typed for a count: plain digits, or grouped as the locale
+ * groups thousands (`1.000` in German, `1,000` in English). Decimals are null,
+ * also trailing zeros such as `1.00`.
+ */
+export function parseLocalizedWholeNumber(rawInput: string, locale: string): number | null {
+  const input = rawInput.trim();
+  if (PLAIN_DIGITS_RE.test(input)) {
+    return Number(input);
+  }
+  const { group, decimal } = getNumberSeparators(locale);
+  const groupIsWhitespace = /^\s+$/.test(group);
+  if (groupIsWhitespace && WHITESPACE_GROUPED_INT_RE.test(input)) {
+    return Number(input.replace(/\s/g, ""));
+  }
+  // As in parseLocalizedNumber: dots also group where the locale uses spaces and a decimal comma.
+  const separator = groupIsWhitespace ? (decimal === "," ? "." : null) : group;
+  return separator && isGroupedInteger(input, separator)
+    ? Number(input.split(separator).join(""))
+    : null;
+}

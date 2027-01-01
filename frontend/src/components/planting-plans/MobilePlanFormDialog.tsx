@@ -21,7 +21,7 @@ import {
   TextField,
 } from "@mui/material";
 
-import type { Crop, PlanCultivationType } from "../../api/types";
+import type { Crop, CultivationType, PlanCultivationType } from "../../api/types";
 import type { PlanningType } from "../../crops/siteHealth";
 import type { PlantDensity } from "../../planting-plans/plantDensity";
 import { useMeasurements } from "../../hooks/useMeasurements";
@@ -58,6 +58,7 @@ import {
 } from "./rotation/useRotationQueries";
 import { HarvestStartField } from "./HarvestStartField";
 import { TimingWindowAlert } from "./TimingWindowInfo";
+import { GrowthDurationAlert } from "./GrowthDurationAlert";
 import { HarvestOverlapAlert } from "./HarvestOverlapInfo";
 import { type PlacementParent, readIndividualPlacementChoice } from '../../pages/individualPlantGeometry';
 import {
@@ -97,6 +98,8 @@ interface MobilePlanFormDialogProps {
   invalidFocusSeq?: number;
   /** Bumped to move focus to the planting-date field. */
   plantingDateFocusSeq?: number;
+  /** Bumped to move focus to the bed field. */
+  bedFocusSeq?: number;
   cropOptions: SearchableSelectOption[];
   /** The chosen crop, whose growing methods the form offers (#2912). */
   findCrop?: (cropId: string) => Crop | undefined;
@@ -104,8 +107,6 @@ interface MobilePlanFormDialogProps {
   /** A suffix marks the edited plan's own removed bed: its current value, not selectable (#2130). */
   bedOptions: { value: string | number; label: string; historicalSuffix?: string }[];
   hideBed?: boolean;
-  /** Why the bed cannot be changed (e.g. placed in Graphic); disables the picker and hides suggestions (#3309). */
-  bedDisabledReason?: string;
   cultivationTypeOptions: CultivationTypeSelectOption[];
   planningTypeOptions: { value: PlanningType; label: string }[];
   /** The crop's default planning type, shown while the form has none of its own (#2395). */
@@ -130,6 +131,8 @@ interface MobilePlanFormDialogProps {
   getPlantingDateFromSowingDate: (form: MobileCreateFormState) => string;
   /** The start of harvest and why it is locked (#3212); null or omitted leaves the field out. */
   getHarvestStart?: (form: MobileCreateFormState) => { value: string; disabledReason: string | null } | null;
+  /** The type whose growth duration the crop lacks for the form as entered (#3500). */
+  getMissingGrowthDurationType?: (form: MobileCreateFormState) => CultivationType | null;
   /** Recomputes the planting date text from the form's entered start of harvest. */
   getPlantingDateFromHarvestStart?: (form: MobileCreateFormState) => string;
   /** What follows from another crop or growing method: area or plant count, saved planning type (#3227). */
@@ -194,12 +197,12 @@ export function MobilePlanFormDialog({
   fieldErrors = {},
   invalidFocusSeq = 0,
   plantingDateFocusSeq = 0,
+  bedFocusSeq = 0,
   cropOptions,
   findCrop,
   cropHelperText,
   bedOptions,
   hideBed = false,
-  bedDisabledReason,
   cultivationTypeOptions,
   planningTypeOptions,
   getCropPlanningType,
@@ -211,6 +214,7 @@ export function MobilePlanFormDialog({
   getSowingDateFromPlantingDate,
   getPlantingDateFromSowingDate,
   getHarvestStart,
+  getMissingGrowthDurationType,
   getPlantingDateFromHarvestStart,
   getRecalculatedValues,
   onLinkedFieldEdited,
@@ -232,7 +236,6 @@ export function MobilePlanFormDialog({
   const cropHintId = useId();
   const bedLabelId = useId();
   const bedErrorId = useId();
-  const bedHintId = useId();
   const cultivationTypeLabelId = useId();
   const cultivationTypeErrorId = useId();
   const planningTypeLabelId = useId();
@@ -250,6 +253,11 @@ export function MobilePlanFormDialog({
   const errorAlertRef = useRef<HTMLDivElement | null>(null);
   const formFieldsRef = useRef<HTMLDivElement | null>(null);
   const lastHandledFocusSeqRef = useRef(invalidFocusSeq);
+
+  const bedInputRef = useRef<{ focus: () => void }>(null);
+  useEffect(() => {
+    if (bedFocusSeq > 0) bedInputRef.current?.focus();
+  }, [bedFocusSeq]);
 
   // The alert sits above the fields, out of sight when the form was scrolled to submit it.
   useEffect(() => {
@@ -314,9 +322,8 @@ export function MobilePlanFormDialog({
   };
   const individualChoice = readIndividualPlacementChoice(form.bed);
   const individual = Boolean(individualChoice);
-  const bedLocked = Boolean(bedDisabledReason);
   const removedBed = bedOptions.find((option) => option.historicalSuffix && String(option.value) === form.bed);
-  const showSuggestions = Boolean(rotation) && !individual && !bedLocked && isSuggestionsOpen;
+  const showSuggestions = Boolean(rotation) && !individual && isSuggestionsOpen;
   const harvestOverlapCheck = useHarvestOverlapCheck(rotationInput);
   const sowingPickerValue = toIsoDateString(parseEditableDateText(form.sowing_date, language)) ?? "";
   const areaTarget = timingWindowCheckTarget(rotationInput.bedId, individualChoice, placementParcelId);
@@ -401,10 +408,7 @@ export function MobilePlanFormDialog({
     fieldErrors.crop ? cropErrorId : "",
     cropHelperText ? cropHintId : "",
   ].filter(Boolean).join(" ") || undefined;
-  const bedDescribedBy = [
-    fieldErrors.bed ? bedErrorId : "",
-    bedDisabledReason ? bedHintId : "",
-  ].filter(Boolean).join(" ") || undefined;
+  const bedDescribedBy = fieldErrors.bed ? bedErrorId : undefined;
   const plantingDateDescribedBy = [
     fieldErrors.planting_date ? plantingDateErrorId : "",
     plantingPeriodHint ? plantingDatePeriodId : "",
@@ -518,11 +522,11 @@ export function MobilePlanFormDialog({
             )}
           </FormControl>
           {placement}
-          {!hideBed && <FormControl sx={wideSingleColumnFieldSx} disabled={bedLocked} error={Boolean(fieldErrors.bed)}>
+          {!hideBed && <FormControl sx={wideSingleColumnFieldSx} error={Boolean(fieldErrors.bed)}>
             <InputLabel id={bedLabelId}>{t("plantingPlans:columns.bed")}</InputLabel>
             <Select
               fullWidth
-              disabled={bedLocked}
+              inputRef={bedInputRef}
               labelId={bedLabelId}
               MenuProps={{ container }}
               SelectDisplayProps={{
@@ -558,10 +562,7 @@ export function MobilePlanFormDialog({
             {fieldErrors.bed && (
               <FormHelperText id={bedErrorId} error>{fieldErrors.bed}</FormHelperText>
             )}
-            {bedDisabledReason && (
-              <FormHelperText id={bedHintId} disabled={false} error={false}>{bedDisabledReason}</FormHelperText>
-            )}
-            {rotation && !individual && !bedLocked ? (
+            {rotation && !individual ? (
               <Link
                 component="button"
                 type="button"
@@ -851,6 +852,7 @@ export function MobilePlanFormDialog({
             />
             </>}
           </Box>
+          <GrowthDurationAlert missingType={getMissingGrowthDurationType?.(form) ?? null} />
           <HarvestOverlapAlert overlaps={harvestOverlapCheck.data?.harvest_overlaps} />
           <GerminationInfo
             germination_findings={timingWindowCheck.data?.germination_findings}
@@ -864,7 +866,7 @@ export function MobilePlanFormDialog({
               bedLabel={rotation.bedLabel}
               cultureLabel={rotation.cultureLabel}
               acceptance={rotation.acceptance}
-              onShowSuggestions={bedLocked ? undefined : () => setIsSuggestionsOpen(true)}
+              onShowSuggestions={() => setIsSuggestionsOpen(true)}
             />
           ) : null}
           <TextField

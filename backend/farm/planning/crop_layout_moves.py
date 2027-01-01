@@ -97,6 +97,12 @@ class CropLayoutMoveReceiptSerializer(serializers.Serializer):
     members = MovedCropLayoutSerializer(many=True)
 
 
+ALLOCATION_RECEIPT_FIELDS = (
+    'area_usage_sqm', 'row_count', 'row_length_m', 'row_plant_count', 'row_area_is_explicit',
+    'in_row_spacing_m', 'row_spacing_m',
+)
+
+
 class CropLayoutMoveConflict(GraphicMutationConflict):
     def __init__(self, reason, *, conflict=None):
         detail = {
@@ -166,7 +172,8 @@ def _locked_selection(
     ):
         raise error
     width, length = _parent_dimensions(project, parent_field, parent, plans[0].season)
-    if not width or not length:
+    # Restoring a move that removed the placement leaves a bed that may be unmeasured (#3505).
+    if (not width or not length) and (not inverse or any(plan.layout for plan in plans)):
         raise error
     for plan in plans:
         setattr(plan, parent_field, parent)
@@ -212,8 +219,12 @@ def _apply(
     inverse=None, single=False,
 ):
     parent, plans = selection.parent, selection.plans
-    _check_destination(project, selection, layouts, scene, inverse=inverse, single=single)
     plan = plans[0]
+    # What the reverted save changed along with the placement, before the checks read it.
+    allocation = inverse.context['_layout_move'].get('allocation', {}) if inverse else {}
+    for name, value in allocation.items():
+        setattr(plan, name, PlantingPlan._meta.get_field(name).to_python(value))
+    _check_destination(project, selection, layouts, scene, inverse=inverse, single=single)
     changed_at = timezone.now()
     for member in plans:
         member.updated_by = user
@@ -226,13 +237,30 @@ def _apply(
         plan.rotation_conflict_accepted_at = restored.get('at')
         plan.rotation_conflict_accepted_by_id = restored.get('by')
         fields.extend(['bed', 'rotation_conflict_accepted_at', 'rotation_conflict_accepted_by'])
+    fields.extend(allocation)
     PlantingPlan.objects.bulk_update(plans, fields)
+    return _record_move(
+        project, selection.parent_field, parent, plans, previous, before, user=user,
+        actor_label=actor_label, scene=scene, inverse=inverse, single=single,
+    )
+
+
+def _record_move(
+    project, parent_field, parent, plans, previous, before, *, user, actor_label, scene=None,
+    inverse=None, single=False,
+):
+    plan = plans[0]
     current = _snapshots(project, plans)
+    # Removing a placement keeps a plant cap in the row settings and may shrink the area (#3505).
+    allocation = {
+        name: previous[plan.pk][name] for name in ALLOCATION_RECEIPT_FIELDS
+        if single and previous[plan.pk][name] != current[plan.pk][name]
+    }
     batch = start_batch_operation(
         project=project, operation_type=BatchOperation.TYPE_CROP_LAYOUT_CHANGE,
         user_name=actor_label, initiated_by_id=user.pk,
         context={
-            selection.parent_field: parent.pk, 'count': len(plans),
+            parent_field: parent.pk, 'count': len(plans),
             '_layout_move': {
                 'season': plans[0].season_id,
                 'layouts': {str(key): row['layout'] for key, row in previous.items()},
@@ -242,6 +270,7 @@ def _apply(
                     'rotation': {'at': previous[plan.pk]['rotation_conflict_accepted_at'],
                                  'by': previous[plan.pk]['rotation_conflict_accepted_by_id']},
                 } if single else {}),
+                **({'allocation': allocation} if allocation else {}),
                 **({'graphic_scene': scene} if scene is not None else {}),
                 'after': (
                     inverse.context['_layout_move']['before'] if inverse else
@@ -271,11 +300,54 @@ def _apply(
     return batch
 
 
-def _with_destination(project, selection, bed, *, inverse=False):
+def bed_change_placement(project, plan: PlantingPlan, bed: Bed) -> tuple[str | None, Bed]:
+    """Why the unchanged layout of ``plan`` cannot move to ``bed`` (#3505), and the bed as sized.
+
+    ``plan`` carries the dates to be saved and is modified. The reason is ``None``
+    when the layout fits at the same position and no placed crop occupies it; the
+    bed's free area is left to the ordinary save check.
+    """
+    width, length = _parent_dimensions(project, 'bed', bed, plan.season)
+    if not width or not length:
+        return 'bed_unmeasured', bed
+    sized = copy(bed)
+    sized.width_m, sized.length_m = width, length
+    selection = LockedLayoutSelection('bed', sized, [plan], width, length)
+    try:
+        _check_destination(
+            project, selection, {plan.pk: plan.layout}, None, inverse=False, single=True,
+        )
+    except CropLayoutMoveConflict as conflict:
+        return {
+            'crop_layout_move_outside': 'bed_too_small',
+            'crop_layout_move_overlap': 'position_occupied',
+        }.get(str(conflict.detail['code'])), sized
+    return None, sized
+
+
+def bed_change_history_basis(project, plan: PlantingPlan) -> tuple[dict, dict]:
+    """The state of a placed plan before its bed changes outside Graphic (#3505)."""
+    previous = _snapshots(project, [plan])
+    return previous, current_position_revisions(project.pk, previous)
+
+
+def record_bed_change(
+    project, plan: PlantingPlan, basis: tuple[dict, dict], *, user, actor_label,
+) -> None:
+    """Record the saved bed change like a Graphic transfer, so one undo restores both."""
+    _record_move(
+        project, 'bed', plan.bed, [plan], *basis, user=user, actor_label=actor_label,
+        single=True,
+    )
+
+
+def _with_destination(project, selection, bed, *, inverse=False, placed=True):
     plan, = selection.plans
     day = plan.planting_date or plan.season.start_date
     if not AvailabilityIndex(project, beds=[bed.pk]).available('bed', bed.pk, day):
         raise CropLayoutUndoConflict() if inverse else CropLayoutMoveConflict('unavailable')
+    if not placed:
+        return replace(selection, parent=bed)
     dated = resolve_geometry(project, geometry_view_date(plan.season), loaded=[bed]).get(
         'bed', bed.pk,
     )
@@ -350,6 +422,22 @@ def move_crop_layouts(project, season_id, data, *, user, actor_label):
     return batch, plans
 
 
+def _source_bed(project, move, season) -> Bed:
+    if 'graphic_scene' in move:
+        scene = lock_graphic_scene(project, move['graphic_scene'], season=season)
+        target = scene.area(('bed', move['source_bed']))
+        if not target.measured and any(move['layouts'].values()):
+            raise CropLayoutUndoConflict()
+        return target.entity
+    # A bed changed in the table or plan form has no Graphic scene (#3505).
+    bed = Bed.objects.select_for_update(of=('self',)).select_related('field').filter(
+        pk=move['source_bed'], project=project, field__project=project,
+    ).first()
+    if bed is None:
+        raise CropLayoutUndoConflict()
+    return bed
+
+
 @transaction.atomic
 def revert_crop_layout_move(project, batch, *, user, actor_label):
     lock_crop_layout_project(project.pk)
@@ -376,11 +464,10 @@ def revert_crop_layout_move(project, batch, *, user, actor_label):
         raise CropLayoutUndoConflict()
     ensure_project_checkpoint(project, user_name=actor_label)
     if 'source_bed' in move and move['source_bed'] != selection.parent.pk:
-        scene = lock_graphic_scene(project, move['graphic_scene'], season=selection.plans[0].season)
-        target = scene.area(('bed', move['source_bed']))
-        if not target.measured:
-            raise CropLayoutUndoConflict()
-        selection = _with_destination(project, selection, target.entity, inverse=True)
+        selection = _with_destination(
+            project, selection, _source_bed(project, move, selection.plans[0].season),
+            inverse=True, placed=any(layouts.values()),
+        )
     return _apply(
         project, selection, layouts, previous, before,
         user=user, actor_label=actor_label, scene=move.get('graphic_scene'),
