@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { cropAPI } from '../api/api';
 import type { Crop, CropSupplierData } from '../api/types';
 import { useTranslation } from '../i18n';
@@ -6,6 +6,7 @@ import { buildCropSavePayload, mapSupplierDataRowToInput } from '../pages/cropsS
 import { CropForm } from './CropForm';
 import { formatCropDisplayName } from './cropDisplay';
 import { DuplicateSupplierOfferError, getDuplicateSupplierEntryIndexes } from './supplierOfferEntries';
+import { toOfferDraftRow, type OpenedSupplierOffer } from './supplierOfferSwitch';
 import { useDefaultOfferCurrency } from './useDefaultOfferCurrency';
 
 interface CropSupplierOfferEditorProps {
@@ -19,20 +20,16 @@ interface CropSupplierOfferEditorProps {
 }
 
 const getOtherOffers = (
-  offers: readonly CropSupplierData[] | undefined,
-  editingOfferId: number | undefined,
+  offers: readonly CropSupplierData[],
+  opened: readonly OpenedSupplierOffer[],
 ): CropSupplierData[] => (
-  (offers ?? []).filter((row) => editingOfferId === undefined || row.id !== editingOfferId)
+  offers.filter((row) => !opened.some((item) => item.offer.id === row.id))
 );
 
-const buildOfferDraft = (crop: Crop, offer: CropSupplierData | undefined, defaultCurrency: string | undefined): Crop => {
-  const draft = offer ?? { supplier_name_input: '', packaging_sizes: [] };
-  const packageCurrency = draft.package_currency || defaultCurrency;
-  return {
-    ...crop,
-    supplier_data: [{ ...draft, ...(packageCurrency ? { package_currency: packageCurrency } : {}) }],
-  };
-};
+const buildOfferDraft = (crop: Crop, offer: CropSupplierData | undefined, defaultCurrency: string | undefined): Crop => ({
+  ...crop,
+  supplier_data: [toOfferDraftRow(offer ?? { supplier_name_input: '', packaging_sizes: [] }, defaultCurrency)],
+});
 
 /**
  * The dedicated editor for one crop-specific supplier offer, shared by crop
@@ -44,10 +41,20 @@ export function CropSupplierOfferEditor({ crop, crops, offer, onSaved, onClose }
   const { t } = useTranslation('crops');
   const defaultOfferCurrency = useDefaultOfferCurrency();
   const [draftCrop] = useState(() => buildOfferDraft(crop, offer, defaultOfferCurrency));
-  const [otherOffers, setOtherOffers] = useState<CropSupplierData[]>(
-    () => getOtherOffers(crop.supplier_data, offer?.id),
-  );
+  const [savedOffers, setSavedOffers] = useState<CropSupplierData[]>(() => crop.supplier_data ?? []);
+  // The saved offers the dialog edits: the requested one, and any the user moves to by choosing its supplier.
+  const [opened, setOpened] = useState<OpenedSupplierOffer[]>(() => (
+    offer ? [{ offer, loaded: draftCrop.supplier_data![0], bySupplierChoice: false }] : []
+  ));
+  const otherOffers = useMemo(() => getOtherOffers(savedOffers, opened), [savedOffers, opened]);
   const [editError, setEditError] = useState('');
+  // A read while saving that the page does not know yet, handed on when the dialog closes unsaved.
+  const unreportedRead = useRef<Crop | null>(null);
+
+  const closeEditor = () => {
+    if (unreportedRead.current) onSaved(unreportedRead.current);
+    onClose();
+  };
 
   const saveOffer = async (draft: Crop) => {
     if (crop.id === undefined) return;
@@ -55,34 +62,39 @@ export function CropSupplierOfferEditor({ crop, crops, offer, onSaved, onClose }
     // Supplier writes replace the collection. Merge into a fresh read so an
     // independently added offer or unrelated crop edit is preserved.
     const latest = (await cropAPI.get(crop.id)).data;
+    unreportedRead.current = latest;
     const existing = latest.supplier_data ?? [];
-    if (offer?.id !== undefined) {
-      const current = existing.find((row) => row.id === offer.id);
-      if (!current || JSON.stringify(mapSupplierDataRowToInput(current))
-        !== JSON.stringify(mapSupplierDataRowToInput(offer))) {
-        setEditError(t('supplierData.changed'));
-        throw new Error('Supplier offer changed while editing');
-      }
+    const changedElsewhere = opened.some(({ offer: openedOffer }) => {
+      const current = existing.find((row) => row.id === openedOffer.id);
+      return !current || JSON.stringify(mapSupplierDataRowToInput(current))
+        !== JSON.stringify(mapSupplierDataRowToInput(openedOffer));
+    });
+    if (changedElsewhere) {
+      setEditError(t('supplierData.changed'));
+      throw new Error('Supplier offer changed while editing');
     }
-    const latestOtherOffers = getOtherOffers(existing, offer?.id);
+    const latestOtherOffers = getOtherOffers(existing, opened);
     const duplicates = getDuplicateSupplierEntryIndexes(draft.supplier_data ?? [], latestOtherOffers);
     if (duplicates.size > 0) {
-      setOtherOffers(latestOtherOffers);
+      setSavedOffers(existing);
       throw new DuplicateSupplierOfferError([...duplicates]);
     }
     const replacement = buildCropSavePayload(draft).supplier_data_input ?? [];
-    const remaining = existing.filter((row) => row.id !== offer?.id).map(mapSupplierDataRowToInput);
+    const remaining = latestOtherOffers.map(mapSupplierDataRowToInput);
     const response = await cropAPI.updateSupplierData(crop.id, [...remaining, ...replacement]);
+    unreportedRead.current = null;
     onSaved(response.data);
     onClose();
   };
 
   return <CropForm crop={draftCrop} crops={crops} section="supplierData"
     otherSupplierOffers={otherOffers}
+    openedSupplierOffers={opened}
+    onOpenedSupplierOffersChange={setOpened}
     saveErrorOverride={editError}
     defaultOfferCurrency={defaultOfferCurrency}
     formKind={crop.variety?.trim() ? 'variety' : 'crop'}
     title={t('form.supplierDataSectionTitle')}
     subtitle={formatCropDisplayName(crop)}
-    onCancel={onClose} onSave={saveOffer} />;
+    onCancel={closeEditor} onSave={saveOffer} />;
 }

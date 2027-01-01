@@ -2,7 +2,8 @@
 
 This page is the **binding specification** for how OpenFarmPlanner searches
 and filters records. It is implemented today by the page search on
-**Anbaupläne** (planting plans). Any later search — in particular an
+**Anbaupläne** (planting plans), with variants for the [crop library](#crop-library),
+[Growing Areas](#growing-areas) and [Seed demand](#seed-demand). Any later search — in particular an
 **app-wide search served by the backend** — must implement exactly these
 rules, so that the same query finds the same records wherever it is typed.
 Change this page first, then every implementation, in the same change.
@@ -254,6 +255,35 @@ follows the same normalization, AND/OR rules, debounce and toolbar
   for the tab's session, so returning from a location/field/bed detail page
   restores it. It is never put into the URL or `localStorage`, and it never
   filters the graphical view.
+
+## Seed demand
+
+The Seed demand table and its phone cards (#3134; rules in
+`frontend/src/pages/seedDemandSearch.ts`, state in `useSeedDemandSearch.ts`,
+UI in `SeedDemandSearchControls.tsx`, tests in `seedDemandSearch.test.ts` and
+`SeedDemand.test.tsx`) follow the same normalization, AND/OR rules, debounce,
+highlighting, synonym hint, toolbar, chips and state scope. Differences:
+
+- Searched texts of a row: the visible crop label "Kultur (Sorte)", and as
+  [synonyms](#synonyms) the crop's own name and its species names
+  (`search/synonymMatch.ts`).
+- The table keeps the width of the full list while search or filters hide rows,
+  so the search field does not move while typing (`useHeldTableWidth.ts`).
+- Filters: **Lieferant** (multi-select) and **Nur unvollständige**. The
+  supplier filter offers the effective suppliers of the shown season (the
+  selected supplier, or the only one a crop has) and **Ohne Lieferant**: crops
+  without supplier data, and crops with several suppliers but no selection.
+  **Nur unvollständige** keeps rows whose demand cannot be calculated, that
+  have no effective supplier, or that have no package suggestion.
+- Sorting by crop (default, ascending) or supplier, in the active locale. Rows
+  without an effective supplier come last in both directions; ties go by crop
+  and variety. The table sorts by its column headers, phones in the filter
+  sheet. The sort order is handed over on a season switch like the search.
+- After an edit (supplier choice or supplier editor) the shown rows stay where
+  they are, even if they no longer match, until the search, a filter or the
+  sorting changes or the page is loaded again.
+- The export scope "Current view" and **Copy table** follow the shown rows;
+  "All records" ignores search, filters and sorting.
 
 ## Why page search is not in the topbar
 

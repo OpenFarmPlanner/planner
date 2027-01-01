@@ -281,7 +281,8 @@
       "symbolsTitle": "Pictogrammen en bediening",
       "symbols": {
         "supplierSelect": "Leverancier per gewas instellen",
-        "packageInfo": "Aanbevolen verpakkingscombinaties bekijken"
+        "packageInfo": "Aanbevolen verpakkingscombinaties bekijken",
+        "search": "Gewassen zoeken en filteren; sorteren op gewas of leverancier"
       }
     },
     "youngPlantDemand": {

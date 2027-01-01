@@ -113,6 +113,23 @@ offer selected in Seed demand first; the retired legacy supplier does not
 affect the order, and crop edits never send the selection back. The package
 amounts and currency provide the inputs for future cost estimates tracked in #921.
 
+### A supplier that already has an offer (#3340)
+
+A crop holds one offer per supplier. What choosing a taken supplier does
+depends on the entry (rules in `supplierOfferSwitch.ts`):
+
+- A new entry holding nothing but its supplier shows the existing offer at once.
+  Until something is edited, choosing another supplier leads back to a new entry
+  (or to that supplier's offer), so a wrong pick never moves the opened offer.
+  An announced hint below the Supplier field names the opened data.
+- A new entry with input, or an existing offer whose supplier is changed, keeps
+  its values and shows the duplicate error with **Edit existing data**. The
+  button asks before discarding input of that entry; other entries are kept.
+
+An offer that is already an entry of the dialog is expanded and the empty entry
+removed. An offer added elsewhere is found by the read before saving; the button
+then opens that read, and closing the dialog hands it to the page.
+
 ### Editor layout (#2032)
 
 The editor is titled **Suppliers & package sizes**, with the crop and variety

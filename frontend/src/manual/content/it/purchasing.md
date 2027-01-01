@@ -6,6 +6,7 @@ Il **fabbisogno di sementi** mostra quante sementi ti servono per la semina dire
 
 - La quantità deriva dalla dose di semina della coltura e dalla superficie pianificata. Per le serie a file, le dosi al metro usano la lunghezza di fila prevista.
 - Imposta un fornitore per coltura. La pagina propone combinazioni di confezioni adatte. Se ce ne sono diversi, **Nessun fornitore** annulla la scelta.
+- Cerca per coltura, varietà o sinonimo, filtra per **Fornitore** o **Solo incomplete** e ordina per coltura o fornitore. Una riga modificata resta al suo posto finché non cambi la ricerca, un filtro o l’ordinamento.
 - La vista del vivaio del [calendario colturale](manual:planting-plans#calendario-colturale) mostra quando seminare.
 
 I trapianti di piantine acquistate non sono inclusi qui.
