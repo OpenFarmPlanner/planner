@@ -266,6 +266,42 @@ describe("PlantingPlans mobile edit after a save", () => {
       });
     });
   });
+
+  it.each([
+    ["actual sowing date", "direct_sowing", { actual_sowing_date: "2026-05-10" }, "Aussaattermin"],
+    ["actual planting date", "pre_cultivation", { actual_transplanting_date: "2026-05-10" }, "Pflanztermin"],
+  ])("saves a note of a plan with only an %s and adds no planned date (#3486)", async (_case, cultivation, actual, field) => {
+    const plan = { ...PLAN_BEFORE, cultivation_type: cultivation, planting_date: null, harvest_date: null, ...actual };
+    apiMocks.planList.mockResolvedValue({ data: { results: [plan] } });
+    apiMocks.planUpdate.mockResolvedValue({ data: plan });
+    const user = await renderMobile();
+    await user.click(await actionsButton());
+    const dialog = await chooseEdit(user);
+    expect(within(dialog).getByRole("textbox", { name: field })).toHaveValue("");
+
+    await user.type(within(dialog).getByRole("textbox", { name: /Notizen/ }), "Mulch");
+    await user.click(within(dialog).getByRole("button", { name: "Speichern", exact: true }));
+
+    await waitFor(() => expect(apiMocks.planUpdate).toHaveBeenCalledTimes(1));
+    const sent = apiMocks.planUpdate.mock.calls[0][1];
+    expect(sent).toMatchObject({ notes: "Mulch" });
+    expect(sent.planting_date).toBeUndefined();
+    expect(Object.keys(sent).filter((key) => key.startsWith("actual_"))).toEqual([]);
+  });
+
+  it("still asks a plan with a planned date for one (#3486)", async () => {
+    apiMocks.planList.mockResolvedValue({
+      data: { results: [{ ...PLAN_BEFORE, actual_sowing_date: "2026-05-12" }] },
+    });
+    const user = await renderMobile();
+    await user.click(await actionsButton());
+    const dialog = await chooseEdit(user);
+    await user.clear(plantingDateOf(dialog));
+    await user.click(within(dialog).getByRole("button", { name: "Speichern", exact: true }));
+
+    expect(within(dialog).getByText("Gib einen gültigen Aussaattermin ein.")).toBeInTheDocument();
+    expect(apiMocks.planUpdate).not.toHaveBeenCalled();
+  });
 });
 
 describe("PlantingPlans phone form in a US customary project (#3231)", () => {

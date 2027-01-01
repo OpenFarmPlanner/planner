@@ -469,6 +469,11 @@ planned date is never dropped. The mobile form offers the same button
 (`records_actual_start` in the form state), relabels the date field as the
 actual date and sends `planting_date: null` with the actual date.
 
+Editing a saved plan with only actual dates (`isActualOnlyPlan`), the phone
+form leaves the planned date empty and optional, and sends no `planting_date`
+while it stays empty (#3486). An entered date is checked as usual and becomes
+the planned one.
+
 The reverse direction (#3205) refuses an actual date that lies in the future.
 The actual date editor compares with the user's local day, keeps the editor
 open, saves nothing and shows the refusal through the grid's error alert
@@ -628,6 +633,9 @@ stays while the new crop allows it (`getAllowedCultivationTypesForCrop()`):
 bought-in plants only with a crop that can be transplanted. Without a crop the
 type is empty and the sowing date is disabled without a message. Editing a plan
 never changes its type by itself, and the table does not fill in a type.
+The form lists only the types the crop allows, as the table does (#3512); the
+current type stays listed until changed. A crop with growing methods and a form
+without a crop list every type.
 
 ### Direct sowing: one date, one column (#3208)
 

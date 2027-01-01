@@ -225,12 +225,15 @@ export function validatePlanForm(
     requiresBed = true,
     hideAreaAndPlants = false,
     plantsFromRows = false,
+    plannedDateOptional = false,
     language,
   }: {
     individual?: boolean;
     requiresBed?: boolean;
     hideAreaAndPlants?: boolean;
     plantsFromRows?: boolean;
+    /** The edited plan has only actual dates (#3486). */
+    plannedDateOptional?: boolean;
     language?: string;
   } = {},
 ): PlanFormValidationResult {
@@ -254,7 +257,9 @@ export function validatePlanForm(
   // A direct sowing's one date field is its sowing date (#3208).
   const direct = isDirectSowingPlan(form);
   const plantingDate = toIsoDateString(parseEditableDateText(form.planting_date, language));
-  if (!form.planting_date.trim() || !plantingDate) {
+  if (plannedDateOptional && !form.planting_date.trim()) {
+    // Left empty, the plan stays without a planned date.
+  } else if (!form.planting_date.trim() || !plantingDate) {
     fieldErrors.planting_date = t(direct
       ? 'plantingPlans:validation.sowingDateRequired' : 'plantingPlans:validation.plantingDateRequired');
   } else if (form.records_actual_start && isFutureActualDate(plantingDate, formatDateToAPI(new Date()))) {
@@ -357,9 +362,9 @@ export function planFormStartDates(
   form: MobileCreateFormState, crop: Crop | undefined, language?: string,
 ): Partial<PlantingPlan> {
   const text = toIsoDateString(parseEditableDateText(form.planting_date, language)) ?? form.planting_date;
-  return form.records_actual_start
-    ? { planting_date: null, ...actualFieldStartFields(form, crop, text) }
-    : { planting_date: text };
+  if (form.records_actual_start) return { planting_date: null, ...actualFieldStartFields(form, crop, text) };
+  // An empty date is left out: a plan with only actual dates keeps none (#3486).
+  return text ? { planting_date: text } : {};
 }
 
 export type PlanFormAreaIntent =

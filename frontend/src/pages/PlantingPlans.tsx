@@ -256,7 +256,7 @@ import { IndividualPlanGenerationRequest } from '../planting-plans/IndividualPla
 import {
   ACTUAL_DATE_FIELDS, displayedPlanDate, displayedPlanDates, getMissingPlannedHarvestReason, getPlanColumnDates, PLANTING_PLAN_DATE_COLUMNS,
   actualFieldStartPayload, isFutureActualDate, isHarvestStartLinked, isRecordablePlannedStart, missingGrowthDurationType, plannedDatesFromColumn, plantingDateActivity, getPlanDateReadOnlyReason, hasInformativeDateComparison, hasOnlyActualDate, showsActualOnlyHint, planDateDeviation, withLinkedHarvestDates, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
-  readPendingActualStart, type ActualPlanDateDrafts,
+  isActualOnlyPlan, readPendingActualStart, type ActualPlanDateDrafts,
 } from "../planting-plans/plantingPlanActualDates";
 import { usePlantingPlanDateMode } from "../planting-plans/usePlantingPlanDateMode";
 import { ActualOnlyPlanDateCell, ActualPlanDateCell, DateComparisonTooltipText, PlannedHarvestTooltipText, PlantingPlanDateModeSelect, RecordedPlanDateCell, type FutureActualDateAlert } from "../planting-plans/PlantingPlanDateCells";
@@ -3338,6 +3338,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         requiresBed: !mobileDirectArea,
         hideAreaAndPlants: Boolean(mobileDirectArea?.layout),
         plantsFromRows: mobileFormRows !== null,
+        plannedDateOptional: mobileEditRow ? isActualOnlyPlan(mobileEditRow) : false,
         language: uiLanguage,
       },
     );

@@ -1,0 +1,28 @@
+id = "3486-phone-plan-form-actual-only"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Auf dem Handy lassen sich Anbaupläne, die nur einen Ist-Termin haben, wieder speichern, ohne einen Plantermin einzutragen."
+
+[text.en]
+summary = "On phones, planting plans that have only an actual date can be saved again, without entering a planned date."
+
+[text.fr]
+summary = "Sur téléphone, les séries qui n’ont qu’une date réelle peuvent de nouveau être enregistrées sans saisir de date prévue."
+
+[text.es]
+summary = "En el móvil, las series que solo tienen una fecha real se pueden volver a guardar sin introducir una fecha prevista."
+
+[text.it]
+summary = "Sul telefono le serie che hanno solo una data effettiva si possono di nuovo salvare senza inserire una data pianificata."
+
+[text.pt]
+summary = "No telemóvel, as séries que só têm uma data real podem voltar a ser guardadas sem indicar uma data planeada."
+
+[text.nl]
+summary = "Op een telefoon kunnen teelten met alleen een werkelijke datum weer worden opgeslagen, zonder een geplande datum in te vullen."
+
+[text.sv]
+summary = "På mobilen går det igen att spara planer som bara har ett faktiskt datum, utan att ange något planerat datum."
