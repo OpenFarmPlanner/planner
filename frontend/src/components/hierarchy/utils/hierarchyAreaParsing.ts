@@ -103,3 +103,39 @@ export const parseRowMeasurements = (
     ? areaFromSides(length, width) : normalizeAreaValue(parseAreaValue(row.area_sqm));
   return { length, width, area };
 };
+
+export interface InvalidDimension {
+  field: 'length_m' | 'width_m';
+  error: string;
+}
+
+/**
+ * The first length or width a table row cannot be saved with, looked for in
+ * `preferredField` first. Empty is allowed; a location's values must be positive.
+ */
+export const findInvalidDimension = (
+  row: Pick<HierarchyRow, 'type' | 'length_m' | 'width_m'>,
+  locale: string = getActiveFormattingLocale(),
+  preferredField?: string,
+): InvalidDimension | null => {
+  const dimensions = [
+    { field: 'length_m', key: 'length' },
+    { field: 'width_m', key: 'width' },
+  ] as const;
+  const ordered = preferredField === 'width_m' ? [dimensions[1], dimensions[0]] : dimensions;
+  for (const { field, key } of ordered) {
+    const value = row[field];
+    const parsed = parseDimensionValue(value, locale);
+    if (value != null && parsed === undefined) {
+      return { field, error: `validation.${key}NotANumber` };
+    }
+    if (parsed == null) continue;
+    if (row.type === 'location' && parsed <= 0) {
+      return { field, error: 'validation.locationDimensionPositive' };
+    }
+    if (parsed < 0) {
+      return { field, error: `validation.${key}NonNegative` };
+    }
+  }
+  return null;
+};

@@ -1404,6 +1404,13 @@ checking for negative values. Two dimensions, including zero, take precedence
 over an entered area. The product or fallback area is rounded to one decimal.
 The caller translates the first error and assigns it to the relevant input.
 
+In the grid an invalid length or width also sets the edit cell's `error` flag
+(`preProcessEditCellProps`), and MUI then never calls `processRowUpdate`. So
+`FieldsBedsHierarchy.tsx` checks the draft with `findInvalidDimension` before
+every way out of the cell (Enter, Ctrl+Enter, Tab, Shift+Tab, clicks inside and
+outside the table) and reports it like an empty name: marked cell, message and
+focus in the cell. Within the row the focus is held once per rejected value.
+
 The sheet still parses localized input before saving on explicit confirmation.
 The grid handles blur and draft preservation or discard. Each editor owns its
 capacity checks, API calls and state updates. When changing a rule outside the
