@@ -186,6 +186,7 @@ import {
 } from '../components/publicCropLibrary/formatters';
 import { formatCalendarDate } from '../../utils/dateFormat';
 import { useMeasurements } from '../../hooks/useMeasurements';
+import { useScrollTopOnSelection } from '../../hooks/useScrollTopOnSelection';
 import { readsTheSame, valuesBeforeRevisions } from '../../crops/cropMeasurements';
 
 type PublicCropLoadStatus = 'loading' | 'success' | 'error';
@@ -588,6 +589,7 @@ export default function PublicCropLibraryPage() {
     () => crops.find((crop) => crop.id === selectedCropId) ?? null,
     [crops, selectedCropId],
   );
+  const detailPaneRef = useScrollTopOnSelection(selectedCrop?.id);
   const isOwnPublicCrop = Boolean(selectedCrop?.is_contributor);
   const canWithdrawOwnEntry = Boolean(
     selectedCrop
@@ -672,8 +674,10 @@ export default function PublicCropLibraryPage() {
   const libraryFilterOptions = useMemo(() => getPublicCropFilterOptions(crops), [crops]);
   const normalizedSearchQuery = normalizePublicCropSearchQuery(query);
   const filterMatchingLibraryCrops = useMemo(
-    () => crops.filter((crop) => matchesPublicCropFilters(crop, libraryFilters, measurements, libraryFilterOptions.plantHealthValues)),
-    [crops, libraryFilters, measurements, libraryFilterOptions.plantHealthValues],
+    () => crops.filter((crop) => matchesPublicCropFilters(
+      crop, libraryFilters, measurements, libraryFilterOptions.plantHealthValues, libraryFilterOptions.harvestMethods,
+    )),
+    [crops, libraryFilters, measurements, libraryFilterOptions.plantHealthValues, libraryFilterOptions.harvestMethods],
   );
   const matchesLibrarySearchQuery = useCallback(
     (crop: PublicCrop, searchQuery: string) => publicCropMatchesSearchQuery(crop, searchQuery, {
@@ -2262,6 +2266,7 @@ export default function PublicCropLibraryPage() {
               }}
             >
               <Card
+                ref={detailPaneRef}
                 variant="outlined"
                 sx={{
                   ...libraryCardSx,

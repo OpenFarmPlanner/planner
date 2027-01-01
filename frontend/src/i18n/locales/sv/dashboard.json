@@ -17,7 +17,7 @@
   },
   "checklist": {
     "title": "Projektstart",
-    "intro": "Med OpenFarmPlanner kan du planera odlingsytor, grödor och odlingsomgångar. Börja med ditt första skifte.",
+    "intro": "Med OpenFarmPlanner kan du planera odlingsytor, grödor och odlingsomgångar.",
     "field": "Lägg till skifte",
     "bed": "Lägg till bädd",
     "crop": "Lägg till gröda",

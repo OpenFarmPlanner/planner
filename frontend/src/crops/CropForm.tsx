@@ -637,6 +637,9 @@ export function CropForm({
   const [duplicateErrorKey, setDuplicateErrorKey] = useState<string>('');
   const [isDuplicateChecking, setIsDuplicateChecking] = useState(false);
   const [publicCropSearchTerm, setPublicCropSearchTerm] = useState('');
+  // A prefilled species' library varieties load only once the Variety field is used.
+  const [varietyFieldUsed, setVarietyFieldUsed] = useState(false);
+  const handleVarietyFocus = useCallback(() => setVarietyFieldUsed(true), []);
   const {
     nameOptions,
     nameOptionsLoading,
@@ -649,6 +652,7 @@ export function CropForm({
     enabled: isProjectForm,
     searchTerm: publicCropSearchTerm,
     nameText: formData.name,
+    knownSpeciesId: varietyFieldUsed ? formData.crop_species ?? null : null,
   });
   const [isSaving, setIsSaving] = useState(false);
   const [supplierOptions, setSupplierOptions] = useState<Supplier[]>([]);
@@ -789,6 +793,7 @@ export function CropForm({
     setDuplicateErrorKey('');
     setIsDuplicateChecking(false);
     setPublicCropSearchTerm('');
+    setVarietyFieldUsed(false);
     setIsDirty(false);
     setIsValid(true);
     setHasSubmitted(false);
@@ -1939,6 +1944,7 @@ export function CropForm({
               varietyOptions={isProjectForm ? varietyOptions : undefined}
               varietyOptionsLoading={varietyOptionsLoading}
               onVarietyCommit={isProjectForm ? handleVarietyCommit : undefined}
+              onVarietyFocus={isProjectForm ? handleVarietyFocus : undefined}
               varietyApplyHint={showVarietyApplyHint && matchedVarietyOption ? (
                 <PublicCropApplyHint
                   hintText={t('form.publicCropApplyHint', { name: matchedVarietyOption.variety || formData.variety || '' })}

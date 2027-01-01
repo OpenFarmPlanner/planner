@@ -21,6 +21,9 @@ import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { EMPTY_TASK_FILTERS, type BoardStatus, type TaskFilters } from '../components/tasks/taskBoard';
 import type { Task, TaskWritePayload } from '../api/types';
 import type { RootLayoutOutletContext } from '../navigation/topbarTypes';
+import { clearSeasonSwitchState, peekSeasonSwitchState, registerSeasonSwitchState } from '../seasons/seasonSwitchState';
+
+const SEASON_STEP_SWITCH_KEY = 'dashboardSeasonStep';
 
 export default function Dashboard() {
   const { t } = useTranslation(['dashboard', 'common']);
@@ -51,6 +54,12 @@ export default function Dashboard() {
   const [crops, setCrops] = useState<Crop[]>([]);
   const [plans, setPlans] = useState<PlantingPlan[]>([]);
   const [hasAnyPlans, setHasAnyPlans] = useState(false);
+  // Creating a season reloads the app; focus then moves to the step that follows it.
+  const seasonRequested = useRef(false);
+  const focusPlanStep = useRef(activeProjectId !== null
+    && peekSeasonSwitchState(activeProjectId, SEASON_STEP_SWITCH_KEY) === true);
+  const planStepRef = useRef<HTMLAnchorElement>(null);
+  useEffect(() => registerSeasonSwitchState(SEASON_STEP_SWITCH_KEY, () => seasonRequested.current || null), []);
   const newTaskPlanId = (location.state as { newTaskPlantingPlanId?: number } | null)?.newTaskPlantingPlanId;
   const initialTaskPlan = newTaskPlanId && seasonId
     ? plans.find(plan => plan.id === newTaskPlanId && plan.season === seasonId) : undefined;
@@ -177,17 +186,29 @@ export default function Dashboard() {
     }
   };
 
-  const firstMissingChecklistStep = getFirstMissingProjectSetupStep({
+  const firstMissingSetupStep = getFirstMissingProjectSetupStep({
     hasFields: fields.length > 0,
     hasBeds: beds.length > 0,
     hasCrops: crops.length > 0,
     hasPlans: hasAnyPlans,
   });
+  const hasSeason = Boolean(context?.hasSeasons);
+  // Only asked for ahead of the first plan, so it never brings back a finished checklist.
+  const firstMissingChecklistStep = firstMissingSetupStep === 'plans' && !hasSeason && !context?.activeSeasonError
+    ? 'season' : firstMissingSetupStep;
+
+  useEffect(() => {
+    if (!focusPlanStep.current || loading || firstMissingChecklistStep !== 'plans' || !planStepRef.current) return;
+    planStepRef.current.focus();
+    focusPlanStep.current = false;
+    if (activeProjectId !== null) clearSeasonSwitchState(activeProjectId, SEASON_STEP_SWITCH_KEY);
+  }, [loading, firstMissingChecklistStep, activeProjectId]);
 
   const checklistItems = [
     { key: 'fields', label: t('dashboard:checklist.field'), done: fields.length > 0 },
     { key: 'beds', label: t('dashboard:checklist.bed'), done: beds.length > 0 },
     { key: 'crops', label: t('dashboard:checklist.crop'), done: crops.length > 0 },
+    { key: 'season', label: t('dashboard:form.createSeason'), done: hasSeason },
     { key: 'plans', label: t('dashboard:checklist.plan'), done: hasAnyPlans },
   ] as const;
 
@@ -206,7 +227,8 @@ export default function Dashboard() {
   }
 
   const isSetupComplete = firstMissingChecklistStep === null;
-  const nextSetupActions = firstMissingChecklistStep ? getTranslatedProjectSetupActions(firstMissingChecklistStep, t) : [];
+  const nextSetupActions = firstMissingChecklistStep && firstMissingChecklistStep !== 'season'
+    ? getTranslatedProjectSetupActions(firstMissingChecklistStep, t) : [];
 
   return (
     <PageContainer mobileInset>
@@ -250,6 +272,14 @@ export default function Dashboard() {
                 );
               })}
             </Stack>
+            {firstMissingChecklistStep === 'season' ? (
+              <Button variant="contained" sx={{ width: { xs: '100%', sm: 'auto' } }} onClick={() => {
+                seasonRequested.current = true;
+                context?.requestSeasonCreation();
+              }}>
+                {t('dashboard:form.createSeason')}
+              </Button>
+            ) : null}
             {nextSetupActions.length > 0 ? (
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
                 {nextSetupActions.map((action, index) => (
@@ -257,6 +287,7 @@ export default function Dashboard() {
                     key={action.to}
                     component={RouterLink}
                     to={action.to}
+                    ref={firstMissingChecklistStep === 'plans' ? planStepRef : undefined}
                     variant={index === 0 ? 'contained' : 'outlined'}
                   >
                     {action.label}

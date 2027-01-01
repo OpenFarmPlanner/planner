@@ -1097,3 +1097,82 @@ describe('CropForm drops the link of a pick when an own name is typed again (#35
     });
   });
 });
+
+describe('CropForm suggests library varieties for a prefilled crop name (#3520)', () => {
+  // The crop is stored under a regional name the library entries do not use.
+  const OWN_VARIETY: Crop = { id: 401, name: 'Paradeiser', variety: 'Eigene', crop_species: 7 };
+  const DIALOGS: [string, { crop?: Crop; initialDraft?: Partial<Crop> }][] = [
+    ['the Add-variety dialog', { initialDraft: { name: 'Paradeiser', variety: '', crop_species: 7 } }],
+    ['the edit dialog of a variety', { crop: OWN_VARIETY }],
+  ];
+  const getVarietyInput = () => screen.getByRole('combobox', { name: /form\.variety/ });
+  const speciesCalls = () => publicCropListMock.mock.calls.filter(([params]) => 'crop_species' in params);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cropDuplicateCheckMock.mockResolvedValue({ data: { exists: false } });
+    supplierListMock.mockResolvedValue({ data: { results: [] } });
+    serve(MONEYMAKER);
+  });
+
+  it.each(DIALOGS)('suggests them in %s without touching the crop name', async (_label, props) => {
+    render(<CropForm {...props} formKind="variety" onSave={vi.fn()} onCancel={() => {}} />);
+
+    fireEvent.focus(getVarietyInput());
+    fireEvent.change(getVarietyInput(), { target: { value: 'Money' } });
+
+    expect(await screen.findByRole('option', { name: 'Moneymaker' })).toBeInTheDocument();
+    expect(getNameInput()).toHaveValue('Paradeiser');
+    expect(publicCropListMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(DIALOGS)('opens %s without request, list, hint or unsaved change', async (_label, props) => {
+    const onCancel = vi.fn();
+    render(<CropForm {...props} formKind="variety" onSave={vi.fn()} onCancel={onCancel} />);
+
+    expect(publicCropListMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.queryByText('form.publicCropApplyHint')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'form.cancel' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask about unsaved changes after only visiting the variety field', async () => {
+    const onCancel = vi.fn();
+    render(<CropForm {...DIALOGS[0][1]} formKind="variety" onSave={vi.fn()} onCancel={onCancel} />);
+
+    fireEvent.focus(getVarietyInput());
+    await waitFor(() => expect(speciesCalls()).toHaveLength(1));
+    fireEvent.blur(getVarietyInput());
+    fireEvent.click(screen.getByRole('button', { name: 'form.cancel' }));
+
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not request them again when the name is typed afterwards', async () => {
+    render(<CropForm {...DIALOGS[0][1]} formKind="variety" onSave={vi.fn()} onCancel={() => {}} />);
+    fireEvent.focus(getVarietyInput());
+    await waitFor(() => expect(speciesCalls()).toHaveLength(1));
+
+    fireEvent.change(getNameInput(), { target: { value: 'Tomate' } });
+    await waitFor(() => expect(publicCropListMock).toHaveBeenCalledWith({ q: 'Tomate' }, expect.any(AbortSignal)));
+    await screen.findByText('form.publicCropApplyHint');
+    fireEvent.change(getVarietyInput(), { target: { value: 'Money' } });
+
+    expect(await screen.findByRole('option', { name: 'Moneymaker' })).toBeInTheDocument();
+    expect(speciesCalls()).toHaveLength(1);
+  });
+
+  it('asks the library nothing for a crop without a crop species', async () => {
+    render(
+      <CropForm initialDraft={{ name: 'Paradeiser', variety: '' }} formKind="variety" onSave={vi.fn()} onCancel={() => {}} />,
+    );
+
+    fireEvent.focus(getVarietyInput());
+    fireEvent.change(getVarietyInput(), { target: { value: 'Money' } });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(publicCropListMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+  });
+});

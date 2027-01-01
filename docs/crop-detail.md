@@ -46,6 +46,12 @@ phone landscape keep their existing document-scrolling detail layout. Cards use
 scrolling with classic scrollbars, short windows, text scaling and the CSS
 viewport corresponding to 200% zoom.
 
+Selecting another crop or variety starts the detail pane at the top, in the
+crops page and in the crop library (`useScrollTopOnSelection`). It is keyed on
+the selected row's id, so saving, cancelling and refetching the same crop keep
+the position, and the crop list keeps its own. Positions are not remembered per
+crop. The layouts that scroll the whole document are not affected.
+
 ## Section order
 
 The read views use this section order:

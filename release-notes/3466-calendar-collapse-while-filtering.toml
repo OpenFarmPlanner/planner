@@ -1,0 +1,28 @@
+id = "3466-calendar-collapse-while-filtering"
+category = "fixed"
+highlight = false
+link = "/app/gantt-chart"
+
+[text.de]
+summary = "Im Anbaukalender kannst du Standorte und Parzellen jetzt auch bei aktivem Filter oder aktiver Suche zu- und aufklappen."
+
+[text.en]
+summary = "In the crop calendar you can now collapse and open locations and fields while a filter or search is active."
+
+[text.fr]
+summary = "Dans le calendrier de culture, vous pouvez désormais replier et déplier sites et parcelles pendant un filtre ou une recherche."
+
+[text.es]
+summary = "En el calendario de cultivos ya puede plegar y desplegar ubicaciones y parcelas con un filtro o una búsqueda activos."
+
+[text.it]
+summary = "Nel calendario colturale ora puoi chiudere e aprire siti e appezzamenti anche con un filtro o una ricerca attivi."
+
+[text.pt]
+summary = "No calendário de cultivo já pode recolher e expandir explorações e parcelas com um filtro ou uma pesquisa ativos."
+
+[text.nl]
+summary = "In de teeltkalender kun je locaties en percelen nu ook in- en uitklappen terwijl een filter of zoekopdracht actief is."
+
+[text.sv]
+summary = "I odlingskalendern kan du nu fälla ihop och öppna odlingsplatser och skiften även när ett filter eller en sökning är aktiv."

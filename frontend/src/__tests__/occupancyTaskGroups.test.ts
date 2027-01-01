@@ -139,4 +139,17 @@ describe('buildOccupancyTaskGroups', () => {
 
     expect(groups.map((group) => group.id)).toEqual(['location-1', 'field-1']);
   });
+
+  it.each([
+    ['search', { searchText: 'Tomate' }],
+    ['location filter', { locationFilter: 1 }],
+    ['field filter', { locationFilter: 1, fieldFilter: 10 }],
+  ])('hides the rows below a collapsed row during a %s', (_label, filter) => {
+    const rows = (open: string[]) => buildOccupancyTaskGroups({
+      ...baseOptions, ...filter, expandedIds: new Set(open),
+    }).map((group) => [group.id, group.isExpanded]);
+
+    expect(rows([])).toEqual([['location-1', false]]);
+    expect(rows(['location-1'])).toEqual([['location-1', true], ['field-1', false]]);
+  });
 });

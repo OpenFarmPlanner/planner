@@ -1,0 +1,28 @@
+id = "3335-calendar-empty-beds-choice"
+category = "improved"
+highlight = false
+link = "/app/gantt-chart"
+
+[text.de]
+summary = "Der Anbaukalender merkt sich je Projekt in diesem Browser, wenn du „Leere Beete ausblenden“ abwählst."
+
+[text.en]
+summary = "The crop calendar now remembers per project, in this browser, that you unchecked “Hide empty beds”."
+
+[text.fr]
+summary = "Le calendrier de culture retient désormais, par projet et dans ce navigateur, que vous avez décoché « Masquer les planches vides »."
+
+[text.es]
+summary = "El calendario de cultivos recuerda ahora, por proyecto y en este navegador, que ha desmarcado «Ocultar los bancales vacíos»."
+
+[text.it]
+summary = "Il calendario colturale ricorda ora, per progetto e in questo browser, che hai deselezionato «Nascondi le aiuole vuote»."
+
+[text.pt]
+summary = "O calendário de cultivo passa a memorizar, por projeto e neste navegador, que desmarcou «Ocultar canteiros vazios»."
+
+[text.nl]
+summary = "De teeltkalender onthoudt nu per project, in deze browser, dat je ‘Lege bedden verbergen’ hebt uitgevinkt."
+
+[text.sv]
+summary = "Odlingskalendern kommer nu ihåg per projekt, i den här webbläsaren, att du har avmarkerat ”Dölj tomma bäddar”."

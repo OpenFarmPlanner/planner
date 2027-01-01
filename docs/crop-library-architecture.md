@@ -1343,9 +1343,13 @@ are two separate suggestion sources
 wired up in `CropForm.tsx`/`BasicInfoSection.tsx`): the Name field
 suggests deduplicated public crop species names only (one option per
 `crop_species`, never a "Species · Variety" combination), and the variety
-fields only offer suggestions — fetched via
-`GET /api/public-crops/?crop_species=<id>` — once the typed name exactly
-matches one of those species suggestions; otherwise they stay free text.
+fields offer suggestions — fetched via
+`GET /api/public-crops/?crop_species=<id>` — for the species the draft is
+already linked to (Add variety, editing a variety), whatever name the crop
+carries, or else once the typed name exactly matches one of those species
+suggestions; otherwise they stay free text. For a linked species the entries
+load when the Sorte field is first focused, not when the dialog opens, and the
+open dialog requests each species once (#3520).
 Both suggestion sources filter out entries whose name or variety looks like
 manual-QA test data (`isLikelyTestPublicCropEntry`) — a display-only
 filter; no public-library rows are deleted for this.
