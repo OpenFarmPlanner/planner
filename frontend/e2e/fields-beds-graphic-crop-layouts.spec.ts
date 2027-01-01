@@ -1742,7 +1742,7 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
   await expect(plantsValue).toHaveText('1.500');
   await expectGraphicDisplayMode(page, 'Kulturen & Aufgaben');
   await expect.poll(() => cropLayoutNames(page, plan.id)).toEqual(['Punktmöhre']);
-  await toolbar.getByRole('textbox', { name: 'Abstand in der Reihe (m)' }).fill('0,08');
+  await toolbar.getByRole('textbox', { name: 'Pflanzabstand (m)' }).fill('0,08');
   await expect(plantsValue).toHaveText('1.500 → 750');
   await expect.poll(async () => {
     const [first, second] = (await points())?.points ?? [];
@@ -2293,7 +2293,7 @@ test('edits a placed crop layout in its selection and removes it (#2349)', async
   await expect(offsetFields(toolbar)).toHaveCount(0);
   const betweenRows = toolbar.getByRole('textbox', { name: 'Reihenabstand (m)' });
   await expect(betweenRows).toHaveValue('0,25');
-  await expect(toolbar.getByRole('textbox', { name: 'Abstand in der Reihe (m)' })).toHaveValue('0,04');
+  await expect(toolbar.getByRole('textbox', { name: 'Pflanzabstand (m)' })).toHaveValue('0,04');
   await betweenRows.fill('0');
   await expect(betweenRows).toHaveAttribute('aria-invalid', 'true');
   // Unsaved values block Edit areas until they are saved or dropped.
