@@ -255,6 +255,23 @@ describe('usePublicCropLibrary field-by-field sync', () => {
     expect(showSnackbar).not.toHaveBeenCalled();
   });
 
+  it('names the taken name and variety when the server refuses the sync', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    publicSyncMock.mockRejectedValue({ isAxiosError: true, response: {
+      status: 409, data: { code: 'crop_variety_conflict', detail: 'Duplicate.' },
+    } });
+    const { result } = renderLibraryHook(vi.fn());
+    let outcome;
+    await act(async () => { outcome = await result.current.handleSyncPublicCrop({
+      acceptedPublicLibraryTerms: false, publicCropId: 77, baseVersion: 4,
+      pullFields: ['name'], pushFields: [], pinFields: [],
+    }); });
+    expect(outcome).toEqual({
+      success: false, code: 'crop_variety_conflict',
+      error: 'Eine Kultur mit diesem Namen und dieser Sorte existiert in diesem Projekt bereits.',
+    });
+  });
+
   it('reports a sync that became a proposal under review', async () => {
     publicSyncMock.mockResolvedValue({
       data: { operation: 'pending_moderation', crop: {}, change_proposal: { id: 1 } },

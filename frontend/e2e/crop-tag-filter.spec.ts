@@ -125,32 +125,68 @@ test.describe('touch tag filtering', () => {
   });
 });
 
-test('minimum and maximum filter labels are shown in full in every language', async ({ page, request }, testInfo) => {
-  test.setTimeout(150_000);
-  await loginWithDeterministicProject(page, request, 'filter-bound-labels', { loginAsAdmin: true });
-  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', { name: 'Bound labels' });
+test('filter labels are shown in full and clear of the arrow in every language', async ({ page, request }, testInfo) => {
+  test.setTimeout(420_000);
+  await loginWithDeterministicProject(page, request, 'filter-labels', { loginAsAdmin: true });
+  // A tag, so the tag field is offered too.
+  const species = (await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/crop-species/')).results[0];
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: species.name, variety: `Filter labels ${Date.now()}`, crop_species: species.id, tags: [tagA],
+    cultivation_types: ['pre_cultivation'], cultivation_type: 'pre_cultivation',
+    growth_duration_pre_cultivation_days: 42, harvest_duration_days: 14,
+  });
+  // A selected entry, so the library offers its filters at every width.
+  const { public_crop: entry } = await apiRequest<{ public_crop: { id: number } }>(
+    page, 'POST', `/crops/${crop.id}/publish-public/`,
+    { accepted_public_library_terms: true, crop_species_id: species.id, original_language_code: 'de' },
+  );
+  const cutOff: string[] = [];
   for (const [language, text] of Object.entries({ de, en, fr, es, it, pt, nl, sv })) {
     await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: language });
     await page.evaluate(choice => {
       localStorage.setItem('ui.language', choice);
       localStorage.setItem('ui.language.pendingChoice', choice);
     }, language);
-    for (const width of [1024, 375]) {
+    for (const width of [1440, 1024, 768, 375]) {
       await page.setViewportSize({ width, height: 900 });
-      // The app may still be reloading itself after the language change.
-      await expect(async () => { await page.goto(`/app/crops?cropId=${crop.id}`); }).toPass();
-      await expect(page.locator('html')).toHaveAttribute('lang', language);
-      if (width < 600) await page.getByRole('button', { name: text.selectCrop, exact: true }).click();
-      await page.getByRole('button', { name: text.filters.openAdvanced, exact: true }).click();
-      const popover = page.locator('#crop-filters-popover');
-      const labels = [text.filters.growthDaysMin, text.filters.growthDaysMax,
-        text.filters.yieldMin.replace('{{area}}', 'm²'), text.filters.yieldMax.replace('{{area}}', 'm²')]
-        .map(label => popover.locator('label', { hasText: label }))
-        .reduce((all, label) => all.or(label));
-      await expect(labels).toHaveCount(4);
-      expect(await labels.evaluateAll(nodes => nodes.filter(node => node.scrollWidth > node.clientWidth)
-        .map(node => node.textContent)), `${language} at ${width}px`).toEqual([]);
-      await page.screenshot({ path: testInfo.outputPath(`filter-bounds-${language}-${width}.png`), animations: 'disabled' });
+      for (const [view, path, popoverId] of [
+        ['my-crops', `/app/crops?cropId=${crop.id}`, '#crop-filters-popover'],
+        ['library', `/app/crop-library?cropId=${entry.id}`, '#public-crop-filters-popover'],
+      ]) {
+        // The app may still be reloading itself after the language change.
+        await expect(async () => { await page.goto(path); }).toPass();
+        await expect(page.locator('html')).toHaveAttribute('lang', language);
+        const open = page.getByRole('button', { name: text.filters.openAdvanced, exact: true });
+        const selector = page.getByRole('button', { name: text.selectCrop, exact: true });
+        await expect(open.or(selector).first()).toBeVisible();
+        if (!await open.isVisible()) await selector.click();
+        await open.click();
+        const popover = page.locator(popoverId);
+        await expect(popover.locator('label', { hasText: text.filters.nutrientDemand })).toBeVisible();
+        if (view === 'my-crops') {
+          // A chosen sowing month adds the growing environment field.
+          const environment = popover.locator('#crop-sowing-environment-filter-label');
+          if (!await environment.isVisible()) {
+            await popover.getByRole('combobox', { name: text.filters.sowingMonth, exact: true }).click();
+            await page.getByRole('option').nth(1).click();
+          }
+          await expect(environment).toBeVisible();
+        }
+        const name = `${view}-${language}-${width}`;
+        await page.screenshot({ path: testInfo.outputPath(`filters-${name}.png`), animations: 'disabled' });
+        const hidden = await popover.locator('.MuiFormControl-root').evaluateAll(fields => fields.flatMap(field => {
+          const label = field.querySelector(':scope > label');
+          if (!label) return [];
+          const arrow = field.querySelector('.MuiSelect-icon, .MuiAutocomplete-popupIndicator');
+          // A label moved into the outline is clear of the arrow.
+          const covered = arrow !== null && label.getAttribute('data-shrink') !== 'true'
+            && label.getBoundingClientRect().right > arrow.getBoundingClientRect().left;
+          return covered || label.scrollWidth > label.clientWidth ? [label.textContent] : [];
+        }));
+        cutOff.push(...hidden.map(label => `${name}: ${label}`));
+        await page.keyboard.press('Escape');
+      }
     }
   }
+  expect(cutOff).toEqual([]);
 });

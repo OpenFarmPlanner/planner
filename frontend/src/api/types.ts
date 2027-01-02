@@ -818,7 +818,10 @@ export type PublicCropSyncPushBlockedReason = 'identity' | 'empty' | 'own_names'
 export type PublicCropSyncPinBlockedReason = 'identity' | 'species_invariant' | 'empty' | 'own_names';
 
 /** `library_value_out_of_range`: the library holds a number outside the allowed crop range (#1252). */
-export type PublicCropSyncPullBlockedReason = 'library_value_out_of_range';
+export type PublicCropSyncPullBlockedReason =
+  | 'library_value_out_of_range'
+  | 'crop_name_conflict'
+  | 'crop_variety_conflict';
 
 export interface CropPublicSyncPreview {
   crop_updated_at?: string;
@@ -1907,6 +1910,8 @@ export interface BulkLibraryFieldGroup {
   pinnable: boolean;
   pin_blocked_reason: PublicCropSyncPinBlockedReason | null;
   local_inherited: boolean;
+  /** Whether taking the library side changes a value of the crop. */
+  writes_library_value: boolean;
   changes: BulkLibraryFieldChange[];
 }
 

@@ -971,6 +971,27 @@ class BulkLibraryUpdateTests(APITestCase):
         self.assertEqual(crop.growth_duration_days, 60)
         self.assertEqual(crop.notes, 'Local note')
 
+    def test_only_moving_the_synced_version_is_no_update(self) -> None:
+        """A crop whose only change is skipped is not reported as updated (#3366)."""
+        pub, crop = self._make_linked_pair(name='Only Blocked Bean')
+        self._bump_public_crop(pub, growth_duration_pre_cultivation_days=4000)
+        safe_pub, safe = self._make_linked_pair(name='Safe Bean')
+        self._bump_public_crop(safe_pub, harvest_duration_days=33)
+
+        preview = self._preview([crop.pk, safe.pk]).json()
+        writes = {
+            item['crop_id']: any(group['writes_library_value'] for group in item['groups'])
+            for item in preview['items']
+        }
+        self.assertEqual(writes, {crop.pk: False, safe.pk: True})
+        result = self._apply([crop.pk, safe.pk], preview['preview_token']).json()
+
+        self.assertEqual(result['updated_count'], 1)
+        self.assertEqual(result['skipped_count'], 1)
+        outcomes = {outcome['crop_id']: outcome for outcome in result['outcomes']}
+        self.assertEqual(outcomes[crop.pk]['status'], 'skipped')
+        self.assertEqual(outcomes[crop.pk]['reason'], 'blocked')
+
     def test_preview_counts_leave_out_values_the_update_skips(self) -> None:
         """The preview announces only what applying then writes (#3236)."""
         pub_both, crop_both = self._make_linked_pair(name='Both Bean')

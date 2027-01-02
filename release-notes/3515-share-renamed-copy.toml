@@ -1,0 +1,28 @@
+id = "3515-share-renamed-copy"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Eine umbenannte Kopie lässt sich wieder mit der Kulturbibliothek abgleichen. Ein schon vergebener Name wird nicht übernommen und nicht vorausgewählt."
+
+[text.en]
+summary = "A renamed copy can be synced with the crop library again. A name that is already taken is not applied and not preselected."
+
+[text.fr]
+summary = "Une copie renommée se synchronise à nouveau avec la bibliothèque de cultures. Un nom déjà pris n'est ni repris ni présélectionné."
+
+[text.es]
+summary = "Una copia renombrada vuelve a sincronizarse con la biblioteca de cultivos. Un nombre ya usado no se aplica ni se preselecciona."
+
+[text.it]
+summary = "Una copia rinominata si sincronizza di nuovo con la biblioteca delle colture. Un nome già in uso non viene applicato né preselezionato."
+
+[text.pt]
+summary = "Uma cópia renomeada volta a sincronizar com a biblioteca de culturas. Um nome já usado não é aplicado nem pré-selecionado."
+
+[text.nl]
+summary = "Een hernoemde kopie kan weer met de gewassenbibliotheek worden gesynchroniseerd. Een bezette naam wordt niet overgenomen of voorgeselecteerd."
+
+[text.sv]
+summary = "En omdöpt kopia kan synkas med grödbiblioteket igen. Ett namn som redan är upptaget används inte och är inte förvalt."
