@@ -49,8 +49,11 @@ def main_commit():
 
 
 def env():
+    inherited = dict(os.environ)
+    # The app opens its socket on the page's own host name, see docs/realtime-updates.md.
+    inherited.pop("VITE_WS_BASE_URL", None)
     return dict(
-        os.environ,
+        inherited,
         PDM_IGNORE_ACTIVE_VENV="1",
         DJANGO_SETTINGS_MODULE="qa_release_settings",
         PYTHONPATH=os.pathsep.join(map(str, (TOOLS, DATA))),

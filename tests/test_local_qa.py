@@ -168,7 +168,8 @@ class LocalQAUpdateTests(unittest.TestCase):
 
     def test_build_opens_sockets_on_the_page_origin(self):
         # Demonstrations open the app on their own host names.
-        self.assertNotIn("VITE_WS_BASE_URL", qa.releases.env())
+        with patch.dict(os.environ, {"VITE_WS_BASE_URL": "ws://127.0.0.1:8000"}):
+            self.assertNotIn("VITE_WS_BASE_URL", qa.releases.env())
 
     def test_fetch_follows_main_without_switching_local_checkout(self):
         with tempfile.TemporaryDirectory() as tmp:
