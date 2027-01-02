@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../i18n";
 import PlantingPlans from "../pages/PlantingPlans";
+import { useRegisterCreateActions } from "../commands/useCommandContext";
 import { UsCustomaryProject } from "./helpers/unitSystem";
 
 const apiMocks = vi.hoisted(() => ({
@@ -389,6 +390,97 @@ describe("PlantingPlans mobile edit after a save", () => {
       await user.click(within(dialog).getByRole("button", { name: "Speichern", exact: true }));
       await expectAreaError(dialog);
     });
+  });
+});
+
+describe("PlantingPlans phone form while it closes (#3576)", () => {
+  // Plant rows lock the count field, so a wrongly kept state would show in the next form.
+  const PLAN = {
+    ...PLAN_BEFORE, plants_count: 40, plant_count_method: "rows", row_count: 4, row_length_m: 5,
+    row_spacing_m: 0.25, in_row_spacing_m: 0.5,
+  };
+  let restoreViewport: () => void;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    apiMocks.planList.mockReset();
+    apiMocks.planUpdate.mockReset();
+    apiMocks.planCreate.mockReset();
+    restoreViewport = withPhoneViewport();
+    apiMocks.cropList.mockResolvedValue({ data: { results: [{ id: 5, name: "Salat" }] } });
+    apiMocks.locationList.mockResolvedValue({ data: { results: [{ id: 1, name: "Hofgarten" }] } });
+    apiMocks.fieldList.mockResolvedValue({ data: { results: [{ id: 11, name: "Nordfeld", location: 1 }] } });
+    apiMocks.bedList.mockResolvedValue({
+      data: { results: [{ id: 101, name: "Beet 1", field: 11, field_name: "Nordfeld", area_sqm: 10 }] },
+    });
+    apiMocks.planList.mockResolvedValue({ data: { results: [PLAN] } });
+  });
+  afterEach(() => restoreViewport());
+
+  const openEdit = async () => {
+    render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
+    const user = userEvent.setup();
+    await user.click(await actionsButton());
+    return { user, dialog: await chooseEdit(user) };
+  };
+  const startNewPlan = (): void => {
+    const actions = vi.mocked(useRegisterCreateActions).mock.calls.at(-1)?.[1] as { handler: () => void }[];
+    act(() => actions[0].handler());
+  };
+  // Read right after the closing action, while the exit transition still shows the form.
+  const expectStillEditing = (dialog: HTMLElement): void => {
+    expect(dialog).toBeInTheDocument();
+    expect(dialog).toHaveAccessibleName("Anbauplan bearbeiten");
+    expect(within(dialog).getByRole("button", { name: "Speichern", exact: true })).toBeInTheDocument();
+    expect(plantingDateOf(dialog)).toHaveValue("10.05.2026");
+  };
+  const gone = (dialog: HTMLElement): Promise<void> => waitFor(() => expect(dialog).not.toBeInTheDocument());
+
+  it("keeps title, button and content after saving and does not save again", async () => {
+    let resolveSave = (): void => undefined;
+    apiMocks.planUpdate.mockImplementation(() => new Promise((resolve) => {
+      resolveSave = () => resolve({ data: PLAN });
+    }));
+    const { user, dialog } = await openEdit();
+    await user.type(within(dialog).getByRole("textbox", { name: /Notizen/ }), "Mulch");
+    const button = within(dialog).getByRole("button", { name: "Speichern", exact: true });
+    fireEvent.click(button);
+    await waitFor(() => expect(apiMocks.planUpdate).toHaveBeenCalledTimes(1));
+    await act(async () => resolveSave());
+
+    expectStillEditing(dialog);
+    await act(async () => { fireEvent.click(button); });
+    expect(apiMocks.planUpdate).toHaveBeenCalledTimes(1);
+    expect(apiMocks.planCreate).not.toHaveBeenCalled();
+    await gone(dialog);
+  });
+
+  it.each([
+    ["Cancel", (dialog: HTMLElement) => fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }))],
+    ["Escape", (dialog: HTMLElement) => fireEvent.keyDown(plantingDateOf(dialog), { key: "Escape" })],
+  ])("keeps title, button and content after %s, then opens an empty new form", async (_name, close) => {
+    const { dialog } = await openEdit();
+    close(dialog);
+
+    expectStillEditing(dialog);
+    await gone(dialog);
+    startNewPlan();
+    const next = await screen.findByRole("dialog", { name: "Anbauplan hinzufügen" });
+    expect(within(next).getByRole("textbox", { name: "Pflanztermin" })).toHaveValue("");
+    expect(within(next).getByRole("textbox", { name: "Pflanzen (≈)" })).toBeEnabled();
+    expect(within(next).getByRole("textbox", { name: "Pflanzen (≈)" })).toHaveValue("");
+  });
+
+  it("shows a new form opened before the last one is gone, and keeps it", async () => {
+    const { dialog } = await openEdit();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    startNewPlan();
+
+    const next = await screen.findByRole("dialog", { name: "Anbauplan hinzufügen" });
+    // Longer than the exit transition, which must not reset the new form.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+    expect(next).toHaveAccessibleName("Anbauplan hinzufügen");
+    expect(within(next).getByRole("button", { name: "Hinzufügen" })).toBeEnabled();
+    expect(within(next).getByRole("textbox", { name: "Pflanzen (≈)" })).toBeEnabled();
   });
 });
 
