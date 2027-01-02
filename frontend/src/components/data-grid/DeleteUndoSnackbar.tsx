@@ -120,6 +120,7 @@ export function DeleteUndoSnackbar({
               fontSize: '0.92rem',
               fontWeight: 600,
               lineHeight: 1.35,
+              overflowWrap: 'break-word',
             }}
           >
             {message}
@@ -133,7 +134,8 @@ export function DeleteUndoSnackbar({
               display: { xs: 'none', sm: 'block' },
             }}
           />
-          <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+          {/* On phones a long label wraps instead of covering the message. */}
+          <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0, maxWidth: { xs: '50%', sm: 'none' } }}>
             <Button
               aria-label={`${undoLabel}: ${message}`}
               size="medium"
