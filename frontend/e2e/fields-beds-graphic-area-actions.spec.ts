@@ -66,8 +66,11 @@ test('parcel and bed menus share the List actions and create beds without leavin
   await parcelTarget.press('Shift+F10');
   await page.getByRole('menu', { name: PARCEL }).getByRole('menuitem', { name: 'Mehrere Beete anlegen' }).click();
   const dialog = page.getByRole('dialog', { name: `Mehrere Beete anlegen in ${PARCEL}` });
-  await dialog.getByRole('spinbutton', { name: 'Anzahl Beete' }).fill('2');
-  await dialog.getByRole('button', { name: '2 Beete anlegen' }).click();
+  const count = dialog.getByRole('spinbutton', { name: 'Anzahl Beete' });
+  // The suggested number arrives with the layout; typing while it does would add to it.
+  await expect(count).not.toHaveValue('');
+  await count.fill('2');
+  await dialog.getByRole('button', { name: '2 Beete anlegen', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('[data-graphical-object-target^="bed:"]')).toHaveCount(3);
   expect(page.url()).toBe(url);
