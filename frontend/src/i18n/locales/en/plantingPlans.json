@@ -55,6 +55,9 @@
     "acceptedArea": "Applied: {{area}}",
     "applyRemainingArea": "Use remaining area",
     "applyBedArea": "Use bed area",
+    "occupiedBy": "Occupied by:",
+    "occupiedByOthers_one": "and {{count}} more planting plan",
+    "occupiedByOthers_other": "and {{count}} more planting plans",
     "successionLimit_one": "A follow-up crop can follow {{crop}} no earlier than {{count}} day after its harvest start ({{date}}).",
     "successionLimit_other": "A follow-up crop can follow {{crop}} no earlier than {{count}} days after its harvest start ({{date}}).",
     "reductionBlocked": {

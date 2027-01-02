@@ -40,6 +40,8 @@ from farm.models import Bed, Crop, PlantingPlan, Project
 from farm.services.crop_display import format_crop_label
 from farm.services.crop_inheritance import (
     GeneralCropIdentityConflict,
+    GeneralCropIndex,
+    build_general_crop_index,
     lock_crop_project,
 )
 from farm.services.growing_area_geometry import AreaTimeline, bed_area_timelines
@@ -550,6 +552,58 @@ def succession_limit_payload(
     }
 
 
+def _shown_period(
+    plan: PlantingPlan, crop_index: GeneralCropIndex,
+) -> tuple[date | None, date | None]:
+    """The period by the dates the plan's card shows, so growers recognize the plan.
+
+    The card names the planned dates, else the recorded field start. A perennial's
+    harvest windows recur, so only its removal date ends the period.
+    """
+    start = plan.planting_date or plan.operational_start_date
+    if plan.is_perennial_planting:
+        return start, plan.clearing_date
+    harvest_start, harvest_end = plan.planned_harvest_dates(crop_index)
+    return start, harvest_end or harvest_start
+
+
+def occupying_plans_payload(
+    capacity: BedCapacity,
+    *,
+    language_code: str,
+    region: str,
+    crop_index: GeneralCropIndex | None = None,
+) -> list[dict[str, Any]]:
+    """The plans taking up area on the bed, largest area first, ties by start date (#3577)."""
+    areas = {
+        item.plan_id: item.area_sqm
+        for item in capacity.occupying_plans if item.area_sqm > ZERO_AREA
+    }
+    if not areas:
+        return []
+    plans = list(
+        PlantingPlan.objects.filter(pk__in=areas)
+        .select_related('crop__crop_species', 'growing_method')
+        .prefetch_related('crop__crop_species__translations')
+    )
+    if crop_index is None:
+        crop_index = build_general_crop_index(plans[0].project_id)
+    periods = {plan.pk: _shown_period(plan, crop_index) for plan in plans}
+    plans.sort(key=lambda plan: (-areas[plan.pk], periods[plan.pk][0] or date.max, plan.pk))
+    return [
+        {
+            'plan_id': plan.pk,
+            'crop_label': (
+                format_crop_label(plan.crop, language_code, region) if plan.crop else ''
+            ),
+            'start_date': start.isoformat() if start else None,
+            'end_date': end.isoformat() if end else None,
+        }
+        for plan in plans
+        for start, end in [periods[plan.pk]]
+    ]
+
+
 def remaining_area_payload(
     capacity: BedCapacity,
     *,
@@ -557,6 +611,7 @@ def remaining_area_payload(
     end: date,
     harvest_start: date | None,
     succession_limit: dict | None,
+    occupying_plans: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """The capacity fields of ``remaining-area``, also sent with a rejected calendar move."""
     free_area = capacity.free_area_sqm
@@ -577,6 +632,7 @@ def remaining_area_payload(
         'end_date': end.isoformat(),
         'harvest_start_date': harvest_start.isoformat() if harvest_start else None,
         'succession_limit': succession_limit,
+        'occupying_plans': occupying_plans,
     }
 
 

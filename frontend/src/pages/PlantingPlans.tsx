@@ -3138,21 +3138,16 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     setMobileFieldErrors({});
     setMobileInvalidFocusSeq(0);
     setMobileEditId(null);
+    setMobileFormRows(null);
     setMobileCreateForm(buildMobileCreateForm(prefill, findPlanCrop(crops, String(prefill?.cropId))));
     setMobileLastEditedField(null);
     resetRotationAcceptance(null, "");
     setIsMobileCreateOpen(true);
   }, [crops, resetRotationAcceptance]);
 
+  // The form keeps its state while it fades out (#3576); every opening sets it anew.
   const closeMobileCreateDialog = (): void => {
     setIsMobileCreateOpen(false);
-    setMobileCreateError("");
-    setMobileCreateErrorAction(null);
-    setMobileFieldErrors({});
-    setMobileInvalidFocusSeq(0);
-    setMobileEditId(null);
-    setMobileFormRows(null);
-    setMobileLastEditedField(null);
   };
 
   const handleMobileLinkedFieldEdited = (field: "area_m2" | "plants_count"): void => {
@@ -3710,6 +3705,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         plantsCount: parseLocalizedNumber(mobileCreateForm.plants_count, numberLocale),
         mode: "noRemainingArea",
         successionLimit: capacity.successionLimit,
+        occupyingPlans: capacity.occupyingPlans,
       });
       return { proceed: false };
     }
@@ -3743,7 +3739,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       cropId: Number(mobileCreateForm.crop) || undefined,
       plantsCount: parseLocalizedNumber(mobileCreateForm.plants_count, numberLocale),
       mode,
-      ...(mode === "bedLimit" ? {} : { successionLimit: capacity.successionLimit }),
+      ...(mode === "bedLimit" ? {} : {
+        successionLimit: capacity.successionLimit, occupyingPlans: capacity.occupyingPlans,
+      }),
     });
     return { proceed: false };
   };
@@ -5033,6 +5031,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 cropId: row.crop ?? undefined,
                 mode: "noRemainingArea",
                 successionLimit: capacity.successionLimit,
+                occupyingPlans: capacity.occupyingPlans,
                 cancelFocusField: "area_m2",
               });
               return false;
@@ -5060,7 +5059,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               cropId: row.crop ?? undefined,
               plantsCount: row.plants_count,
               mode,
-              ...(mode === "bedLimit" ? {} : { successionLimit: capacity.successionLimit }),
+              ...(mode === "bedLimit" ? {} : {
+                successionLimit: capacity.successionLimit, occupyingPlans: capacity.occupyingPlans,
+              }),
             });
             return false;
           })}
@@ -5202,7 +5203,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           acceptance: getRotationAcceptanceControls(mobileRotationKey),
         }}
         onClose={closeMobileCreateDialog}
-        onSubmit={() => void (mobileEditId ? handleMobileUpdate() : handleMobileCreate())}
+        onSubmit={() => {
+          // The button stays while the form fades out and must not save a second time.
+          if (!isMobileCreateOpen) return;
+          void (mobileEditId ? handleMobileUpdate() : handleMobileCreate());
+        }}
       />
       {areaValidationDialog && (
         <AreaValidationDialog

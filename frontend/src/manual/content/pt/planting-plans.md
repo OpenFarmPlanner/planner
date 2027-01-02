@@ -37,7 +37,7 @@ Uma série posicionada num canteiro na vista gráfica também pode ser movida pa
 
 ## Área e número de plantas
 
-Deixar a área em branco ou introduzir **max** usa a área restante do canteiro. Se não houver área livre, uma caixa de diálogo indica-o. Numa nova linha da tabela, a escolha de um canteiro propõe a área livre com o número de plantas. A proposta acompanha o canteiro e as datas até introduzir uma área ou um número de plantas.
+Deixar a área em branco ou introduzir **max** usa a área restante do canteiro. Se não houver área livre, uma caixa de diálogo indica-o. Nomeia as séries que ocupam o canteiro, com as respetivas datas. Numa nova linha da tabela, a escolha de um canteiro propõe a área livre com o número de plantas. A proposta acompanha o canteiro e as datas até introduzir uma área ou um número de plantas.
 
 Sem linhas, o número de plantas é estimado a partir da área e dos espaçamentos (≈). Se definir linhas nos detalhes, é o número de linhas × plantas por linha.
 

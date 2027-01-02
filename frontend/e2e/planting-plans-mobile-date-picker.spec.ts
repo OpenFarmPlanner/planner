@@ -137,6 +137,7 @@ test('mobile plan form fills free bed area for blank/max and blocks double-booki
   await expectDialogFitsViewport(fullDialog, 375);
   await expect(fullDialog.getByText(/Beetfläche:\s*10,00\s*m²/)).toBeVisible();
   await expect(fullDialog.getByText(/Bereits belegt:\s*10,00\s*m²/)).toBeVisible();
+  await expect(fullDialog.getByRole('listitem')).toHaveText(/^Salat · 10\.5\.2026 – \d+\.\d+\.2026$/);
 
   // Nothing was saved.
   const plansAfterBlock = await apiRequest<{ results: Array<{ id: number }> }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
@@ -181,6 +182,7 @@ test('mobile plan form fills free bed area for blank/max and blocks double-booki
   await expect(remainingDialog).toBeVisible();
   await expectDialogFitsViewport(remainingDialog, 375);
   await expect(remainingDialog.getByText(/Verfügbare Restfläche:\s*4,00\s*m²/)).toBeVisible();
+  await expect(remainingDialog.getByRole('listitem')).toHaveText(/^Salat · 10\.5\.2026 – /);
 
   const secondCreated = page.waitForResponse(
     (res) => res.url().endsWith('/api/planting-plans/') && res.request().method() === 'POST',

@@ -37,7 +37,7 @@ Auch ein in der Grafik in einem Beet platzierter Anbauplan lässt sich in der Ta
 
 ## Fläche und Pflanzenanzahl
 
-Ein leeres Flächenfeld oder **max** verwendet die verfügbare Restfläche des Beets. Ist nichts mehr frei, erklärt das ein Dialog. In einer neuen Tabellenzeile schlägt die Beetauswahl die freie Fläche samt Pflanzenanzahl vor. Der Vorschlag folgt Beet und Terminen, bis du selbst eine Fläche oder Pflanzenanzahl eingibst.
+Ein leeres Flächenfeld oder **max** verwendet die verfügbare Restfläche des Beets. Ist nichts mehr frei, erklärt das ein Dialog. Er nennt die Anbaupläne, die das Beet belegen, mit ihren Terminen. In einer neuen Tabellenzeile schlägt die Beetauswahl die freie Fläche samt Pflanzenanzahl vor. Der Vorschlag folgt Beet und Terminen, bis du selbst eine Fläche oder Pflanzenanzahl eingibst.
 
 Ohne Reihen wird die Pflanzenanzahl aus Fläche und Pflanzabständen geschätzt (≈). Legst du in den Details Reihen fest, ergibt sie sich aus Reihenanzahl × Pflanzen pro Reihe.
 

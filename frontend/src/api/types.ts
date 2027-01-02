@@ -4549,6 +4549,15 @@ export interface CropLoss extends CropLossWrite {
   id: number;
 }
 
+/** A plan taking up area on the bed, with the dates its card shows (#3577). */
+export interface BedOccupyingPlan {
+  plan_id: number;
+  /** Empty for a plan without a crop. */
+  crop_label: string;
+  start_date: string | null;
+  end_date: string | null;
+}
+
 export interface RemainingAreaResponse {
   bed_id: number;
   bed_area_sqm: number;
@@ -4564,6 +4573,8 @@ export interface RemainingAreaResponse {
   harvest_start_date?: string | null;
   harvest_overlaps?: HarvestOverlap[];
   succession_limit?: SuccessionLimit | null;
+  /** Largest area first, ties by start date. */
+  occupying_plans?: BedOccupyingPlan[];
 }
 
 /** The `capacity` of a 409 `bed_capacity_exceeded` answer to a checked Crop Calendar move (#1519). */

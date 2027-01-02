@@ -88,7 +88,9 @@ function conflictDialog(plan: PlantingPlan, conflict: BedCapacityConflict): Area
     cropId: plan.crop ?? undefined,
     plantsCount: plan.plants_count,
     mode,
-    ...(mode === 'bedLimit' ? {} : { successionLimit: capacity.successionLimit }),
+    ...(mode === 'bedLimit' ? {} : {
+      successionLimit: capacity.successionLimit, occupyingPlans: capacity.occupyingPlans,
+    }),
     reductionBlocker: conflict.reduction_blocker,
   };
 }

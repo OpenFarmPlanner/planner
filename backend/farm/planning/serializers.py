@@ -72,6 +72,7 @@ from farm.services.bed_capacity import (
     crop_layout_capacity_issue,
     direct_layout_capacity_issue,
     lock_crop_layout_project,
+    occupying_plans_payload,
     planned_area_shortage,
     planned_occupancy_interval,
     remaining_area_payload,
@@ -1598,14 +1599,18 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
         if capacity is None:
             return
         start, end, harvest_start = planned_occupancy_interval(proposed, rule)
+        language_code, region = self._request_language(), self._request_region()
         succession_limit = succession_limit_payload(
             capacity, rule, crop=proposed.crop, start=start, harvest_start=harvest_start,
-            language_code=self._request_language(), region=self._request_region(),
+            language_code=language_code, region=region,
         )
         raise PlannedBedCapacityConflict('bed_capacity_exceeded', {
             **remaining_area_payload(
                 capacity, start=start, end=end, harvest_start=harvest_start,
                 succession_limit=succession_limit,
+                occupying_plans=occupying_plans_payload(
+                    capacity, language_code=language_code, region=region,
+                ),
             ),
             'requested_area_sqm': float(proposed.area_usage_sqm),
             'reduction_blocker': blocker,
@@ -1652,6 +1657,7 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
             current is None or crop_changed
             or proposed.planting_date != current.planting_date
             or proposed.growing_method_id != current.growing_method_id
+            or proposed.cultivation_type != current.cultivation_type
             or proposed.planning_type != current.planning_type
         ):
             proposed.recalculate_harvest_dates()
@@ -1930,16 +1936,22 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
     def _apply_planned_harvest_dates(self, attrs: dict[str, Any]) -> None:
         requested = attrs.keys() & PLANNED_HARVEST_DATE_FIELDS
         current = self.instance
-        moving_planting = (
+        # A fixed date stays while the calculated one moves, so check their order.
+        moving_harvest = (
             current is not None
-            and attrs.get('planting_date', current.planting_date) != current.planting_date
+            and any(
+                attrs.get(field, getattr(current, field)) != getattr(current, field)
+                for field in ('planting_date', 'cultivation_type', 'growing_method')
+            )
             and (current.harvest_date_is_explicit or current.harvest_end_date_is_explicit)
             and attrs.get('crop', current.crop) == current.crop
         )
-        if not requested and not moving_planting:
+        if not requested and not moving_harvest:
             return
         proposed = copy(current) if current else PlantingPlan()
-        for field in ('crop', 'planting_date', 'planning_type', 'growing_method'):
+        for field in (
+            'crop', 'planting_date', 'planning_type', 'cultivation_type', 'growing_method',
+        ):
             if field in attrs:
                 setattr(proposed, field, attrs[field])
         if proposed.crop is None or proposed.planting_date is None:
