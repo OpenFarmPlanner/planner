@@ -3,9 +3,12 @@ from __future__ import annotations
 import os
 import uuid
 from datetime import timedelta
+from functools import cache
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
+from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import PermissionDenied
 from django.db import connection
 from django.db.models import Q
@@ -72,6 +75,25 @@ def _optional_demo_year(value: object) -> int | None:
 
 def _user_email(scenario: str, role: str) -> str:
     return f'{scenario}-{role}@{TEST_EMAIL_DOMAIN}'
+
+
+@cache
+def _fixture_password_hash() -> str:
+    """The hash of the one password all fixture users share.
+
+    Almost every browser test creates three users. Hashing the password for
+    each of them took most of the setup time (#3558).
+    """
+    return make_password(E2E_PASSWORD)
+
+
+def _create_fixture_user(scenario: str, role: str) -> AbstractUser:
+    user = User.objects.create_user(
+        username=f'{scenario}-{role}', email=_user_email(scenario, role), is_active=True,
+    )
+    user.password = _fixture_password_hash()
+    user.save(update_fields=['password'])
+    return user
 
 
 def _scenario_user_emails(scenario: str) -> list[str]:
@@ -180,12 +202,7 @@ class E2EInvitationFixtureView(APIView):
 
     def _setup_empty_user(self, scenario: str) -> dict[str, object]:
         self._reset(scenario)
-        user = User.objects.create_user(
-            username=f'{scenario}-starter',
-            email=_user_email(scenario, 'starter'),
-            password=E2E_PASSWORD,
-            is_active=True,
-        )
+        user = _create_fixture_user(scenario, 'starter')
         record_acceptance(user, DocumentConsent.DOCUMENT_TERMS)
         _grant_fixture_user_trust(user)
         return {'user': {'email': user.email, 'password': E2E_PASSWORD}}
@@ -203,24 +220,9 @@ class E2EInvitationFixtureView(APIView):
         }.get(dataset, f'E2E Project {scenario}')
         project = Project.objects.create(name=project_name, slug=scenario)
 
-        admin = User.objects.create_user(
-            username=f'{scenario}-admin',
-            email=_user_email(scenario, 'admin'),
-            password=E2E_PASSWORD,
-            is_active=True,
-        )
-        invitee = User.objects.create_user(
-            username=f'{scenario}-invitee',
-            email=_user_email(scenario, 'invitee'),
-            password=E2E_PASSWORD,
-            is_active=True,
-        )
-        outsider = User.objects.create_user(
-            username=f'{scenario}-outsider',
-            email=_user_email(scenario, 'outsider'),
-            password=E2E_PASSWORD,
-            is_active=True,
-        )
+        admin = _create_fixture_user(scenario, 'admin')
+        invitee = _create_fixture_user(scenario, 'invitee')
+        outsider = _create_fixture_user(scenario, 'outsider')
         # These fixture users are created directly (bypassing RegisterSerializer,
         # which normally records this), so they need it recorded explicitly or
         # every E2E login would be blocked by the Terms of Service re-consent gate.
