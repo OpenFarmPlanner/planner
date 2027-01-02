@@ -786,5 +786,8 @@
     "cultivationEnvironmentLocation": "Odlingsmiljön anges på skiftet.",
     "cultivationEnvironmentBed": "Odlingsmiljön anges på det överordnade skiftet.",
     "projectReadOnly": "Det här projektet är skrivskyddat för dig."
+  },
+  "selection": {
+    "sameKindAndSite": "Du kan bara markera bäddar eller bara skiften på en och samma odlingsplats tillsammans."
   }
 }

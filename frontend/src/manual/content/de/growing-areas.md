@@ -30,6 +30,7 @@ Bewirtschaftest du mehrere Orte, lege unter **Standorte** weitere an und ergänz
 - Mit dem Symbol **Anbauplan für dieses Beet erstellen** planst du direkt auf einem Beet.
 - Umbenennen, Entfernen und weitere Aktionen findest du per Rechtsklick im Kontextmenü.
 - Beim Entfernen entscheidest du, ob untergeordnete Einträge erhalten bleiben. Behältst du sie, bleiben erfasste Arbeiten ihrer Fläche zugeordnet; reine Planungen werden frei.
+- Mehrere Beete oder mehrere Parzellen eines Standorts entfernst du in einem Schritt: Wähle sie mit `Umschalt`, `Strg` oder `⌘` + Klick aus (auf Touchscreens lange drücken und **Mehrere auswählen**) und wähle **Flächen entfernen**. Du bestätigst höchstens einmal, und **Rückgängig** stellt alle zusammen wieder her.
 
 ## Anbauumgebung und Fruchtfolge
 
