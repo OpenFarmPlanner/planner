@@ -226,7 +226,7 @@ export function usePublicCropLibrary({
   };
   const describePublicSyncError = (error: unknown): string => {
     const code = extractApiErrorCode(error);
-    if (code === 'crop_name_conflict') {
+    if (code === 'crop_name_conflict' || code === 'crop_variety_conflict') {
       return extractApiErrorMessage(error, t, t('library.sync.error'));
     }
     if (code === 'stale_public_crop_version') {

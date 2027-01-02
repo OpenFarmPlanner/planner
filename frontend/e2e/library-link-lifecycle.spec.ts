@@ -965,18 +965,11 @@ for (const width of [375, 1440]) {
       await page.goto(`/app/crops?cropId=${copy.id}`);
       await page.getByTestId('crop-detail-publish-action').click();
       const dialog = page.getByRole('dialog', { name: germanCrops.library.libraryAction.pushUpdate });
-      await dialog.getByRole('button', { name: 'Alle aus Bibliothek', exact: true }).click();
-      const selections = () => dialog.locator('input[type="radio"]').evaluateAll(nodes =>
-        nodes.map(node => ({ value: (node as HTMLInputElement).value, checked: (node as HTMLInputElement).checked })));
-      const choices = await selections();
-      const rejected = page.waitForResponse(response => response.request().method() === 'POST'
-        && response.url().endsWith(`/crops/${copy.id}/public-sync/`));
-      await dialog.getByRole('button', { name: 'Übernehmen', exact: true }).click();
-      const failure = await rejected;
-      expect(failure.status()).toBe(409);
-      expect((await failure.json()).code).toBe('crop_name_conflict');
+      // The library name is taken by the manual crop, so it cannot be chosen (#3515).
       await expect(dialog.getByText(germanCrops.form.cropNameConflict)).toBeVisible();
-      expect(await selections()).toEqual(choices);
+      const libraryName = dialog.getByTestId('public-crop-sync-row-name').locator('[data-choice="library"] input');
+      await expect(libraryName).toBeDisabled();
+      await expect(libraryName).not.toBeChecked();
       const unchanged = (row: State) => ({ id: row.id, name: row.name, variety: row.variety,
         crop_species: row.crop_species, source: row.source_public_crop, version: row.source_public_version,
         pins: row.library_pinned_fields, notes: row.notes, growth: row.growth_duration_days, updated: row.updated_at });

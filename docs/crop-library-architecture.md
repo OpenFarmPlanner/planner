@@ -242,6 +242,11 @@ The public Crop Library follows an open-data model:
   conflicts isolate via savepoints, writes record one grouped `BatchOperation`
   (`source="public_library_bulk_update"`, selectively undoable via project
   history), and the workflow never mutates public entries, proposals, or links.
+- **The preview counts the crops the current choice changes (#3366).** A crop
+  counts when a value is written (`writes_library_value` per group, pins
+  included, or through its updated general crop); moving only the synced version
+  on does not, and such a crop is reported `skipped` (`blocked`, `kept_local`
+  or `unchanged`). The result names kept values and every skipped crop once.
 - **Out-of-range library values are not pullable (#1252).** An older entry
   may still hold a number the crop ranges (`farm/crop_number_ranges.py`)
   refuse. Every pull (single update, field-by-field sync, bulk update) skips
@@ -254,6 +259,12 @@ The public Crop Library follows an open-data model:
   skipped, and such a conflict does not count as something the update would
   apply (#3236). Importing such an entry
   as a new crop is refused with a field error.
+- **A library name that is taken is not pullable (#3515).** An imported copy
+  is renamed ("... (2)") when its name and variety exist already, so the sync
+  preview marks the name (or variety) row with `pull_blocked_reason:
+  "crop_variety_conflict"` or `"crop_name_conflict"`; the row preselects
+  nothing and the other fields can be synced. Such a name also does not leave
+  the copy "modified" after a sync.
 - The library page's "Im Projekt aktualisieren" button is disabled when there
   is nothing to pull. `PublicCropSerializer.project_import_status` carries
   `is_up_to_date`, computed by `is_project_crop_up_to_date()` — the same

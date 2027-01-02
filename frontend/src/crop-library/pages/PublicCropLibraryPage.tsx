@@ -680,9 +680,9 @@ export default function PublicCropLibraryPage() {
   const normalizedSearchQuery = normalizePublicCropSearchQuery(query);
   const filterMatchingLibraryCrops = useMemo(
     () => crops.filter((crop) => matchesPublicCropFilters(
-      crop, libraryFilters, measurements, libraryFilterOptions.plantHealthValues, libraryFilterOptions.harvestMethods,
+      crop, libraryFilters, measurements, libraryFilterOptions.plantHealthValues, libraryFilterOptions.generalEntries,
     )),
-    [crops, libraryFilters, measurements, libraryFilterOptions.plantHealthValues, libraryFilterOptions.harvestMethods],
+    [crops, libraryFilters, measurements, libraryFilterOptions.plantHealthValues, libraryFilterOptions.generalEntries],
   );
   const matchesLibrarySearchQuery = useCallback(
     (crop: PublicCrop, searchQuery: string) => publicCropMatchesSearchQuery(crop, searchQuery, {

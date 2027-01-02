@@ -1,10 +1,11 @@
 import type { PlantHealthSelection, PlantHealthSelections, PublicCrop } from '../api/types';
 import { matchesSeedTypeFilter } from '../crops/seedType';
-import { getCropSpeciesKey } from '../crops/cropHierarchy';
+import { findSpeciesCrop } from '../crops/cropHierarchy';
 import { matchesPlantHealthFilter, normalizePlantHealthSelections } from '../crops/plantHealth';
 import type { Measurements } from '../utils/measurements';
 import { matchesYieldBounds } from '../crops/cropMeasurements';
-import { GROWTH_DURATION_FIELDS } from '../crops/growthDurations';
+import { GROWTH_DURATION_FIELDS, publicCropGrowthDurationTypes } from '../crops/growthDurations';
+import { isEmptyPublicValue } from './components/publicCropLibrary/formatters';
 
 export interface PublicCropFilterState {
   cropFamily: string;
@@ -42,25 +43,22 @@ export interface PublicCropFilterOptions {
   nutrientOptions: string[];
   plantHealthOptions: PlantHealthSelection[];
   plantHealthValues: ReadonlyMap<number, PlantHealthSelections | null>;
-  /** Each entry's harvest method; a variety without one takes the species entry's. */
-  harvestMethods: ReadonlyMap<number, PublicCrop['harvest_method']>;
+  /** The species entry of each variety, whose values it inherits where it has none. */
+  generalEntries: ReadonlyMap<number, PublicCrop>;
 }
 
 export function getPublicCropFilterOptions(crops: readonly PublicCrop[]): PublicCropFilterOptions {
-  const general = new Map<string, PublicCrop>();
-  for (const crop of crops) {
-    const key = getCropSpeciesKey(crop);
-    if (!(crop.variety || '').trim() && !general.has(key)) general.set(key, crop);
-  }
+  const speciesEntries = crops.filter(crop => !(crop.variety || '').trim());
+  const generalEntries = new Map(crops.flatMap<[number, PublicCrop]>(crop => {
+    const general = findSpeciesCrop(crop, speciesEntries);
+    return general ? [[crop.id, general]] : [];
+  }));
   const plantHealthValues = new Map(crops.map(crop => [crop.id,
-    crop.plant_health ?? ((crop.variety || '').trim() ? general.get(getCropSpeciesKey(crop))?.plant_health : null) ?? null,
-  ]));
-  const harvestMethods = new Map(crops.map(crop => [crop.id,
-    crop.harvest_method || ((crop.variety || '').trim() ? general.get(getCropSpeciesKey(crop))?.harvest_method : ''),
+    crop.plant_health ?? generalEntries.get(crop.id)?.plant_health ?? null,
   ]));
   return {
     plantHealthValues,
-    harvestMethods,
+    generalEntries,
     plantHealthOptions: normalizePlantHealthSelections([...plantHealthValues.values()]
       .flatMap(value => value?.entries ?? []).filter(entry => entry.catalogue_identity)),
     cropFamilyOptions: Array.from(new Set(crops.map((entry) => entry.crop_family?.trim()).filter(Boolean) as string[])).sort((a, b) => a.localeCompare(b)),
@@ -72,17 +70,24 @@ export function getPublicCropFilterOptions(crops: readonly PublicCrop[]): Public
 /** Whether a single public crop entry matches the given attribute filters (text search is handled separately by each caller). */
 export function matchesPublicCropFilters(crop: PublicCrop, filters: PublicCropFilterState,
   measurements: Measurements, plantHealthValues?: ReadonlyMap<number, PlantHealthSelections | null>,
-  harvestMethods?: PublicCropFilterOptions['harvestMethods']): boolean {
+  generalEntries?: PublicCropFilterOptions['generalEntries']): boolean {
+  const general = generalEntries?.get(crop.id);
+  // The value the details show: the entry's own, else the inherited one.
+  const shown = <K extends keyof PublicCrop>(field: K): PublicCrop[K] | undefined => (
+    general && isEmptyPublicValue(crop[field]) ? general[field] : crop[field]
+  );
   const parsedGrowthDaysMin = filters.growthDaysMin ? Number(filters.growthDaysMin) : null;
   const parsedGrowthDaysMax = filters.growthDaysMax ? Number(filters.growthDaysMax) : null;
 
   const familyMatches = !filters.cropFamily || (crop.crop_family || '') === filters.cropFamily;
   const varietyMatches = !filters.variety || (crop.variety || '') === filters.variety;
-  const nutrientMatches = !filters.nutrientDemand || (crop.nutrient_demand || '') === filters.nutrientDemand;
+  const nutrientMatches = !filters.nutrientDemand || (shown('nutrient_demand') || '') === filters.nutrientDemand;
 
-  const cultivationValues = crop.cultivation_types && crop.cultivation_types.length > 0
-    ? crop.cultivation_types
-    : (crop.cultivation_type ? [crop.cultivation_type] : []);
+  const listedTypes = shown('cultivation_types');
+  const singleType = shown('cultivation_type');
+  const cultivationValues = listedTypes && listedTypes.length > 0
+    ? listedTypes
+    : (singleType ? [singleType] : []);
   const cultivationMatches = (
     !filters.cultivationType
     || (filters.cultivationType === 'both'
@@ -91,15 +96,20 @@ export function matchesPublicCropFilters(crop: PublicCrop, filters: PublicCropFi
   );
 
   // Any duration the entry shows; with one cultivation type chosen, that type's.
-  const growthValues = (cultivationValues.length > 0 ? cultivationValues : (['pre_cultivation', 'direct_sowing'] as const))
+  // Without named types, its own durations, else the inherited one of the details.
+  const ownDurationTypes = (['pre_cultivation', 'direct_sowing'] as const)
+    .filter((type) => typeof crop[GROWTH_DURATION_FIELDS[type]] === 'number');
+  const durationTypes = cultivationValues.length > 0 ? cultivationValues
+    : ownDurationTypes.length > 0 ? ownDurationTypes : publicCropGrowthDurationTypes(crop, general);
+  const growthValues = durationTypes
     .filter((type) => ['', 'both', type].includes(filters.cultivationType))
-    .map((type) => crop[GROWTH_DURATION_FIELDS[type]]);
+    .map((type) => shown(GROWTH_DURATION_FIELDS[type]));
   const growthMatches = (parsedGrowthDaysMin === null && parsedGrowthDaysMax === null)
     || growthValues.some((days) => typeof days === 'number'
       && days >= (parsedGrowthDaysMin ?? days) && days <= (parsedGrowthDaysMax ?? days));
 
   const yieldMatches = matchesYieldBounds(
-    crop.expected_yield, harvestMethods?.get(crop.id) ?? crop.harvest_method, filters, measurements,
+    shown('expected_yield'), shown('harvest_method'), filters, measurements,
   );
 
   const seedTypeMatches = matchesSeedTypeFilter(crop, filters.seedType);

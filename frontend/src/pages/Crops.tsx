@@ -308,10 +308,14 @@ function Crops() {
     if (Number(window.localStorage.getItem('activeProjectId')) !== projectId) return;
     bulkSelection.completeLibraryUpdateTarget();
     void loadCrops(undefined, projectId);
+    const completed = result.updated_count > 0
+      ? t('library.bulkUpdate.completed', { count: result.updated_count })
+      : t('library.bulkUpdate.completedNoChanges');
+    const kept = result.kept_local_conflicts > 0
+      ? ` ${t('library.bulkUpdate.resultKept', { count: result.kept_local_conflicts })}.`
+      : '';
     showSnackbar(
-      result.updated_count > 0
-        ? t('library.bulkUpdate.completed', { count: result.updated_count })
-        : t('library.bulkUpdate.completedNoChanges'),
+      `${completed}${kept}`,
       result.updated_count > 0 ? 'success' : 'info',
     );
   };
