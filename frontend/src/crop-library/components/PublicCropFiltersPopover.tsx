@@ -91,6 +91,7 @@ export function PublicCropFiltersPopover({
       </FilterSelectField>
       <FilterSelectField
         id="public-crop-cultivation-filter"
+        sx={FULL_WIDTH_ROW}
         label={t('filters.cultivationType')}
         value={filters.cultivationType}
         onChange={(event) => onFilterChange('cultivationType', event.target.value as PublicCropFilterState['cultivationType'])}
@@ -102,6 +103,7 @@ export function PublicCropFiltersPopover({
       </FilterSelectField>
       <FilterSelectField
         id="public-crop-nutrient-filter"
+        sx={FULL_WIDTH_ROW}
         SelectDisplayProps={{ style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}
         label={t('filters.nutrientDemand')}
         value={filters.nutrientDemand}

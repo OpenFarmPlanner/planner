@@ -478,11 +478,9 @@ describe('both popovers', () => {
     expect(screen.queryByLabelText('Familie')).not.toBeInTheDocument();
   });
 
-  it('place the wide filters on their own row', () => {
+  it.each(['Familie', 'Anbauart', 'Nährstoffbedarf'])('gives %s a whole row, clear of the arrow (#3551)', (label) => {
     renderPrivate();
-    const wide = select('Familie').closest('.MuiFormControl-root') as HTMLElement;
-    expect(wide).toHaveStyle({ gridColumn: '1/-1' });
-    const narrow = select('Anbauart').closest('.MuiFormControl-root') as HTMLElement;
-    expect(narrow).not.toHaveStyle({ gridColumn: '1/-1' });
+    const field = select(label).closest('.MuiFormControl-root') as HTMLElement;
+    expect(field).toHaveStyle({ gridColumn: '1/-1' });
   });
 });
