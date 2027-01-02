@@ -29,6 +29,7 @@
     "graphical": "Grafik"
   },
   "graphical": {
+    "linkedPlanUnavailable": "Den här odlingsplanen är inte tillgänglig i det aktiva projektet. Den kanske hör till ett annat projekt.",
     "display": {
       "title": "Grafikvisning",
       "layers": "Lager",

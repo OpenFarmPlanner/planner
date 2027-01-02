@@ -29,6 +29,7 @@
     "graphical": "Grafisch"
   },
   "graphical": {
+    "linkedPlanUnavailable": "Deze teelt is niet beschikbaar in het actieve project. Misschien hoort ze bij een ander project.",
     "display": {
       "title": "Grafiekweergave",
       "layers": "Lagen",

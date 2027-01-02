@@ -1,0 +1,28 @@
+id = "3450-undo-photo-deletion"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Ein gelöschtes Foto an einem Anbauplan lässt sich jetzt direkt über „Rückgängig“ wiederherstellen."
+
+[text.en]
+summary = "A deleted photo on a planting plan can now be brought back right away with “Undo”."
+
+[text.fr]
+summary = "Une photo supprimée d’une série peut être rétablie aussitôt avec « Annuler la dernière action »."
+
+[text.es]
+summary = "Una foto eliminada de una serie ahora se puede recuperar al momento con «Deshacer»."
+
+[text.it]
+summary = "Una foto eliminata da una serie ora si può recuperare subito con «Annulla operazione»."
+
+[text.pt]
+summary = "Uma fotografia eliminada de uma série pode agora ser recuperada de imediato com «Anular»."
+
+[text.nl]
+summary = "Een verwijderde foto bij een teelt haal je nu direct terug met ‘Ongedaan maken’."
+
+[text.sv]
+summary = "Ett borttaget foto i en odlingsplan kan nu hämtas tillbaka direkt med ”Ångra”."

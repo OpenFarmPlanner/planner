@@ -29,6 +29,7 @@
     "graphical": "Graphic"
   },
   "graphical": {
+    "linkedPlanUnavailable": "This planting plan is not available in the active project. It may belong to another project.",
     "display": {
       "title": "Graphic display",
       "layers": "Layers",

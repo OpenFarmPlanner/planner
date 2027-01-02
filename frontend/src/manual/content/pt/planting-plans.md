@@ -86,7 +86,7 @@ Ao atribuir um canteiro, a rotação de culturas é verificada. Se a mesma famí
 
 ## Notas e fotografias
 
-O ícone de notas de uma linha guarda observações, fotografias e anexos diretamente na série.
+O ícone de notas de uma linha guarda observações, fotografias e anexos diretamente na série. Se eliminar uma fotografia, **Anular** na mensagem recupera-a de imediato.
 
 ## Registar colheitas e perdas diretamente
 

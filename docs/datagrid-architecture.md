@@ -1532,6 +1532,16 @@ upload. On touch screens a small selection also gets a magnified control with ni
 re-hovering a row doesn't refetch; the drawer explicitly invalidates that
 cache after upload/delete.
 
+Deleting a photo needs no confirmation (#3450): `usePhotoDeletion` removes it at
+once and offers `DeleteUndoSnackbar`, inside the open drawer (so its focus trap
+reaches **Undo**) and outside it after closing. Undo calls
+`POST /attachments/<id>/restore/`, which recreates the photo from its deletion
+revision with the same ID, caption, image file and timestamps, so it returns to
+its place. It follows the project and season rules of deleting, never duplicates
+a photo, keeps the limit of 10 per note and records a `restored` history entry.
+The image file is available for this because deletion retains it
+(`RetainedUpload`).
+
 The editor itself (Tiptap, the largest frontend dependency) is loaded on demand
 through `LazyRichTextEditor.tsx`. Import that, never `RichTextEditor.tsx`
 directly, or the editor returns to the initial bundle of every page.

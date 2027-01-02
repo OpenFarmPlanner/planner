@@ -20,6 +20,8 @@ interface DeleteUndoSnackbarProps {
    */
   expiresAt?: number;
   disabled?: boolean;
+  /** Keeps the message inside a modal, so its focus trap reaches the Undo button. */
+  disablePortal?: boolean;
   onClose: (reason?: string) => void;
   /** Called after `onClose` when focus was inside the message, so it can be moved. */
   onCloseWhileFocused?: () => void;
@@ -36,6 +38,7 @@ export function DeleteUndoSnackbar({
   autoHideDuration = DELETE_UNDO_DURATION_MS,
   expiresAt,
   disabled = false,
+  disablePortal = false,
   onClose,
   onCloseWhileFocused,
   onUndo,
@@ -68,7 +71,7 @@ export function DeleteUndoSnackbar({
   }, [open, expiresAt, close]);
 
   return (
-    <Portal>
+    <Portal disablePortal={disablePortal}>
       <Snackbar
         open={open}
         autoHideDuration={expiresAt === undefined ? autoHideDuration : null}
@@ -117,6 +120,7 @@ export function DeleteUndoSnackbar({
               fontSize: '0.92rem',
               fontWeight: 600,
               lineHeight: 1.35,
+              overflowWrap: 'break-word',
             }}
           >
             {message}
@@ -130,7 +134,8 @@ export function DeleteUndoSnackbar({
               display: { xs: 'none', sm: 'block' },
             }}
           />
-          <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+          {/* On phones a long label wraps instead of covering the message. */}
+          <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0, maxWidth: { xs: '50%', sm: 'none' } }}>
             <Button
               aria-label={`${undoLabel}: ${message}`}
               size="medium"

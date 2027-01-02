@@ -90,7 +90,7 @@ Under **Odlingsplanering → Kalender** ser du dina odlingsplaner på en tidslin
 
 ## Anteckningar och foton
 
-Med anteckningsikonen på raden sparar du observationer, foton och bilagor direkt i odlingsplanen.
+Med anteckningsikonen på raden sparar du observationer, foton och bilagor direkt i odlingsplanen. Om du tar bort ett foto kan du genast få tillbaka det med **Ångra** i meddelandet.
 
 ## Registrera skördar och bortfall direkt
 

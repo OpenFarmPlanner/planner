@@ -1293,6 +1293,7 @@ test('places the exact existing area and numeric row plans from details and bed 
   // viewport nor opening the sheet commits its localized field draft.
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto(`/app/fields-beds?cropLayoutPlan=${areaPlan.id}&locationId=${location.id}`);
+  await expect(page.getByText('im aktiven Projekt nicht verfügbar')).toHaveCount(0);
   const disclosure = editor.getByRole('button', { name: 'Platzierungsmöhre', exact: true });
   await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
   const areaBefore = await getPlan(areaPlan.id);
@@ -3690,3 +3691,24 @@ for (const [when, offset] of [['future', 1], ['past', -1]] as const) {
     await expect(date).toHaveAccessibleName(new RegExp(`10\\.0?2\\.${year}`));
   });
 }
+
+test('says when a layout link leads outside the active project (#3441)', async ({ page, request }) => {
+  await loginWithDeterministicProject(page, request, 'graphic-foreign-layout-link', { loginAsAdmin: true });
+  const addLocation = async (name: string) => {
+    const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name });
+    await apiRequest(page, 'POST', '/fields/', { name: `${name} Parzelle`, location: location.id, length_m: 8, width_m: 6 });
+    return location;
+  };
+  const linked = await addLocation('Verlinkter Hof');
+  const other = await apiRequest<{ id: number }>(page, 'POST', '/projects/', { name: 'Zweiter Betrieb' });
+  await page.evaluate(id => localStorage.setItem('activeProjectId', String(id)), other.id);
+  await addLocation('Eigener Hof');
+
+  for (const parameter of ['cropLayoutPlan', 'individualPlan']) {
+    await page.goto(`/app/graphic-planning?${parameter}=999999&locationId=${linked.id}`);
+    const notice = page.getByRole('alert').filter({ hasText: 'im aktiven Projekt nicht verfügbar' });
+    await expect(notice).toHaveCount(1);
+    await expect(page.locator('.konvajs-content')).toBeVisible();
+    await expect(page.getByText('Verlinkter Hof')).toHaveCount(0);
+  }
+});

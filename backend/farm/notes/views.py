@@ -4,6 +4,7 @@ from django.core.files.storage import default_storage
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import parsers, status
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -26,6 +27,12 @@ from farm.models import (
     crop_media_upload_path,
 )
 from farm.project_context import get_active_project_or_400, resolve_season_id_from_request
+from farm.services.note_attachment_restore import (
+    MAX_ATTACHMENTS_PER_NOTE,
+    NoteAttachmentLimitReached,
+    NoteAttachmentNotRestorable,
+    restore_note_attachment,
+)
 from farm.services.seasonal_harvest import scope_plans_for_documentation
 
 from .serializers import NoteAttachmentSerializer, NoteAttachmentUploadSerializer
@@ -37,6 +44,15 @@ ALLOWED_MEDIA_UPLOAD_CONTENT_TYPES = {
     'image/webp',
     'image/gif',
 }
+
+
+def _attachment_limit_error() -> Response:
+    return api_error_response(
+        code='note_attachment_limit_reached',
+        detail=f'Attachment limit per note reached ({MAX_ATTACHMENTS_PER_NOTE}).',
+        status_code=status.HTTP_400_BAD_REQUEST,
+        limit=MAX_ATTACHMENTS_PER_NOTE,
+    )
 
 
 def _upload_field_error(*, code: str, field: str, detail: str) -> Response:
@@ -131,13 +147,8 @@ class NoteAttachmentListCreateView(ProjectHistoryActorMixin, APIView):
         plans = scope_plans_for_documentation(active_project.pk, season_id)
         plan = get_object_or_404(plans, pk=note_id)
 
-        if plan.attachments.count() >= 10:
-            return api_error_response(
-                code='note_attachment_limit_reached',
-                detail='Attachment limit per note reached (10).',
-                status_code=status.HTTP_400_BAD_REQUEST,
-                limit=10,
-            )
+        if plan.attachments.count() >= MAX_ATTACHMENTS_PER_NOTE:
+            return _attachment_limit_error()
 
         upload = request.FILES.get('image')
         if upload is None:
@@ -226,3 +237,27 @@ class NoteAttachmentDeleteView(ProjectHistoryActorMixin, APIView):
             user_name=_current_actor_label(request),
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class NoteAttachmentRestoreView(ProjectHistoryActorMixin, APIView):
+    """Undo the deletion of one note attachment."""
+
+    def post(self, request: Request, attachment_id: int) -> Response:
+        active_project = get_active_project_or_400(request)
+        season_id = resolve_season_id_from_request(request)
+        self.bind_project_history_actor(active_project)
+        try:
+            attachment = restore_note_attachment(
+                active_project, attachment_id,
+                season_id=season_id, user_name=_current_actor_label(request),
+            )
+        except NoteAttachmentNotRestorable:
+            return api_error_response(
+                code='note_attachment_not_restorable',
+                detail='This photo can no longer be restored.',
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        except NoteAttachmentLimitReached:
+            return _attachment_limit_error()
+        serializer = NoteAttachmentSerializer(attachment, context={'request': request})
+        return Response(serializer.data)

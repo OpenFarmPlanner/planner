@@ -164,6 +164,8 @@ class RotationFinding:
     break_source: str | None = None
     settings_crop_id: int | None = None
     settings_crop_label: str | None = None
+    # Only on "no_history": plans grow alongside, so the bed is not empty (#3469).
+    has_concurrent_plans: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -181,6 +183,7 @@ class RotationFinding:
             'break_source': self.break_source,
             'settings_crop_id': self.settings_crop_id,
             'settings_crop_label': self.settings_crop_label,
+            'has_concurrent_plans': self.has_concurrent_plans,
         }
 
 
@@ -307,6 +310,7 @@ def evaluate_rotation(
         if crop.family_key and other.crop.family_key == crop.family_key
         and other.first_year <= candidate.checked_last_year
     ]
+    concurrent = [other for other in others if candidate.grows_alongside(other)]
     others = [other for other in others if not candidate.grows_alongside(other)]
     # Plans that started before the candidate, latest first ("Vorkultur").
     previous = sorted(
@@ -335,7 +339,9 @@ def evaluate_rotation(
         missing = [_missing_crop_data(KIND_NO_FAMILY, crop)]
         if _report_missing_data(result, missing, relevant_previous):
             return result
-        return _no_history_or_ok(result, candidate, others, previous, latest_same_family)
+        return _no_history_or_ok(
+            result, candidate, others, concurrent, previous, latest_same_family,
+        )
 
     conflicts = [
         finding for finding in (_conflict_finding(candidate, other) for other in same_family)
@@ -363,7 +369,9 @@ def evaluate_rotation(
         missing.append(_missing_crop_data(KIND_NO_BREAK, crop))
     if _report_missing_data(result, missing, relevant_previous):
         return result
-    return _no_history_or_ok(result, candidate, others, previous, latest_same_family)
+    return _no_history_or_ok(
+        result, candidate, others, concurrent, previous, latest_same_family,
+    )
 
 
 def _relevant_previous(
@@ -428,16 +436,17 @@ def _no_history_or_ok(
     result: RotationResult,
     candidate: RotationOccupancy,
     others: Sequence[RotationOccupancy],
+    concurrent: Sequence[RotationOccupancy],
     previous: Sequence[RotationOccupancy],
     latest_same_family: RotationOccupancy | None,
 ) -> RotationResult:
     """The fitting result: nothing recorded in the checked years, or checked ok."""
     crop = candidate.crop
     window_start = candidate.first_year - max(crop.break_years or 0, 1)
-    has_history = any(
-        other.last_year >= window_start and other.first_year <= candidate.checked_last_year
-        for other in others
-    )
+    def in_checked_years(other: RotationOccupancy) -> bool:
+        return other.last_year >= window_start and other.first_year <= candidate.checked_last_year
+
+    has_history = any(in_checked_years(other) for other in others)
     if not has_history or not crop.family_key:
         # Nothing recorded on the bed in the years that matter (for a culture
         # without family: nothing earlier in its break window): the rotation
@@ -447,6 +456,7 @@ def _no_history_or_ok(
             crop_label=crop.label,
             family_key=crop.family_key,
             family_name=crop.family_name,
+            has_concurrent_plans=any(in_checked_years(other) for other in concurrent),
         ))
         return result
 

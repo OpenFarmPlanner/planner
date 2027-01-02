@@ -360,6 +360,10 @@ independent of selection; unsaved drafts keep their own draft undo in their
 editor. Undo and Redo sit in the toolbar's icon group on wide layouts and inside
 the canvas tools disclosure on compact layouts. Ctrl/⌘+Z, Ctrl/⌘+Y and
 Ctrl/⌘+Shift+Z use the same checked history. An input keeps native text undo.
+A plan link (`cropLayoutPlan` or `individualPlan` with `locationId`) names no
+project. When the loaded areas of the active project lack that location,
+`FieldsBedsPage` says once that the plan is not available here and may belong to
+another project (#3441); Graphic stays on a location of the active project.
 In either crop view, clicking a placed crop layout (#1582)
 selects it. A saved layout of an editable plan, and an automatically arranged
 (`proposed`) one, is edited directly (#2349, #2671): the

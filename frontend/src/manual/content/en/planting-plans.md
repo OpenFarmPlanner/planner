@@ -86,7 +86,7 @@ Assigning a bed checks the crop rotation. If the same crop family returns to the
 
 ## Notes and photos
 
-The notes icon of a row keeps observations, photos and attachments right on the planting plan.
+The notes icon of a row keeps observations, photos and attachments right on the planting plan. If you delete a photo, **Undo** in the message brings it straight back.
 
 ## Record harvests and crop losses directly
 

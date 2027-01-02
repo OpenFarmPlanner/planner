@@ -2332,9 +2332,11 @@ export default function GraphicalFields({
     const clicked = objects.releaseStage(event, selectGraphicEditTarget);
     if (!nameTarget && isLocationEditMode(locationId) && event.target === event.target.getStage() && leaveDimensions()) {
       setDimensionEdit(null);
-      moveSelection.clear();
-      // Areas held after Undo or Duplicate end with a click or tap; panning and zooming keep them (#2180).
-      if (clicked && !currentAreaSelection.mode) clearAreaSelection();
+      // A selection ends with a click or tap; panning and zooming keep it (#2180, #3287).
+      if (clicked) {
+        moveSelection.clear();
+        if (!currentAreaSelection.mode) clearAreaSelection();
+      }
       setGraphicEditPlant(null);
     }
   };

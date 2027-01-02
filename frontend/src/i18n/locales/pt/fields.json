@@ -29,6 +29,7 @@
     "graphical": "Gráfico"
   },
   "graphical": {
+    "linkedPlanUnavailable": "Esta série não está disponível no projeto ativo. Pode pertencer a outro projeto.",
     "display": {
       "title": "Modo de visualização",
       "layers": "Camadas",

@@ -34,6 +34,9 @@ import { invalidateNoteAttachmentsCache } from './noteAttachmentsCache';
 import { markdownComponents } from './markdownComponents';
 import { DisabledActionTooltip } from '../DisabledActionTooltip';
 import { useGuestDemoGuard } from '../../auth/useGuestDemoGuard';
+import { AlertSnackbar } from '../feedback/AlertSnackbar';
+import { DeleteUndoSnackbar } from './DeleteUndoSnackbar';
+import { usePhotoDeletion } from './usePhotoDeletion';
 
 export interface NotesDrawerProps {
   open: boolean;
@@ -117,6 +120,16 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
   const [cameraReady, setCameraReady] = useState<boolean>(false);
   const [cameraTimedOut, setCameraTimedOut] = useState<boolean>(false);
 
+  const {
+    deletedPhotos, deletionError, setDeletionError, deletePhoto, dismissDeletedPhoto, restorePhoto,
+  } = usePhotoDeletion({
+    noteId: open ? noteId : undefined,
+    onChanged: onAttachmentsChanged,
+    setPhotos: (targetNoteId, update) => setAttachmentState((current) => (
+      current.noteId === targetNoteId ? { noteId: targetNoteId, items: update(current.items) } : current
+    )),
+  });
+
   const attachmentsSectionRef = useRef<HTMLDivElement>(null);
   const cameraFileInputRef = useRef<HTMLInputElement>(null);
   const cameraVideoRef = useRef<HTMLVideoElement>(null);
@@ -131,13 +144,14 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
     if (!open) return;
     setActiveTab('edit');
     setConfirmDiscardOpen(false);
+    setDeletionError('');
     if (!noteId) return;
     let cancelled = false;
     void noteAttachmentAPI.list(noteId).then((response) => {
       if (!cancelled) setAttachmentState({ noteId, items: response.data });
     }).catch(() => {});
     return () => { cancelled = true; };
-  }, [open, noteId]);
+  }, [open, noteId, setDeletionError]);
 
   useEffect(() => {
     if (!pendingFile) return;
@@ -334,195 +348,222 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
     await onSave();
   };
 
+  // Inside the open drawer the offers stay reachable by keyboard and sit above
+  // its action buttons; after closing they remain like any other undo offer.
+  const undoOffers = deletedPhotos.map((photo, index) => (
+    <DeleteUndoSnackbar
+      key={photo.attachmentId}
+      open
+      disablePortal={open}
+      message={t('notesDrawer.photoDeleted')}
+      undoLabel={t('actions.undo')}
+      testId="note-photo-delete-snackbar"
+      offsetIndex={open ? index + 1 : index}
+      anchorOrigin={{ vertical: 'bottom', horizontal: open ? 'right' : 'center' }}
+      onClose={() => dismissDeletedPhoto(photo.attachmentId)}
+      onUndo={() => { void restorePhoto(photo); }}
+    />
+  ));
+
   return (
-    <Drawer
-      anchor="right"
-      open={open}
-      onClose={requestClose}
-      slotProps={{
-        paper: { sx: { width: { xs: '100%', sm: '680px' }, maxWidth: '95vw' } }
-      }}
-    >
-      <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', p: 3 }} onKeyDown={handleKeyDown}>
-        <Typography variant="h6" gutterBottom sx={{ overflowWrap: 'anywhere' }}>{title}</Typography>
-        {saveError && <Alert severity="error" sx={{ mb: 1 }}>{saveError}</Alert>}
-        {!readOnly && <Tabs value={activeTab} onChange={(_, newValue) => setActiveTab(newValue)} sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
-          <Tab label={t('notesDrawer.tabs.edit')} value="edit" />
-          <Tab label={t('notesDrawer.tabs.preview')} value="preview" />
-        </Tabs>}
+    <>
+      <Drawer
+        anchor="right"
+        open={open}
+        onClose={requestClose}
+        slotProps={{
+          paper: { sx: { width: { xs: '100%', sm: '680px' }, maxWidth: '95vw' } }
+        }}
+      >
+        <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', p: 3 }} onKeyDown={handleKeyDown}>
+          <Typography variant="h6" gutterBottom sx={{ overflowWrap: 'anywhere' }}>{title}</Typography>
+          {saveError && <Alert severity="error" sx={{ mb: 1 }}>{saveError}</Alert>}
+          {deletionError && (
+            <Alert severity="error" sx={{ mb: 1 }} onClose={() => setDeletionError('')}>{deletionError}</Alert>
+          )}
+          {!readOnly && <Tabs value={activeTab} onChange={(_, newValue) => setActiveTab(newValue)} sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
+            <Tab label={t('notesDrawer.tabs.edit')} value="edit" />
+            <Tab label={t('notesDrawer.tabs.preview')} value="preview" />
+          </Tabs>}
 
-        {noteId && (
-          <Box sx={{ mb: 2 }} ref={attachmentsSectionRef} tabIndex={-1}>
-            {!readOnly && <Stack
-              spacing={1}
-              sx={{
-                mb: 1.5,
-                width: '100%',
-                maxWidth: { xs: '100%', sm: 420 },
-              }}
-            >
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ width: '100%' }}>
-                <Button variant="outlined" sx={{ flex: 1, minHeight: 40 }} onClick={() => { void handleTakePhotoClick(); }}>
-                  {t('notesDrawer.takePhoto')}
-                  <input
-                    ref={cameraFileInputRef}
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    hidden
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) openCropDialog(file);
-                      e.target.value = '';
+          {noteId && (
+            <Box sx={{ mb: 2 }} ref={attachmentsSectionRef} tabIndex={-1}>
+              {!readOnly && <Stack
+                spacing={1}
+                sx={{
+                  mb: 1.5,
+                  width: '100%',
+                  maxWidth: { xs: '100%', sm: 420 },
+                }}
+              >
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ width: '100%' }}>
+                  <Button variant="outlined" sx={{ flex: 1, minHeight: 40 }} onClick={() => { void handleTakePhotoClick(); }}>
+                    {t('notesDrawer.takePhoto')}
+                    <input
+                      ref={cameraFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      hidden
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) openCropDialog(file);
+                        e.target.value = '';
+                      }}
+                    />
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    component="label"
+                    sx={{ flex: 1, minHeight: 40 }}
+                    onClick={(event) => {
+                      // A label opens its file picker natively; stop that before the user picks a photo.
+                      if (blockInGuestDemo('noteAttachments')) {
+                        event.preventDefault();
+                      }
                     }}
-                  />
-                </Button>
-                <Button
-                  variant="outlined"
-                  component="label"
-                  sx={{ flex: 1, minHeight: 40 }}
-                  onClick={(event) => {
-                    // A label opens its file picker natively; stop that before the user picks a photo.
-                    if (blockInGuestDemo('noteAttachments')) {
-                      event.preventDefault();
-                    }
-                  }}
-                >
-                  {t('notesDrawer.selectFromGallery')}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    hidden
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) openCropDialog(file);
-                      e.target.value = '';
-                    }}
-                  />
-                </Button>
-              </Stack>
-              {uploading ? <Typography variant="body2">{t('notesDrawer.uploading')}</Typography> : null}
-            </Stack>}
-            {uploading && <LinearProgress variant="determinate" value={uploadProgress} />}
-            <ImageList cols={4} rowHeight={84}>
-              {attachments.map((attachment) => (
-                <ImageListItem key={attachment.id} sx={{
-                  // Fill the tile and crop evenly; a photo's own aspect ratio must not size the row.
-                  '& .MuiImageListItem-img': { height: '100%', minHeight: 0 },
-                }}>
-                  <img src={attachment.image_url ?? attachment.image} alt={attachment.caption || t('notesDrawer.attachmentAlt')} loading="lazy" style={{ cursor: 'pointer' }} onClick={() => setSelectedImage(attachment.image_url ?? attachment.image)} />
-                  {!readOnly && <IconButton size="small" aria-label={t('actions.delete')} sx={{ position: 'absolute', right: 2, top: 2, bgcolor: (theme) => alpha(theme.palette.common.black, 0.4), color: 'common.white' }} onClick={async () => {
-                    await noteAttachmentAPI.delete(attachment.id);
-                    if (noteId) invalidateNoteAttachmentsCache(noteId);
-                    onAttachmentsChanged?.();
-                    await loadAttachments();
- }}>
-                    <DeleteIcon fontSize="small" />
-                  </IconButton>}
-                </ImageListItem>
-              ))}
-            </ImageList>
-          </Box>
-        )}
-
-        <Box sx={{ flexGrow: 1, mb: 2, overflow: 'auto' }}>
-          {!readOnly && activeTab === 'edit' ? (
-            <LazyRichTextEditor value={value} onChange={onChange} minHeight={260} />
-          ) : (
-            <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, minHeight: '300px' }}>
-              {value ? <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{value}</ReactMarkdown> : <Typography color="text.secondary" sx={{ fontStyle: "italic", }} >{t('notes.empty')}</Typography>}
+                  >
+                    {t('notesDrawer.selectFromGallery')}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      hidden
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) openCropDialog(file);
+                        e.target.value = '';
+                      }}
+                    />
+                  </Button>
+                </Stack>
+                {uploading ? <Typography variant="body2">{t('notesDrawer.uploading')}</Typography> : null}
+              </Stack>}
+              {uploading && <LinearProgress variant="determinate" value={uploadProgress} />}
+              <ImageList cols={4} rowHeight={84}>
+                {attachments.map((attachment) => (
+                  <ImageListItem key={attachment.id} sx={{
+                    // Fill the tile and crop evenly; a photo's own aspect ratio must not size the row.
+                    '& .MuiImageListItem-img': { height: '100%', minHeight: 0 },
+                  }}>
+                    <img src={attachment.image_url ?? attachment.image} alt={attachment.caption || t('notesDrawer.attachmentAlt')} loading="lazy" style={{ cursor: 'pointer' }} onClick={() => setSelectedImage(attachment.image_url ?? attachment.image)} />
+                    {!readOnly && <IconButton size="small" aria-label={t('actions.delete')} sx={{ position: 'absolute', right: 2, top: 2, bgcolor: (theme) => alpha(theme.palette.common.black, 0.4), color: 'common.white' }} onClick={() => { void deletePhoto(attachment); }}>
+                      <DeleteIcon fontSize="small" />
+                    </IconButton>}
+                  </ImageListItem>
+                ))}
+              </ImageList>
             </Box>
           )}
-        </Box>
 
-        <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
-          <DisabledActionTooltip title={loading ? t('disabledReasons.busy') : ''}>
-            <Button onClick={requestClose} disabled={loading} variant="outlined">{t(readOnly ? 'actions.close' : 'actions.cancel')}</Button>
-          </DisabledActionTooltip>
-          {!readOnly && <DisabledActionTooltip title={loading ? t('disabledReasons.busy') : ''}>
-            <Button onClick={() => void handleSaveClick()} variant="contained" color="primary" loading={loading} loadingPosition="start" loadingIndicator={<CircularProgress size={16} />}><span>{t('actions.save')}</span></Button>
-          </DisabledActionTooltip>}
-        </Box>
-      </Box>
-
-      <Dialog open={Boolean(selectedImage)} onClose={() => setSelectedImage(null)} maxWidth="lg" fullWidth>
-        <DialogTitle>{t('notesDrawer.imageDialogTitle')}</DialogTitle>
-        <DialogContent sx={{ display: 'flex', justifyContent: 'center', backgroundColor: 'common.black' }}>{selectedImage && <img src={selectedImage} style={{ width: '100%', maxHeight: '80vh', objectFit: 'contain' }} alt={t('notesDrawer.attachmentPreviewAlt')} />}</DialogContent>
-        <DialogActions><Button onClick={() => setSelectedImage(null)}>{t('actions.close')}</Button></DialogActions>
-      </Dialog>
-
-      <Dialog open={Boolean(pendingFile)} onClose={clearPendingSelection} maxWidth="md" fullWidth
-        slotProps={{ container: { sx: { '@media (any-pointer: coarse)': { alignItems: 'flex-start' } } },
-          paper: { sx: { '@media (max-width: 599px), (max-height: 500px)': {
-          m: 1, width: 'calc(100% - 16px)', maxHeight: 'calc(100% - 16px)',
-        } } } }}>
-        <DialogTitle>{t('notesDrawer.cropDialogTitle')}</DialogTitle>
-        <DialogContent>
-          {uploadError && <Alert severity="error" sx={{ mb: 2 }}>{uploadError}</Alert>}
-          {source && cropRect && <ImageCropStage source={source} rect={cropRect} onChange={setCropRect} />}
-        </DialogContent>
-        <DialogActions disableSpacing sx={{ flexWrap: 'wrap', gap: 1,
-          '@media (max-width: 599px)': { '& .MuiButton-root': { minWidth: 0, minHeight: 44, px: 1 } },
-        }}>
-          <Button onClick={clearPendingSelection}>{t('actions.cancel')}</Button>
-          <Button onClick={() => setCropRect(FULL_IMAGE)}>{t('actions.reset')}</Button>
-          <DisabledActionTooltip title={uploading ? t('disabledReasons.busy') : !source ? t('disabledReasons.selectFile') : ''}>
-            <Button onClick={() => void handleUpload()} disabled={uploading || !source} variant="contained">{t('actions.save')}</Button>
-          </DisabledActionTooltip>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog open={Boolean(cameraStream)} onClose={closeCamera} maxWidth="md" fullWidth>
-        <DialogTitle>{t('notesDrawer.camera.title')}</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', p: 0 }}>
-          {cameraTimedOut ? (
-            <Alert severity="warning" sx={{ m: 2 }}>
-              {t('notesDrawer.camera.noSignal')}
-            </Alert>
-          ) : null}
-          <Box sx={{ position: 'relative', display: 'flex', justifyContent: 'center', backgroundColor: 'common.black' }}>
-            <video
-              ref={attachCameraVideo}
-              autoPlay
-              playsInline
-              muted
-              onLoadedMetadata={() => setCameraReady(true)}
-              style={{ width: '100%', maxHeight: '70vh' }}
-            />
-            {!cameraReady && !cameraTimedOut ? (
-              <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <CircularProgress sx={{ color: 'white' }} />
+          <Box sx={{ flexGrow: 1, mb: 2, overflow: 'auto' }}>
+            {!readOnly && activeTab === 'edit' ? (
+              <LazyRichTextEditor value={value} onChange={onChange} minHeight={260} />
+            ) : (
+              <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, minHeight: '300px' }}>
+                {value ? <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{value}</ReactMarkdown> : <Typography color="text.secondary" sx={{ fontStyle: "italic", }} >{t('notes.empty')}</Typography>}
               </Box>
-            ) : null}
+            )}
           </Box>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={closeCamera}>{t('actions.cancel')}</Button>
-          {cameraTimedOut ? (
-            <Button onClick={handleCameraFallbackToFilePicker} variant="contained">{t('notesDrawer.camera.useFilePicker')}</Button>
-          ) : (
-            <DisabledActionTooltip title={!cameraReady ? t('disabledReasons.cameraNotReady') : ''}>
-              <Button onClick={handleCameraCapture} variant="contained" disabled={!cameraReady}>{t('notesDrawer.camera.capture')}</Button>
-            </DisabledActionTooltip>
-          )}
-        </DialogActions>
-      </Dialog>
 
-      <ConfirmationDialog
-        open={confirmDiscardOpen}
-        fullWidth
-        title={t('notesDrawer.unsavedDialog.title')}
-        message={t('notesDrawer.unsavedDialog.message')}
-        cancelLabel={t('notesDrawer.unsavedDialog.continueEditing')}
-        confirmLabel={t('notesDrawer.unsavedDialog.discardAndClose')}
-        onCancel={() => setConfirmDiscardOpen(false)}
-        onConfirm={() => {
-          setConfirmDiscardOpen(false);
-          onClose();
-        }}
-        cancelButtonProps={{ autoFocus: true, color: 'success', variant: 'contained' }}
-        confirmButtonProps={{ color: 'error', variant: 'contained' }}
-      />
-    </Drawer>
+          <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
+            <DisabledActionTooltip title={loading ? t('disabledReasons.busy') : ''}>
+              <Button onClick={requestClose} disabled={loading} variant="outlined">{t(readOnly ? 'actions.close' : 'actions.cancel')}</Button>
+            </DisabledActionTooltip>
+            {!readOnly && <DisabledActionTooltip title={loading ? t('disabledReasons.busy') : ''}>
+              <Button onClick={() => void handleSaveClick()} variant="contained" color="primary" loading={loading} loadingPosition="start" loadingIndicator={<CircularProgress size={16} />}><span>{t('actions.save')}</span></Button>
+            </DisabledActionTooltip>}
+          </Box>
+          {open && undoOffers}
+        </Box>
+
+        <Dialog open={Boolean(selectedImage)} onClose={() => setSelectedImage(null)} maxWidth="lg" fullWidth>
+          <DialogTitle>{t('notesDrawer.imageDialogTitle')}</DialogTitle>
+          <DialogContent sx={{ display: 'flex', justifyContent: 'center', backgroundColor: 'common.black' }}>{selectedImage && <img src={selectedImage} style={{ width: '100%', maxHeight: '80vh', objectFit: 'contain' }} alt={t('notesDrawer.attachmentPreviewAlt')} />}</DialogContent>
+          <DialogActions><Button onClick={() => setSelectedImage(null)}>{t('actions.close')}</Button></DialogActions>
+        </Dialog>
+
+        <Dialog open={Boolean(pendingFile)} onClose={clearPendingSelection} maxWidth="md" fullWidth
+          slotProps={{ container: { sx: { '@media (any-pointer: coarse)': { alignItems: 'flex-start' } } },
+            paper: { sx: { '@media (max-width: 599px), (max-height: 500px)': {
+            m: 1, width: 'calc(100% - 16px)', maxHeight: 'calc(100% - 16px)',
+          } } } }}>
+          <DialogTitle>{t('notesDrawer.cropDialogTitle')}</DialogTitle>
+          <DialogContent>
+            {uploadError && <Alert severity="error" sx={{ mb: 2 }}>{uploadError}</Alert>}
+            {source && cropRect && <ImageCropStage source={source} rect={cropRect} onChange={setCropRect} />}
+          </DialogContent>
+          <DialogActions disableSpacing sx={{ flexWrap: 'wrap', gap: 1,
+            '@media (max-width: 599px)': { '& .MuiButton-root': { minWidth: 0, minHeight: 44, px: 1 } },
+          }}>
+            <Button onClick={clearPendingSelection}>{t('actions.cancel')}</Button>
+            <Button onClick={() => setCropRect(FULL_IMAGE)}>{t('actions.reset')}</Button>
+            <DisabledActionTooltip title={uploading ? t('disabledReasons.busy') : !source ? t('disabledReasons.selectFile') : ''}>
+              <Button onClick={() => void handleUpload()} disabled={uploading || !source} variant="contained">{t('actions.save')}</Button>
+            </DisabledActionTooltip>
+          </DialogActions>
+        </Dialog>
+
+        <Dialog open={Boolean(cameraStream)} onClose={closeCamera} maxWidth="md" fullWidth>
+          <DialogTitle>{t('notesDrawer.camera.title')}</DialogTitle>
+          <DialogContent sx={{ display: 'flex', flexDirection: 'column', p: 0 }}>
+            {cameraTimedOut ? (
+              <Alert severity="warning" sx={{ m: 2 }}>
+                {t('notesDrawer.camera.noSignal')}
+              </Alert>
+            ) : null}
+            <Box sx={{ position: 'relative', display: 'flex', justifyContent: 'center', backgroundColor: 'common.black' }}>
+              <video
+                ref={attachCameraVideo}
+                autoPlay
+                playsInline
+                muted
+                onLoadedMetadata={() => setCameraReady(true)}
+                style={{ width: '100%', maxHeight: '70vh' }}
+              />
+              {!cameraReady && !cameraTimedOut ? (
+                <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <CircularProgress sx={{ color: 'white' }} />
+                </Box>
+              ) : null}
+            </Box>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={closeCamera}>{t('actions.cancel')}</Button>
+            {cameraTimedOut ? (
+              <Button onClick={handleCameraFallbackToFilePicker} variant="contained">{t('notesDrawer.camera.useFilePicker')}</Button>
+            ) : (
+              <DisabledActionTooltip title={!cameraReady ? t('disabledReasons.cameraNotReady') : ''}>
+                <Button onClick={handleCameraCapture} variant="contained" disabled={!cameraReady}>{t('notesDrawer.camera.capture')}</Button>
+              </DisabledActionTooltip>
+            )}
+          </DialogActions>
+        </Dialog>
+
+        <ConfirmationDialog
+          open={confirmDiscardOpen}
+          fullWidth
+          title={t('notesDrawer.unsavedDialog.title')}
+          message={t('notesDrawer.unsavedDialog.message')}
+          cancelLabel={t('notesDrawer.unsavedDialog.continueEditing')}
+          confirmLabel={t('notesDrawer.unsavedDialog.discardAndClose')}
+          onCancel={() => setConfirmDiscardOpen(false)}
+          onConfirm={() => {
+            setConfirmDiscardOpen(false);
+            onClose();
+          }}
+          cancelButtonProps={{ autoFocus: true, color: 'success', variant: 'contained' }}
+          confirmButtonProps={{ color: 'error', variant: 'contained' }}
+        />
+      </Drawer>
+      {!open && undoOffers}
+      {!open && (
+        <AlertSnackbar
+          open={Boolean(deletionError)}
+          severity="error"
+          message={deletionError}
+          onClose={() => setDeletionError('')}
+        />
+      )}
+    </>
   );
 }

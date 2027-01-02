@@ -400,6 +400,7 @@
     },
     "ok": {
       "text": "Rotazione colturale compatibile: {{reason}}",
+      "textWithoutReason": "Rotazione colturale compatibile.",
       "reasons": {
         "lastFamily": "ultima {{family}} nel {{year}}, coltura precedente {{previousCulture}}.",
         "lastFamilyWithoutPrevious": "ultima {{family}} nel {{year}}.",
