@@ -536,6 +536,206 @@ test.describe('beds follow the length of their parcel (#3364)', () => {
   };
   const START = { parcel: 20, a: 20, b: 12, start: 5 };
 
+  /** Every request that saves something, from now on. */
+  const recordWrites = (page: Page) => {
+    const writes: string[] = [];
+    page.on('request', item => {
+      if (item.url().includes('/api/') && item.method() !== 'GET') writes.push(new URL(item.url()).pathname);
+    });
+    return writes;
+  };
+  const savedPositions = async (page: Page, locationId: number) => {
+    type Placed = { field?: number; bed?: number; x: number; y: number };
+    const layouts = await apiRequest<{ field_layouts: Placed[]; bed_layouts: Placed[] }>(
+      page, 'GET', `/locations/${locationId}/layouts/`);
+    const placed = ({ field, bed, x, y }: Placed) => [bed ?? field, x, y];
+    return { fields: layouts.field_layouts.map(placed), beds: layouts.bed_layouts.map(placed).sort() };
+  };
+  /** Replaces the text of a size field with real key presses. */
+  const typeInto = async (page: Page, input: ReturnType<Page['getByRole']>, text: string) => {
+    await input.click();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type(text);
+  };
+  const pressEnterAndWait = async (page: Page) => {
+    const committed = waitForDimensionCommit(page);
+    await page.keyboard.press('Enter');
+    expect((await committed).ok(), await (await committed).text()).toBe(true);
+    await waitForGraphicWriteIdle(page, 'undo');
+  };
+  /** A history key in the field that holds the cursor, which keeps it. */
+  const stepInField = async (page: Page, key: string, input: ReturnType<Page['getByRole']>, shown: string) => {
+    const reverted = page.waitForResponse(response => response.url().endsWith('/revert/'));
+    await page.keyboard.press(key);
+    expect((await reverted).ok(), await (await reverted).text()).toBe(true);
+    await expect(input).toHaveValue(shown);
+    await expect(input).toBeFocused();
+  };
+  /** Clicks beside the fields, on the area below them. */
+  const leaveField = async (page: Page, input: ReturnType<Page['getByRole']>) => {
+    await page.getByTestId('graphical-area-dimensions').getByText(/^Fläche: /).click();
+    await expect(input).not.toBeFocused();
+  };
+
+  test('Ctrl+Z in the field of a saved length undoes the change with its beds, and leaving saves nothing (#3600)', async ({ page, request }) => {
+    const { location, field, drawn, saved } = await setupBeds(page, request, 'graphic-beds-field-undo');
+    await openGraphicEditor(page, location.id);
+    await selectParcel(page, field.id);
+    const before = await savedPositions(page, location.id);
+    const length = panelOf(page).getByRole('textbox', { name: 'Länge (m)' });
+    await typeInto(page, length, '10');
+    await pressEnterAndWait(page);
+    await expect.poll(saved).toEqual([10, 10, 10]);
+    await expect(length).toBeFocused();
+
+    const writes = recordWrites(page);
+    await stepInField(page, 'Control+z', length, '20');
+    await expect.poll(saved).toEqual([20, 20, 12]);
+    await expect.poll(drawn).toEqual(START);
+    expect(await savedPositions(page, location.id)).toEqual(before);
+    await waitForGraphicWriteIdle(page, 'redo');
+    await leaveField(page, length);
+    expect(await saved()).toEqual([20, 20, 12]);
+    expect(writes).toEqual([expect.stringMatching(/\/revert\/$/)]);
+  });
+
+  test('Ctrl+Z in a length field changes only the text until it is saved (#3600)', async ({ page, request }) => {
+    const { location, field, drawn, saved } = await setupBeds(page, request, 'graphic-beds-field-text-undo');
+    await openGraphicEditor(page, location.id);
+    await selectParcel(page, field.id);
+    const length = panelOf(page).getByRole('textbox', { name: 'Länge (m)' });
+    const writes = recordWrites(page);
+    await typeInto(page, length, '10');
+    await page.keyboard.press('Control+z');
+    await expect(length).toHaveValue('1');
+    await page.keyboard.press('Control+z');
+    await expect(length).toHaveValue('20');
+    await expect.poll(drawn).toEqual(START);
+    await leaveField(page, length);
+    expect(await saved()).toEqual([20, 20, 12]);
+    expect(writes).toEqual([]);
+
+    await typeInto(page, length, '10');
+    await pressEnterAndWait(page);
+    writes.length = 0;
+    // Typed after the save: first the text goes back, only then the saved change.
+    await page.keyboard.type('5');
+    await expect(length).toHaveValue('105');
+    await page.keyboard.press('Control+z');
+    await expect(length).toHaveValue('10');
+    expect(await saved()).toEqual([10, 10, 10]);
+    expect(writes).toEqual([]);
+    await stepInField(page, 'Control+z', length, '20');
+    await expect.poll(saved).toEqual([20, 20, 12]);
+
+    // Escape still drops typed text first, without a write.
+    writes.length = 0;
+    await expect(length).toBeEditable();
+    await typeInto(page, length, '7');
+    await page.keyboard.press('Escape');
+    await expect(length).toHaveValue('20');
+    expect(writes).toEqual([]);
+  });
+
+  test('two saved lengths are undone and redone one by one from the field (#3600)', async ({ page, request }) => {
+    const { location, field, drawn, saved } = await setupBeds(page, request, 'graphic-beds-field-undo-twice');
+    await openGraphicEditor(page, location.id);
+    await selectParcel(page, field.id);
+    const length = panelOf(page).getByRole('textbox', { name: 'Länge (m)' });
+    for (const value of ['15', '10']) {
+      await typeInto(page, length, value);
+      await pressEnterAndWait(page);
+    }
+    await expect.poll(saved).toEqual([10, 10, 10]);
+
+    const writes = recordWrites(page);
+    for (const [key, shown, lengths] of [
+      ['Control+z', '15', [15, 15, 12]], ['Control+z', '20', [20, 20, 12]],
+      ['Control+y', '15', [15, 15, 12]], ['Control+Shift+z', '10', [10, 10, 10]],
+      ['Control+z', '15', [15, 15, 12]], ['Control+z', '20', [20, 20, 12]],
+    ] as const) {
+      await stepInField(page, key, length, shown);
+      await expect.poll(saved).toEqual(lengths);
+      await expect(length).toBeEditable();
+    }
+    await expect.poll(drawn).toEqual(START);
+    // Nothing is left to undo: the text stays as saved.
+    await page.keyboard.press('Control+z');
+    await expect(length).toHaveValue('20');
+    await leaveField(page, length);
+    expect(await saved()).toEqual([20, 20, 12]);
+    expect(writes).toHaveLength(6);
+  });
+
+  test('a parcel width and a bed length and width are undone from their fields the same way (#3600)', async ({ page, request }) => {
+    const { location, field, b } = await setupBeds(page, request, 'graphic-beds-field-undo-sides');
+    await openGraphicEditor(page, location.id);
+    const before = await savedPositions(page, location.id);
+    const sizes = async () => {
+      const [parcel, bed] = await Promise.all([
+        apiRequest<{ length_m: number; width_m: number }>(page, 'GET', `/fields/${field.id}/`),
+        apiRequest<{ length_m: number; width_m: number }>(page, 'GET', `/beds/${b.id}/`),
+      ]);
+      return { parcel: [parcel.length_m, parcel.width_m], bed: [bed.length_m, bed.width_m] };
+    };
+    const original = { parcel: [20, 10], bed: [12, 2] };
+    const writes = recordWrites(page);
+
+    for (const { target, name, typed, shown, changed } of [
+      { target: 'field', name: 'Breite (m)', typed: '6', shown: '10', changed: { parcel: [20, 6], bed: [12, 2] } },
+      { target: 'bed', name: 'Länge (m)', typed: '8', shown: '12', changed: { parcel: [20, 10], bed: [8, 2] } },
+      { target: 'bed', name: 'Breite (m)', typed: '1', shown: '2', changed: { parcel: [20, 10], bed: [12, 1] } },
+    ] as const) {
+      await test.step(`${target} ${name}`, async () => {
+        if (target === 'field') await selectParcel(page, field.id);
+        else {
+          const point = await canvasInteractionPoint(page, `bed-rect-${b.id}`);
+          await page.mouse.click(point.x, point.y);
+        }
+        const input = page.getByTestId('graphical-area-dimensions').getByRole('textbox', { name });
+        await expect(input).toHaveValue(shown);
+        await typeInto(page, input, typed);
+        await pressEnterAndWait(page);
+        await expect.poll(sizes).toEqual(changed);
+        await stepInField(page, 'Control+z', input, shown);
+        await expect.poll(sizes).toEqual(original);
+        expect(await savedPositions(page, location.id)).toEqual(before);
+        await waitForGraphicWriteIdle(page, 'redo');
+        writes.length = 0;
+        await leaveField(page, input);
+        expect(await sizes()).toEqual(original);
+        expect(writes).toEqual([]);
+      });
+    }
+  });
+
+  test('Ctrl+Z while the length is still being saved neither loses nor repeats the save (#3600)', async ({ page, request }) => {
+    const { location, field, saved } = await setupBeds(page, request, 'graphic-beds-field-undo-saving');
+    await openGraphicEditor(page, location.id);
+    await selectParcel(page, field.id);
+    const length = panelOf(page).getByRole('textbox', { name: 'Länge (m)' });
+    let release = () => {};
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/growing-area-geometry/confirm/', async route => {
+      await held;
+      await route.continue();
+    });
+    const writes = recordWrites(page);
+    await typeInto(page, length, '10');
+    const committed = waitForDimensionCommit(page);
+    await page.keyboard.press('Enter');
+    await expect(length).not.toBeEditable();
+    await page.keyboard.press('Control+z');
+    await expect(length).toHaveValue('10');
+    release();
+    expect((await committed).ok(), await (await committed).text()).toBe(true);
+    await waitForGraphicWriteIdle(page, 'undo');
+    await expect.poll(saved).toEqual([10, 10, 10]);
+    expect(writes.filter(path => path.endsWith('/confirm/') || path.endsWith('/revert/'))).toHaveLength(1);
+    await stepInField(page, 'Control+z', length, '20');
+    await expect.poll(saved).toEqual([20, 20, 12]);
+  });
+
   test('shows the result while dragging, saves it on release and restores it in one step', async ({ page, request }) => {
     const { location, field, drawn, saved } = await setupBeds(page, request, 'graphic-beds-follow');
     await openGraphicEditor(page, location.id);

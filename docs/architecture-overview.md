@@ -359,7 +359,8 @@ Both modes use the committed history for saved area and plant changes,
 independent of selection; unsaved drafts keep their own draft undo in their
 editor. Undo and Redo sit in the toolbar's icon group on wide layouts and inside
 the canvas tools disclosure on compact layouts. Ctrl/⌘+Z, Ctrl/⌘+Y and
-Ctrl/⌘+Shift+Z use the same checked history. An input keeps native text undo.
+Ctrl/⌘+Shift+Z use the same checked history. An input keeps native text undo,
+except an area's size field after a typed size was saved (see below).
 A plan link (`cropLayoutPlan` or `individualPlan` with `locationId`) names no
 project. When the loaded areas of the active project lack that location,
 `FieldsBedsPage` says once that the plan is not available here and may belong to
@@ -700,6 +701,15 @@ unrotated Graphic. It applies the same checked translation and undo. Exact
 entry skips drag snapping and rejects positions outside the allowed geometry.
 Escape cancels a gesture before release. Dimension changes keep their Save and Cancel actions and their
 local draft history. Text fields keep native undo.
+
+The exception is the length and width of the automatically saving dimension
+editor (#3600): the cursor stays there after Enter, where native undo would only
+bring back the old text and leaving the field would save it again. Once a size
+typed there is saved and nothing is left unsaved, Ctrl/⌘+Z, Ctrl/⌘+Y and
+Ctrl/⌘+Shift+Z step through the committed history like the toolbar arrows, and
+the cursor stays in the field (without a saved change to redo, the field keeps
+its own redo). Typed text that is not saved yet keeps native undo, as does a
+field nothing was typed into, and the keys wait while a save runs.
 
 The `PATCH` to the location's layouts endpoint checks the loaded geometry and
 layout revision under locks. It saves the selected offsets and preserves

@@ -1,0 +1,28 @@
+id = "3600-graphic-field-undo"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "„Flächen bearbeiten“: Nach Enter macht Strg/⌘+Z die gespeicherte Länge oder Breite rückgängig. Beete bekommen ihre alte Länge zurück."
+
+[text.en]
+summary = "Edit areas: after Enter, Ctrl/⌘+Z now undoes the saved length or width, even with the cursor still in the input. Beds get their old length back."
+
+[text.fr]
+summary = "« Modifier les surfaces » : après Entrée, Ctrl/⌘+Z annule désormais la longueur ou largeur enregistrée. Les planches retrouvent leur ancienne longueur."
+
+[text.es]
+summary = "«Editar superficies»: tras Intro, Ctrl/⌘+Z deshace ahora la longitud o anchura guardada sin salir del campo. Los bancales recuperan su longitud anterior."
+
+[text.it]
+summary = "«Modifica superfici»: dopo Invio, Ctrl/⌘+Z annulla ora la lunghezza o larghezza salvata senza uscire dal campo. Le aiuole tornano come prima."
+
+[text.pt]
+summary = "«Editar áreas»: depois de Enter, Ctrl/⌘+Z anula agora o comprimento ou a largura guardados. Os canteiros recuperam o comprimento anterior."
+
+[text.nl]
+summary = "“Oppervlakten bewerken”: na Enter maakt Ctrl/⌘+Z nu de opgeslagen lengte of breedte ongedaan. Bedden krijgen hun vorige lengte terug."
+
+[text.sv]
+summary = "”Redigera ytor”: efter Enter ångrar Ctrl/⌘+Z nu den sparade längden eller bredden. Bäddarna får tillbaka sin tidigare längd."
