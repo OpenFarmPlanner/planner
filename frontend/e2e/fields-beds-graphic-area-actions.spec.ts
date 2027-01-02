@@ -2,7 +2,7 @@ import { openPlanningDestination } from './planning-navigation';
 import type Konva from 'konva';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import {
-  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, emptyCanvasPoint, individualPlantsPanel,
+  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, emptyCanvasPoint, graphicZoom, individualPlantsPanel,
   loginWithDeterministicProject, toggleGraphicEdit, waitForGraphicWriteIdle,
 } from './utils';
 
@@ -538,6 +538,34 @@ test.describe('selection restored by an Undo on touch', () => {
     const empty = await emptyCanvasPoint(page);
     await page.touchscreen.tap(empty.x, empty.y);
     await expectNothingSelected();
+  });
+
+  test('a one-finger pan keeps selected beds and a tap clears them (#3287)', async ({ page, request }) => {
+    const { beds } = await openHistoryWorkspace(page, request, 'graphic-area-pan-selection', ['Beet A', 'Beet B']);
+    const targets = beds.map(bed => page.locator(`[data-graphical-object-target="bed:${bed.id}"]`));
+    for (const target of targets) await target.press('Shift+Enter');
+    for (const target of targets) await expect(target).toHaveAttribute('aria-pressed', 'true');
+    // The overview fits the canvas, where there is nothing to pan to: zoom in one wheel step.
+    const canvas = (await page.locator('.konvajs-content').boundingBox())!;
+    await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+    const zoom = await graphicZoom(page);
+    await page.mouse.wheel(0, -60);
+    await expect.poll(() => graphicZoom(page)).toBeGreaterThan(zoom);
+
+    // The finger stays beside the drawing, so the release is one on empty canvas.
+    const edge = { x: canvas.x + canvas.width - 20, y: canvas.y + canvas.height / 2 };
+    const before = await canvasInteractionPoint(page, `bed-rect-${beds[0].id}`);
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [edge] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: edge.x - 40, y: edge.y + 10 }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(async () => (await canvasInteractionPoint(page, `bed-rect-${beds[0].id}`)).x).not.toBe(before.x);
+    // A tap selects or clears only after the double-click window; wait that out before asserting it stayed.
+    await page.waitForTimeout(600);
+    for (const target of targets) await expect(target).toHaveAttribute('aria-pressed', 'true');
+
+    await page.touchscreen.tap(edge.x, edge.y);
+    for (const target of targets) await expect(target).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('panning, two fingers and a right-click keep a restored group, a tap ends it (#2180)', async ({ page, request }) => {

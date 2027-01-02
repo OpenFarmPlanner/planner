@@ -86,7 +86,7 @@ Quando assegni un’aiuola viene verificata la rotazione colturale. Se la stessa
 
 ## Note e foto
 
-L’icona delle note di una riga conserva osservazioni, foto e allegati direttamente sulla serie.
+L’icona delle note di una riga conserva osservazioni, foto e allegati direttamente sulla serie. Se elimini una foto, **Annulla operazione** nel messaggio la recupera subito.
 
 ## Registrare direttamente raccolte e perdite
 

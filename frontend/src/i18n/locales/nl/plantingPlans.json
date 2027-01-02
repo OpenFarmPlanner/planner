@@ -391,6 +391,7 @@
     },
     "ok": {
       "text": "Vruchtwisseling past: {{reason}}",
+      "textWithoutReason": "Vruchtwisseling past.",
       "reasons": {
         "lastFamily": "laatste {{family}} in {{year}}, vorig gewas {{previousCulture}}.",
         "lastFamilyWithoutPrevious": "laatste {{family}} in {{year}}.",

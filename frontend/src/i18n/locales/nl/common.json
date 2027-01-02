@@ -114,6 +114,10 @@
     "cropSourceAlt": "Bronafbeelding voor bijsnijden",
     "backendUnavailable": "Beeldverwerking is momenteel niet beschikbaar op de server. Installeer Pillow en start de backend opnieuw.",
     "uploadFailed": "Uploaden mislukt. Probeer het opnieuw.",
+    "photoDeleted": "Foto verwijderd",
+    "photoDeleteFailed": "De foto kon niet worden verwijderd.",
+    "photoRestoreFailed": "De foto kon niet worden hersteld.",
+    "photoRestoreLimit": "Herstellen niet mogelijk: een notitie kan hoogstens 10 foto’s bevatten.",
     "camera": {
       "title": "Foto maken",
       "capture": "Vastleggen",

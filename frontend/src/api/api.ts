@@ -1290,6 +1290,8 @@ export const noteAttachmentAPI = {
     });
   },
   delete: (attachmentId: number) => http.delete(`/attachments/${attachmentId}/`),
+  restore: (attachmentId: number) =>
+    http.post<NoteAttachment>(`/attachments/${attachmentId}/restore/`),
 };
 
 export const seedDemandAPI = {

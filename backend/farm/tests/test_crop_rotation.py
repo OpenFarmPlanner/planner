@@ -412,6 +412,28 @@ class ConcurrentPlantingRuleTest(SimpleTestCase):
                 previous_ids,
             )
 
+    def test_only_concurrent_plans_are_told_apart_from_an_empty_bed(self):
+        candidate = occupancy(1, CABBAGE, date(2026, 5, 1), date(2026, 8, 1))
+        beside = occupancy(2, CARROT, date(2026, 4, 1), date(2026, 7, 1))
+        long_ago = occupancy(3, CARROT, date(2019, 4, 1), date(2019, 7, 1))
+        earlier = occupancy(4, GARLIC, date(2025, 4, 1), date(2025, 7, 1))
+
+        for others, kind, has_concurrent in (
+            ([], KIND_NO_HISTORY, False),
+            ([long_ago], KIND_NO_HISTORY, False),
+            ([beside], KIND_NO_HISTORY, True),
+            ([beside, long_ago], KIND_NO_HISTORY, True),
+            ([beside, earlier], KIND_OK, False),
+        ):
+            with self.subTest(others=[other.plan_id for other in others]):
+                result = evaluate_rotation(candidate, others)
+                self.assertEqual(result.status, STATUS_OK)
+                finding = result.findings[0]
+                self.assertEqual(finding.kind, kind)
+                self.assertEqual(finding.has_concurrent_plans, has_concurrent)
+                if kind == KIND_OK:
+                    self.assertEqual(finding.previous_crop_label, 'Knoblauch')
+
     def test_concurrent_heavy_feeder_gives_no_nutrient_hint(self):
         cabbage = occupancy(1, CABBAGE, date(2026, 4, 1), date(2026, 8, 1))
         tomato = occupancy(2, TOMATO, date(2026, 5, 1), date(2026, 9, 1))

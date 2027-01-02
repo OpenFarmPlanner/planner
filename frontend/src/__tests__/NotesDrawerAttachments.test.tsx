@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { noteAttachmentAPI } from '../api/api';
 import { NotesDrawer } from '../components/data-grid/NotesDrawer';
 
 vi.mock('../api/api', () => ({
@@ -8,6 +9,7 @@ vi.mock('../api/api', () => ({
     list: vi.fn().mockResolvedValue({ data: [] }),
     upload: vi.fn().mockResolvedValue({ data: { id: 1 } }),
     delete: vi.fn().mockResolvedValue({}),
+    restore: vi.fn().mockResolvedValue({}),
   },
 }));
 
@@ -227,5 +229,97 @@ describe('NotesDrawer attachments', () => {
     await waitFor(() => {
       expect(screen.getByRole('textbox')).toHaveFocus();
     });
+  });
+});
+
+describe('NotesDrawer photo deletion (#3450)', () => {
+  const photo = (id: number) => ({
+    id, image: `/media/${id}.webp`, image_url: `/media/${id}.webp`, caption: `photo ${id}`,
+  });
+  const photos = () => screen.queryAllByRole('img').map((img) => img.getAttribute('alt'));
+  const renderDrawer = (onAttachmentsChanged = vi.fn()) => {
+    const drawer = (open: boolean) => (
+      <NotesDrawer open={open} title="Notes" value="unsaved" hasUnsavedChanges onChange={() => {}} onSave={() => {}} onClose={() => {}} noteId={1} onAttachmentsChanged={onAttachmentsChanged} />
+    );
+    const view = render(drawer(true));
+    return { close: () => view.rerender(drawer(false)) };
+  };
+  const serve = (...ids: number[]) => {
+    vi.mocked(noteAttachmentAPI.list).mockResolvedValue({ data: ids.map(photo) } as never);
+  };
+  const deleteSecond = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click((await screen.findAllByRole('button', { name: 'Löschen' }))[1]);
+  };
+
+  beforeEach(() => {
+    vi.mocked(noteAttachmentAPI.delete).mockReset().mockResolvedValue({} as never);
+    vi.mocked(noteAttachmentAPI.restore).mockReset().mockResolvedValue({} as never);
+    serve(3, 2, 1);
+  });
+
+  it('removes the photo, offers undo inside the drawer and restores it', async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn();
+    renderDrawer(onChanged);
+    await screen.findByAltText('photo 2');
+    serve(3, 1);
+
+    await deleteSecond(user);
+
+    const offer = await screen.findByTestId('note-photo-delete-snackbar');
+    expect(offer).toHaveTextContent('Foto gelöscht');
+    expect(offer.closest('.MuiDrawer-paper')).not.toBeNull();
+    expect(noteAttachmentAPI.delete).toHaveBeenCalledWith(2);
+    expect(photos()).toEqual(['photo 3', 'photo 1']);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+
+    serve(3, 2, 1);
+    await user.click(within(offer).getByRole('button', { name: 'Rückgängig: Foto gelöscht' }));
+
+    await waitFor(() => expect(photos()).toEqual(['photo 3', 'photo 2', 'photo 1']));
+    expect(noteAttachmentAPI.restore).toHaveBeenCalledWith(2);
+    expect(onChanged).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the undo offer after the drawer is closed', async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn();
+    const { close } = renderDrawer(onChanged);
+    await deleteSecond(user);
+    await screen.findByTestId('note-photo-delete-snackbar');
+
+    close();
+    await user.click(screen.getByRole('button', { name: 'Rückgängig: Foto gelöscht' }));
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(2));
+    expect(noteAttachmentAPI.restore).toHaveBeenCalledWith(2);
+  });
+
+  it('shows an error and keeps the photo when deleting fails', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(noteAttachmentAPI.delete).mockRejectedValue(new Error('offline'));
+    renderDrawer();
+
+    await deleteSecond(user);
+
+    expect(await screen.findByText('Das Foto konnte nicht gelöscht werden.')).toBeInTheDocument();
+    await waitFor(() => expect(photos()).toEqual(['photo 3', 'photo 2', 'photo 1']));
+    expect(screen.queryByTestId('note-photo-delete-snackbar')).not.toBeInTheDocument();
+  });
+
+  it('shows an error and the actual photos when undoing fails', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(noteAttachmentAPI.restore).mockRejectedValue(new Error('offline'));
+    renderDrawer();
+    await screen.findByAltText('photo 2');
+    serve(3, 1);
+    await deleteSecond(user);
+
+    await user.click(await screen.findByRole('button', { name: 'Rückgängig: Foto gelöscht' }));
+
+    expect(await screen.findByText('Das Foto konnte nicht wiederhergestellt werden.')).toBeInTheDocument();
+    expect(photos()).toEqual(['photo 3', 'photo 1']);
   });
 });

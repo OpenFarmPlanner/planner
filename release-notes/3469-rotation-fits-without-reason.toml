@@ -1,0 +1,28 @@
+id = "3469-rotation-fits-without-reason"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Wachsen auf einem Beet nur gleichzeitige Kulturen, behauptet die Fruchtfolge nicht mehr, es seien keine Anbaupläne erfasst."
+
+[text.en]
+summary = "When only crops growing at the same time are on a bed, the crop rotation line no longer says that no planting plans are recorded."
+
+[text.fr]
+summary = "Si seules des cultures simultanées occupent une planche, la rotation n’indique plus qu’aucune série n’est enregistrée."
+
+[text.es]
+summary = "Si en un bancal solo hay cultivos simultáneos, la rotación ya no dice que no hay series registradas."
+
+[text.it]
+summary = "Se in un’aiuola ci sono solo colture contemporanee, la rotazione non dice più che non ci sono serie registrate."
+
+[text.pt]
+summary = "Quando um canteiro só tem culturas em simultâneo, a rotação já não diz que não há séries registadas."
+
+[text.nl]
+summary = "Staan er alleen gelijktijdige teelten op een bed, dan meldt de vruchtwisseling niet meer dat er niets is vastgelegd."
+
+[text.sv]
+summary = "Växer bara samtidiga grödor i en bädd säger växtföljden inte längre att inga odlingsplaner har registrerats."

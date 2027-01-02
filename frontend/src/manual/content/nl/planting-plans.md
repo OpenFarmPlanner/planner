@@ -86,7 +86,7 @@ Bij het toewijzen van een bed wordt de vruchtwisseling gecontroleerd. Komt dezel
 
 ## Notities en foto's
 
-Met het notitiepictogram van een rij bewaar je waarnemingen, foto's en bijlagen direct bij de teelt.
+Met het notitiepictogram van een rij bewaar je waarnemingen, foto's en bijlagen direct bij de teelt. Verwijder je een foto, dan haal je die met **Ongedaan maken** in de melding direct terug.
 
 ## Oogsten en uitval direct registreren
 
