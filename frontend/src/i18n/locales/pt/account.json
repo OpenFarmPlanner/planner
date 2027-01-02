@@ -56,10 +56,10 @@
     "motivationRequired": "Indique porque quer moderar.",
     "team": {
       "nameLabel": "Nome na equipa de moderação",
-      "languagesLabel": "Idiomas em que podes moderar",
-      "visibilityHint": "Os outros moderadores veem este nome e os teus idiomas, mas não o teu endereço de e-mail.",
-      "nameRequired": "Indica um nome para a equipa de moderação.",
-      "languagesRequired": "Seleciona pelo menos um idioma.",
+      "languagesLabel": "Idiomas em que pode moderar",
+      "visibilityHint": "Os outros moderadores veem este nome e os seus idiomas, mas não o seu endereço de e-mail.",
+      "nameRequired": "Indique um nome para a equipa de moderação.",
+      "languagesRequired": "Selecione pelo menos um idioma.",
       "save": "Guardar",
       "saved": "Dados da equipa guardados."
     }

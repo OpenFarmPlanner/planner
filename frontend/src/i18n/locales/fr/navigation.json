@@ -185,7 +185,7 @@
       "selectSource": "Saison source",
       "selectedSourceDatesHelp": "Utilise les dates réelles de la saison sélectionnée. Si une date réelle manque, la date prévue de cette saison est utilisée.",
       "noEarlierSource": "Aucune saison antérieure ne permet de copier des données.",
-      "earlierSourceUnavailable": "Cette saison ne peut plus servir de source. Sélectionne une autre saison ou rouvre la boîte de dialogue.",
+      "earlierSourceUnavailable": "Cette saison ne peut plus servir de source. Sélectionnez une autre saison ou rouvrez la boîte de dialogue.",
       "parcelRotationUnavailable": "La rotation entre parcelles est possible uniquement en copiant les données de la saison qui précède immédiatement la saison cible.",
       "targetLabel": "Saison de destination",
       "useActualDates": "Utiliser les dates réelles pour la planification",

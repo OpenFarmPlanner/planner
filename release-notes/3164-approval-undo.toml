@@ -4,22 +4,22 @@ highlight = false
 audience = "moderators"
 
 [text.de]
-summary = "Einzelne Freigaben in der Sortenbibliothek lassen sich nun 12 Sekunden lang rückgängig machen."
+summary = "Einzelne Freigaben in der Kulturbibliothek lassen sich nun 12 Sekunden lang rückgängig machen."
 
 [text.en]
 summary = "Single approvals in the crop library can now be undone for 12 seconds."
 
 [text.fr]
-summary = "Les validations individuelles dans la bibliothèque de variétés peuvent désormais être annulées pendant 12 secondes."
+summary = "Les validations individuelles dans la bibliothèque de cultures peuvent désormais être annulées pendant 12 secondes."
 
 [text.es]
-summary = "Las aprobaciones individuales en la biblioteca de variedades ahora se pueden deshacer durante 12 segundos."
+summary = "Las aprobaciones individuales en la biblioteca de cultivos ahora se pueden deshacer durante 12 segundos."
 
 [text.it]
-summary = "Le approvazioni singole nella libreria delle varietà ora possono essere annullate per 12 secondi."
+summary = "Le approvazioni singole nella biblioteca delle colture ora possono essere annullate per 12 secondi."
 
 [text.pt]
-summary = "As aprovações individuais na biblioteca de variedades podem agora ser anuladas durante 12 segundos."
+summary = "As aprovações individuais na biblioteca de culturas podem agora ser anuladas durante 12 segundos."
 
 [text.nl]
 summary = "Enkelvoudige goedkeuringen in de gewassenbibliotheek kunnen nu 12 seconden lang ongedaan worden gemaakt."

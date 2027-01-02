@@ -1,0 +1,27 @@
+id = "3305-french-portuguese-address"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Die französische und die portugiesische Oberfläche sprechen dich jetzt überall gleich an, in der Höflichkeitsform."
+
+[text.en]
+summary = "The French and Portuguese interfaces now address you the same way everywhere, in the polite form."
+
+[text.fr]
+summary = "L’interface en français vous vouvoie désormais partout, et celle en portugais emploie partout la forme de politesse."
+
+[text.es]
+summary = "Las interfaces en francés y portugués usan ahora el tratamiento de cortesía en todos los textos."
+
+[text.it]
+summary = "Le interfacce in francese e portoghese usano ora la forma di cortesia in tutti i testi."
+
+[text.pt]
+summary = "As interfaces em português e francês usam agora a forma de tratamento cortês em todos os textos."
+
+[text.nl]
+summary = "De Franse en Portugese interface spreken je nu overal op dezelfde manier aan, in de beleefdheidsvorm."
+
+[text.sv]
+summary = "Det franska och det portugisiska gränssnittet använder nu artigt tilltal i alla texter."

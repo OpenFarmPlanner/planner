@@ -10,19 +10,19 @@ summary = "Beim Bearbeiten eines Datums in den Anbauplänen ist jetzt das ganze 
 summary = "When you edit a date in the planting plans, the whole date including the year is now visible."
 
 [text.fr]
-summary = "Lorsque vous modifiez une date dans les plans de culture, la date entière, année comprise, est désormais visible."
+summary = "Lorsque vous modifiez une date dans les séries, la date entière, année comprise, est désormais visible."
 
 [text.es]
-summary = "Al editar una fecha en los planes de cultivo, ahora se ve la fecha completa, incluido el año."
+summary = "Al editar una fecha en las series, ahora se ve la fecha completa, incluido el año."
 
 [text.it]
-summary = "Quando modifichi una data nei piani di coltivazione, ora vedi la data completa, anno compreso."
+summary = "Quando modifichi una data nelle serie, ora vedi la data completa, anno compreso."
 
 [text.pt]
-summary = "Ao editar uma data nos planos de cultivo, a data completa, incluindo o ano, fica agora visível."
+summary = "Ao editar uma data nas séries, a data completa, incluindo o ano, fica agora visível."
 
 [text.nl]
-summary = "Als je een datum in de teeltplannen bewerkt, zie je nu de hele datum, inclusief het jaar."
+summary = "Als je een datum in de teelten bewerkt, zie je nu de hele datum, inclusief het jaar."
 
 [text.sv]
 summary = "När du redigerar ett datum i odlingsplanerna syns nu hela datumet, även året."

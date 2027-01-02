@@ -1,28 +1,28 @@
 id = "3169-overlay-history-back-step"
 category = "fixed"
 highlight = false
-link = "/app/crops"
+replaces = ["2190-overlay-history-forward-stop"]
 
 [text.de]
-summary = "Auf dem Smartphone verlässt der nächste Zurück-Tipp nach dem Schließen des Schnellimports direkt die Kulturen-Seite ohne Leerschritt."
+summary = "Auf dem Smartphone wirken Zurück und Vorwärts sofort, nachdem du einen Dialog mit Zurück geschlossen hast, ohne Leerschritt dazwischen."
 
 [text.en]
-summary = "On phones, pressing Back again after closing the quick import dialog with Back leaves the Crops page directly without an empty step."
+summary = "On phones, Back and Forward act right away after you close a dialog with Back, without an empty step in between."
 
 [text.fr]
-summary = "Sur mobile, appuyer sur Retour après avoir fermé l'import rapide avec Retour quitte directement la page Cultures sans étape vide."
+summary = "Sur mobile, Retour et Avancer agissent aussitôt après la fermeture d’un dialogue avec Retour, sans étape vide."
 
 [text.es]
-summary = "En móviles, pulsar Atrás tras cerrar la importación rápida con Atrás sale directamente de Cultivos sin un paso vacío."
+summary = "En móviles, Atrás y Avanzar actúan de inmediato después de cerrar un diálogo con Atrás, sin pasos vacíos."
 
 [text.it]
-summary = "Su mobile, premere Indietro dopo aver chiuso l'importazione rapida con Indietro lascia subito la pagina Colture senza passaggi vuoti."
+summary = "Su mobile, Indietro e Avanti agiscono subito dopo la chiusura di un dialogo con Indietro, senza passaggi vuoti."
 
 [text.pt]
-summary = "No telemóvel, carregar em Voltar após fechar a importação rápida com Voltar sai diretamente da página Culturas sem um passo vazio."
+summary = "No telemóvel, Voltar e Avançar atuam de imediato depois de fechar um diálogo com Voltar, sem passos vazios."
 
 [text.nl]
-summary = "Op telefoons verlaat nogmaals Terug na het sluiten van snelimporteren met Terug direct de pagina Gewassen zonder lege tussenstap."
+summary = "Op telefoons werken Terug en Vooruit direct nadat je een dialoog met Terug hebt gesloten, zonder lege tussenstap."
 
 [text.sv]
-summary = "På telefon lämnar nästa Tillbaka efter att snabbimporten stängts med Tillbaka sidan Grödor direkt utan ett tomt steg."
+summary = "På telefon fungerar Tillbaka och Framåt direkt efter att du stängt en dialog med Tillbaka, utan tomma steg."

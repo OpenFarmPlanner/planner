@@ -1,27 +1,28 @@
 id = "3397-faster-demo-start"
 category = "improved"
 highlight = false
+replaces = ["3396-concurrent-demo-start"]
 
 [text.de]
-summary = "Die Demo und das Beispielprojekt sind jetzt deutlich schneller angelegt und öffnen sich früher."
+summary = "Die Demo und das Beispielprojekt öffnen sich deutlich schneller, und die Demo startet auch bei mehreren gleichzeitigen Aufrufen zuverlässig."
 
 [text.en]
-summary = "The demo and the example project are now created much faster and open sooner."
+summary = "The demo and the example project open much faster, and the demo starts reliably even when several people start it at the same time."
 
 [text.fr]
-summary = "La démo et le projet d'exemple sont désormais créés bien plus vite et s'ouvrent plus tôt."
+summary = "La démo et le projet d’exemple s’ouvrent bien plus vite, et la démo démarre de manière fiable même si plusieurs personnes la lancent en même temps."
 
 [text.es]
-summary = "La demo y el proyecto de ejemplo se crean ahora mucho más rápido y se abren antes."
+summary = "La demo y el proyecto de ejemplo se abren mucho más rápido, y la demo se inicia de forma fiable aunque varias personas la inicien a la vez."
 
 [text.it]
-summary = "La demo e il progetto di esempio vengono ora creati molto più velocemente e si aprono prima."
+summary = "La demo e il progetto di esempio si aprono molto più velocemente, e la demo si avvia in modo affidabile anche se più persone la avviano insieme."
 
 [text.pt]
-summary = "A demonstração e o projeto de exemplo são agora criados muito mais depressa e abrem mais cedo."
+summary = "A demonstração e o projeto de exemplo abrem muito mais depressa, e a demonstração inicia de forma fiável mesmo com vários inícios em simultâneo."
 
 [text.nl]
-summary = "De demo en het voorbeeldproject worden nu veel sneller aangemaakt en gaan eerder open."
+summary = "De demo en het voorbeeldproject openen veel sneller, en de demo start ook betrouwbaar als meerdere mensen haar tegelijk starten."
 
 [text.sv]
-summary = "Demon och exempelprojektet skapas nu mycket snabbare och öppnas tidigare."
+summary = "Demon och exempelprojektet öppnas mycket snabbare, och demon startar tillförlitligt även när flera personer startar den samtidigt."

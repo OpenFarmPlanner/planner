@@ -1,6 +1,6 @@
 id = "3212-plan-from-harvest"
 category = "new"
-highlight = false
+highlight = true
 link = "/app/planting-plans"
 
 [text.de]

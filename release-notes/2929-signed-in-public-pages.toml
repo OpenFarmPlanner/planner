@@ -1,6 +1,7 @@
 id = "2929-signed-in-public-pages"
 category = "improved"
 highlight = false
+replaces = ["3447-steady-home-topbar"]
 
 [text.de]
 summary = "Die öffentlichen Seiten zeigen, wenn du angemeldet bist, und führen mit einem Klick zur App."

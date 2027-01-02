@@ -1,6 +1,7 @@
 id = "3354-row-editor-free-bed-length"
 category = "improved"
 highlight = false
+replaces = ["3522-row-editor-free-area-feet"]
 
 [text.de]
 summary = "Beim Bearbeiten von Reihen siehst du schon vor dem Speichern die freie Beetfläche und die Beetlänge, wenn die Reihen mehr brauchen."
