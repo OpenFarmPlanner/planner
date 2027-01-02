@@ -129,13 +129,13 @@ class ContributionMessagesTestBase(APITestCase):
         )
         extra: dict[str, Any] = {}
         if kind == PublicCropChangeProposal.KIND_EDIT:
-            extra = edit_proposal_base(entry, ['growth_duration_days'])
+            extra = edit_proposal_base(entry, ['growth_duration_pre_cultivation_days'])
         return PublicCropChangeProposal.objects.create(
             public_crop=entry,
             source_project=self.project,
             kind=kind,
             summary='Update: Tomate (Roma)',
-            proposed_data={'growth_duration_days': 80},
+            proposed_data={'growth_duration_pre_cultivation_days': 80},
             proposed_by=self.contributor,
             status=status_value,
             review_note=review_note,
@@ -414,12 +414,12 @@ class ContributorReplyTests(ContributionMessagesTestBase):
 
         first = submit_edit_proposal(
             public_crop=self.entry, user=self.contributor,
-            data={'growth_duration_days': 80}, summary='First', notify=False,
+            data={'growth_duration_pre_cultivation_days': 80}, summary='First', notify=False,
         ).proposal
         self._ask(first)
         second = submit_edit_proposal(
             public_crop=self.entry, user=self.contributor,
-            data={'growth_duration_days': 85}, summary='Second', notify=False,
+            data={'growth_duration_pre_cultivation_days': 85}, summary='Second', notify=False,
         ).proposal
         self.assertEqual(second.pk, first.pk)
         self.assertGreater(second.revision, first.revision)

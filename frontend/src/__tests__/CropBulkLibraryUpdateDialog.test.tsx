@@ -55,15 +55,15 @@ function makePreview(overrides: Partial<CropBulkLibraryUpdatePreview> = {}): Cro
         conflict_count: 0,
         groups: [
           {
-            group: 'growth_duration_days',
-            fields: ['growth_duration_days'],
+            group: 'growth_duration_pre_cultivation_days',
+            fields: ['growth_duration_pre_cultivation_days'],
             classification: 'safe_update',
             conflict_reason: null,
             pinnable: true,
             pin_blocked_reason: null,
             local_inherited: false,
             changes: [{
-              field: 'growth_duration_days',
+              field: 'growth_duration_pre_cultivation_days',
               local_value: 60,
               public_value: 70,
               baseline_value: 60,
@@ -142,15 +142,15 @@ function makePreview(overrides: Partial<CropBulkLibraryUpdatePreview> = {}): Cro
         conflict_count: 0,
         groups: [
           {
-            group: 'growth_duration_days',
-            fields: ['growth_duration_days'],
+            group: 'growth_duration_pre_cultivation_days',
+            fields: ['growth_duration_pre_cultivation_days'],
             classification: 'safe_update',
             conflict_reason: null,
             pinnable: true,
             pin_blocked_reason: null,
             local_inherited: false,
             changes: [{
-              field: 'growth_duration_days',
+              field: 'growth_duration_pre_cultivation_days',
               local_value: 75,
               public_value: 80,
               baseline_value: 75,
@@ -558,7 +558,7 @@ describe('CropBulkLibraryUpdateDialog', () => {
             pinned_groups: [],
             protected_pin_groups: ['harvest_duration_days'],
             remaining_conflict_count: 0,
-            blocked_fields: ['growth_duration_days'],
+            blocked_fields: ['growth_duration_pre_cultivation_days'],
           },
         ],
       }),
@@ -582,7 +582,7 @@ describe('CropBulkLibraryUpdateDialog', () => {
     expect(screen.getByTestId('bulk-library-summary')).toHaveTextContent('Nicht übernommene Felder');
 
     fireEvent.click(screen.getByTestId('bulk-library-details-toggle'));
-    const detailBlocked = await screen.findByTestId('bulk-library-detail-blocked-10-growth_duration_days');
+    const detailBlocked = await screen.findByTestId('bulk-library-detail-blocked-10-growth_duration_pre_cultivation_days');
     expect(detailBlocked).toHaveTextContent('Wird nicht übernommen: Der Wert in der Kulturbibliothek liegt außerhalb des erlaubten Bereichs.');
     expect(screen.getByTestId('bulk-library-details-panel')).toHaveTextContent('Nicht übernommen');
 
@@ -629,7 +629,7 @@ describe('CropBulkLibraryUpdateDialog', () => {
             pinned_groups: [],
             protected_pin_groups: [],
             remaining_conflict_count: 1,
-            blocked_fields: ['growth_duration_days'],
+            blocked_fields: ['growth_duration_pre_cultivation_days'],
           },
         ],
       }),

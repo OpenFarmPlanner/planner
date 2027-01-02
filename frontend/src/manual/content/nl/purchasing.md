@@ -6,6 +6,7 @@ De **zaadbehoefte** toont hoeveel zaad je nodig hebt voor directe zaai en voor e
 
 - De hoeveelheid volgt uit de zaaihoeveelheid van het gewas en de geplande oppervlakte. Bij plannen met rijen gebruiken hoeveelheden per meter de geplande rijlengte.
 - Stel per gewas een leverancier in. De pagina stelt passende combinaties van verpakkingen voor. Zijn er meerdere, dan maakt **Geen leverancier** je keuze weer ongedaan.
+- Zoek op gewas, ras of synoniem, filter op **Leverancier** of **Alleen onvolledige** en sorteer op gewas of leverancier. Een bewerkte rij blijft op haar plaats tot je de zoekopdracht, een filter of de sortering wijzigt.
 - De opkweekweergave van de [teeltkalender](manual:planting-plans#teeltkalender) toont wanneer je moet zaaien.
 
 Uitplanten met ingekochte planten telt hier niet mee.

@@ -38,6 +38,7 @@ import type {
   BulkLibraryPreviewItem,
   CropBulkLibraryUpdatePreview,
   CropBulkLibraryUpdateResult,
+  CultivationType,
   PublicCropSyncPinBlockedReason,
 } from '../api/types';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
@@ -53,6 +54,8 @@ import { useMeasurements } from '../hooks/useMeasurements';
 import type { Measurements } from '../utils/measurements';
 import type { PublicCropValues } from '../crop-library/components/publicCropLibrary/formatters';
 import { splitBulkLibraryRounding } from './bulkLibraryRounding';
+import { comparisonSides } from './cropMeasurements';
+import { comparedGrowthDurationTypes, cropGrowthDurationTypes } from './growthDurations';
 import { getEffectiveCropValue } from './varietyValueSource';
 
 type BulkLibraryErrorKind = 'unavailable' | 'stale' | 'projectChanged' | 'limit' | 'throttled';
@@ -209,6 +212,7 @@ function ConflictGroupReviewRow({
   decision,
   disabled,
   cropValues,
+  growthDurationTypes,
   measurements,
   t,
   onChange,
@@ -218,13 +222,14 @@ function ConflictGroupReviewRow({
   decision: BulkLibraryGroupDecision;
   disabled: boolean;
   cropValues: PublicCropValues | undefined;
+  growthDurationTypes: readonly CultivationType[];
   measurements: Measurements;
   t: TFunction<'crops'>;
   onChange: (next: BulkLibraryGroupDecision) => void;
 }) {
   const radioId = useId();
   const radioName = `bulk-library-${cropId}-${group.group}-${radioId}`;
-  const label = getBulkLibraryGroupLabel(group, t, measurements);
+  const label = getBulkLibraryGroupLabel(group, t, measurements, growthDurationTypes);
   const libraryText = formatBulkLibraryGroupValue(group, 'public', t, measurements, cropValues);
   const localText = formatBulkLibraryGroupValue(group, 'local', t, measurements, cropValues);
   const pinBlockedKey = !group.pinnable && group.pin_blocked_reason
@@ -399,6 +404,13 @@ export function CropBulkLibraryUpdateDialog({
   const cropValuesFor = (cropId: number): PublicCropValues | undefined => {
     const crop = crops?.find((candidate) => candidate.id === cropId);
     return crop && { harvest_method: getEffectiveCropValue(crop, 'harvest_method') };
+  };
+  const growthDurationTypesFor = (item: BulkLibraryPreviewItem): CultivationType[] => {
+    const crop = crops?.find((candidate) => candidate.id === item.crop_id);
+    const { local, library } = comparisonSides(item.groups.flatMap((group) => group.changes), crop && {
+      cultivation_types: cropGrowthDurationTypes(crop),
+    });
+    return comparedGrowthDurationTypes(local, library);
   };
   const titleId = useId();
   const strategyLabelId = useId();
@@ -957,6 +969,7 @@ export function CropBulkLibraryUpdateDialog({
                                     decision={getDecisionForGroup(item.crop_id, group.group)}
                                     disabled={busy}
                                     cropValues={cropValuesFor(item.crop_id)}
+                                    growthDurationTypes={growthDurationTypesFor(item)}
                                     measurements={measurements}
                                     t={t}
                                     onChange={(next) => setGroupDecision(item.crop_id, group.group, next)}
@@ -1010,7 +1023,7 @@ export function CropBulkLibraryUpdateDialog({
                                         : null;
                                       return (
                                         <Box component="li" key={group.group} sx={{ mb: 0.5, overflowWrap: 'anywhere' }}>
-                                          <strong>{getBulkLibraryGroupLabel(group, t, measurements)}</strong>
+                                          <strong>{getBulkLibraryGroupLabel(group, t, measurements, growthDurationTypesFor(item))}</strong>
                                           {': '}
                                           {group.local_inherited
                                             ? t('library.bulkUpdate.inheritedValue', {

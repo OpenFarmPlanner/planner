@@ -450,7 +450,7 @@ describe('CropForm variety override highlighting', () => {
     });
 
     it('removes the growth duration from a library entry instead of publishing 0', async () => {
-      const entry: Crop = { id: 9, name: 'Karotte', variety: '', growth_duration_days: 80 };
+      const entry: Crop = { id: 9, name: 'Karotte', variety: '', growth_duration_pre_cultivation_days: 80 };
       const onSave = vi.fn().mockResolvedValue(undefined);
       render(<CropForm crop={entry} variant="publicLibrary" onSave={onSave} onCancel={() => {}} />);
       fireEvent.change(screen.getByLabelText('form.growthDurationDays'), { target: { value: '' } });
@@ -458,7 +458,7 @@ describe('CropForm variety override highlighting', () => {
       await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
 
       expect(buildPublicCropEditChanges(entry, onSave.mock.calls[0][0], 1, testMeasurements()))
-        .toEqual({ growth_duration_days: null });
+        .toEqual({ growth_duration_pre_cultivation_days: null });
     });
   });
 

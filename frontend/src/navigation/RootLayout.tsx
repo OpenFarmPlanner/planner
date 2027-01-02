@@ -226,7 +226,13 @@ function RootLayout() {
   // cannot discard its source, treatment, or expanded lists.
   const [seasonCopyTargetId, setSeasonCopyTargetId] = useState<number | null>(null);
   const seasonCopyTarget = activeSeason.seasons.find(season => season.id === seasonCopyTargetId);
+  const [seasonDestination, setSeasonDestination] = useState<string>();
   const requestSeasonCreation = useCallback(() => {
+    setSeasonDestination(undefined);
+    setSeasonSuggestionDialogOpen(true);
+  }, []);
+  const requestSeasonCreationThenOpen = useCallback((destination: string) => {
+    setSeasonDestination(destination);
     setSeasonSuggestionDialogOpen(true);
   }, []);
   const activeSeasonYear = useMemo(
@@ -2243,6 +2249,7 @@ function RootLayout() {
           activeSeasonError: activeSeason.error,
           hasSeasons: activeSeason.seasons.length > 0,
           requestSeasonCreation,
+          requestSeasonCreationThenOpen,
           requestSeasonSelection,
           openProjectHistory: handleOpenProjectHistory,
           reloadActiveSeason: () => { void activeSeason.reload(); },
@@ -2254,6 +2261,7 @@ function RootLayout() {
       <SeasonCreateSuggestionDialog
         controller={activeSeason}
         open={seasonSuggestionDialogOpen}
+        destination={seasonDestination}
         onClose={() => setSeasonSuggestionDialogOpen(false)}
         onEditSeasonPattern={() => {
           setSeasonSuggestionDialogOpen(false);

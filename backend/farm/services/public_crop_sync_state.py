@@ -184,11 +184,10 @@ def _needs_baseline(crop: Crop) -> bool:
 def _load_baselines(keys: set[BaselineKey]) -> dict[BaselineKey, Revision | None]:
     rows = PublicCropRevision.objects.filter(
         public_crop_id__in={pair[0] for pair in keys}, version__in={pair[1] for pair in keys},
-    ).values_list('public_crop_id', 'version', 'snapshot', 'created_at')
+    ).values('public_crop_id', 'version', 'snapshot', 'created_at')
     found = {
-        (entry_id, version): Revision(snapshot, created_at)
-        for entry_id, version, snapshot, created_at in rows
-        if isinstance(snapshot, dict)
+        (row['public_crop_id'], row['version']): Revision(row['snapshot'], row['created_at'])
+        for row in rows if isinstance(row['snapshot'], dict)
     }
     return {pair: found.get(pair) for pair in keys}
 
@@ -202,6 +201,7 @@ def _load_decisions(crop_ids: Iterable[int]) -> dict[int, _CropDecisions]:
     ).values(
         'id', 'source_crop_id', 'public_crop_id', 'status', 'proposed_data', 'group_decisions',
         'review_note', 'proposed_by_id', 'source_project_id', 'reviewed_at', 'created_at',
+        'base_version',
     )
     decided: set[tuple[int, int, str]] = set()
     for row in sorted(rows, key=_decision_order, reverse=True):
@@ -543,7 +543,7 @@ def _latest_declined_for_entry(
         .values(
             'id', 'status', 'proposed_data', 'group_decisions',
             'review_note', 'proposed_by_id', 'source_project_id',
-            'reviewed_at', 'created_at',
+            'reviewed_at', 'created_at', 'public_crop_id', 'base_version',
         )
     )
     decided: set[tuple[str, str]] = set()

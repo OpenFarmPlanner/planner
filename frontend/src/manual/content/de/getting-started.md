@@ -15,7 +15,7 @@ In einem neuen Projekt zeigt die **Übersicht** die Checkliste „Projektstart�
 1. **Parzelle hinzufügen**, siehe [Anbauflächen](manual:growing-areas).
 2. **Beet hinzufügen**.
 3. **Kultur hinzufügen**, siehe [Kulturen](manual:crops).
-4. **Saison anlegen**, siehe [Saisonen](manual:projects-and-seasons#saisonen).
+4. **Saison anlegen**, siehe [Saisonen](manual:projects-and-seasons#saisonen). Der Dialog schlägt die laufende Saison vor, in deren letzten drei Monaten die folgende. Das Jahr kannst du ändern.
 5. **Anbauplan hinzufügen**, siehe [Anbaupläne](manual:planting-plans).
 
 Danach zeigt die Übersicht die Aufgaben der aktiven Saison.

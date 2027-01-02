@@ -3,7 +3,6 @@ import { normalizeSeedRateUnit } from './enumNormalization';
 import { stripCitationMarkers } from '../components/data-grid/markdown';
 import { buildDisplayedTimingWindows, buildInheritedValueBaseline } from './varietyValueSource';
 import { getCropDisplayName } from './cropDisplay';
-import { GROWTH_DURATION_FIELDS, growthDurationType } from './growthDurations';
 import { normalizeLightRequirements } from './siteHealth';
 import { metersToCentimeters, metersToRoundedCentimeters, type UnitSystem } from '../utils/measurementConversion';
 
@@ -97,14 +96,6 @@ const spacingFromMeters = (value: number | null | undefined, system: UnitSystem)
   system === 'metric' ? metersToRoundedCentimeters(value) : metersToCentimeters(value)
 );
 
-/** An entry has one growth duration; it belongs to its default cultivation type (#3500). */
-const growthDurationsFromPublicCrop = (publicCrop: PublicCrop): Partial<Crop> => ({
-  growth_duration_pre_cultivation_days: null,
-  growth_duration_direct_sowing_days: null,
-  [GROWTH_DURATION_FIELDS[growthDurationType(publicCrop.cultivation_types, publicCrop.cultivation_type)]]:
-    publicCrop.growth_duration_days ?? null,
-});
-
 export const buildDraftFromPublicCrop = (publicCrop: PublicCrop, system: UnitSystem): Partial<Crop> => ({
   name: getPublicCropDraftName(publicCrop),
   variety: publicCrop.variety ?? '',
@@ -119,7 +110,8 @@ export const buildDraftFromPublicCrop = (publicCrop: PublicCrop, system: UnitSys
   nutrient_demand: publicCrop.nutrient_demand ?? '',
   cultivation_type: publicCrop.cultivation_type || 'pre_cultivation',
   cultivation_types: publicCrop.cultivation_types?.length ? publicCrop.cultivation_types : ['pre_cultivation'],
-  ...growthDurationsFromPublicCrop(publicCrop),
+  growth_duration_pre_cultivation_days: publicCrop.growth_duration_pre_cultivation_days ?? null,
+  growth_duration_direct_sowing_days: publicCrop.growth_duration_direct_sowing_days ?? null,
   harvest_duration_days: publicCrop.harvest_duration_days ?? undefined,
   annual_harvest_window: publicCrop.annual_harvest_window ?? '',
   first_harvest_delay_years: publicCrop.first_harvest_delay_years ?? null,

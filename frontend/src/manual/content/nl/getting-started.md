@@ -15,7 +15,7 @@ In een nieuw project toont het **Overzicht** de checklist ‘Projectstart’. Di
 1. **Perceel toevoegen**, zie [Teeltoppervlakken](manual:growing-areas).
 2. **Bed toevoegen**.
 3. **Gewas toevoegen**, zie [Gewassen](manual:crops).
-4. **Seizoen maken**, zie [Seizoenen](manual:projects-and-seasons#seizoenen).
+4. **Seizoen maken**, zie [Seizoenen](manual:projects-and-seasons#seizoenen). Het dialoogvenster stelt het lopende seizoen voor, of in de laatste drie maanden daarvan het volgende. Je kunt het jaar wijzigen.
 5. **Teelt toevoegen**, zie [Teeltplan](manual:planting-plans).
 
 Daarna toont het Overzicht de taken van het actieve seizoen.

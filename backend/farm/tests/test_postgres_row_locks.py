@@ -1168,12 +1168,12 @@ def _contribution_message_race_fixture(slug: str):
     species = CropSpecies.objects.create(name=f'{slug} species', status='published')
     entry = PublicCrop.objects.create(
         name=f'{slug} crop', crop_species=species, status='published', created_by=moderator,
-        growth_duration_days=75, version=1, published_at=timezone.now(),
+        growth_duration_pre_cultivation_days=75, version=1, published_at=timezone.now(),
     )
     proposal = PublicCropChangeProposal.objects.create(
         public_crop=entry, proposed_by=contributor, summary='Race',
-        proposed_data={'growth_duration_days': 80},
-        **edit_proposal_base(entry, ['growth_duration_days']),
+        proposed_data={'growth_duration_pre_cultivation_days': 80},
+        **edit_proposal_base(entry, ['growth_duration_pre_cultivation_days']),
     )
     PublicCropChangeProposalMessage.objects.create(
         proposal=proposal, author=moderator, body='Which source?',
@@ -1316,7 +1316,7 @@ def test_entry_withdrawal_racing_moderator_approval_leads_to_one_consistent_resu
         crop_species=species,
         status=PublicCrop.STATUS_PUBLISHED,
         created_by=owner,
-        growth_duration_days=70,
+        growth_duration_pre_cultivation_days=70,
         version=1,
         published_at=timezone.now(),
     )
@@ -1324,8 +1324,8 @@ def test_entry_withdrawal_racing_moderator_approval_leads_to_one_consistent_resu
         public_crop=entry,
         proposed_by=proposer,
         summary='Concurrent approval race',
-        proposed_data={'growth_duration_days': 85},
-        **edit_proposal_base(entry, ['growth_duration_days']),
+        proposed_data={'growth_duration_pre_cultivation_days': 85},
+        **edit_proposal_base(entry, ['growth_duration_pre_cultivation_days']),
     )
     expected_updated_at = proposal.updated_at.isoformat()
     barrier = Barrier(2)
@@ -1377,13 +1377,13 @@ def test_entry_withdrawal_racing_moderator_approval_leads_to_one_consistent_resu
     if approve_result == 'approved':
         assert proposal.status == PublicCropChangeProposal.STATUS_APPROVED
         assert entry.version == 2
-        assert entry.growth_duration_days == 85
+        assert entry.growth_duration_pre_cultivation_days == 85
         assert notifs[0].notification_type == Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED
     else:
         assert approve_result == 'proposal_not_pending'
         assert proposal.status == PublicCropChangeProposal.STATUS_CLOSED
         assert entry.version == 1
-        assert entry.growth_duration_days == 70
+        assert entry.growth_duration_pre_cultivation_days == 70
         assert notifs[0].notification_type == Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_CLOSED
 
 
@@ -1420,7 +1420,7 @@ def test_moderator_decision_waits_for_concurrent_entry_withdrawal_and_sees_close
         crop_species=species,
         status=PublicCrop.STATUS_PUBLISHED,
         created_by=owner,
-        growth_duration_days=70,
+        growth_duration_pre_cultivation_days=70,
         version=1,
         published_at=timezone.now(),
     )
@@ -1428,8 +1428,8 @@ def test_moderator_decision_waits_for_concurrent_entry_withdrawal_and_sees_close
         public_crop=entry,
         proposed_by=proposer,
         summary='Wait for withdrawal',
-        proposed_data={'growth_duration_days': 85},
-        **edit_proposal_base(entry, ['growth_duration_days']),
+        proposed_data={'growth_duration_pre_cultivation_days': 85},
+        **edit_proposal_base(entry, ['growth_duration_pre_cultivation_days']),
     )
 
     def reject_in_worker():

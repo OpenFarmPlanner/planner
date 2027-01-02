@@ -51,8 +51,9 @@ from farm.crop_number_ranges import crop_number_range_error, crop_number_range_e
 from farm.growth_durations import (
     GROWTH_DURATION_ALIAS,
     GROWTH_DURATION_FIELDS,
-    expand_growth_duration_alias,
-    growth_duration_type,
+    apply_growth_duration_alias,
+    offered_growth_durations,
+    rename_growth_duration_alias,
 )
 from farm.history.records import (
     _diff_changed_fields,
@@ -106,7 +107,6 @@ from farm.services.crop_inheritance import (
     build_inherited_crop_values,
     crop_group_rows_to_sync,
     crop_identity_write,
-    default_growth_duration_type,
     ensure_general_crop_for_variety,
     find_general_crop,
     forces_species_invariant_inheritance,
@@ -197,7 +197,7 @@ CROP_COPY_FIELDS = [
     'nutrient_demand',
     'cultivation_types',
     'cultivation_type',
-    'growth_duration_days',
+    *GROWTH_DURATION_FIELDS.values(),
     'harvest_duration_days',
     'annual_harvest_window',
     'first_harvest_delay_years',
@@ -255,7 +255,7 @@ PUBLIC_CROP_EDITABLE_FIELDS = [
     'nutrient_demand',
     'cultivation_types',
     'cultivation_type',
-    'growth_duration_days',
+    *GROWTH_DURATION_FIELDS.values(),
     'harvest_duration_days',
     'annual_harvest_window',
     'first_harvest_delay_years',
@@ -540,11 +540,7 @@ def is_species_level_entry(public_crop: PublicCrop) -> bool:
 
 
 def _copy_fields(instance: Any) -> dict[str, Any]:
-    payload = {
-        field: get_crop_field_value(instance, field) for field in CROP_COPY_FIELDS
-        # A crop's alias needs the general-crop index: see ``_resolved_copy_fields``.
-        if field != GROWTH_DURATION_ALIAS or not isinstance(instance, Crop)
-    }
+    payload = {field: get_crop_field_value(instance, field) for field in CROP_COPY_FIELDS}
     payload['plant_health'] = shareable_plant_health(payload['plant_health'])
     payload['specific_properties'] = copy.deepcopy(payload.get('specific_properties') or {})
     payload['cultivation_types'] = list(payload.get('cultivation_types') or [])
@@ -552,25 +548,9 @@ def _copy_fields(instance: Any) -> dict[str, Any]:
     return payload
 
 
-def _entry_growth_duration_field(
-    crop: Crop, public_crop: PublicCrop, index: GeneralCropIndex | None = None,
-) -> str:
-    """The column of ``crop`` an entry's single growth duration is compared with (#3500).
-
-    The entry's duration counts for its default type; a crop that does not offer that
-    type compares and takes it over for its own default type.
-    """
-    entry_type = growth_duration_type(public_crop.cultivation_types, public_crop.cultivation_type)
-    if entry_type not in offered_growth_duration_types(crop, index):
-        entry_type = default_growth_duration_type(crop, index)
-    return GROWTH_DURATION_FIELDS[entry_type]
-
-
 def _resolved_copy_fields(
     crop: Crop,
     index: GeneralCropIndex | None = None,
-    *,
-    public_crop: PublicCrop | None = None,
 ) -> dict[str, Any]:
     """``_copy_fields`` with every inheritable field resolved to its effective value.
 
@@ -582,17 +562,11 @@ def _resolved_copy_fields(
     those explicitly. ``distance``/``row_spacing``/``sowing_depth`` and the
     per-method seed rates use different field names here than
     ``CROP_INHERITABLE_FIELDS`` and are intentionally left untouched.
-    ``public_crop`` picks the growth duration of the type the entry's one counts for.
     """
     payload = _copy_fields(crop)
     for field in CROP_INHERITABLE_FIELDS:
         if field in payload and field not in CROP_SPECIES_INVARIANT_FIELDS:
             payload[field] = resolve_crop_field(crop, field, index)
-    duration_field = (
-        GROWTH_DURATION_ALIAS if public_crop is None
-        else _entry_growth_duration_field(crop, public_crop, index)
-    )
-    payload[GROWTH_DURATION_ALIAS] = resolve_crop_field(crop, duration_field, index)
     payload['plant_health'] = shareable_plant_health(payload['plant_health'])
     return payload
 
@@ -609,7 +583,7 @@ def _resolved_comparison_fields(
     (``public_crop``) without catalogue names there is nothing to take either,
     so both sides then read the same.
     """
-    payload = _resolved_copy_fields(crop, index, public_crop=public_crop)
+    payload = _resolved_copy_fields(crop, index)
     own_selection = get_crop_field_value(crop, 'plant_health')
     if own_selection is None and not plant_health_identities(payload['plant_health']):
         payload['plant_health'] = None
@@ -623,7 +597,6 @@ def _resolved_comparison_fields(
 
 
 _PUBLIC_REQUIRED_VALUE_FIELDS = frozenset({
-    *PUBLIC_REQUIRED_DURATIONS,
     'harvest_duration_days',
     'annual_harvest_window',
     'standing_time_years',
@@ -645,9 +618,12 @@ def _required_fields_the_general_entry_lacks(
     if general_entry is None:
         return set()
     values = _copy_fields(general_entry)
+    # The one required duration counts for the variety's own type, else the entry's.
+    owner = crop if crop.cultivation_types or crop.cultivation_type else general_entry
+    lacks_duration = values[GROWTH_DURATION_FIELDS[owner.default_growth_duration_type()]] is None
     return {
         field for field in _PUBLIC_REQUIRED_VALUE_FIELDS if is_unset_crop_value(values.get(field))
-    }
+    } | ({GROWTH_DURATION_FIELDS[crop.default_growth_duration_type()]} if lacks_duration else set())
 
 
 def variety_fields_left_to_general_entry(
@@ -686,6 +662,117 @@ def variety_fields_left_to_general_entry(
         return inherited - _required_fields_the_general_entry_lacks(crop, crop_species)
     entry_values = _copy_fields(public_crop)
     return {field for field in inherited if is_unset_crop_value(entry_values.get(field))}
+
+
+def fields_left_out_of_comparison(
+    crop: Crop, public_crop: PublicCrop, index: GeneralCropIndex | None = None,
+) -> set[str]:
+    """What neither an update nor a sync compares between ``crop`` and ``public_crop``."""
+    return (
+        variety_fields_left_to_general_entry(crop, public_crop, index)
+        | _growth_durations_left_out(crop, public_crop, index)
+    )
+
+
+def _growth_durations_left_out(
+    crop: Crop, public_crop: PublicCrop, index: GeneralCropIndex | None = None,
+) -> set[str]:
+    """Growth durations whose difference would only repeat one of the cultivation types (#3500).
+
+    While the types differ openly, the durations of both sides belong to that decision.
+    Otherwise only the types both sides offer count. Where the types differ without
+    being shown (pinned, or left to the general entry) and the two sides have no duration
+    of the same type, there is nothing to compare either. A pinned duration stays listed,
+    so that its pin can be released.
+    """
+    types_differ = [
+        field for field in CULTIVATION_TYPE_FIELDS
+        if not _same_public_field_value(
+            field, resolve_crop_field(crop, field, index), getattr(public_crop, field),
+        )
+    ]
+    pinned = effective_library_pinned_fields(crop)
+    names_types = bool(public_crop.cultivation_types or public_crop.cultivation_type)
+    crop_types = offered_growth_duration_types(crop, index)
+    entry_types = offered_growth_durations(
+        public_crop.cultivation_types, public_crop.cultivation_type,
+    ) if names_types else set(GROWTH_DURATION_FIELDS)
+    if names_types and not pinned.issuperset(types_differ):
+        compared = crop_types | entry_types
+    else:
+        compared = crop_types & entry_types
+        in_crop = {
+            item for item in crop_types
+            if resolve_crop_field(crop, GROWTH_DURATION_FIELDS[item], index) is not None
+        }
+        in_entry = {
+            item for item in entry_types
+            if getattr(public_crop, GROWTH_DURATION_FIELDS[item]) is not None
+        }
+        if types_differ and in_crop and in_entry and in_crop.isdisjoint(in_entry):
+            compared = set()
+    return {
+        field for item, field in GROWTH_DURATION_FIELDS.items() if item not in compared
+    } - pinned
+
+
+def growth_durations_only_in_crop(crop: Crop, public_crop: PublicCrop) -> set[str]:
+    """Growth durations of ``crop`` for a type whose duration the entry never had (#3500).
+
+    Most entries know the duration of one type only. That is no value the library
+    removed: an update leaves the project's own one alone, the sync offers to share it.
+    """
+    values = {field: getattr(public_crop, field) for field in GROWTH_DURATION_FIELDS.values()}
+    if all(value is None for value in values.values()):
+        return set()
+    offered = offered_growth_durations(public_crop.cultivation_types, public_crop.cultivation_type)
+    candidates = {
+        field for item, field in GROWTH_DURATION_FIELDS.items()
+        if item in offered and values[field] is None and getattr(crop, field) is not None
+    }
+    if not candidates:
+        return set()
+    baseline = synced_snapshot(crop) or {}
+    return {field for field in candidates if baseline.get(field) is None}
+
+
+def _without_duration_alias(fields: Sequence[str], public_crop: PublicCrop) -> list[str]:
+    """``fields`` of a decision on ``public_crop``, for a client that knows one duration.
+
+    Deprecated alias (#3500): remove with ``PublicCrop.growth_duration_days``.
+    """
+    if GROWTH_DURATION_ALIAS not in fields:
+        return list(fields)
+    return list(dict.fromkeys(rename_growth_duration_alias(
+        list(fields), public_crop.default_growth_duration_type(),
+    )))
+
+
+def _with_edited_types(public_crop: PublicCrop, data: Mapping[str, Any]) -> PublicCrop:
+    """An unsaved copy of ``public_crop`` that offers the cultivation types of ``data``."""
+    edited = copy.copy(public_crop)
+    for field in CULTIVATION_TYPE_FIELDS:
+        setattr(edited, field, data.get(field, getattr(public_crop, field)))
+    return edited
+
+
+def expand_entry_growth_duration(
+    public_crop: PublicCrop, data: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Edit values of ``public_crop`` with the alias written to the type it counts for."""
+    values = dict(data)
+    if GROWTH_DURATION_ALIAS not in values:
+        return values
+    edited = _with_edited_types(public_crop, values)
+    conflict = apply_growth_duration_alias(
+        values, public_crop,
+        types=edited.cultivation_types, default_type=edited.default_growth_duration_type(),
+    )
+    if conflict is not None:
+        raise ApiValidationError({
+            GROWTH_DURATION_ALIAS: f'{GROWTH_DURATION_ALIAS} conflicts with {conflict}.',
+        })
+    return values
 
 
 # Compared fields that can never be kept locally: ``name`` and ``variety`` are
@@ -792,11 +879,6 @@ def _has_effective_value(crop: Crop, field: str) -> bool:
         return is_kultur(crop) and bool(kultur_relations(crop))
     if field == 'plant_health':
         return bool(plant_health_identities(resolve_crop_field(crop, field)))
-    if field == GROWTH_DURATION_ALIAS:
-        return any(
-            resolve_crop_field(crop, column) is not None
-            for column in GROWTH_DURATION_FIELDS.values()
-        )
     if not is_unset_crop_value(get_crop_field_value(crop, field)):
         return True
     return not is_unset_crop_value(resolve_crop_field(crop, field))
@@ -1177,11 +1259,14 @@ def update_public_crop_directly(
     )
 
     _validate_public_crop_edit_user(user)
+    data = expand_entry_growth_duration(public_crop, data)
     unknown_fields = sorted(set(data) - set(PUBLIC_CROP_EDITABLE_FIELDS))
     if unknown_fields:
         raise UnsupportedPublicCropFieldsError(unknown_fields)
     validated_prov_updates = (
-        validate_moderator_provenance_updates(provenance_updates)
+        validate_moderator_provenance_updates(
+            provenance_updates, _with_edited_types(public_crop, data),
+        )
         if provenance_updates is not None else None
     )
 
@@ -1497,11 +1582,16 @@ def restore_public_crop_version(
         locked, version, target_revision, previous_translations,
     )
     if proposal is not None:
-        reviewed_changes = {
-            field: value for field, value in proposal.proposed_data.items()
-            if field not in {_RESTORE_VERSION_KEY, _RESTORE_BASE_VERSION_KEY}
+        # Both versions are fixed, so a request from before the entry had two growth
+        # durations can differ in these only by its format (#3500).
+        ignored = {
+            _RESTORE_VERSION_KEY, _RESTORE_BASE_VERSION_KEY, *GROWTH_DURATION_FIELDS.values(),
         }
-        if not _same_public_field_map(_json_safe(changes), reviewed_changes):
+        reviewed_changes, current_changes = (
+            {field: value for field, value in values.items() if field not in ignored}
+            for values in (proposal.proposed_data, _json_safe(changes))
+        )
+        if not _same_public_field_map(current_changes, reviewed_changes):
             raise PublicCropEditConflictError(
                 'The requested version no longer matches the proposal.',
                 current_version=locked.version,
@@ -1761,6 +1851,11 @@ def _public_payload_left_out_fields(
     explicit_fields: Collection[str],
 ) -> set[str]:
     left_out = set(effective_library_pinned_fields(crop))
+    # A duration kept for a type the crop no longer offers is not shown, so not shared.
+    left_out |= {
+        field for item, field in GROWTH_DURATION_FIELDS.items()
+        if item not in offered_growth_duration_types(crop)
+    } - set(explicit_fields)
     # A new entry then stays unset, an existing one keeps its value.
     if holds_only_own_names(resolve_crop_field(crop, 'plant_health')):
         left_out.add('plant_health')
@@ -2635,6 +2730,7 @@ def link_project_crop_to_public_reference(
         expected_updated_at=expected_updated_at,
     )
     if pull_fields is not None:
+        pull_fields = _without_duration_alias(pull_fields, public_crop)
         _validate_sync_fields(crop, public_crop, pull_fields)
     with crop_identity_write(crop.project_id, nowait=False), revision_actor(user):
         public_crop = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
@@ -3047,9 +3143,6 @@ def _sync_local_values(crop: Crop, public_crop: PublicCrop) -> dict[str, Any]:
     """``crop``'s effective value per compared field, exactly as the sync compares it."""
     comparison_crop = _sync_comparison_crop(crop, public_crop)
     values = _comparable_copy_fields(_resolved_comparison_fields(comparison_crop))
-    values[GROWTH_DURATION_ALIAS] = resolve_crop_field(
-        comparison_crop, _entry_growth_duration_field(comparison_crop, public_crop),
-    )
     if _compares_companions(comparison_crop, public_crop):
         _add_companion_values(values, {}, comparison_crop, public_crop)
     return values
@@ -3265,8 +3358,7 @@ def _preview_live_reason(routing: ContributionRouting, field: str) -> str | None
 
 
 def _set_project_library_value(
-    crop: Crop, public_crop: PublicCrop, field: str, value: Any,
-    *, index: GeneralCropIndex | None = None,
+    crop: Crop, field: str, value: Any, *, index: GeneralCropIndex | None = None,
 ) -> None:
     if field == 'plant_health':
         if value is None and get_crop_field_value(crop, field) is None:
@@ -3283,9 +3375,6 @@ def _set_project_library_value(
             raise ApiValidationError({'plant_health': error.messages}) from error
     if library_pull_blocked_reason(crop, field, value) is not None:
         return
-    if field == GROWTH_DURATION_ALIAS:
-        # Never the other type's duration, which the library does not hold yet.
-        field = _entry_growth_duration_field(crop, public_crop, index)
     set_crop_field_value(crop, field, value)
 
 
@@ -3366,9 +3455,8 @@ def _pull_public_crop_fields(
         and not _same_public_field_value(field, effective[field], remote[field])
         and library_pull_blocked_reason(crop, field, remote[field]) is None
     ]
-    # The duration last: the type it belongs to depends on the types taken over with it.
-    for field in sorted(written, key=GROWTH_DURATION_ALIAS.__eq__):
-        _set_project_library_value(crop, public_crop, field, remote[field], index=index)
+    for field in written:
+        _set_project_library_value(crop, field, remote[field], index=index)
     if 'notes' in fields and 'notes' not in pinned and pulled_notes_lang is not None:
         crop.notes_language_code = pulled_notes_lang
     if (
@@ -3460,28 +3548,12 @@ def _apply_sync_push(
         validate_contributor_proposed_provenance,
     )
 
-    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance)
-    shares_types = bool(set(CULTIVATION_TYPE_FIELDS) & set(push_fields))
-    if (
-        shares_types and GROWTH_DURATION_ALIAS not in push_fields
-        and GROWTH_DURATION_ALIAS not in effective_library_pinned_fields(crop)
-        and crop.growth_duration_days is not None
-        and crop.default_growth_duration_type()
-        != growth_duration_type(locked.cultivation_types, locked.cultivation_type)
-    ):
-        # The entry's one duration would silently start to count for the other type.
-        push_fields = [*push_fields, GROWTH_DURATION_ALIAS]
+    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance, locked)
     validate_contributed_values(crop, push_fields)
     payload = build_public_crop_payload(
         crop, companion_note_language=companion_note_language, retained_public_crop=locked,
         explicit_fields=push_fields,
     )
-    if not shares_types or payload[GROWTH_DURATION_ALIAS] is None:
-        # The entry keeps its types, so its one duration keeps counting for the same one. A crop
-        # without a value for its default type shares the one the comparison showed.
-        payload[GROWTH_DURATION_ALIAS] = resolve_crop_field(
-            crop, _entry_growth_duration_field(crop, locked),
-        )
     data = {field: payload[field] for field in push_fields if field in payload}
     target_notes_lang = (
         normalize_language_code(notes_language_code)
@@ -3758,6 +3830,10 @@ def sync_crop_with_public_entry(
     policy = contribution_policy or ContributionPolicy.legacy(
         require_moderation=require_moderation, user=user,
     )
+    pull_fields, push_fields, pin_fields = (
+        _without_duration_alias(fields, public_crop)
+        for fields in (pull_fields, push_fields, pin_fields)
+    )
     # Renaming the variety is an identity change: only library editors make it
     # live, and proposals never carry it.
     require_moderation = require_moderation or not policy.publishes_everything
@@ -3835,7 +3911,7 @@ def sync_crop_with_public_entry(
             crop, before, force=bool(pull_fields or pins_changed or initial_link),
         )
         applied = COMPANIONS_FIELD in pulled or bool(
-            _stored_crop_columns(pulled).intersection(changed)
+            {crop_field_attname(field) for field in pulled}.intersection(changed)
         )
         record_crop_library_outcome(
             crop.project_id, CropLibraryUsageDay.Kind.LINKED_UPDATE,
@@ -3885,10 +3961,9 @@ def _owned_entry_is_locally_modified(local_crop: Crop, entry: PublicCrop) -> boo
     remote = _comparable_copy_fields(_copy_fields(entry))
     if local_crop.notes_language_code:
         remote['notes'], _ = public_crop_note_in_language(entry, local_crop.notes_language_code)
-    left_to_general = variety_fields_left_to_general_entry(local_crop, entry)
+    left_out = fields_left_out_of_comparison(local_crop, entry)
     fields = [
-        field for field in _compared_public_update_fields(local_crop)
-        if field not in left_to_general
+        field for field in _compared_public_update_fields(local_crop) if field not in left_out
     ]
     if _skip_legacy_seed_rate_fields(local, remote):
         fields = [field for field in fields if field not in _LEGACY_SEED_RATE_FIELDS]
@@ -4559,7 +4634,8 @@ def _apply_variety_parent_link(
     if target.entry is None or target.crop.source_public_crop_id:
         return
     pin_fields = _drop_empty_variety_parent_pins(
-        target.crop, target.entry, decision['pull_fields'], decision['pin_fields'],
+        target.crop, target.entry, decision['pull_fields'],
+        _without_duration_alias(decision['pin_fields'], target.entry),
     )
     link_project_crop_to_public_reference(
         crop=target.crop, public_crop=target.entry,
@@ -4772,6 +4848,18 @@ def find_general_public_crop(crop_species: CropSpecies) -> PublicCrop | None:
         variety_normalized='',
         status=PublicCrop.STATUS_PUBLISHED,
     ).order_by('-updated_at', '-id').first()
+
+
+def general_public_crops_by_species(species_ids: Collection[int]) -> dict[int, PublicCrop]:
+    """:func:`find_general_public_crop` for several species in one query."""
+    if not species_ids:
+        return {}
+    return {
+        entry.crop_species_id: entry for entry in PublicCrop.objects.filter(
+            crop_species_id__in=species_ids, variety_normalized='',
+            status=PublicCrop.STATUS_PUBLISHED,
+        ).order_by('updated_at', 'id')
+    }
 
 
 def build_general_crop_notice(crop_species: CropSpecies) -> GeneralCropNotice | None:
@@ -5099,7 +5187,7 @@ def _update_public_crop_from_project_crop(
         validate_contributor_proposed_provenance,
     )
 
-    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance)
+    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance, crop)
     public_crop = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
     ensure_public_crop_revision(public_crop)
     previous_snapshot = build_public_crop_snapshot(public_crop)
@@ -5840,10 +5928,10 @@ def _initial_field_provenance_for_new_entry(
     if not provenance_updates and not proposed_provenance:
         return {}
     validated_updates = (
-        validate_moderator_provenance_updates(provenance_updates)
+        validate_moderator_provenance_updates(provenance_updates, public_crop)
         if provenance_updates else None
     )
-    cleaned_proposed = validate_contributor_proposed_provenance(proposed_provenance)
+    cleaned_proposed = validate_contributor_proposed_provenance(proposed_provenance, public_crop)
     snapshot = build_public_crop_snapshot(public_crop)
     populated_fields = [
         field for field in PUBLIC_CROP_EDITABLE_FIELDS
@@ -6057,7 +6145,7 @@ def _publish_new_crop(
 ) -> tuple[PublicCrop, list[DuplicateCandidate], str]:
     from farm.services.public_crop_provenance import validate_contributor_proposed_provenance
 
-    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance)
+    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance, crop)
     public_variety = _resolve_public_variety(publish_as_general)
     before = _serialize_instance(crop)
     split = _route_new_crop_publication(
@@ -6714,7 +6802,7 @@ def _publish_owned_entry_split(
         validate_contributor_proposed_provenance,
     )
 
-    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance)
+    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance, crop)
     locked = PublicCrop.objects.select_for_update().get(pk=update_target.pk)
     species_entry = find_published_species_entry(locked, lock=True)
     data = owned_entry_edit_data(
@@ -7762,17 +7850,13 @@ def _ensure_local_general_crop(
     _record_library_crop_revision(general, None)
 
 
-def _stored_crop_columns(fields: Iterable[str]) -> set[str]:
-    return {crop_field_attname(field) for field in expand_growth_duration_alias(fields)}
-
-
 def _library_copied_fields(payload: dict[str, Any]) -> set[str]:
     """Get history field names for library data fields, excluding link metadata."""
     metadata = {
         'source_public_crop', 'source_public_version', 'is_modified_from_source',
         'rejected_public_version',
     }
-    fields = _stored_crop_columns(payload.keys() - metadata)
+    fields = {crop_field_attname(field) for field in payload.keys() - metadata}
     if 'crop_species' in fields:
         fields.add('crop_species_id')
     return fields
@@ -7802,6 +7886,42 @@ def _align_cultivation_type(crop: Crop, pins: set[str]) -> set[str]:
     return pins - {'cultivation_type'}
 
 
+def _public_crop_update_payload(
+    crop: Crop, public_crop: PublicCrop, *, language_code: str | None,
+) -> dict[str, Any]:
+    """What an update of ``crop`` writes: the entry's values the crop does not keep."""
+    payload = build_project_crop_payload(public_crop, language_code=language_code)
+    if 'notes' not in effective_library_pinned_fields(crop):
+        pulled_notes, pulled_notes_lang = _resolve_pulled_notes(
+            crop, public_crop, language_code=language_code,
+        )
+        payload['notes'] = pulled_notes
+        payload['notes_language_code'] = pulled_notes_lang
+    else:
+        payload.pop('notes_language_code', None)
+    for field in effective_library_pinned_fields(crop):
+        payload.pop(field, None)
+    for field in (
+        growth_durations_only_in_crop(crop, public_crop)
+        | _growth_durations_left_out(crop, public_crop)
+    ):
+        payload.pop(field, None)
+    if is_species_level_entry(public_crop):
+        payload.pop('variety', None)
+        for field in VARIETY_ONLY_COPY_FIELDS:
+            payload.pop(field, None)
+    # A crop the user *published* is linked to its own entry the same way an
+    # import is, but pulling a later library change into it must not relabel it
+    # as imported — `origin_type` stays whatever it was. Provenance is where the
+    # crop came from, not the entry it syncs with, so an update leaves it alone.
+    payload.pop('origin_type', None)
+    payload.pop('derived_from_public_crop', None)
+    if library_species_differs(crop, public_crop):
+        payload.pop('crop_species', None)
+        payload.pop('name', None)
+    return payload
+
+
 def _apply_public_crop_update(
     *,
     crop: Crop,
@@ -7828,39 +7948,15 @@ def _apply_public_crop_update(
             raise LibraryPinnedFieldsError(not_pinned, code='library_unpin_field_not_pinned')
         remaining_pins = (pinned - set(unpin_fields)) | set(pin_fields)
         crop.library_pinned_fields = sorted(remaining_pins)
-        payload = build_project_crop_payload(public_crop, language_code=language_code)
-        if 'notes' not in effective_library_pinned_fields(crop):
-            pulled_notes, pulled_notes_lang = _resolve_pulled_notes(
-                crop, public_crop, language_code=language_code,
-            )
-            payload['notes'] = pulled_notes
-            payload['notes_language_code'] = pulled_notes_lang
-        else:
-            payload.pop('notes_language_code', None)
-        for field in effective_library_pinned_fields(crop):
-            payload.pop(field, None)
-        if is_species_level_entry(public_crop):
-            payload.pop('variety', None)
-            for field in VARIETY_ONLY_COPY_FIELDS:
-                payload.pop(field, None)
-        # A crop the user *published* is linked to its own entry the same way an
-        # import is, but pulling a later library change into it must not relabel it
-        # as imported — `origin_type` stays whatever it was. Provenance is where the
-        # crop came from, not the entry it syncs with, so an update leaves it alone.
-        payload.pop('origin_type', None)
-        payload.pop('derived_from_public_crop', None)
-        if library_species_differs(crop, public_crop):
-            payload.pop('crop_species', None)
-            payload.pop('name', None)
+        payload = _public_crop_update_payload(crop, public_crop, language_code=language_code)
+        only_local = growth_durations_only_in_crop(crop, public_crop)
         # A value the crop ranges refuse is not pulled; the project keeps its own.
         blocked = [
             field for field, value in payload.items()
             if library_pull_blocked_reason(crop, field, value) is not None
         ]
-        for field, value in sorted(
-            payload.items(), key=lambda item: item[0] == GROWTH_DURATION_ALIAS,
-        ):
-            _set_project_library_value(crop, public_crop, field, value)
+        for field, value in payload.items():
+            _set_project_library_value(crop, field, value)
         crop.library_pinned_fields = sorted(_align_cultivation_type(crop, remaining_pins))
         errors = crop_specific_property_errors(crop)
         if errors:
@@ -7876,8 +7972,12 @@ def _apply_public_crop_update(
         # fields differ from the pre-update row, may have just flipped this back to True —
         # wrong here, since syncing to a newer library version isn't a local edit. A
         # queryset update avoids triggering the divergence pass again.
-        # A blocked field still differs from the entry, so the copy stays modified.
-        is_modified = bool(blocked)
+        # A blocked field or a duration only the project knows still differs from the
+        # entry, so the copy stays modified.
+        is_modified = bool(blocked) or bool(
+            only_local - _growth_durations_left_out(crop, public_crop)
+            - effective_library_pinned_fields(crop)
+        )
         Crop.objects.filter(pk=crop.pk).update(is_modified_from_source=is_modified)
         crop.is_modified_from_source = is_modified
         changed = _record_library_crop_revision(crop, before, force=True)
@@ -7987,10 +8087,10 @@ def public_crop_field_changes(
     remote = _comparable_copy_fields(_copy_fields(public_crop))
     if crop.notes_language_code:
         remote['notes'], _ = public_crop_note_in_language(public_crop, crop.notes_language_code)
-    left_to_general = variety_fields_left_to_general_entry(crop, public_crop, index)
+    left_out = fields_left_out_of_comparison(crop, public_crop, index)
     fields = [
         field for field in _compared_public_update_fields(crop, include_pinned=include_pinned)
-        if field not in left_to_general
+        if field not in left_out
     ]
     if _skip_legacy_seed_rate_fields(local, remote):
         explicit_pins = get_library_pinned_fields(crop) if include_pinned else set()
@@ -8046,6 +8146,14 @@ def public_crop_update_changes(
     return public_crop_field_changes(crop, public_crop, index)
 
 
+def _changes_an_update_applies(
+    crop: Crop, public_crop: PublicCrop, changes: Iterable[tuple[str, Any, Any]],
+) -> list[tuple[str, Any, Any]]:
+    """``changes`` without the durations an update leaves to the project."""
+    only_local = growth_durations_only_in_crop(crop, public_crop)
+    return [change for change in changes if change[0] not in only_local]
+
+
 def is_project_crop_up_to_date(
     crop: Crop,
     public_crop: PublicCrop,
@@ -8065,7 +8173,9 @@ def is_project_crop_up_to_date(
     if same_version and not crop.is_modified_from_source:
         return True
     changes = public_crop_field_changes(crop, public_crop, index)
-    if not same_version and is_library_update(crop, changes):
+    if not same_version and is_library_update(
+        crop, _changes_an_update_applies(crop, public_crop, changes),
+    ):
         return False
     return (
         not crop.is_modified_from_source or not changes
@@ -8101,7 +8211,9 @@ def has_pending_public_crop_update(
         return False
     if crop.source_public_version == public_crop.version:
         return False
-    return is_library_update(crop, public_crop_update_changes(crop, index))
+    return is_library_update(crop, _changes_an_update_applies(
+        crop, public_crop, public_crop_update_changes(crop, index),
+    ))
 
 
 def is_public_crop_update_rejected(
@@ -8199,7 +8311,7 @@ def resolve_public_publish_block(
         )
     skipped = (
         _LEGACY_SEED_RATE_FIELDS if _skip_legacy_seed_rate_fields(local, remote) else frozenset()
-    )
+    ) | _growth_durations_left_out(crop, owned_public_crop, index)
     if all(
         _same_public_field_value(field, local[field], remote[field])
         for field in local if field not in pinned and field not in skipped
@@ -8258,7 +8370,9 @@ def build_public_crop_update_status(
     public_crop = crop.source_public_crop
     local_changes = public_update_local_changes(crop, public_crop)
     keepable = public_update_keepable_fields(crop, public_crop)
-    field_changes = public_crop_update_changes(crop)
+    field_changes = _changes_an_update_applies(
+        crop, public_crop, public_crop_update_changes(crop),
+    )
     not_accepted = not_accepted_values(crop, public_crop, field_changes)
     notes = readable_decision_notes(
         crop, not_accepted, user, field_order=[field for field, _, _ in field_changes],
@@ -8315,9 +8429,6 @@ def public_update_local_changes(crop: Crop, public_crop: PublicCrop) -> set[str]
     if baseline is None:
         return differing
     local = _resolved_comparison_fields(crop)
-    local[GROWTH_DURATION_ALIAS] = resolve_crop_field(
-        crop, _entry_growth_duration_field(crop, public_crop),
-    )
     if COMPANIONS_FIELD in differing:
         _add_companion_values(local, {}, crop, public_crop)
     inherited = set(build_inherited_crop_values(crop))
@@ -8380,7 +8491,7 @@ def _pinned_public_crop_changes(
     baseline = synced_snapshot(crop)
     if baseline is None:
         return []
-    local = _resolved_copy_fields(crop, public_crop=public_crop)
+    local = _resolved_copy_fields(crop)
     remote = _copy_fields(public_crop)
     if COMPANIONS_FIELD in pinned and _compares_companions(crop, public_crop):
         _add_companion_values(local, remote, crop, public_crop)
@@ -8560,6 +8671,9 @@ def import_public_crop_into_project(
     if public_crop.status != PublicCrop.STATUS_PUBLISHED:
         raise CropLinkConflictError()
     require_selectable_entry_species(public_crop, project_id=project.pk)
+    pin_fields, unpin_fields = (
+        _without_duration_alias(fields, public_crop) for fields in (pin_fields, unpin_fields)
+    )
     existing = _resolve_import_target_crop(
         public_crop=public_crop,
         project=project,

@@ -786,5 +786,8 @@
     "cultivationEnvironmentLocation": "Die Anbauumgebung wird auf der Parzelle festgelegt.",
     "cultivationEnvironmentBed": "Die Anbauumgebung wird auf der übergeordneten Parzelle festgelegt.",
     "projectReadOnly": "Dieses Projekt ist für dich schreibgeschützt."
+  },
+  "selection": {
+    "sameKindAndSite": "Gemeinsam auswählbar sind nur Beete oder nur Parzellen eines Standorts."
   }
 }

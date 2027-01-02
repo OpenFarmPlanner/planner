@@ -18,6 +18,7 @@ import { SpecificPropertiesSection } from './sections/SpecificPropertiesSection'
 import { GerminationSection } from './sections/GerminationSection';
 import { LifeCycleFields } from './sections/LifeCycleFields';
 import { effectiveCropPlanningType } from './planningType';
+import { cropGrowthDurationTypes } from './growthDurations';
 import { isPlanningType, type PlanningType } from './siteHealth';
 import { SiteHealthSection } from './sections/SiteHealthSection';
 import { PlantHealthField } from './sections/PlantHealthField';
@@ -63,7 +64,8 @@ import { AppTooltip } from '../components/AppTooltip';
 import EditIcon from '@mui/icons-material/Edit';
 import { EppoCodeLink } from '../crop-library/components/EppoCodeLink';
 import { getEppoTaxonUrl } from './eppoCode';
-import { hasEffectiveCropFormChanges } from './cropFormChangeDetection';
+import { hasEffectiveCropFormChanges, hasSupplierRowChanges } from './cropFormChangeDetection';
+import type { OpenedSupplierOffer } from './supplierOfferSwitch';
 import { isValidRotationBreakYears, validateCrop } from './validation';
 import { buildCropIdentityKey, normalizeCropIdentityValue } from './cropIdentity';
 import { BasicInfoSection } from './sections/BasicInfoSection';
@@ -178,6 +180,9 @@ interface CropFormProps {
   section?: 'crop' | 'supplierData';
   /** Other saved offers of the same crop, checked alongside the dialog's rows for duplicate suppliers. */
   otherSupplierOffers?: readonly CropSupplierData[];
+  /** The saved offers the dialog currently edits; changes are measured against them. */
+  openedSupplierOffers?: readonly OpenedSupplierOffer[];
+  onOpenedSupplierOffersChange?: (opened: OpenedSupplierOffer[]) => void;
   demandFocus?: string;
   defaultOfferCurrency?: string;
   /** Explains a consistency failure detected by an independently saving section. */
@@ -441,6 +446,8 @@ export function CropForm({
   demandFocus,
   defaultOfferCurrency,
   otherSupplierOffers,
+  openedSupplierOffers,
+  onOpenedSupplierOffersChange,
   extraSections,
   libraryCompanions,
   hasExternalChanges = false,
@@ -664,7 +671,9 @@ export function CropForm({
   const [isValid, setIsValid] = useState(true);
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [focusInvalidRequest, setFocusInvalidRequest] = useState(0);
-  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
+  // What "Discard" in the confirmation does: close the dialog or replace one supplier entry.
+  const [discardAction, setDiscardAction] = useState<(() => void) | null>(null);
+  const showDiscardConfirm = discardAction !== null;
   const [supplierCreateTargetIndex, setSupplierCreateTargetIndex] = useState<number | null>(null);
   const supplierEntries = useSupplierOfferEntries(formData.supplier_data?.length ?? 0);
   const resetSupplierEntries = supplierEntries.reset;
@@ -1437,7 +1446,15 @@ export function CropForm({
       && !hasExternalChanges
       && !companionRows.dirty
       && !hasInvalidRotationBreak
-      && !hasEffectiveCropFormChanges(buildInitialFormData(crop, initialDraft, unitSystem), formData, measurements)
+      && !hasEffectiveCropFormChanges(
+        {
+          ...buildInitialFormData(crop, initialDraft, unitSystem),
+          // Opening another saved offer in the supplier editor is no change by itself.
+          ...(openedSupplierOffers ? { supplier_data: openedSupplierOffers.map((item) => item.loaded) } : {}),
+        },
+        formData,
+        measurements,
+      )
     ) {
       onCancel();
       return;
@@ -1648,12 +1665,24 @@ export function CropForm({
   const requestClose = () => {
     if (isPhoneOfferEditor && isSavingRef.current) return false;
     if (hasUnsavedChanges) {
-      setShowDiscardConfirm(true);
+      setDiscardAction(() => onCancel);
       return false;
     }
     onCancel();
   };
-  const cancelDiscard = () => setShowDiscardConfirm(false);
+  const cancelDiscard = () => setDiscardAction(null);
+  const switchSupplierOffers = (rows: CropSupplierData[], opened: OpenedSupplierOffer[]) => {
+    const others = [...(otherSupplierOffers ?? []), ...(openedSupplierOffers ?? []).map((item) => item.offer)]
+      .filter((offer) => !opened.some((item) => item.offer.id === offer.id));
+    onOpenedSupplierOffersChange?.(opened);
+    setFormData((prev) => ({ ...prev, supplier_data: rows }));
+    setIsDirty(hasSupplierRowChanges(opened.map((item) => item.loaded), rows));
+    setUserInteracted(true);
+    setSaveError('');
+    setIsValid(!getAllSupplierEntryIssues(rows, others).some((issues) => (
+      hasSupplierEntryIssue(issues, hasSubmitted ? 'submit' : 'live')
+    )));
+  };
   useOverlayHistory({
     open: isPhoneOfferEditor,
     historyKey: 'supplierOfferEditor',
@@ -2079,6 +2108,9 @@ export function CropForm({
               <SupplierOffersSection
                 rows={supplierRows}
                 otherSupplierOffers={otherSupplierOffers}
+                openedOffers={openedSupplierOffers}
+                onOffersSwitch={switchSupplierOffers}
+                onConfirmDiscard={(discard) => setDiscardAction(() => discard)}
                 onRowsChange={(rows) => handleChange('supplier_data', rows)}
                 entries={supplierEntries}
                 supplierOptions={supplierOptions}
@@ -2142,7 +2174,7 @@ export function CropForm({
                 onChoicesChange={(choices) => setLibraryLinkConflict((prev) => (prev ? { ...prev, choices } : prev))}
                 requiresModeration={false}
                 keepMineLocally
-                cropValues={{ ...formData }}
+                cropValues={{ ...formData, cultivation_types: cropGrowthDurationTypes(formData) }}
               />
             </Box>
           ) : null}
@@ -2162,8 +2194,8 @@ export function CropForm({
         confirmLabel={t('form.discardConfirm')}
         onCancel={cancelDiscard}
         onConfirm={() => {
-          setShowDiscardConfirm(false);
-          onCancel();
+          setDiscardAction(null);
+          discardAction?.();
         }}
         actionsSx={isPhoneOfferEditor ? { flexWrap: 'wrap', gap: 1, '& > :not(:first-of-type)': { ml: 0 } } : undefined}
         cancelButtonProps={{ autoFocus: true, sx: isPhoneOfferEditor ? phoneOfferActionSx : undefined }}

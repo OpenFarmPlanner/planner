@@ -24,9 +24,11 @@ from farm.models import (
 from farm.services.public_crops import ensure_public_crop_revision, update_public_crop_directly
 from farm.tests.api_base import User
 
+GROWTH_FIELD = 'growth_duration_pre_cultivation_days'
+
 API = '/openfarmplanner/api'
 OWN_VALUES: dict[str, Any] = {
-    'growth_duration_days': 85, 'distance_within_row_m': 0.35, 'row_spacing_m': 0.4,
+    'growth_duration_pre_cultivation_days': 85, 'distance_within_row_m': 0.35, 'row_spacing_m': 0.4,
 }
 SPACINGS = ['distance_within_row_m', 'row_spacing_m']
 
@@ -546,7 +548,7 @@ class AcceptedValuesTest(NotAcceptedValuesCase):
 
         self._assert_state(None, update=True)
         self.assertEqual(
-            set(self._update_changes()), {'harvest_duration_days', 'growth_duration_days'},
+            set(self._update_changes()), {'harvest_duration_days', GROWTH_FIELD},
         )
 
     def test_the_update_keeps_an_edited_accepted_value_as_the_own_change(self) -> None:
@@ -558,9 +560,9 @@ class AcceptedValuesTest(NotAcceptedValuesCase):
                 self._set(growth_duration_days=own_value)
                 self._assert_state(None, update=True)
                 changes = self._update_changes()
-                self.assertTrue(changes['growth_duration_days']['locally_changed'])
+                self.assertTrue(changes['growth_duration_pre_cultivation_days']['locally_changed'])
                 self.assertFalse(changes['harvest_duration_days']['locally_changed'])
-                group = self._bulk_groups()['growth_duration_days']
+                group = self._bulk_groups()['growth_duration_pre_cultivation_days']
                 self.assertEqual(group['classification'], 'conflict')
                 self.assertEqual(group['conflict_reason'], 'local_modified')
 
@@ -573,7 +575,7 @@ class AcceptedValuesTest(NotAcceptedValuesCase):
                 self._library_edit(growth_duration_days=library_value)
                 self._assert_state(None, update=True)
                 self.assertFalse(
-                    self._update_changes()['growth_duration_days']['locally_changed'],
+                    self._update_changes()[GROWTH_FIELD]['locally_changed'],
                 )
 
     def test_a_sync_after_the_approval_replaces_the_accepted_value(self) -> None:
@@ -794,7 +796,7 @@ class ReviewEarlierDeclinedValuesTest(NotAcceptedValuesCase):
         self._reject(first, note='Bitte Quelle für Abstände nennen.')
         first.refresh_from_db()
 
-        second = self._propose(['growth_duration_days'])
+        second = self._propose(['growth_duration_pre_cultivation_days'])
         self._reject(second, note='Wachstumsdauer bitte nochmal prüfen.')
         second.refresh_from_db()
 
@@ -809,7 +811,7 @@ class ReviewEarlierDeclinedValuesTest(NotAcceptedValuesCase):
                 'note': '',
                 'general_note': 'Bitte Quelle für Abstände nennen.',
             })
-        self.assertEqual(earlier['growth_duration_days'], {
+        self.assertEqual(earlier['growth_duration_pre_cultivation_days'], {
             'proposal_id': second.pk,
             'reviewed_at': second.reviewed_at.isoformat(),
             'note': '',
@@ -952,7 +954,7 @@ class ReviewEarlierDeclinedValuesTest(NotAcceptedValuesCase):
         from django.test.utils import CaptureQueriesContext
 
         many_fields: dict[str, Any] = {
-            'growth_duration_days': 85,
+            'growth_duration_pre_cultivation_days': 85,
             'harvest_duration_days': 25,
             'propagation_duration_days': 28,
             'distance_within_row_m': 0.35,
@@ -976,7 +978,7 @@ class ReviewEarlierDeclinedValuesTest(NotAcceptedValuesCase):
             public_crop=self.entry,
             proposed_by=self.contributor,
             summary='One field',
-            proposed_data={'growth_duration_days': 85},
+            proposed_data={'growth_duration_pre_cultivation_days': 85},
             base_version=self.entry.version,
         )
         eight_fields = PublicCropChangeProposal.objects.create(
@@ -992,7 +994,7 @@ class ReviewEarlierDeclinedValuesTest(NotAcceptedValuesCase):
 
         with CaptureQueriesContext(connection) as one_field_queries:
             one_data = self._review_data(one_field)
-        self.assertEqual(set(one_data['earlier_declined_values']), {'growth_duration_days'})
+        self.assertEqual(set(one_data['earlier_declined_values']), {GROWTH_FIELD})
 
         with self.assertNumQueries(len(one_field_queries)):
             eight_data = self._review_data(eight_fields)

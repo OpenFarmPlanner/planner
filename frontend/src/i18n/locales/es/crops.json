@@ -230,6 +230,8 @@
     "discardSupplierEntryNamed": "Descartar entrada: {{supplier}}",
     "addAnotherSupplier": "Asignar otro proveedor",
     "supplierEntryUnselected": "Ningún proveedor seleccionado",
+    "supplierEditExisting": "Editar los datos existentes",
+    "supplierOfferOpened": "Se han abierto los datos existentes de {{supplier}}",
     "packageSizesGroup": "Tamaños de envase",
     "supplierSeedGroup": "Semillas",
     "supplierMoreGroup": "Más información",
@@ -272,7 +274,6 @@
     "notesPlaceholder": "Información adicional…",
     "growthDurationDays": "Duración del cultivo (días)",
     "growthDurationDaysPlaceholder": "p. ej. 56",
-    "growthDurationDaysHelp": "Tiempo desde la fecha de plantación hasta el inicio de la cosecha.",
     "growthDurationDirectSowingDays": "Siembra directa: Duración del cultivo (días)",
     "growthDurationDirectSowingDaysHelp": "Tiempo desde la siembra en el bancal hasta el inicio de la cosecha.",
     "growthDurationPreCultivationDays": "Trasplante: Duración del cultivo (días)",
@@ -430,6 +431,31 @@
     "inheritedValuesChange_other": "Después, las variedades heredan de «{{name}}». Sus valores heredados cambian."
   },
   "seedDemand": {
+    "search": {
+      "ariaLabel": "Buscar en la necesidad de semillas",
+      "withoutSupplier": "Sin proveedor",
+      "incompleteOnly": "Solo incompletos",
+      "sortOptions": {
+        "cropAsc": "Cultivo, de la A a la Z",
+        "cropDesc": "Cultivo, de la Z a la A",
+        "supplierAsc": "Proveedor, de la A a la Z",
+        "supplierDesc": "Proveedor, de la Z a la A"
+      },
+      "count_one": "{{count}} cultivo",
+      "count_many": "{{count}} cultivos",
+      "count_other": "{{count}} cultivos",
+      "filteredCount_one": "{{shown}} de {{count}} cultivo",
+      "filteredCount_many": "{{shown}} de {{count}} cultivos",
+      "filteredCount_other": "{{shown}} de {{count}} cultivos",
+      "showResults_one": "Mostrar {{count}} cultivo",
+      "showResults_many": "Mostrar {{count}} cultivos",
+      "showResults_other": "Mostrar {{count}} cultivos",
+      "empty": {
+        "titleWithQuery": "No se encontraron cultivos para «{{query}}»",
+        "title": "No se encontraron cultivos",
+        "hint": "Cambia la búsqueda o los filtros."
+      }
+    },
     "title": "Necesidad de semillas",
     "loadError": "No se ha podido cargar la necesidad de semillas.",
     "saveError": "No se ha podido guardar la selección de proveedor.",
@@ -1193,7 +1219,6 @@
         "cropSpecies": "Especie de cultivo",
         "name": "Especie de cultivo",
         "variety": "Variedad",
-        "growthDurationDays": "Duración del cultivo (días)",
         "harvestDurationDays": "Duración de la cosecha (días)",
         "propagationDurationDays": "Duración en semillero (días)",
         "cropFamily": "Familia botánica",
@@ -2364,7 +2389,6 @@
           "nutrient_demand": "Necesidades de nutrientes",
           "cultivation_type": "Tipo de cultivo principal",
           "cultivation_types": "Tipos de cultivo",
-          "growth_duration_days": "Duración del cultivo (días)",
           "harvest_duration_days": "Duración de la cosecha (días)",
           "propagation_duration_days": "Duración en semillero (días)",
           "harvest_method": "Unidad de rendimiento",

@@ -1452,7 +1452,7 @@ class CropViewSet(
 
             queued_provenance = (
                 _provenance_for_fields(
-                    validate_contributor_proposed_provenance(proposed_provenance),
+                    validate_contributor_proposed_provenance(proposed_provenance, crop),
                     proposed_data,
                 )
                 if proposed_provenance else None

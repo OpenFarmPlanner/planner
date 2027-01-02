@@ -323,4 +323,20 @@ describe('useBedOperations', () => {
     expect(setError).toHaveBeenCalledWith('Fehler beim Löschen des Beets');
     expect(harness.getBeds()).toEqual(startingBeds);
   });
+
+  it('sets no page error when only the measurement dialog was cancelled (#3459)', async () => {
+    const cancelled = Object.assign(new Error('Request failed with status code 409'), {
+      isAxiosError: true,
+      response: { status: 409, data: { code: 'geometry_preview_required' } },
+    });
+    updateBedMock.mockRejectedValue(cancelled);
+    const setError = vi.fn();
+    const { result } = renderHook(() =>
+      useBedOperations(createStateHarness([]).setBeds, setError, mockT as never)
+    );
+
+    await expect(result.current.saveBed({ id: 3, name: 'Beet', field: 1 })).rejects.toBe(cancelled);
+
+    expect(setError).not.toHaveBeenCalled();
+  });
 });

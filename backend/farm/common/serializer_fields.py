@@ -23,7 +23,7 @@ from rest_framework import serializers
 from farm.agent_api.permissions import get_request_api_token
 from farm.crop_light import CROP_LIGHT_VALUES, normalize_crop_light, validate_crop_light
 from farm.measurements import is_area_notation, trim_measurement
-from farm.models import Project
+from farm.models import Project, PublicCrop
 from farm.models.measurement_fields import MeasurementDecimalField
 
 if TYPE_CHECKING:
@@ -185,6 +185,30 @@ class KeepStoredValuesMixin:
         fields = super().get_fields()  # type: ignore[misc]
         keep_stored_values(fields, self.stored_value_fields)
         return fields
+
+
+class EntryGrowthDurationAliasField(serializers.IntegerField):
+    """``PublicCrop.growth_duration_days``; a page looks up its varieties' general entries once."""
+
+    def get_attribute(self, instance: PublicCrop) -> int | None:
+        if instance.needs_general_entry_types():
+            entries = self.context.setdefault('_general_entries_for_types', {})
+            if instance.crop_species_id not in entries:
+                entries.update(self._general_entries(instance))
+            instance.general_entry_for_types = entries[instance.crop_species_id] or instance
+        return instance.growth_duration_days
+
+    def _general_entries(self, instance: PublicCrop) -> dict[int, PublicCrop | None]:
+        from farm.services.public_crops import general_public_crops_by_species
+
+        rows = getattr(self.parent.parent, 'instance', None)
+        page = rows if isinstance(rows, Iterable) else ()
+        species_ids = {
+            row.crop_species_id for row in (*page, instance) if row.needs_general_entry_types()
+        }
+        return {
+            **dict.fromkeys(species_ids), **general_public_crops_by_species(species_ids),
+        }
 
 
 def member_full_name(user) -> str:

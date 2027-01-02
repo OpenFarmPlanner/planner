@@ -43,7 +43,7 @@ const current = { id: 3, name: 'Tomato', variety: 'Cherry', crop_species: 1, ver
 const missing = { id: 4, name: 'Tomato', variety: 'Beef', crop_species: 1, version: 1 } as PublicCrop;
 const diff: CropPublicUpdate = {
   available: true, public_crop_id: 2, public_crop_name: 'Tomato (Roma)', public_version: 5, local_version: 2,
-  has_local_changes: false, changes: [{ field: 'growth_duration_days', local_value: 70, public_value: 80 }],
+  has_local_changes: false, changes: [{ field: 'growth_duration_pre_cultivation_days', local_value: 70, public_value: 80 }],
 };
 
 const setup = (entries: PublicCrop[] = [parent, behind, current, missing]) => {
@@ -145,7 +145,7 @@ describe('PublicCropBatchImportDialog update action', () => {
     await userEvent.click(screen.getByRole('button', { name: text.publicUpdate.apply }));
 
     await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-      2, 'update', { unpinFields: [], pinFields: ['growth_duration_days'], baseVersion: 5, targetCropId: 12 },
+      2, 'update', { unpinFields: [], pinFields: ['growth_duration_pre_cultivation_days'], baseVersion: 5, targetCropId: 12 },
     ));
     await waitFor(() => expect(rowOf('Tomato (Roma)')).toHaveFocus());
     expect(actionBox('Tomato (Beef)')).toHaveTextContent(text.batchImport.skip);
@@ -243,7 +243,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
     }));
     apiMocks.publicSyncPreview.mockImplementation(async (_target: number, publicId: number) => publicId === 20
       ? syncPreview(20, [
-        { field: 'growth_duration_days', local_value: 95, public_value: 78, pushable: true, pinnable: true },
+        { field: 'growth_duration_pre_cultivation_days', local_value: 95, public_value: 78, pushable: true, pinnable: true },
         { field: 'notes', local_value: 'Private', public_value: 'Shared', pushable: false, pinnable: true },
         { field: 'harvest_duration_days', local_value: null, public_value: 20, pushable: false },
       ])
@@ -380,7 +380,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
     // Only the value comparison for the current action: no target, mode or skip.
     await userEvent.click(link()!);
     const dialog = await screen.findByRole('dialog', { name: text.importDecision.title });
-    await within(dialog).findByTestId('public-crop-sync-row-growth_duration_days');
+    await within(dialog).findByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
     expect(within(dialog).queryByRole('radio', { name: text.batchImport.copy })).toBeNull();
     expect(within(dialog).queryByRole('radio', { name: text.batchImport.link })).toBeNull();
     expect(within(dialog).queryByRole('combobox')).toBeNull();
@@ -393,7 +393,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
     // Confirming the unchanged preselection is already an own selection.
     await userEvent.click(link()!);
     const second = await screen.findByRole('dialog', { name: text.importDecision.title });
-    await within(second).findByTestId('public-crop-sync-row-growth_duration_days');
+    await within(second).findByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
     await userEvent.click(within(second).getByRole('button', { name: text.batchImport.applySelection }));
     await waitFor(() => expect(link()).toHaveTextContent('Werte ändern'));
     expect(link()).toHaveFocus();
@@ -420,7 +420,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
     await readyEntries(1);
     await userEvent.click(within(rowOf('Chard')).getByRole('button', { name: 'Werte für Chard auswählen' }));
     const dialog = await screen.findByRole('dialog', { name: text.importDecision.title });
-    const growth = await within(dialog).findByTestId('public-crop-sync-row-growth_duration_days');
+    const growth = await within(dialog).findByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
     await userEvent.click(growth.querySelector<HTMLInputElement>('input[value="library"]')!);
     await userEvent.click(within(dialog).getByRole('button', { name: text.batchImport.applySelection }));
     const result = 'Eigene Auswahl: 1 Feld neu, 1 eigener Wert bleibt, 1 eigener Wert wird ersetzt';
@@ -441,7 +441,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
       decisions: [{
         public_crop_id: 20, base_version: 3, link_to_library: true, target_id: 200,
         expected_updated_at: '2026-12-01T10:00:00+00:00',
-        pull_fields: ['growth_duration_days', 'harvest_duration_days'], pin_fields: ['notes'], push_fields: [],
+        pull_fields: ['growth_duration_pre_cultivation_days', 'harvest_duration_days'], pin_fields: ['notes'], push_fields: [],
       }],
     }]);
   });
@@ -457,7 +457,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
         changes: [
           { field: 'propagation_duration_days', local_value: null, public_value: 28, pushable: false },
           { field: 'yield_per_sqm', local_value: null, public_value: 1.5, pushable: false },
-          { field: 'growth_duration_days', local_value: 65, public_value: 80, pushable: false, pinnable: true },
+          { field: 'growth_duration_pre_cultivation_days', local_value: 65, public_value: 80, pushable: false, pinnable: true },
           { field: 'harvest_duration_days', local_value: 21, public_value: 30, pushable: false, pinnable: true },
           { field: 'row_spacing_m', local_value: 0.45, public_value: 0.6, pushable: false, pinnable: true },
         ],
@@ -474,7 +474,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
     // Resolve via "Prüfen" -> "Einmalig importieren".
     await userEvent.click(within(rowOf('Broccoli')).getByRole('button', { name: text.batchImport.reviewNamed.replace('{{name}}', 'Broccoli') }));
     const firstDialog = await screen.findByRole('dialog', { name: text.importDecision.title });
-    await within(firstDialog).findByTestId('public-crop-sync-row-growth_duration_days');
+    await within(firstDialog).findByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
     await userEvent.click(within(firstDialog).getByRole('radio', { name: text.batchImport.copy }));
     await userEvent.click(within(firstDialog).getByRole('button', { name: text.batchImport.applySelection }));
 
@@ -497,7 +497,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
     await userEvent.click(reviewAgain());
     const secondDialog = await screen.findByRole('dialog', { name: text.importDecision.title });
     expect(within(secondDialog).getByRole('radio', { name: text.batchImport.link })).toBeChecked();
-    const growthRow = await within(secondDialog).findByTestId('public-crop-sync-row-growth_duration_days');
+    const growthRow = await within(secondDialog).findByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
     await userEvent.click(growthRow.querySelector<HTMLInputElement>('input[value="library"]')!);
     await userEvent.click(within(secondDialog).getByRole('button', { name: text.batchImport.applySelection }));
 
@@ -516,7 +516,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
         link_to_library: true,
         target_id: 220,
         expected_updated_at: '2026-12-01T10:00:00+00:00',
-        pull_fields: ['propagation_duration_days', 'yield_per_sqm', 'growth_duration_days'],
+        pull_fields: ['propagation_duration_days', 'yield_per_sqm', 'growth_duration_pre_cultivation_days'],
         pin_fields: ['harvest_duration_days', 'row_spacing_m'],
         push_fields: [],
       }],
@@ -536,7 +536,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
         changes: targetId === 230 ? [
           { field: 'propagation_duration_days', local_value: null, public_value: 20, pushable: false },
           { field: 'harvest_duration_days', local_value: null, public_value: 14, pushable: false },
-          { field: 'growth_duration_days', local_value: 50, public_value: 60, pushable: false, pinnable: true },
+          { field: 'growth_duration_pre_cultivation_days', local_value: 50, public_value: 60, pushable: false, pinnable: true },
         ] : targetId === 231 ? [
           { field: 'propagation_duration_days', local_value: null, public_value: 20, pushable: false },
         ] : [],
@@ -561,7 +561,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
     // A row resolved through "Prüfen" keeps that link for later changes.
     const selectBtn = reviewBtn;
 
-    await pickTargetAndApply(reviewBtn, 'Kopfsalat A', 'growth_duration_days');
+    await pickTargetAndApply(reviewBtn, 'Kopfsalat A', 'growth_duration_pre_cultivation_days');
     await waitFor(() => expect(rowOf('Lettuce')).toHaveTextContent(
       'Ergänzt deine Kultur: 2 Felder neu, 1 eigener Wert bleibt',
     ));
@@ -603,7 +603,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
     }));
     apiMocks.publicSyncPreview.mockImplementation(async (_target: number, publicId: number) => publicId === 20
       ? syncPreview(20, [
-        { field: 'growth_duration_days', local_value: 95, public_value: 78, pushable: true, pinnable: true },
+        { field: 'growth_duration_pre_cultivation_days', local_value: 95, public_value: 78, pushable: true, pinnable: true },
         { field: 'notes', local_value: 'Private', public_value: 'Shared', pushable: false, pinnable: true },
         { field: 'harvest_duration_days', local_value: null, public_value: 20, pushable: false },
       ])
@@ -802,7 +802,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
         requires_moderation: false,
         changes: [
           { field: 'propagation_duration_days', local_value: null, public_value: 28, pushable: false },
-          { field: 'growth_duration_days', local_value: 65, public_value: 80, pushable: false, pinnable: true },
+          { field: 'growth_duration_pre_cultivation_days', local_value: 65, public_value: 80, pushable: false, pinnable: true },
           { field: 'harvest_duration_days', local_value: 21, public_value: 30, pushable: false, pinnable: true },
         ],
       },
@@ -853,7 +853,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
           target_id: 500,
           expected_updated_at: '2026-12-19T10:00:00+00:00',
           pull_fields: ['propagation_duration_days'],
-          pin_fields: ['growth_duration_days', 'harvest_duration_days'],
+          pin_fields: ['growth_duration_pre_cultivation_days', 'harvest_duration_days'],
         },
         { public_crop_id: 51, base_version: 2, link_to_library: true },
         { public_crop_id: 52, base_version: 2, link_to_library: true },
@@ -933,7 +933,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
         changes: [
           { field: 'name', local_value: 'Broccoli', public_value: 'Brokkoli', pushable: false, pinnable: false, pin_blocked_reason: 'identity' },
           { field: 'propagation_duration_days', local_value: null, public_value: 28, pushable: false },
-          { field: 'growth_duration_days', local_value: 65, public_value: 80, pushable: false, pinnable: true },
+          { field: 'growth_duration_pre_cultivation_days', local_value: 65, public_value: 80, pushable: false, pinnable: true },
         ],
       },
     });
@@ -949,7 +949,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
     // Confirming the preselection and switching the action in the row never counts the aligned name.
     await userEvent.click(within(rowOf('Brokkoli')).getByRole('button', { name: text.batchImport.selectValuesNamed.replace('{{name}}', 'Brokkoli') }));
     const dialog = await screen.findByRole('dialog', { name: text.importDecision.title });
-    await within(dialog).findByTestId('public-crop-sync-row-growth_duration_days');
+    await within(dialog).findByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
     await userEvent.click(within(dialog).getByRole('button', { name: text.batchImport.applySelection }));
     await choose('Brokkoli', text.batchImport.copy);
     await choose('Brokkoli', text.batchImport.linkShort);
@@ -967,7 +967,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
         target_id: 700,
         expected_updated_at: '2026-12-19T10:00:00+00:00',
         pull_fields: ['name', 'propagation_duration_days'],
-        pin_fields: ['growth_duration_days'],
+        pin_fields: ['growth_duration_pre_cultivation_days'],
         push_fields: [],
       }],
     }]);

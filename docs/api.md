@@ -333,7 +333,7 @@ cases:
 **Locally pinned fields.** A linked crop can keep single values locally on
 purpose, e.g. a harvest duration that differs because of the local climate:
 `PATCH /api/crops/{id}/` with `library_pinned_fields` (model field names such
-as `growth_duration_days` or `distance_within_row_m`, only from the crop's
+as `harvest_duration_days` or `distance_within_row_m`, only from the crop's
 `library_pinnable_fields`; never `name` or `variety`, and the
 plant-family / nutrient-demand fields never on a variety linked to its general
 crop). `GET /api/crops/{id}/public-sync/` reports per differing field whether it

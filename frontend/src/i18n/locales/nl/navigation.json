@@ -475,6 +475,10 @@
       "suppliers": {
         "title": "Leveranciers",
         "create": "Leverancier toevoegen"
+      },
+      "seedDemand": {
+        "title": "Zaadbehoefte",
+        "search": "Zoekveld voor zaadbehoefte activeren"
       }
     },
     "versionHistoryTitle": "Versiegeschiedenis",

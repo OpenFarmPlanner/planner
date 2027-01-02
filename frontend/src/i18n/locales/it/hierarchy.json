@@ -836,5 +836,8 @@
     "cultivationEnvironmentLocation": "L’ambiente di coltivazione viene impostato sull’appezzamento.",
     "cultivationEnvironmentBed": "L’ambiente di coltivazione viene impostato sull’appezzamento padre.",
     "projectReadOnly": "Questo progetto è di sola lettura per te."
+  },
+  "selection": {
+    "sameKindAndSite": "Si possono selezionare insieme solo aiuole o solo appezzamenti di uno stesso sito."
   }
 }

@@ -14,7 +14,7 @@ Die Zeiträume für **Anzucht**, **Direktsaat** und **Pflanzung** geben die übl
 
 - Zeiträume für die **Ernte** stehen im Formular darunter. Hat es die Tabs **Satzkultur** und **Dauerkultur**, stehen sie im Tab **Satzkultur**.
 - Einen Zeitraum kannst du auf eine Anbauumgebung beschränken: Freiland, Folientunnel oder Gewächshaus. Anbaupläne auf Parzellen mit dieser Anbauumgebung nutzen dann diese Zeiträume, sonst die allgemeinen.
-- Die **Wachstumsdauer** zählt bei Direktsaat die Tage von der Aussaat im Beet, bei Pflanzung die Tage vom Pflanztermin bis zum Erntebeginn. Bietet eine Kultur beide Anbauarten an, hat das Formular für jede ein eigenes Feld.
+- Die **Wachstumsdauer** zählt bei Direktsaat die Tage von der Aussaat im Beet, bei Pflanzung die Tage vom Pflanztermin bis zum Erntebeginn. Bietet eine Kultur beide Anbauarten an, hat das Formular für jede ein eigenes Feld. Auch Einträge der Kulturbibliothek haben beide Werte.
 - Die **Erntedauer** zählt die Tage vom Erntebeginn bis zum Ernteende eines Anbauplans.
 
 ## Anbauverfahren
