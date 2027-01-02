@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { Crop, PublicCrop } from '../api/types';
 import {
   applyLibraryValues,
+  buildLibraryValuesForForm,
   buildLibraryValuesFromPublicCrop,
   EMPTY_LIBRARY_FILL,
+  followCultivationTypes,
+  takeBackLibraryValues,
   type LibraryFillMemory,
 } from '../crops/libraryValueFill';
 import { buildCropSavePayload } from '../pages/cropsSaveUtils';
@@ -265,5 +268,110 @@ describe('applying a crop library entry to the crop form', () => {
     expect(second.filled).toMatchObject({
       growth_duration_direct_sowing_days: 44, germination_days_min: 1, germination_days_max: 9,
     });
+  });
+});
+
+describe('the duration of an entry that names no cultivation type (#3597)', () => {
+  const RUCOLA = { ...IDENTITY, growth_duration_pre_cultivation_days: 55 } as PublicCrop;
+  const PLANTED = 'growth_duration_pre_cultivation_days';
+  const SOWN = 'growth_duration_direct_sowing_days';
+
+  const sown: Partial<Crop> = {
+    cultivation_types: ['direct_sowing'], cultivation_type: 'direct_sowing',
+    [PLANTED]: null, [SOWN]: 30,
+  };
+  const planted: Partial<Crop> = {
+    cultivation_types: ['pre_cultivation'], cultivation_type: 'pre_cultivation',
+    [PLANTED]: 30, [SOWN]: null,
+  };
+  const both = (type: 'pre_cultivation' | 'direct_sowing'): Partial<Crop> => ({
+    cultivation_types: ['pre_cultivation', 'direct_sowing'], cultivation_type: type,
+    [PLANTED]: 30, [SOWN]: 40,
+  });
+  const durations = (crop: Partial<Crop>) => [crop[PLANTED], crop[SOWN]];
+  const withTypes = (crop: Partial<Crop>, types: Crop['cultivation_types'] & string[]): Partial<Crop> => ({
+    ...crop, cultivation_types: types, cultivation_type: types[0],
+  });
+
+  it.each([
+    ['a direct-sown crop', sown, [null, 55]],
+    ['a transplanted crop', planted, [55, null]],
+    ['both types, transplanting by default', both('pre_cultivation'), [55, 40]],
+    ['both types, direct sowing by default', both('direct_sowing'), [30, 55]],
+    ['a crop that names no type', { cultivation_types: [], cultivation_type: '' as const }, [55, undefined]],
+    ['a variety with its crop’s type', {
+      cultivation_types: [], cultivation_type: '' as const,
+      effective_values: { cultivation_types: ['direct_sowing'], cultivation_type: 'direct_sowing' },
+    } as Partial<Crop>, [undefined, 55]],
+  ])('counts for the own type of %s', (_label, form, expected) => {
+    expect(durations(pickEntry(form, RUCOLA).filled)).toEqual(expected);
+  });
+
+  it('saves no duration for a type the crop does not have', () => {
+    const payload = buildCropSavePayload(pickEntry(sown, RUCOLA).filled as Crop);
+
+    expect(durations(payload as Partial<Crop>)).toEqual([null, 55]);
+  });
+
+  it('brings both durations of an entry that names both types', () => {
+    const { filled } = pickEntry(sown, {
+      ...RUCOLA, cultivation_types: ['pre_cultivation', 'direct_sowing'], cultivation_type: 'pre_cultivation',
+      growth_duration_direct_sowing_days: 66,
+    });
+
+    expect(durations(filled)).toEqual([55, 66]);
+  });
+
+  it('takes the pick back for an own name', () => {
+    const { filled, memory } = pickEntry({ ...sown, harvest_duration_days: 9 }, {
+      ...RUCOLA, harvest_duration_days: 21, crop_family: 'Library family',
+      specific_properties: { synthetic: 'library' },
+    });
+
+    expect(takeBackLibraryValues(filled, memory)).toMatchObject({
+      [PLANTED]: null, [SOWN]: 30, harvest_duration_days: 9, crop_family: undefined,
+    });
+    expect(takeBackLibraryValues(filled, memory).specific_properties).toEqual({});
+  });
+
+  it('keeps what the user changed when the pick is taken back', () => {
+    const { filled, memory } = pickEntry(sown, RUCOLA);
+
+    expect(takeBackLibraryValues({ ...filled, [SOWN]: 44 }, memory)[SOWN]).toBe(44);
+  });
+
+  it('follows a change of the cultivation type and returns the crop’s own values', () => {
+    const first = pickEntry(sown, RUCOLA);
+    const moved = followCultivationTypes(withTypes(first.filled, ['pre_cultivation']), first.memory);
+
+    expect(durations(moved.form)).toEqual([55, 30]);
+    expect(durations(followCultivationTypes(withTypes(moved.form, ['direct_sowing']), moved.memory).form))
+      .toEqual([null, 55]);
+    expect(durations(takeBackLibraryValues(moved.form, moved.memory))).toEqual([null, 30]);
+  });
+
+  it('stays where it is while its type is still offered', () => {
+    const first = pickEntry(sown, RUCOLA);
+    const next = withTypes(first.filled, ['pre_cultivation', 'direct_sowing']);
+
+    expect(followCultivationTypes(next, first.memory).form).toBe(next);
+  });
+
+  it('leaves a duration the user typed and that of an entry with types where they are', () => {
+    const own = pickEntry(sown, RUCOLA);
+    const typed = withTypes({ ...own.filled, [SOWN]: 44 }, ['pre_cultivation']);
+    const named = pickEntry(sown, FULL_ENTRY);
+    const changed = withTypes(named.filled, ['pre_cultivation']);
+
+    expect(followCultivationTypes(typed, own.memory).form).toBe(typed);
+    expect(followCultivationTypes(changed, named.memory).form).toBe(changed);
+  });
+
+  it('is placed for a link or a new variety, which keep the form’s types', () => {
+    const values = buildLibraryValuesForForm(RUCOLA, 'metric', sown);
+
+    expect(values).not.toHaveProperty('cultivation_types');
+    expect(values).not.toHaveProperty('cultivation_type');
+    expect(durations(values)).toEqual([null, 55]);
   });
 });
