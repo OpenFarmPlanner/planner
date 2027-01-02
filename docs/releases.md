@@ -206,17 +206,18 @@ gh run list --repo OpenFarmPlanner/planner --workflow release-e2e.yml \
 ```
 
 For a failure, inspect the failing job and download its release-results artifact,
-then dispatch a fresh full run for the candidate. Verify all four Chromium jobs
-and the aggregate's four checkout receipts from the same run, attempt and SHA.
+then dispatch a fresh full run for the candidate. Verify all five Chromium jobs
+and the aggregate's five checkout receipts from the same run, attempt and SHA.
 Production evidence stays single-attempt (owner decision 2026-12-23, #2984):
 re-running only the failed jobs of a release run leaves its **Full release E2E
 result** red, because that job accepts receipts from its own attempt only. The
 cross-attempt check for a re-run shard (`scripts/ci/release_e2e_receipts.py`)
 applies to [risky-PR merges](testing-and-ci.md#re-running-a-failed-shard-of-a-risky-pr-run)
 only and is never release or protected-hotfix evidence.
-For an older tag with a reviewed three-shard workflow, the Ops preflight requires
-its original three jobs and three-checkout aggregate. Nightly runs diagnose
-regressions on main. Production evidence requires a successful manual dispatch on the release SHA.
+For an older tag with a reviewed three- or four-shard workflow, the Ops preflight
+requires the original jobs of that workflow and its aggregate. Nightly runs diagnose
+regressions on main. Production evidence requires a successful manual dispatch on
+the release SHA.
 
 ### Backend matrix and migration tests on PostgreSQL
 
@@ -261,18 +262,20 @@ deploy marker. Cherry-pick the approved fix commits with their regression
 coverage. Record the exact paths when carrying part of a source commit. For a
 second hotfix before the next stable release, extend the currently deployed
 hotfix commit and keep all the backports listed in the plan.
-Open a review PR against a branch pointing at that stable release, and leave the
-PR open. A PR whose base branch is `hotfix/*` runs every backend job (Python 3.14,
-PostgreSQL 15 and 16, the PostgreSQL migration tests): the publisher
-requires `backend-compatibility-tests (3.14)`, `backend-postgres-tests (15)`,
-`(16)` and, when the hotfix's `ci.yml` defines it, `postgres-migration-tests` with both
-`backend-postgres-migration-tests` jobs to have **succeeded**; a skipped check is not
-evidence. Run CI, CodeQL, independent code and security review and the full release
-E2E workflow for its exact head (always, whatever the risky-PR list says). A base that
-predates the `Decide whether this run is needed` job must also carry the current
-`release-e2e.yml` and `scripts/ci/release_e2e_gate.py` as reviewed patch paths, because
-the publisher requires the workflow to equal the one on main. Release E2E and the configured live staging
-check remain production gates.
+Open a review PR against a branch pointing at that stable release, and leave the PR
+open. A PR whose base branch is `hotfix/*` runs every backend job (Python 3.14,
+PostgreSQL 15 and 16, the PostgreSQL migration tests): the publisher requires
+`backend-compatibility-tests (3.14)`, `backend-postgres-tests (15)`, `(16)` and,
+when the hotfix's `ci.yml` defines it, `postgres-migration-tests` with both
+`backend-postgres-migration-tests` jobs to have **succeeded**; a skipped check is
+not evidence. Run CI, CodeQL, independent code and security review and the full
+release E2E workflow for its exact head (always, whatever the risky-PR list says). A
+base whose `release-e2e.yml` is older than the one on main (for example one with
+four shards) must also carry the current `release-e2e.yml`,
+`scripts/ci/release_e2e_gate.py` and `tests/test_e2e_sharding.cjs` as reviewed patch
+paths, because the publisher requires the workflow to equal the one on main and the
+workflow runs that test. Release E2E and the configured live staging check remain
+production gates.
 
 For code-review evidence, use a completed Claude code-review job for the exact
 backport PR, base and head with the bot's unedited `Claude code review found
@@ -294,7 +297,7 @@ plus hotfix-specific checks. Those include the Python compatibility matrix
 and, when dependency files change, dependency review and the applicable audit.
 For older deployments, backport the reviewed CI workflows if the base lacks
 the applicable checks. The three main-only Chromium smoke contexts are covered
-as a set by all four full Chromium jobs and the aggregate on the exact backport.
+as a set by all five full Chromium jobs and the aggregate on the exact backport.
 The publisher
 requires a reviewed mapping if the normal smoke workflow changes. A separate
 verification job reads live branch protection using the existing release PAT.
