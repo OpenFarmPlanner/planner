@@ -114,6 +114,10 @@
     "cropSourceAlt": "Crop source",
     "backendUnavailable": "Image processing is currently unavailable on the server. Please install Pillow and restart the backend.",
     "uploadFailed": "Upload failed. Please try again.",
+    "photoDeleted": "Photo deleted",
+    "photoDeleteFailed": "The photo could not be deleted.",
+    "photoRestoreFailed": "The photo could not be restored.",
+    "photoRestoreLimit": "Cannot restore: a note can hold at most 10 photos.",
     "camera": {
       "title": "Take photo",
       "capture": "Capture",

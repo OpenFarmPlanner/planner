@@ -1076,7 +1076,7 @@ describe('PlantingPlanImportDialog', () => {
   });
 
   it.each([
-    ['metric', 'Beetfläche überschritten (4 m² angefragt, 8.5 / 10 m² belegt).'],
+    ['metric', 'Beetfläche überschritten (4 m² angefragt, 8,5 / 10 m² belegt).'],
     ['us_customary', 'Beetfläche überschritten (43,06 ft² angefragt, 91,49 / 107,64 ft² belegt).'],
   ])('names a full bed in the units of a %s project and the file limit in m² (#3231)', async (system, message) => {
     await i18n.changeLanguage('de');

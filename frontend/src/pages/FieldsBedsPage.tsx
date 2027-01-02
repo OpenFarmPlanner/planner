@@ -377,6 +377,12 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
     else nextAction();
   }, [setPendingMeasurementNavigation]);
   const graphicalLocations = useMemo(() => locations.filter(item => typeof item.id === 'number' && item.id > 0), [locations]);
+  // A plan link names no project (#3441). Judged once, when the areas have loaded, so that
+  // removing the linked location later in this visit does not raise the notice.
+  const [linkedPlanNotice, setLinkedPlanNotice] = useState<boolean>();
+  if (linkedPlanNotice === undefined && requestedPlanLocation && hierarchyData.hasCurrentSeasonData && !isAreaDataLoading) {
+    setLinkedPlanNotice(!graphicalLocations.some(item => item.id === requestedPlanLocation));
+  }
   const selectedLocation = graphicalLocations.find(item => item.id === locationSelection.id) ?? graphicalLocations[0];
   // Retain the actual selected ID when new/renamed/removed locations change order.
   if (hierarchyData.hasCurrentSeasonData && locationSelection.locations !== locations) {
@@ -867,6 +873,11 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
         {globalActionSuccess ? (
           <Alert severity="success" sx={{ mb: 2 }} onClose={() => setGlobalActionSuccess('')}>
             {globalActionSuccess}
+          </Alert>
+        ) : null}
+        {linkedPlanNotice && effectiveViewMode === 'graphical' ? (
+          <Alert severity="info" sx={{ mb: 2 }} onClose={() => setLinkedPlanNotice(false)}>
+            {t('fields:graphical.linkedPlanUnavailable')}
           </Alert>
         ) : null}
         {growingAreaPlans.failed && <Alert severity="error" sx={{ mb: 2 }}

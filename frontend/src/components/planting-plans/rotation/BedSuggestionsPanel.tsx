@@ -78,6 +78,7 @@ export function BedSuggestionsPanel({ input, cultureLabel, onApplyBed }: BedSugg
       ) : (
         <Stack component="ul" spacing={1} sx={{ listStyle: 'none', m: 0, p: 0 }}>
           {visible.map((suggestion) => {
+            const reason = getSuggestionReason(suggestion, t, familyName, cultureLabel);
             const isCurrent = suggestion.bed_id === input.bedId;
             const bedPath = formatBedPath(suggestion);
             return (
@@ -111,9 +112,9 @@ export function BedSuggestionsPanel({ input, cultureLabel, onApplyBed }: BedSugg
                       label={t(`rotation.suggestions.categories.${suggestion.category}`)}
                     />
                   </Stack>
-                  <Typography variant="body2" color="text.secondary">
-                    {getSuggestionReason(suggestion, t, familyName, cultureLabel)}
-                  </Typography>
+                  {reason ? (
+                    <Typography variant="body2" color="text.secondary">{reason}</Typography>
+                  ) : null}
                 </Box>
                 {isCurrent ? (
                   <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0, py: 0.5 }}>

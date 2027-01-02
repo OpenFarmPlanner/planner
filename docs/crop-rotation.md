@@ -140,7 +140,9 @@ before the plan plus the plan's own years) is ok too: nothing recorded there
 can conflict. Its finding has the kind `no_history` and reads "Fruchtfolge
 passt: auf diesem Beet sind keine früheren Anbaupläne erfasst." A culture
 without plant family whose bed has no relevant earlier plan gets the same
-finding. In the
+finding. Plans growing at the same time are no previous crops, but the bed is
+not empty then: the finding carries `has_concurrent_plans`, the line reads only
+"Fruchtfolge passt." and a suggested bed shows no reason (#3469). In the
 suggestions and bed options it ranks like any other ok bed.
 
 Status priority: `conflict` (or `accepted`) > `hint` > `info` > `ok`.

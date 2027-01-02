@@ -86,7 +86,7 @@ Al asignar un bancal se comprueba la rotación de cultivos. Si la misma familia 
 
 ## Notas y fotos
 
-El icono de notas de una fila guarda observaciones, fotos y adjuntos directamente en la serie.
+El icono de notas de una fila guarda observaciones, fotos y adjuntos directamente en la serie. Si eliminas una foto, **Deshacer** en el mensaje la recupera al momento.
 
 ## Registrar cosechas y pérdidas directamente
 

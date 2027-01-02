@@ -131,10 +131,16 @@ export function getConflictText(
   });
 }
 
-/** "Fruchtfolge passt: {{reason}}", the one line shown for a fitting bed. */
+/**
+ * "Fruchtfolge passt: {{reason}}", the one line shown for a fitting bed. On a
+ * bed whose only plans grow at the same time there is no reason to give.
+ */
 export function getOkText(finding: RotationFinding, t: TFunction, familyName: FamilyNameResolver): string {
   const family = familyOf(finding, familyName);
   let reason: string;
+  if (finding.kind === 'no_history' && finding.has_concurrent_plans) {
+    return t('plantingPlans:rotation.ok.textWithoutReason');
+  }
   if (finding.kind === 'no_history') {
     reason = t('plantingPlans:rotation.ok.reasons.noHistory');
   } else if (finding.year === null) {
@@ -229,7 +235,7 @@ export function getSuggestionReason(
         year: finding.year,
       });
     case 'no_history':
-      return t('plantingPlans:rotation.suggestions.reasons.noHistory');
+      return finding.has_concurrent_plans ? '' : t('plantingPlans:rotation.suggestions.reasons.noHistory');
     case 'ok':
       if (suggestion.previous_is_soil_improver && suggestion.category === 'good' && finding.previous_crop_label) {
         return t('plantingPlans:rotation.suggestions.reasons.soilImproverBefore', {

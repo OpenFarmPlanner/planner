@@ -1,0 +1,28 @@
+id = "3441-graphic-foreign-plan-link"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Führt ein Link in der Grafik zu einem Anbauplan, den das aktive Projekt nicht hat, sagt die Seite das jetzt."
+
+[text.en]
+summary = "If a Graphic link points to a planting plan the active project does not have, the page now says so."
+
+[text.fr]
+summary = "Si un lien Graphique vise une série absente du projet actif, la page le signale désormais."
+
+[text.es]
+summary = "Si un enlace del Gráfico apunta a una serie que no está en el proyecto activo, la página ahora lo indica."
+
+[text.it]
+summary = "Se un collegamento alla Grafica punta a una serie assente nel progetto attivo, ora la pagina lo segnala."
+
+[text.pt]
+summary = "Se uma ligação do Gráfico apontar para uma série que não existe no projeto ativo, a página passa a avisar."
+
+[text.nl]
+summary = "Wijst een link in de grafische weergave naar een teelt die het actieve project niet heeft, dan zie je dat nu."
+
+[text.sv]
+summary = "Om en länk till Grafik pekar på en odlingsplan som inte finns i det aktiva projektet visar sidan nu det."

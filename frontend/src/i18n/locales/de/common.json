@@ -114,6 +114,10 @@
     "cropSourceAlt": "Zuschneidequelle",
     "backendUnavailable": "Bildverarbeitung ist auf dem Server derzeit nicht verfügbar. Bitte installiere Pillow und starte das Backend neu.",
     "uploadFailed": "Hochladen fehlgeschlagen. Bitte versuche es erneut.",
+    "photoDeleted": "Foto gelöscht",
+    "photoDeleteFailed": "Das Foto konnte nicht gelöscht werden.",
+    "photoRestoreFailed": "Das Foto konnte nicht wiederhergestellt werden.",
+    "photoRestoreLimit": "Wiederherstellen nicht möglich: Eine Notiz kann höchstens 10 Fotos enthalten.",
     "camera": {
       "title": "Foto aufnehmen",
       "capture": "Aufnehmen",

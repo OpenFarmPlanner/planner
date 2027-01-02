@@ -29,6 +29,7 @@
     "graphical": "Grafik"
   },
   "graphical": {
+    "linkedPlanUnavailable": "Dieser Anbauplan ist im aktiven Projekt nicht verfügbar. Vielleicht gehört er zu einem anderen Projekt.",
     "display": {
       "title": "Darstellung der Grafik",
       "layers": "Ebenen",

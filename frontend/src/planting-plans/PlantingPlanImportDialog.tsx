@@ -117,12 +117,12 @@ function formatFieldLabel(t: TFunction, field: string | undefined): string {
 const MIN_IMPORT_AREA_SQM = 0.01;
 const AREA_ISSUE_PARAMS = ['requested_area', 'used_area', 'bed_area'] as const;
 
-/** Bed capacity follows the project units; the smallest area refers to the metric file column. */
+/** Bed capacity follows the project units and language; the smallest area refers to the metric file column. */
 function areaIssueParams(issue: PlantingPlanImportIssue, measurements: Measurements, t: TFunction): Record<string, unknown> {
   if (issue.code === 'min_value') {
     return { minimum: formatLocalizedNumber(MIN_IMPORT_AREA_SQM, measurements.locale), unit: metricUnit('area', t) };
   }
-  const shown = measurements.system === 'metric' ? [] : AREA_ISSUE_PARAMS.flatMap((name) => {
+  const shown = AREA_ISSUE_PARAMS.flatMap((name) => {
     const value = issue.params?.[name];
     return typeof value === 'number' ? [[name, measurements.number(value, 'area')]] : [];
   });
