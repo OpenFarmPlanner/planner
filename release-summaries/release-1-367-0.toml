@@ -1,0 +1,70 @@
+id = "release-1-367-0"
+covers = [
+  "3212-plan-from-harvest",
+  "3209-recommended-period",
+  "3208-direct-sowing-single-date",
+  "3205-future-actual-dates",
+  "3407-fixed-plant-count-for-rows",
+  "3177-plan-area-follows-rows",
+  "3210-rows-column",
+  "3068-expected-harvest-column",
+  "3358-beds-follow-parcel-length",
+  "3357-shorten-plans-with-bed",
+  "3330-remove-several-areas",
+  "3500-growth-duration-per-type",
+  "3387-variety-general-crop-inheritance",
+  "3231-us-customary-units",
+  "3229-numeric-dates",
+  "3230-english-us",
+  "3152-remember-view-state",
+]
+
+[[areas]]
+de = { label = "Vom Erntebeginn aus planen", text = "Trage den Erntebeginn ein, und Aussaat- und Pflanztermin werden berechnet. Den empfohlenen Zeitraum siehst du direkt am Terminfeld." }
+en = { label = "Plan from the harvest start", text = "Enter the harvest start, and the sowing and planting dates are calculated. The recommended period is shown right at the date field." }
+fr = { label = "Planifier depuis la récolte", text = "Saisissez le début de récolte : les dates de semis et de plantation sont calculées. La période recommandée s’affiche au champ de date." }
+es = { label = "Planificar desde la cosecha", text = "Introduce el inicio de cosecha y se calculan las fechas de siembra y plantación. El periodo recomendado aparece junto al campo de fecha." }
+it = { label = "Pianificare dalla raccolta", text = "Inserisci l’inizio della raccolta e le date di semina e trapianto vengono calcolate. Il periodo consigliato compare accanto al campo data." }
+pt = { label = "Planear a partir da colheita", text = "Com o início da colheita, calculam-se as datas de sementeira e de transplantação. O período recomendado aparece junto ao campo da data." }
+nl = { label = "Plannen vanaf de oogst", text = "Voer het begin van de oogst in, en de zaai- en plantdatum worden berekend. De aanbevolen periode staat direct bij het datumveld." }
+sv = { label = "Planera från skördestarten", text = "Ange skördestarten så beräknas sådatum och planteringsdatum. Den rekommenderade perioden visas direkt vid datumfältet." }
+
+[[areas]]
+de = { label = "Reihen und Pflanzenanzahl", text = "Gib für Reihen eine feste Pflanzenanzahl ein, und Reihenlänge, Abstand und Fläche passen sich an. Neue Spalten: Reihen und Erwartete Ernte." }
+en = { label = "Rows and plant count", text = "Enter a fixed plant count for rows, and row length, spacing and area adapt. New columns: Rows and Expected harvest." }
+fr = { label = "Rangs et nombre de plants", text = "Saisissez un nombre fixe de plants : longueur, espacement et surface s’adaptent. Nouvelles colonnes : Rangs et Récolte attendue." }
+es = { label = "Filas y número de plantas", text = "Introduce un número fijo de plantas para las filas: longitud, distancia y superficie se adaptan. Columnas nuevas: Filas y Cosecha esperada." }
+it = { label = "File e numero di piante", text = "Inserisci un numero fisso di piante per le file: lunghezza, distanza e superficie si adattano. Nuove colonne: File e Raccolta attesa." }
+pt = { label = "Linhas e número de plantas", text = "Com um número fixo de plantas nas linhas, comprimento, distância e área adaptam-se. Novas colunas: Linhas e Colheita esperada." }
+nl = { label = "Rijen en aantal planten", text = "Voer voor rijen een vast aantal planten in; rijlengte, afstand en oppervlak passen zich aan. Nieuwe kolommen: Rijen en Verwachte oogst." }
+sv = { label = "Rader och antal plantor", text = "Ange ett fast antal plantor för rader så anpassas radlängd, avstånd och yta. Nya kolumner: Rader och Förväntad skörd." }
+
+[[areas]]
+de = { label = "Anbauflächen ändern", text = "Gleich lange Beete folgen der Länge ihrer Parzelle, Anbaupläne lassen sich mit ihrem Beet kürzen und mehrere Flächen auf einmal entfernen." }
+en = { label = "Change growing areas", text = "Beds of the same length follow the length of their field, planting plans can be shortened with their bed, and you can remove several areas at once." }
+fr = { label = "Modifier les surfaces de culture", text = "Les planches aussi longues que leur parcelle la suivent, les séries se raccourcissent avec leur planche et plusieurs surfaces se retirent à la fois." }
+es = { label = "Cambiar las superficies de cultivo", text = "Los bancales igual de largos siguen la longitud de su parcela, las series se acortan con su bancal y puedes quitar varias superficies a la vez." }
+it = { label = "Modificare le superfici coltivate", text = "Le aiuole lunghe quanto l’appezzamento ne seguono la lunghezza, le serie si accorciano con l’aiuola e puoi rimuovere più superfici insieme." }
+pt = { label = "Alterar as áreas de cultivo", text = "Os canteiros tão compridos como a parcela seguem o comprimento dela, as séries encurtam com o canteiro e várias áreas removem-se de uma vez." }
+nl = { label = "Teeltoppervlakken wijzigen", text = "Bedden die even lang zijn als hun perceel gaan mee, teelten kort je samen met hun bed in en je verwijdert meerdere oppervlakken tegelijk." }
+sv = { label = "Ändra odlingsytor", text = "Bäddar som är lika långa som sitt skifte följer dess längd, odlingsplaner kan kortas med sin bädd och flera ytor kan tas bort på en gång." }
+
+[[areas]]
+de = { label = "Kulturen und Sorten", text = "Direktsaat und Pflanzung haben je eine eigene Wachstumsdauer. Sorten übernehmen Werte und Anbauverfahren ihrer Kultur auch ohne Kulturart." }
+en = { label = "Crops and varieties", text = "Direct sowing and transplanting each have their own growth duration. Varieties inherit their crop’s values and growing methods even without a crop species." }
+fr = { label = "Cultures et variétés", text = "Semis direct et plantation ont chacun leur durée de culture. Les variétés héritent des valeurs et méthodes de leur culture même sans espèce cultivée." }
+es = { label = "Cultivos y variedades", text = "La siembra directa y el trasplante tienen cada uno su duración. Las variedades heredan valores y métodos de su cultivo incluso sin especie asignada." }
+it = { label = "Colture e varietà", text = "Semina diretta e trapianto hanno ciascuno la propria durata. Le varietà ereditano valori e metodi della coltura anche senza specie associata." }
+pt = { label = "Culturas e variedades", text = "A sementeira direta e a transplantação têm cada uma a sua duração. As variedades herdam valores e métodos da cultura mesmo sem espécie atribuída." }
+nl = { label = "Gewassen en rassen", text = "Directe zaai en uitplanten hebben elk een eigen groeiduur. Rassen nemen waarden en teeltmethoden van hun gewas ook zonder gewassoort over." }
+sv = { label = "Grödor och sorter", text = "Direktsådd och utplantering har var sin tillväxttid. Sorter ärver sin grödas värden och odlingssätt även utan växtart." }
+
+[[areas]]
+de = { label = "Einheiten, Datum und Ansicht", text = "Wähle je Projekt metrische oder US-amerikanische Einheiten. Daten stehen als Zahlen, und aufgeklappte Zeilen und Sortierungen bleiben erhalten." }
+en = { label = "Units, dates and view", text = "Choose metric or US customary units for each project. Dates appear as numbers, and expanded rows and sorting are kept." }
+fr = { label = "Unités, dates et affichage", text = "Choisissez des unités métriques ou américaines par projet. Les dates s’écrivent en chiffres ; lignes dépliées et tris sont conservés." }
+es = { label = "Unidades, fechas y vista", text = "Elige unidades métricas o estadounidenses para cada proyecto. Las fechas aparecen en cifras, y las filas desplegadas y el orden se conservan." }
+it = { label = "Unità, date e vista", text = "Scegli unità metriche o statunitensi per ogni progetto. Le date sono in cifre, e righe espanse e ordinamento restano come li hai lasciati." }
+pt = { label = "Unidades, datas e vista", text = "Cada projeto pode usar unidades métricas ou norte-americanas. As datas aparecem em números, e as linhas expandidas e a ordenação mantêm-se." }
+nl = { label = "Eenheden, datums en weergave", text = "Kies per project metrische of Amerikaanse eenheden. Datums staan in cijfers, en uitgeklapte rijen en sortering blijven bewaard." }
+sv = { label = "Enheter, datum och vy", text = "Välj metriska eller amerikanska enheter för varje projekt. Datum skrivs med siffror, och utfällda rader och sortering finns kvar." }

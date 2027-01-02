@@ -8,7 +8,7 @@ summary = "In den Anbauflächen und im Anbaukalender bleibt „−“ aktiv, sol
 
 [text.en]
 title = "Level buttons with partially expanded rows"
-summary = "In Growing areas and Planting calendar, “−” stays active while rows are open, and “+” opens the next level without closing already open rows."
+summary = "In Growing areas and Crop calendar, “−” stays active while rows are open, and “+” opens the next level without closing already open rows."
 
 [text.fr]
 title = "Boutons de niveau avec des lignes partiellement dépliées"

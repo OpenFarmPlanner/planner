@@ -2,27 +2,28 @@ id = "3208-direct-sowing-single-date"
 category = "improved"
 highlight = false
 link = "/app/planting-plans"
+replaces = ["3356-direct-sowing-date-label"]
 
 [text.de]
-summary = "Bei einer Direktsaat steht das Datum nur noch einmal, unter „Aussaat“. Im Formular gibt es dafür ein Feld."
+summary = "Bei einer Direktsaat steht das Datum nur noch einmal, unter „Aussaat“. Auch Kalender und Grafik nennen es Aussaattermin."
 
 [text.en]
-summary = "A direct sowing now shows its date only once, under “Sowing”. The plan form has one field for it."
+summary = "A direct sowing now shows its date only once, under “Sowing”. Calendar and Graphic call it the sowing date too."
 
 [text.fr]
-summary = "Un semis direct n’affiche sa date qu’une fois, sous « Semis ». Le formulaire n’a qu’un champ pour cette date."
+summary = "Un semis direct n’affiche sa date qu’une fois, sous « Semis ». Le calendrier et le graphique l’appellent aussi date de semis."
 
 [text.es]
-summary = "Una siembra directa muestra su fecha una sola vez, en «Siembra». El formulario tiene un único campo para ella."
+summary = "Una siembra directa muestra su fecha una sola vez, en «Siembra». El calendario y el gráfico también la llaman fecha de siembra."
 
 [text.it]
-summary = "Una semina diretta mostra la data una sola volta, in «Semina». Il modulo ha un solo campo per questa data."
+summary = "Una semina diretta mostra la data una sola volta, in «Semina». Anche calendario e grafico la chiamano data di semina."
 
 [text.pt]
-summary = "Uma sementeira direta mostra a data uma só vez, em «Sementeira». O formulário tem um único campo para essa data."
+summary = "Uma sementeira direta mostra a data uma só vez, em «Sementeira». O calendário e o gráfico também lhe chamam data de sementeira."
 
 [text.nl]
-summary = "Directe zaai toont de datum nog maar één keer, onder “Zaaien”. Het formulier heeft er één veld voor."
+summary = "Directe zaai toont de datum nog maar één keer, onder “Zaaien”. Ook kalender en grafiek noemen die de zaaidatum."
 
 [text.sv]
-summary = "En direktsådd visar datumet bara en gång, under ”Sådd”. Formuläret har ett enda fält för det."
+summary = "En direktsådd visar datumet bara en gång, under ”Sådd”. Även kalendern och grafiken kallar det sådatum."

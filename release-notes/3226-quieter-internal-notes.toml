@@ -1,28 +1,28 @@
 id = "3226-quieter-internal-notes"
-category = "improved"
+category = "new"
 highlight = false
 audience = "moderators"
 
 [text.de]
-summary = "Interne Notizen fallen beim Prüfen weniger auf: ohne orangen Kasten, das Eingabefeld öffnet sich erst über „Interne Notiz hinzufügen“."
+summary = "Im Prüfdialog kannst du über „Interne Notiz hinzufügen“ Notizen schreiben, die nur Moderatoren sehen."
 
 [text.en]
-summary = "Internal notes are quieter in the review dialog: no more orange box, and the input opens only when you choose “Add internal note”."
+summary = "In the review dialog, “Add internal note” lets you write notes that only moderators can see."
 
 [text.fr]
-summary = "Les notes internes sont plus discrètes : plus de cadre orange, et la saisie s’ouvre seulement avec « Ajouter une note interne »."
+summary = "Dans le dialogue d’examen, « Ajouter une note interne » permet d’écrire des notes visibles uniquement par la modération."
 
 [text.es]
-summary = "Las notas internas destacan menos: sin recuadro naranja, y el campo se abre solo con «Añadir nota interna»."
+summary = "En el diálogo de revisión, «Añadir nota interna» te permite escribir notas que solo ve la moderación."
 
 [text.it]
-summary = "Le note interne sono più discrete: niente più riquadro arancione, e il campo si apre solo con «Aggiungi nota interna»."
+summary = "Nella finestra di revisione, «Aggiungi nota interna» ti permette di scrivere note visibili solo alla moderazione."
 
 [text.pt]
-summary = "As notas internas ficaram mais discretas: sem caixa laranja, e o campo só abre com «Adicionar nota interna»."
+summary = "Na janela de revisão, «Adicionar nota interna» permite escrever notas visíveis apenas para a moderação."
 
 [text.nl]
-summary = "Interne notities vallen minder op: geen oranje kader meer, en het invoerveld opent pas via ‘Interne notitie toevoegen’."
+summary = "In het beoordelingsvenster schrijf je via ‘Interne notitie toevoegen’ notities die alleen moderators zien."
 
 [text.sv]
-summary = "Interna anteckningar syns mindre: ingen orange ruta längre, och fältet öppnas först med ”Lägg till intern anteckning”."
+summary = "I granskningsdialogen kan du med ”Lägg till intern anteckning” skriva anteckningar som bara moderatorer ser."

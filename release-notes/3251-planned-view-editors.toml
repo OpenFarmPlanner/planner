@@ -1,28 +1,29 @@
 id = "3251-planned-view-editors"
 category = "fixed"
 highlight = false
+replaces = ["3252-unconfirmed-actual-date"]
 link = "/app/planting-plans"
 
 [text.de]
-summary = "Nach dem Wechsel zur Terminansicht „Geplant“ lassen sich die Termine einer Zeile in Bearbeitung wieder eingeben."
+summary = "Wechselst du beim Bearbeiten einer Zeile die Terminansicht, bleiben eingetippte Termine erhalten und du kannst weitere Termine eingeben."
 
 [text.en]
-summary = "After switching the date view to “Planned”, you can enter the dates of a row you are editing again."
+summary = "If you switch the date view while editing a row, the dates you typed are kept and you can go on entering dates."
 
 [text.fr]
-summary = "Après le passage à l’affichage « Prévues », les dates d’une ligne en cours de modification sont à nouveau saisissables."
+summary = "Si vous changez l’affichage des dates en modifiant une ligne, les dates saisies sont conservées et vous pouvez continuer la saisie."
 
 [text.es]
-summary = "Al cambiar la vista de fechas a «Previstas», puedes volver a introducir las fechas de la fila que estás editando."
+summary = "Si cambias la vista de fechas mientras editas una fila, las fechas escritas se conservan y puedes seguir introduciendo otras."
 
 [text.it]
-summary = "Passando alla vista date «Pianificate», puoi di nuovo inserire le date della riga che stai modificando."
+summary = "Se cambi la vista delle date mentre modifichi una riga, le date digitate restano e puoi continuare a inserirne altre."
 
 [text.pt]
-summary = "Ao mudar a vista de datas para «Planeadas», volta a ser possível introduzir as datas da linha em edição."
+summary = "Ao mudar a vista de datas durante a edição de uma linha, as datas escritas mantêm-se e é possível introduzir outras."
 
 [text.nl]
-summary = "Na het wisselen naar de datumweergave ‘Gepland’ kun je de datums van een rij die je bewerkt weer invoeren."
+summary = "Wissel je van datumweergave terwijl je een rij bewerkt, dan blijven getypte datums behouden en kun je verder datums invoeren."
 
 [text.sv]
-summary = "När du byter datumvyn till ”Planerade” kan du åter ange datumen på en rad som du redigerar."
+summary = "Om du byter datumvy medan du redigerar en rad finns inskrivna datum kvar och du kan fortsätta ange datum."

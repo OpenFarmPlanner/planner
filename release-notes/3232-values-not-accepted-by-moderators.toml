@@ -1,36 +1,37 @@
 id = "values-not-accepted-by-moderators"
 category = "fixed"
 highlight = false
+replaces = ["3257-accepted-values-no-false-update"]
 link = "/app/crops"
 
 [text.de]
-title = "Teilweise übernommene Beiträge"
-summary = "Übernimmt die Moderation nur einen Teil deiner Werte, bietet die Kultur kein falsches Update mehr an. Du siehst den Grund und behältst deine Werte."
+title = "Eigene Werte nach der Moderation"
+summary = "Nach einer Moderation bietet eine Kultur kein falsches Update mehr an: Deine Werte bleiben, und bei nicht übernommenen siehst du den Grund."
 
 [text.en]
-title = "Partly accepted contributions"
-summary = "When moderators accept only some of your values, the crop no longer offers a false library update. You see the feedback and keep your values."
+title = "Your values after moderation"
+summary = "After moderation, a crop no longer offers a false library update: your values stay, and you see the feedback on values that were not accepted."
 
 [text.es]
-title = "Contribuciones aceptadas en parte"
-summary = "Si la moderación acepta solo algunos valores, el cultivo ya no ofrece una actualización falsa. Ves el comentario y conservas tus valores."
+title = "Tus valores tras la moderación"
+summary = "Tras la moderación, el cultivo ya no ofrece una actualización falsa: tus valores se conservan y ves el motivo de los no aceptados."
 
 [text.fr]
-title = "Contributions acceptées en partie"
-summary = "Si la modération n’accepte qu’une partie de vos valeurs, la culture ne propose plus de fausse mise à jour. Vous voyez le retour et gardez vos valeurs."
+title = "Vos valeurs après la modération"
+summary = "Après la modération, une culture ne propose plus de fausse mise à jour : vos valeurs restent et vous voyez le motif des valeurs refusées."
 
 [text.it]
-title = "Contributi accettati in parte"
-summary = "Se la moderazione accetta solo alcuni valori, la coltura non propone più un falso aggiornamento. Vedi il feedback e conservi i tuoi valori."
+title = "I tuoi valori dopo la moderazione"
+summary = "Dopo la moderazione, la coltura non propone più un falso aggiornamento: i tuoi valori restano e vedi il motivo di quelli non accettati."
 
 [text.pt]
-title = "Contribuições aceites em parte"
-summary = "Se a moderação aceitar só alguns valores, a cultura já não oferece uma falsa atualização. Vê o comentário e mantém os seus valores."
+title = "Valores próprios após a moderação"
+summary = "Após a moderação, a cultura já não oferece uma falsa atualização: os valores próprios mantêm-se, com o motivo dos que não foram aceites."
 
 [text.nl]
-title = "Deels overgenomen bijdragen"
-summary = "Neemt de moderatie maar een deel van je waarden over, dan biedt het gewas geen onterechte update meer aan. Je ziet de feedback en houdt je waarden."
+title = "Je waarden na moderatie"
+summary = "Na moderatie biedt een gewas geen onterechte update meer aan: je waarden blijven, en bij niet overgenomen waarden zie je de reden."
 
 [text.sv]
-title = "Delvis godkända bidrag"
-summary = "När moderatorerna bara godkänner vissa värden erbjuder grödan inte längre en felaktig uppdatering. Du ser återkopplingen och behåller dina värden."
+title = "Dina värden efter moderering"
+summary = "Efter modereringen erbjuder grödan inte längre en felaktig uppdatering: dina värden finns kvar och du ser varför något inte godkändes."
