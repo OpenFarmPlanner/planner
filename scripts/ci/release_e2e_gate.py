@@ -23,7 +23,7 @@ WORKFLOW_FILE = 'release-e2e.yml'
 WORKFLOW_PATH = f'.github/workflows/{WORKFLOW_FILE}'
 RESULT_JOB = 'Full release E2E result'
 # Skipped on a run that did not execute the shards, so it proves a real pass.
-RECEIPT_STEP = 'Require four passing checkouts at the run SHA'
+RECEIPT_STEP = 'Require five passing checkouts at the run SHA'
 EVIDENCE_EVENTS = frozenset({'schedule', 'workflow_dispatch'})
 SHA = re.compile(r'[0-9a-f]{40}')
 REPOSITORY = re.compile(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+')

@@ -31,7 +31,7 @@ MIGRATION_CHECKS = ('postgres-migration-tests',
 GITHUB_ACTIONS_APP = 15368
 # The three main-only smoke journeys are covered by the entire full matrix.
 PR_SMOKE_CHECKS = frozenset(f'e2e (shard {i}/3)' for i in range(1, 4))
-FULL_RELEASE_SHARDS = tuple(f'Full Chromium (shard {i}/4)' for i in range(1, 5))
+FULL_RELEASE_SHARDS = tuple(f'Full Chromium (shard {i}/5)' for i in range(1, 6))
 PR_SMOKE_SHA256 = 'b0fed6978d540746db2544f5298648c01f8f43fdebb53aac2d81e9722410dfde'
 SHA = re.compile(r'[0-9a-f]{40}')
 TAG = re.compile(rf'v({VERSION})-hotfix\.([1-9][0-9]*)')

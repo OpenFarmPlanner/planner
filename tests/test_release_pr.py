@@ -588,7 +588,7 @@ class HotfixPublicationTests(unittest.TestCase):
             self.assertIn(('e2e (shard 2/3)', 12345), contexts)
             self.assertNotIn(('e2e (shard 2/3)', 15368), contexts)
             self.assertEqual({rule for rule in contexts if rule[0].startswith('Full Chromium')},
-                             {(f'Full Chromium (shard {i}/4)', 15368) for i in range(1, 5)})
+                             {(f'Full Chromium (shard {i}/5)', 15368) for i in range(1, 6)})
             self.assertIn(('Full release E2E result', 15368), contexts)
             blob.return_value = b'changed smoke workflow'
             with self.assertRaisesRegex(ValueError, 'changed its PR smoke workflow'):
