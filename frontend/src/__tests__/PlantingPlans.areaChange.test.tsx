@@ -363,6 +363,87 @@ describe("PlantingPlans suggested area of a new row", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  /** Holds the bed's answers back; the first is the recalculation's, the second the save's. */
+  const holdCapacityAnswers = (takenSqm: number): (() => void)[] => {
+    const answers: (() => void)[] = [];
+    apiMocks.remainingArea.mockImplementation(() => new Promise((resolve) => {
+      answers.push(() => resolve({ data: {
+        has_bed_area: true, bed_area_sqm: 12, overlapping_used_area_sqm: takenSqm,
+        remaining_area_sqm: 12 - takenSqm, area_capacity_known: true,
+        occupying_plans: [{ id: 5, crop_label: "Kohlrabi", start_date: "2026-04-01", end_date: "2026-06-30" }],
+      } }));
+    }));
+    return answers;
+  };
+
+  /** Enter follows the date at once; the two answers then arrive in the given order. */
+  const dateThenEnter = async (
+    takenSqm: number, order: "recalculation" | "save", beforeEnter?: () => Promise<void>,
+  ): Promise<void> => {
+    const answers = holdCapacityAnswers(takenSqm);
+    plantOn("10.04.2026");
+    await waitFor(() => expect(answers).toHaveLength(1));
+    await beforeEnter?.();
+    fireEvent.keyDown(inputOf(beforeEnter ? "area_m2" : "planting_date"), { key: "Enter", code: "Enter" });
+    await waitFor(() => expect(answers).toHaveLength(2));
+    const [recalculation, save] = answers;
+    const ordered = order === "recalculation" ? [recalculation, save] : [save, recalculation];
+    for (const answer of ordered) {
+      await act(async () => {
+        answer();
+        await new Promise((resolve) => window.setTimeout(resolve, 10));
+      });
+    }
+  };
+
+  it.each(["recalculation", "save"] as const)(
+    "saves the suggested area as free when the %s answer arrives first (#3598)",
+    async (order) => {
+      const user = userEvent.setup();
+      await openNewRow(user);
+      await expectAreaAndPlants("12", "120");
+
+      await dateThenEnter(6, order);
+
+      await waitFor(() => expect(apiMocks.planCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ bed: 102, area_input_value: 6 }),
+      ));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    },
+  );
+
+  it.each(["recalculation", "save"] as const)(
+    "still checks a typed area equal to the old suggestion when the %s answer arrives first (#3598)",
+    async (order) => {
+      const user = userEvent.setup();
+      await openNewRow(user);
+      await expectAreaAndPlants("12", "120");
+      await dateThenEnter(6, order, async () => {
+        await user.clear(inputOf("area_m2"));
+        await user.type(inputOf("area_m2"), "12");
+      });
+
+      expect(await screen.findByRole("dialog")).toHaveTextContent(/Angefragt: 12/);
+      expect(apiMocks.planCreate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["recalculation", "save"] as const)(
+    "explains a full bed after a fast Enter when the %s answer arrives first (#3598)",
+    async (order) => {
+      const user = userEvent.setup();
+      await openNewRow(user);
+      await expectAreaAndPlants("12", "120");
+
+      await dateThenEnter(12, order);
+
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog).toHaveTextContent("keine freie Fläche");
+      expect(dialog).toHaveTextContent("Kohlrabi");
+      expect(apiMocks.planCreate).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(["", "max", "10"])("explains a full bed when saving the area %j", async (area) => {
     occupyBedBInSpring(12);
     const user = userEvent.setup();

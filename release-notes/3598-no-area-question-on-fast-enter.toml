@@ -1,0 +1,27 @@
+id = "3598-no-area-question-on-fast-enter"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Enter direkt nach dem Datum speichert eine neue Zeile mit der vorgeschlagenen Fläche ohne unnötige Rückfrage."
+
+[text.en]
+summary = "Pressing Enter right after the date now saves a new row with the suggested area without an unneeded question."
+
+[text.fr]
+summary = "Appuyer sur Entrée juste après la date enregistre la nouvelle ligne avec la surface proposée, sans question inutile."
+
+[text.es]
+summary = "Al pulsar Intro justo después de la fecha, la fila nueva se guarda con la superficie propuesta sin preguntas de más."
+
+[text.it]
+summary = "Premendo Invio subito dopo la data, la nuova riga viene salvata con la superficie proposta senza domande inutili."
+
+[text.pt]
+summary = "Premir Enter logo após a data guarda a nova linha com a área proposta, sem perguntas desnecessárias."
+
+[text.nl]
+summary = "Enter direct na de datum slaat een nieuwe rij nu op met de voorgestelde oppervlakte, zonder onnodige vraag."
+
+[text.sv]
+summary = "Enter direkt efter datumet sparar nu en ny rad med den föreslagna ytan utan någon onödig fråga."
