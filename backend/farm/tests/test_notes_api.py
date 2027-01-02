@@ -1,6 +1,6 @@
 """API tests for media uploads and note attachments."""
 
-from datetime import date
+from datetime import date, timedelta
 from unittest.mock import patch
 
 from django.core.files.base import ContentFile
@@ -292,6 +292,10 @@ class NoteAttachmentRestoreApiTest(DRFAPITestCase):
         attachment.image.save('photo.webp', ContentFile(b'image'), save=False)
         attachment.save()
         self.files = [*getattr(self, 'files', []), attachment.image.name]
+        # Real uploads are seconds apart; the history keeps milliseconds only.
+        NoteAttachment.objects.filter(pk=attachment.pk).update(
+            created_at=attachment.created_at + timedelta(seconds=len(self.files)),
+        )
         return attachment
 
     def _delete(self, attachment_id: int) -> None:
