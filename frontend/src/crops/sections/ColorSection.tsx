@@ -31,7 +31,6 @@ export function ColorSection({ formData, errors, onChange, t, defaultColor, isVa
 
   return (
     <>
-      <Typography variant="h6" sx={{ mt: 1 }}>{t('form.displayColor')}</Typography>
       <Stack spacing={0.75} sx={{ maxWidth: 360 }}>
         <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", }} >
           <Box
@@ -94,7 +93,7 @@ export function ColorSection({ formData, errors, onChange, t, defaultColor, isVa
           </Stack>
         ) : null}
         {errors.display_color_override || errors.display_color ? (
-          <Typography variant="body2" color="error">{errors.display_color_override || errors.display_color}</Typography>
+          <Typography variant="body2" color="error" data-entry-invalid="true">{errors.display_color_override || errors.display_color}</Typography>
         ) : null}
       </Stack>
     </>

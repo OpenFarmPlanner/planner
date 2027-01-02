@@ -4,7 +4,9 @@ Sous **Mes cultures**, vous gérez les cultures que vous produisez avec leurs pr
 
 1. Ajoutez une culture avec l’icône plus ou reprenez-en une de la [bibliothèque de cultures](manual:crops#bibliotheque-de-cultures).
 2. Sélectionnez une culture dans la liste pour consulter et modifier ses détails.
-3. Ajoutez des **variétés** à une culture. Ce que vous ne saisissez pas pour une variété est repris de la culture.
+3. Ajoutez des **variétés** à une culture. Ce que vous ne saisissez pas pour une variété est repris de la culture. Si une variété a ses propres modes de culture, **Utiliser la valeur de la culture** sous **Mode de culture** rétablit ceux de la culture ; la variété suit alors aussi les changements ultérieurs.
+
+Le formulaire affiche d’abord les valeurs utilisées par la planification : nom, variété, mode de culture, durées, espacements, rendement et besoin en semences. Le reste suit dans des sections comme **Autres informations** ou **Germination**. Une section reste fermée tant qu’elle ne contient aucune valeur ; la couleur attribuée automatiquement à une culture ne compte pas.
 
 Le menu de la culture propose d’autres actions, comme les versions, l’export ou la suppression.
 
@@ -12,7 +14,7 @@ Le menu de la culture propose d’autres actions, comme les versions, l’export
 
 Les périodes de **pépinière**, de **semis direct** et de **plantation** indiquent les décades ou les semaines habituelles de l’année. Elles servent d’indications pour la planification des séries.
 
-- Les périodes de **Récolte** viennent en dernier dans le formulaire. S’il comporte les onglets **Culture à cycle unique** et **Culture permanente**, elles se trouvent dans l’onglet **Culture à cycle unique**.
+- Dans le formulaire, les périodes de **Récolte** se trouvent dans l’onglet **Culture à cycle unique** s’il comporte les onglets **Culture à cycle unique** et **Culture permanente**, et sinon à la fin de la section **Périodes saisonnières**.
 - Vous pouvez limiter une période à un environnement de culture : plein champ, tunnel ou serre. Les séries sur les parcelles de cet environnement utilisent alors ces périodes, sinon les périodes générales.
 - La **durée de culture** compte les jours jusqu’au début de récolte : depuis le semis dans la planche pour un semis direct, depuis la date de plantation pour une plantation. Si une culture propose les deux modes de culture, le formulaire a un champ pour chacun. Les fiches de la bibliothèque de cultures ont aussi les deux valeurs.
 - La **durée de récolte** compte les jours entre le début et la fin de récolte d’une série.

@@ -1,0 +1,28 @@
+id = "2705-reset-variety-cultivation-types"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Eine Sorte mit eigenen Anbauarten kann sie im Formular wieder von ihrer Kultur übernehmen."
+
+[text.en]
+summary = "A variety with its own cultivation types can now take them from its crop again in the form."
+
+[text.fr]
+summary = "Une variété avec ses propres modes de culture peut à nouveau reprendre ceux de sa culture dans le formulaire."
+
+[text.es]
+summary = "Una variedad con tipos de cultivo propios puede volver a tomarlos de su cultivo en el formulario."
+
+[text.it]
+summary = "Una varietà con tipi di coltivazione propri può di nuovo riprendere quelli della coltura nel modulo."
+
+[text.pt]
+summary = "Uma variedade com tipos de cultivo próprios pode voltar a herdá-los da cultura no formulário."
+
+[text.nl]
+summary = "Een ras met eigen teeltwijzen kan ze in het formulier weer van zijn gewas overnemen."
+
+[text.sv]
+summary = "En sort med egna odlingsmetoder kan i formuläret återgå till grödans."

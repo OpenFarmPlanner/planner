@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ColorSection } from '../crops/sections/ColorSection';
 import { NotesSection } from '../crops/sections/NotesSection';
-import { SpacingSection } from '../crops/sections/SpacingSection';
+import { SpacingDetailFields, SpacingSection } from '../crops/sections/SpacingSection';
 import { SeedingSection } from '../crops/sections/SeedingSection';
 import { YieldSection } from '../crops/sections/YieldSection';
 import { BasicInfoSection } from '../crops/sections/BasicInfoSection';
@@ -115,13 +115,10 @@ describe('crop form UI sections', () => {
     const onChange = vi.fn();
 
     render(
-      <SpacingSection
-        showEstimatedCanopy
-        formData={{}}
-        errors={{}}
-        onChange={onChange}
-        t={t}
-      />
+      <>
+        <SpacingSection formData={{}} errors={{}} onChange={onChange} t={t} />
+        <SpacingDetailFields showEstimatedCanopy formData={{}} errors={{}} onChange={onChange} t={t} />
+      </>
     );
 
     const distanceWithinRowInput = screen.getByLabelText('Pflanzabstand (cm)');
@@ -160,7 +157,7 @@ describe('crop form UI sections', () => {
 
   it('shows the sowing depth range error inline below the range field', () => {
     render(
-      <SpacingSection
+      <SpacingDetailFields
         showEstimatedCanopy
         formData={{ sowing_depth_cm: 3, sowing_depth_max_cm: 1 }}
         errors={{}}
@@ -360,7 +357,6 @@ describe('crop form UI sections', () => {
         formData={{ name: '', variety: '' }}
         errors={{}}
         onChange={vi.fn()}
-        onRotationBreakChange={vi.fn()}
         t={t}
       />
     );

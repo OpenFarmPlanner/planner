@@ -5,7 +5,8 @@ import { SpecificPropertiesSection } from './sections/SpecificPropertiesSection'
  * Crop Form component for creating and editing crops.
  * 
  * Provides a comprehensive form with validation for all crop fields.
- * All fields are visible without collapsible sections.
+ * The values the planning needs are always visible; the other fields sit in
+ * sections that open when they hold values (`CropFormSection`).
  * UI text is in German, code comments remain in English.
  * 
  * @param props - Component properties
@@ -21,6 +22,19 @@ import { effectiveCropPlanningType } from './planningType';
 import { cropGrowthDurationTypes } from './growthDurations';
 import { isPlanningType, type PlanningType } from './siteHealth';
 import { SiteHealthSection } from './sections/SiteHealthSection';
+import { CropFormSection } from './sections/CropFormSection';
+import { CropNamingFields } from './sections/CropNamingFields';
+import { CropRotationSection } from './sections/CropRotationFields';
+import { openCropFormSections } from './openCropFormSections';
+import {
+  hasGerminationValues,
+  hasMoreDetailValues,
+  hasOwnVarietyColor,
+  hasSiteHealthValues,
+  hasTimingWindows,
+} from './cropFormSectionContent';
+import { hasSpecificPropertiesSection } from './specificProperties';
+import { hasDetailValue } from './cropDetailFieldVisibility';
 import { PlantHealthField } from './sections/PlantHealthField';
 import { collectLocalPlantHealth } from './plantHealth';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -70,8 +84,8 @@ import { isValidRotationBreakYears, validateCrop } from './validation';
 import { buildCropIdentityKey, normalizeCropIdentityValue } from './cropIdentity';
 import { BasicInfoSection } from './sections/BasicInfoSection';
 import { TimingSection, type PlanningTypeFieldMode } from './sections/TimingSection';
-import { YieldSection } from './sections/YieldSection';
-import { SpacingSection } from './sections/SpacingSection';
+import { YieldDetailFields, YieldSection } from './sections/YieldSection';
+import { SpacingDetailFields, SpacingSection } from './sections/SpacingSection';
 import { GROWING_METHODS_FIELD } from './growingMethods';
 import { growingMethodServerErrors } from './growingMethodServerErrors';
 import { SeedingSection } from './sections/SeedingSection';
@@ -105,6 +119,8 @@ import { usePublicCropSuggestions } from './usePublicCropSuggestions';
 import {
   buildInheritedTimingWindows,
   buildInheritedValueBaseline,
+  getInheritableCultivation,
+  storesOwnCultivation,
   findGeneralCropForSpecies,
   getVarietyOwnTimingWindowSource,
   getVarietyOwnValueSource,
@@ -113,6 +129,7 @@ import {
   syncSpeciesInvariantFieldsForLinkedVariety,
   withGeneralCropSpeciesInvariantBaseline,
 } from './varietyValueSource';
+import { formGridSx } from './sections/styles';
 import { mergeVarietyFieldSx, varietySpecificFieldHighlightSx, type GetVarietyFieldHighlightSx } from './varietyValueAccent';
 import { VarietyValueLegend } from './VarietyValueLegend';
 import { describeLibraryPinError, libraryPinnedFieldsForSave } from './libraryFieldPin';
@@ -124,7 +141,7 @@ import { libraryLinkMarkers, pickLibraryChoices, pickLibraryLinkValues, planLibr
 import { buildLibraryValuesFromPublicCrop } from './libraryValueFill';
 import { useLibraryValueFill } from './useLibraryValueFill';
 import type { PublicCropSyncFieldChange } from '../api/types';
-import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formValidation';
+import { findFirstInvalidControl, focusFirstInvalidField, INVALID_CANDIDATE_SELECTOR } from '../utils/formValidation';
 import { useMeasurements } from '../hooks/useMeasurements';
 import { keepStoredMeasurements } from './cropMeasurements';
 import { withStoredMeasurements } from './storedMeasurements';
@@ -313,13 +330,6 @@ const RELATED_SERVER_ERROR_FIELDS: Partial<Record<keyof Crop, readonly string[]>
 const FIELDS_ABOVE_PLANNING_TABS = new Set([
   'name',
   'variety',
-  'botanical_name',
-  'crop_family',
-  'rotation_break_years',
-  'seed_type',
-  'nutrient_demand',
-  'tags',
-  'life_cycle',
   'cultivation_types',
   'cultivation_type',
   'propagation_duration_days',
@@ -356,10 +366,7 @@ function findClosedTabWithError(
 ): PlanningType | null {
   const keys = Object.keys(errors);
   if (keys.length === 0) return null;
-  if (
-    hasErrorAboveTabs
-    || keys.some((key) => FIELDS_ABOVE_PLANNING_TABS.has(key) || key.startsWith('specific_properties.'))
-  ) {
+  if (hasErrorAboveTabs || keys.some((key) => FIELDS_ABOVE_PLANNING_TABS.has(key))) {
     return null;
   }
   const hasSingleCycleError = keys.some((key) => isSingleCycleTabErrorKey(key, windows));
@@ -596,6 +603,12 @@ export function CropForm({
   // so the form shows them read-only here and they are edited on the Kultur.
   // Without a crop species they stay editable on the Sorte (#3387).
   const isSpeciesLinkedVariety = isProjectVariety && Boolean(formData.crop_species);
+  const inheritableCultivation = useMemo(
+    () => (isProjectVariety ? getInheritableCultivation(selectedSpeciesCrop) : null),
+    [isProjectVariety, selectedSpeciesCrop],
+  );
+  // Set by "use crop value": the draft shows the crop's types, the save sends none.
+  const [cultivationTypesReset, setCultivationTypesReset] = useState(false);
   const inheritedLight = !isProjectForm || isProjectVariety
     ? selectedSpeciesCrop?.light_requirement ?? (
       crop?.inherited_fields?.includes('light_requirement') ? crop.effective_values?.light_requirement : undefined
@@ -724,8 +737,14 @@ export function CropForm({
   }, []);
 
   useEffect(() => {
-    if (focusInvalidRequest === 0) return;
-    focusFirstInvalidField([findFirstInvalidControl(formRef.current)]);
+    if (focusInvalidRequest === 0) return undefined;
+    const focusInvalid = () => focusFirstInvalidField([findFirstInvalidControl(formRef.current)]);
+    if (!openCropFormSections(formRef.current?.querySelectorAll(INVALID_CANDIDATE_SELECTOR) ?? [])) {
+      focusInvalid();
+      return undefined;
+    }
+    const frame = requestAnimationFrame(focusInvalid);
+    return () => cancelAnimationFrame(frame);
   }, [focusInvalidRequest]);
 
   const loadSuppliers = useCallback(async (): Promise<Supplier[]> => {
@@ -896,10 +915,16 @@ export function CropForm({
       result.errors.standing_time_years = t('siteHealth.standingTimeRequired');
       result.isValid = false;
     }
+    // An emptied selection is neither an own value nor the reset to the crop's.
+    if (mode === 'submit' && inheritableCultivation
+      && draft.cultivation_types?.length === 0 && !draft.cultivation_type) {
+      result.errors.cultivation_types = t('form.cultivationTypeRequired');
+      result.isValid = false;
+    }
     setErrors(result.errors);
     setIsValid(result.isValid);
     return result;
-  }, [crop, hasSubmitted, measurements, unitSystem, inheritedPlanningType, inheritedStandingTime, otherSupplierOffers, requireVariety, seedRateUnitConstraints, showSupplierDataSection, t]);
+  }, [crop, hasSubmitted, measurements, unitSystem, inheritableCultivation, inheritedPlanningType, inheritedStandingTime, otherSupplierOffers, requireVariety, seedRateUnitConstraints, showSupplierDataSection, t]);
 
   useEffect(() => {
     if (!isProjectForm) {
@@ -1017,6 +1042,9 @@ export function CropForm({
     if (dropsPickedVariety) {
       setPickedLibraryEntry(null);
     }
+    if (name === 'cultivation_types') {
+      setCultivationTypesReset(false);
+    }
     setFormData((prev) => {
       const updated = { ...prev, [name]: value, ...(dropsPickedVariety ? libraryLinkMarkers(openedFormData) : {}) };
       setIsDirty(true);
@@ -1050,6 +1078,15 @@ export function CropForm({
     setUserInteracted(true);
     setSaveError('');
   };
+
+  const resetCultivationTypes = () => {
+    if (!inheritableCultivation) return;
+    handleChange('cultivation_types', inheritableCultivation.cultivation_types);
+    handleChange('cultivation_type', inheritableCultivation.cultivation_type);
+    setCultivationTypesReset(true);
+  };
+  const hasOwnCultivationTypes = inheritableCultivation !== null && !cultivationTypesReset
+    && storesOwnCultivation(formData, isEdit ? buildInheritedValueBaseline(crop) : initialDraft);
 
   const getFieldPinProps: GetLibraryFieldPinProps = (field) => {
     if (libraryPinnableFields.length === 0) {
@@ -1446,6 +1483,8 @@ export function CropForm({
       && !hasExternalChanges
       && !companionRows.dirty
       && !hasInvalidRotationBreak
+      // Own types equal to the crop's look unchanged after the reset.
+      && !(cultivationTypesReset && storesOwnCultivation(openedFormData, buildInheritedValueBaseline(crop)))
       && !hasEffectiveCropFormChanges(
         {
           ...buildInitialFormData(crop, initialDraft, unitSystem),
@@ -1563,6 +1602,13 @@ export function CropForm({
       const windows = formData.timing_windows ?? [];
       const dataToSave: Partial<Crop> = {
         ...strippedData,
+        // The effective types still name the Sorte's old ones; the payload
+        // filters the seed rates by them.
+        ...(cultivationTypesReset && inheritableCultivation ? {
+          cultivation_types: [],
+          cultivation_type: '' as const,
+          effective_values: { ...strippedData.effective_values, ...inheritableCultivation },
+        } : {}),
         ...(isProjectForm ? { timing_windows: stripTimingWindowsMatchingBaseline(windows, timingWindowBaseline) } : {}),
       };
       if (showSupplierDataSection) {
@@ -1788,6 +1834,9 @@ export function CropForm({
     () => shouldShowPlanningTypeTabs(formData, mergedErrors, isPerennial, inheritedLifecycle, inheritedStandingTime),
     [formData, inheritedLifecycle, inheritedStandingTime, isPerennial, mergedErrors],
   );
+  const inheritedCanopy = isProjectVariety ? selectedSpeciesCrop?.estimated_canopy_diameter_m : undefined;
+  const inheritedPlantHealth = isProjectVariety ? selectedSpeciesCrop?.plant_health : undefined;
+  const seasonalWindowKinds = showPlanningTypeTabs ? SEASONAL_TIMING_WINDOW_KINDS : TIMING_WINDOW_KINDS;
   const cancelAction = (
     <Button type="button" variant="outlined" onClick={requestClose} disabled={isSaving}
       sx={isPhoneOfferEditor ? phoneOfferActionSx : undefined}>
@@ -1819,8 +1868,9 @@ export function CropForm({
         const fields = formRef.current?.querySelectorAll<HTMLElement>('[data-demand-field]');
         const target = Array.from(fields ?? []).find(field => field.dataset.demandField === demandFocus)
           ?? Array.from(fields ?? []).find(field => field.dataset.demandField === 'cultivation_types');
-        const control = target?.querySelector<HTMLElement>('[role="combobox"], input:not([type="hidden"])');
-        control?.focus();
+        const focusTarget = () => target?.querySelector<HTMLElement>('[role="combobox"], input:not([type="hidden"])')?.focus();
+        if (openCropFormSections([target])) requestAnimationFrame(focusTarget);
+        else focusTarget();
       } } }}
     >
       {/* A column flexbox, so the content scrolls between the title and the
@@ -1913,22 +1963,10 @@ export function CropForm({
               />
             ) : null}
             <BasicInfoSection
-              afterIdentityFields={<SpecificPropertiesSection
-                profile={formData.specific_property_profile} values={formData.specific_properties}
-                onChange={(values) => handleChange('specific_properties', values)}
-                t={t} errors={displayErrors} getFieldPinProps={getFieldPinProps}
-              />}
               formData={formData}
-              invalidRotationBreakText={hasInvalidRotationBreak ? invalidRotationBreakText : undefined}
-              onRotationBreakChange={handleRotationBreakChange}
-              tagOptions={tagOptions}
               errors={displayErrors}
               onChange={handleChange}
               t={t}
-              getFieldHighlightSx={getFieldHighlightSx}
-              getFieldPinProps={getFieldPinProps}
-              speciesInvariantFieldsReadOnly={isSpeciesLinkedVariety}
-              botanicalNameFallbackHint={botanicalNameFallbackHint}
               showIdentityFields={isProjectForm}
               showVarietyField={showVarietyField}
               varietyRequired={isProjectForm}
@@ -2019,17 +2057,17 @@ export function CropForm({
                 />
               ) : null}
             />
-            {/* Section order (the same for Kultur and Sorte): general, crop
-                rotation (both in BasicInfoSection), life cycle, timing, time windows, spacing, yield,
-                seed demand, germination, site and health,
-                companion planting, display colour, notes. */}
+            {/* The same order for Kultur and Sorte: first the values the
+                planning needs, then the optional sections, each closed until
+                it holds values. */}
             <Divider aria-hidden />
-            <LifeCycleFields {...sectionProps} />
             <TimingSection
               {...sectionProps}
               isPerennial={isPerennial}
               language={i18n?.resolvedLanguage ?? i18n?.language}
               planningTypeMode={planningTypeMode}
+              inheritsCultivationTypes={inheritableCultivation !== null}
+              onResetCultivationTypes={hasOwnCultivationTypes ? resetCultivationTypes : undefined}
               inheritedPlanningType={inheritedPlanningType}
               inheritedLifecycle={inheritedLifecycle}
               showPlanningTypeTabs={showPlanningTypeTabs}
@@ -2048,59 +2086,130 @@ export function CropForm({
                 />
               ) : null}
             />
-            {isProjectForm ? (
-              <TimingWindowsSection
-                windows={formData.timing_windows ?? []}
-                errors={mergedErrors}
-                onChange={(windows) => handleChange('timing_windows', windows)}
-                t={t}
-                kinds={showPlanningTypeTabs ? SEASONAL_TIMING_WINDOW_KINDS : TIMING_WINDOW_KINDS}
-                getKindHighlightSx={getTimingWindowKindHighlightSx}
-              />
-            ) : null}
-            <SpacingSection
-              {...sectionProps}
-              showEstimatedCanopy={isProjectForm}
-              inheritedCanopy={isProjectVariety ? selectedSpeciesCrop?.estimated_canopy_diameter_m : undefined}
-            />
-            <YieldSection {...sectionProps} showDefaultHarvestUnit={isProjectForm} />
+            <SpacingSection {...sectionProps} />
+            <YieldSection {...sectionProps} />
             <SeedingSection
               {...sectionProps}
               seedRateUnitConstraints={seedRateUnitConstraints}
               showSeedSafetyMargin={isProjectForm}
             />
-            <GerminationSection {...sectionProps} />
-            <SiteHealthSection {...sectionProps}
-              inheritedLight={inheritedLight}
-              plantHealthField={<PlantHealthField contextualHelp
-              showHelp={!isProjectForm}
-              value={formData.plant_health ?? null}
-              localOptions={isProjectForm ? healthLocalOptions : []}
-              allowLocal={isProjectForm}
-              onChange={value => handleChange('plant_health', value)}
-              canInherit={isProjectVariety && Boolean(selectedSpeciesCrop)}
-              inheritedValue={isProjectVariety ? selectedSpeciesCrop?.plant_health : undefined}
-              sx={mergeVarietyFieldSx({}, getFieldHighlightSx('plant_health'), getFieldPinProps('plant_health')?.fieldSx)}
-              pinButton={getFieldPinProps('plant_health')?.button}
-              error={mergedErrors.plant_health}
-            />} />
-            {isProjectForm
-              ? crop ? <CropCompanionsSection crop={crop} crops={(crops ?? []) as Crop[]} onEdit={isSaving ? undefined : onEditCompanions} /> : null
-              : <CompanionsSection state={companionRows} disabled={isSaving} />}
+            <CropFormSection
+              title={t('form.moreDetailsSectionTitle')}
+              hasContent={hasMoreDetailValues(formData, inheritedCanopy)}
+            >
+              <Box sx={formGridSx}>
+                <CropNamingFields
+                  {...sectionProps}
+                  errors={displayErrors}
+                  showVarietyField={showVarietyField}
+                  varietyRequired={isProjectForm}
+                  tagOptions={tagOptions}
+                  botanicalNameFallbackHint={botanicalNameFallbackHint}
+                />
+                <LifeCycleFields {...sectionProps} />
+                <SpacingDetailFields
+                  {...sectionProps}
+                  showEstimatedCanopy={isProjectForm}
+                  inheritedCanopy={inheritedCanopy}
+                />
+                <YieldDetailFields {...sectionProps} showDefaultHarvestUnit={isProjectForm} />
+              </Box>
+            </CropFormSection>
+            {hasSpecificPropertiesSection(formData.specific_property_profile, formData.specific_properties) ? (
+              <CropFormSection
+                title={t('specificProperties.title')}
+                hasContent={hasDetailValue(formData.specific_properties)}
+                action={getFieldPinProps('specific_properties')?.button}
+              >
+                <SpecificPropertiesSection
+                  profile={formData.specific_property_profile} values={formData.specific_properties}
+                  onChange={(values) => handleChange('specific_properties', values)}
+                  t={t} errors={displayErrors} getFieldPinProps={getFieldPinProps}
+                />
+              </CropFormSection>
+            ) : null}
+            <CropRotationSection
+              {...sectionProps}
+              errors={displayErrors}
+              invalidRotationBreakText={hasInvalidRotationBreak ? invalidRotationBreakText : undefined}
+              onRotationBreakChange={handleRotationBreakChange}
+              speciesInvariantFieldsReadOnly={isSpeciesLinkedVariety}
+            />
             {isProjectForm ? (
-              <ColorSection
-                formData={formData}
-                errors={mergedErrors}
-                onChange={handleChange}
-                t={t}
-                defaultColor={DEFAULT_DISPLAY_COLOR}
-                isVariety={formKind === 'variety'}
-                parentColor={isProjectVariety && selectedSpeciesCrop
-                  ? getCropDisplayColor(selectedSpeciesCrop) : undefined}
-              />
+              <CropFormSection
+                title={t('timingWindows.sectionTitle')}
+                hasContent={hasTimingWindows(formData.timing_windows, seasonalWindowKinds)}
+              >
+                <TimingWindowsSection
+                  windows={formData.timing_windows ?? []}
+                  errors={mergedErrors}
+                  onChange={(windows) => handleChange('timing_windows', windows)}
+                  t={t}
+                  kinds={seasonalWindowKinds}
+                  showTitle={false}
+                  getKindHighlightSx={getTimingWindowKindHighlightSx}
+                />
+              </CropFormSection>
+            ) : null}
+            <CropFormSection title={t('germination.title')} hasContent={hasGerminationValues(formData)}>
+              <GerminationSection {...sectionProps} />
+            </CropFormSection>
+            <CropFormSection
+              title={t('siteHealth.title')}
+              hasContent={hasSiteHealthValues(formData, inheritedLight, inheritedPlantHealth)}
+            >
+              <SiteHealthSection {...sectionProps}
+                inheritedLight={inheritedLight}
+                plantHealthField={<PlantHealthField contextualHelp
+                showHelp={!isProjectForm}
+                value={formData.plant_health ?? null}
+                localOptions={isProjectForm ? healthLocalOptions : []}
+                allowLocal={isProjectForm}
+                onChange={value => handleChange('plant_health', value)}
+                canInherit={isProjectVariety && Boolean(selectedSpeciesCrop)}
+                inheritedValue={inheritedPlantHealth}
+                sx={mergeVarietyFieldSx({}, getFieldHighlightSx('plant_health'), getFieldPinProps('plant_health')?.fieldSx)}
+                pinButton={getFieldPinProps('plant_health')?.button}
+                error={mergedErrors.plant_health}
+              />} />
+            </CropFormSection>
+            {isProjectForm && crop ? (
+              <CropCompanionsSection inForm crop={crop} crops={(crops ?? []) as Crop[]}
+                onEdit={isSaving ? undefined : onEditCompanions} />
+            ) : null}
+            {!isProjectForm && companionRows.mode !== 'hidden' ? (
+              <CropFormSection
+                title={t('companions.title')}
+                hasContent={companionRows.failed || companionRows.rows.length > 0}
+              >
+                <CompanionsSection state={companionRows} disabled={isSaving} hideTitle />
+              </CropFormSection>
             ) : null}
             {isProjectForm ? (
-              <NotesSection formData={formData} onChange={handleChange} t={t} errors={mergedErrors} getFieldPinProps={getFieldPinProps} />
+              <CropFormSection
+                title={t('form.displayColor')}
+                hasContent={formKind === 'variety' && hasOwnVarietyColor(formData)}
+              >
+                <ColorSection
+                  formData={formData}
+                  errors={mergedErrors}
+                  onChange={handleChange}
+                  t={t}
+                  defaultColor={DEFAULT_DISPLAY_COLOR}
+                  isVariety={formKind === 'variety'}
+                  parentColor={isProjectVariety && selectedSpeciesCrop
+                    ? getCropDisplayColor(selectedSpeciesCrop) : undefined}
+                />
+              </CropFormSection>
+            ) : null}
+            {isProjectForm ? (
+              <CropFormSection
+                title={t('form.notes')}
+                hasContent={hasDetailValue(formData.notes)}
+                action={getFieldPinProps('notes')?.button}
+              >
+                <NotesSection formData={formData} onChange={handleChange} t={t} errors={mergedErrors} getFieldPinProps={getFieldPinProps} />
+              </CropFormSection>
             ) : null}
             {extraSections}
             </>}

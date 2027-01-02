@@ -40,9 +40,11 @@ async function switchToDirectSowingOnly(page: Page, crop: CropRow): Promise<void
   await growth.fill('75');
   await cultivation.focus();
   const singleCycleTab = dialog.getByRole('tab', { name: /Satzkultur/ });
+  // A variety with own types offers the crop's right after the field (#2705).
+  const useCropValue = crop.variety ? [dialog.getByRole('button', { name: 'Kulturwert nutzen', exact: true })] : [];
   const tabOrder = (await singleCycleTab.count()) > 0
-    ? [propagationHelp, singleCycleTab, growth, growthHelp, harvest]
-    : [propagationHelp, growth, growthHelp, harvest];
+    ? [...useCropValue, propagationHelp, singleCycleTab, growth, growthHelp, harvest]
+    : [...useCropValue, propagationHelp, growth, growthHelp, harvest];
   for (const control of tabOrder) {
     await page.keyboard.press('Tab');
     await expect(control).toBeFocused();
@@ -56,8 +58,10 @@ async function switchToDirectSowingOnly(page: Page, crop: CropRow): Promise<void
   await expect(plantingGrowth).toHaveValue('60');
   await expect(sowingGrowth).toHaveValue('75');
   await cultivation.focus();
-  await page.keyboard.press('Tab');
-  await expect(propagation).toBeFocused();
+  for (const control of [...useCropValue, propagation]) {
+    await page.keyboard.press('Tab');
+    await expect(control).toBeFocused();
+  }
 
   await cultivation.click();
   await page.getByRole('option', { name: 'Pflanzung' }).click();

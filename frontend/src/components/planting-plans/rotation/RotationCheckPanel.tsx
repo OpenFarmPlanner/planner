@@ -103,7 +103,7 @@ function CropSettingsLink({ finding, label }: { finding: RotationFinding; label:
     return null;
   }
   return (
-    <Link component={RouterLink} to={getCropSettingsPath(finding.settings_crop_id)} variant="body2" color="inherit">
+    <Link component={RouterLink} to={getCropSettingsPath(finding.settings_crop_id, finding.kind)} variant="body2" color="inherit">
       {label}
     </Link>
   );

@@ -10,20 +10,24 @@ import { useMeasurements } from '../../hooks/useMeasurements';
 import { toFiniteNumber } from '../cropMeasurements';
 import { SpacingField } from '../SpacingField';
 
-interface SpacingSectionProps {
+interface SpacingFieldsProps {
   formData: Partial<Crop>;
   errors: Record<string, string>;
   onChange: <K extends keyof Crop>(name: K, value: Crop[K]) => void;
   t: TFunction;
-  showEstimatedCanopy: boolean;
-  inheritedCanopy?: Crop['estimated_canopy_diameter_m'];
   getFieldHighlightSx?: GetVarietyFieldHighlightSx;
   getFieldPinProps?: GetLibraryFieldPinProps;
 }
 
+interface SpacingDetailFieldsProps extends SpacingFieldsProps {
+  showEstimatedCanopy: boolean;
+  inheritedCanopy?: Crop['estimated_canopy_diameter_m'];
+}
+
+/** Distance within the row and between rows. */
 export function SpacingSection({
-  formData, errors, onChange, t, getFieldHighlightSx, getFieldPinProps, showEstimatedCanopy, inheritedCanopy,
-}: SpacingSectionProps) {
+  formData, errors, onChange, t, getFieldHighlightSx, getFieldPinProps,
+}: SpacingFieldsProps) {
   const measurements = useMeasurements();
   const isMetric = measurements.system === 'metric';
   const spacingUnit = measurements.unit('smallLength');
@@ -33,8 +37,6 @@ export function SpacingSection({
   );
   const distanceWithinRowPin = getFieldPinProps?.('distance_within_row_cm');
   const rowSpacingPin = getFieldPinProps?.('row_spacing_cm');
-  const sowingDepthPin = getFieldPinProps?.('sowing_depth_cm');
-  const sowingDepthMaxPin = getFieldPinProps?.('sowing_depth_max_cm');
 
   return (
     <>
@@ -62,48 +64,64 @@ export function SpacingSection({
           helperText={errors.row_spacing_cm}
           slotProps={{ input: { endAdornment: rowSpacingPin?.endAdornment } }}
         />
-        <MeasurementRangeField
-          kind="smallLength"
-          sx={mergeVarietyFieldSx(
-            formGridFieldSx,
-            getFieldHighlightSx?.(['sowing_depth_cm', 'sowing_depth_max_cm']),
-            sowingDepthPin?.fieldSx ?? sowingDepthMaxPin?.fieldSx,
-          )}
-          label={t('form.sowingDepthCm', { unit: spacingUnit })}
-          // null, not undefined: a cleared bound must reach the backend, which
-          // then gives it the other bound's value (one depth is a range of one).
-          from={{
-            value: formData.sowing_depth_cm,
-            onValueChange: (value) => onChange('sowing_depth_cm', value ?? null),
-            ariaLabel: t('form.sowingDepthMinCm', { unit: spacingUnit }),
-            placeholder: t('germination.from'),
-            adornment: sowingDepthPin?.button,
-          }}
-          to={{
-            value: formData.sowing_depth_max_cm,
-            onValueChange: (value) => onChange('sowing_depth_max_cm', value ?? null),
-            ariaLabel: t('form.sowingDepthMaxCm', { unit: spacingUnit }),
-            placeholder: t('germination.to'),
-            adornment: sowingDepthMaxPin?.button,
-          }}
-          error={errors.sowing_depth_cm || errors.sowing_depth_max_cm}
-          invalidRangeText={t('form.sowingDepthRangeError')}
-        />
-        {showEstimatedCanopy && (
-          <MeasurementField
-            sx={formGridDoubleColumnSx}
-            label={t('form.canopyDiameter', { unit: measurements.unit('length') })}
-            kind="length"
-            value={toFiniteNumber(formData.estimated_canopy_diameter_m)}
-            placeholder={inheritedCanopy == null ? undefined : measurements.input(Number(inheritedCanopy), 'length')}
-            slotProps={{ inputLabel: { shrink: true } }}
-            onValueChange={value => onChange('estimated_canopy_diameter_m',
-              value === null || !isMetric ? value : Number(value.toFixed(2)))}
-            error={Boolean(errors.estimated_canopy_diameter_m)}
-            helperText={errors.estimated_canopy_diameter_m}
-          />
-        )}
       </Box>
+    </>
+  );
+}
+
+/** Sowing depth and canopy diameter, as items of the caller's form grid. */
+export function SpacingDetailFields({
+  formData, errors, onChange, t, getFieldHighlightSx, getFieldPinProps, showEstimatedCanopy, inheritedCanopy,
+}: SpacingDetailFieldsProps) {
+  const measurements = useMeasurements();
+  const isMetric = measurements.system === 'metric';
+  const spacingUnit = measurements.unit('smallLength');
+  const sowingDepthPin = getFieldPinProps?.('sowing_depth_cm');
+  const sowingDepthMaxPin = getFieldPinProps?.('sowing_depth_max_cm');
+
+  return (
+    <>
+      <MeasurementRangeField
+        kind="smallLength"
+        sx={mergeVarietyFieldSx(
+          formGridFieldSx,
+          getFieldHighlightSx?.(['sowing_depth_cm', 'sowing_depth_max_cm']),
+          sowingDepthPin?.fieldSx ?? sowingDepthMaxPin?.fieldSx,
+        )}
+        label={t('form.sowingDepthCm', { unit: spacingUnit })}
+        // null, not undefined: a cleared bound must reach the backend, which
+        // then gives it the other bound's value (one depth is a range of one).
+        from={{
+          value: formData.sowing_depth_cm,
+          onValueChange: (value) => onChange('sowing_depth_cm', value ?? null),
+          ariaLabel: t('form.sowingDepthMinCm', { unit: spacingUnit }),
+          placeholder: t('germination.from'),
+          adornment: sowingDepthPin?.button,
+        }}
+        to={{
+          value: formData.sowing_depth_max_cm,
+          onValueChange: (value) => onChange('sowing_depth_max_cm', value ?? null),
+          ariaLabel: t('form.sowingDepthMaxCm', { unit: spacingUnit }),
+          placeholder: t('germination.to'),
+          adornment: sowingDepthMaxPin?.button,
+        }}
+        error={errors.sowing_depth_cm || errors.sowing_depth_max_cm}
+        invalidRangeText={t('form.sowingDepthRangeError')}
+      />
+      {showEstimatedCanopy && (
+        <MeasurementField
+          sx={formGridDoubleColumnSx}
+          label={t('form.canopyDiameter', { unit: measurements.unit('length') })}
+          kind="length"
+          value={toFiniteNumber(formData.estimated_canopy_diameter_m)}
+          placeholder={inheritedCanopy == null ? undefined : measurements.input(Number(inheritedCanopy), 'length')}
+          slotProps={{ inputLabel: { shrink: true } }}
+          onValueChange={value => onChange('estimated_canopy_diameter_m',
+            value === null || !isMetric ? value : Number(value.toFixed(2)))}
+          error={Boolean(errors.estimated_canopy_diameter_m)}
+          helperText={errors.estimated_canopy_diameter_m}
+        />
+      )}
     </>
   );
 }

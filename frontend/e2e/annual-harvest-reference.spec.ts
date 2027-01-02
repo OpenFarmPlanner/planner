@@ -27,6 +27,7 @@ test('annual harvest reference remains separate from the plan on a narrow phone'
     const dialog = page.getByRole('dialog', { name: 'Kultur bearbeiten' });
     const harvest = dialog.getByRole('group', { name: 'Erntefenster' });
     const cropSave = dialog.getByRole('button', { name: 'Speichern', exact: true });
+    await dialog.getByRole('button', { name: 'Saisonale Zeiträume', exact: true }).click();
     await setMonthWindow(dialog.getByRole('group', { name: 'Direktsaatfenster' }), 3, 5);
     await setMonthWindow(harvest, 7, 9);
     await harvest.getByRole('button', { name: /^Hinzufügen ·/ }).tap();

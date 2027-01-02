@@ -151,6 +151,7 @@ test('a crop keeps the inches, ounces and pounds typed into its form', async ({ 
   const create = page.getByRole('dialog', { name: 'Kultur hinzufügen' });
   await create.getByLabel(/^Name/).fill('Inch Radish');
   await create.getByLabel(/^Name/).press('Escape');
+  for (const name of ['Weitere Angaben', 'Keimung']) await create.getByRole('button', { name, exact: true }).click();
   for (const [label, value] of Object.entries(typed)) await create.getByLabel(label, { exact: true }).fill(value);
   await expect(create).not.toContainText(/\bcm\b|°C|m²/);
   const created = written(page, '/crops/');

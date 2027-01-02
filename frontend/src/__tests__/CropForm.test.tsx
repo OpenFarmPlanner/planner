@@ -7,6 +7,7 @@ import { CropForm } from '../crops/CropForm';
 import type { Crop, PublicCrop } from '../api/types';
 import type { PublicCropSpeciesOption } from '../crops/publicCropNameSuggestions';
 
+import { openCropFormSectionByTitle } from './helpers/cropFormSections';
 vi.mock('../i18n', async () => {
   const { default: auth } = await import('../i18n/locales/de/auth.json');
   const { default: crops } = await import('../i18n/locales/de/crops.json');
@@ -115,7 +116,6 @@ vi.mock('../crops/sections/BasicInfoSection', () => ({
     onFirstVarietyCommit,
     identityRowControl,
     existingCropHint,
-    botanicalNameFallbackHint,
   }: {
     formData: Partial<Crop>;
     errors: Record<string, string>;
@@ -134,10 +134,8 @@ vi.mock('../crops/sections/BasicInfoSection', () => ({
     onFirstVarietyCommit?: (variety: string, reason?: 'selectOption') => void;
     identityRowControl?: ReactNode;
     existingCropHint?: ReactNode;
-    botanicalNameFallbackHint?: string;
   }) => (
     <div>
-      <span data-testid="botanical-fallback-hint">{botanicalNameFallbackHint ?? ''}</span>
       <input
         aria-label="name-input"
         aria-invalid={Boolean(errors.name)}
@@ -193,7 +191,14 @@ vi.mock('../crops/sections/BasicInfoSection', () => ({
   ),
 }));
 
+vi.mock('../crops/sections/CropNamingFields', () => ({
+  CropNamingFields: ({ botanicalNameFallbackHint }: { botanicalNameFallbackHint?: string }) => (
+    <span data-testid="botanical-fallback-hint">{botanicalNameFallbackHint ?? ''}</span>
+  ),
+}));
+
 vi.mock('../crops/sections/SpacingSection', () => ({
+  SpacingDetailFields: () => null,
   SpacingSection: ({ formData, onChange }: { formData: Partial<Crop>; onChange: <K extends keyof Crop>(name: K, value: Crop[K]) => void }) => (
     <input
       aria-label="row-spacing-input"
@@ -1839,6 +1844,7 @@ describe('CropForm', () => {
 
   it.each(['project', 'publicLibrary'] as const)('offers every life cycle and planning tabs without a planning-type dropdown in a new %s form', (variant) => {
     render(<CropForm variant={variant} onSave={vi.fn()} onCancel={() => {}} />);
+    openCropFormSectionByTitle('form.moreDetailsSectionTitle');
     const selector = screen.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' });
     fireEvent.mouseDown(selector);
     const options = within(screen.getByRole('listbox'));
@@ -1870,6 +1876,7 @@ describe('CropForm', () => {
   it('saves a biennial life cycle without changing the planning type', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<CropForm crop={CROP_A} onSave={onSave} onCancel={() => {}} />);
+    openCropFormSectionByTitle('form.moreDetailsSectionTitle');
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' }));
     fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.life_cycle.biennial' }));
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
@@ -1885,6 +1892,7 @@ describe('CropForm', () => {
     render(<CropForm crop={{ ...CROP_A, life_cycle: '' }} onSave={onSave} onCancel={() => {}} />);
     fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }));
     fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useAsDefault' }));
+    openCropFormSectionByTitle('form.moreDetailsSectionTitle');
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' }));
     fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.life_cycle.annual' }));
     // Annual crop with perennial default keeps both tabs visible.
@@ -1959,7 +1967,7 @@ describe('CropForm', () => {
     });
   });
 
-  it.each(['project', 'publicLibrary'] as const)('keeps life cycle above timing, puts standing time in the perennial tab and preserves unsaved input across tab and default switches in the %s form', async (variant) => {
+  it.each(['project', 'publicLibrary'] as const)('keeps life cycle below timing, puts standing time in the perennial tab and preserves unsaved input across tab and default switches in the %s form', async (variant) => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const crop: Crop = {
       ...CROP_A, life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 15,
@@ -1968,12 +1976,12 @@ describe('CropForm', () => {
     };
     render(<CropForm crop={crop} variant={variant} onSave={onSave} onCancel={vi.fn()} />);
 
-    const group = within(screen.getByRole('group', { name: 'form.generalInfoSectionTitle' }));
-    const lifeCycle = group.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' });
+    // A perennial crop has a life cycle, so the section holding it is open.
+    const lifeCycle = screen.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' });
     const timing = screen.getByRole('heading', { name: 'form.sectionTiming' });
     const tablist = screen.getByRole('tablist');
     const standing = screen.getByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' });
-    expect(lifeCycle.compareDocumentPosition(timing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(timing.compareDocumentPosition(lifeCycle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(timing.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(tablist.compareDocumentPosition(standing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(timing.compareDocumentPosition(screen.getByRole('heading', { name: 'siteHealth.title' }))
@@ -2129,6 +2137,7 @@ describe('CropForm', () => {
     );
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
     expect(screen.getByLabelText('form.growthDurationDays')).toBeVisible();
+    openCropFormSectionByTitle('timingWindows.sectionTitle');
     expect(screen.getByRole('group', { name: 'timingWindows.kinds.harvest' })).toBeVisible();
 
     rerender(<CropForm crop={{ ...CROP_A, life_cycle: 'biennial', planning_type: '' }} onSave={vi.fn()} onCancel={vi.fn()} />);
@@ -3135,6 +3144,7 @@ describe('CropForm', () => {
     render(
       <CropForm crop={{ ...CROP_A, id: 10, variety: '', crop_species: 7 }} variant="publicLibrary" onSave={onSave} onCancel={vi.fn()} />,
     );
+    openCropFormSectionByTitle('companions.title');
     fireEvent.click(screen.getByRole('button', { name: 'companions.form.addGood' }));
     const input = screen.getByRole('combobox', { name: /companions\.form\.neighbor/ });
     fireEvent.mouseDown(input);
@@ -3159,12 +3169,14 @@ describe('CropForm', () => {
     it('lists the harvest last among the seasonal windows when the form has no planning tabs', () => {
       render(<CropForm crop={crop} formKind="crop" onSave={vi.fn()} onCancel={vi.fn()} />);
       expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+      openCropFormSectionByTitle('timingWindows.sectionTitle');
       expect(kinds()).toEqual(['pre_cultivation', 'direct_sowing', 'planting', 'harvest']);
       expect(screen.queryByText('timingWindows.harvestTabHeading')).not.toBeInTheDocument();
     });
 
     it('keeps the harvest once, inside the single-cycle tab, when the form has planning tabs', () => {
       render(<CropForm crop={{ ...crop, life_cycle: 'perennial' }} formKind="crop" onSave={vi.fn()} onCancel={vi.fn()} />);
+      openCropFormSectionByTitle('timingWindows.sectionTitle');
       const harvest = within(screen.getByRole('tabpanel')).getByRole('group', { name: 'timingWindows.kinds.harvest' });
       expect(within(harvest).getByText('timingWindows.harvestTabHeading')).toBeInTheDocument();
       expect(kinds()).toEqual(['harvest', 'pre_cultivation', 'direct_sowing', 'planting']);

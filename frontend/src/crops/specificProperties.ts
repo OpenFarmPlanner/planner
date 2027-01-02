@@ -23,6 +23,12 @@ export function specificPropertyDefinitions(profile?: string): Record<string, Sp
     .map((key) => [key, SPECIFIC_PROPERTY_REGISTRY.properties[key]]));
 }
 
+/** Whether the crop form shows specific properties: the profile defines some, or stored ones no longer fit. */
+export function hasSpecificPropertiesSection(profile?: string, values: SpecificProperties = {}): boolean {
+  return Object.keys(specificPropertyDefinitions(profile)).length > 0
+    || invalidSpecificPropertyKeys(profile, values).length > 0;
+}
+
 export function hasSpecificPropertyValues(profile?: string, values: SpecificProperties = {}): boolean {
   return Object.keys(specificPropertyDefinitions(profile)).some((key) => values[key] !== undefined && values[key] !== '');
 }
