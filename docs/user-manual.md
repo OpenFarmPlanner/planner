@@ -118,6 +118,10 @@ containing the term mid-word, then a section text with a word-start match, then
 other text matches; reading order breaks ties.
 Results link to the section's anchor.
 
+The prerendered page shows the search field before the app has loaded, and the
+app then replaces the page. `frontend/src/startup/earlySearchField.ts` hands the
+text typed by then, and the focus, to the new field (#3283).
+
 The index is built in the browser from the same Markdown on the first query,
 so it can never drift from the published text. `buildManualSearchIndex` and
 `searchManual` are the index for every manual search; the app-wide search
