@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
 from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
@@ -18,9 +19,11 @@ from farm.e2e_cross_browser_data import CROSS_BROWSER_PROJECT_NAME
 from farm.e2e_views import (
     DATASET_CROSS_BROWSER,
     DATASET_DEMO,
+    E2E_PASSWORD,
     E2E_PUBLIC_CROP_VARIETY_PREFIXES,
     TEST_EMAIL_DOMAIN,
     E2EInvitationFixtureView,
+    _fixture_password_hash,
 )
 from farm.models import Crop, CropCompanion, PlantingPlan, Project, PublicCrop, Season
 from farm.services.crop_rotation import (
@@ -108,6 +111,20 @@ class E2EFixtureUserTrustLevelTest(APITestCase):
                 AccountTrustProfile.TRUST_ESTABLISHED,
                 f'{role} fixture user should not be treated as a brand-new signup',
             )
+
+    def test_fixture_users_sign_in_with_a_password_hashed_once(self) -> None:
+        _fixture_password_hash.cache_clear()
+        with patch('farm.e2e_views.make_password', wraps=make_password) as hashed:
+            self._setup_scenario()
+            self.view._setup(SimpleNamespace(data={}), 'second-scenario')
+        hashed.assert_called_once_with(E2E_PASSWORD)
+
+        for scenario in (self.scenario, 'second-scenario'):
+            for role in ('admin', 'invitee', 'outsider'):
+                user = User.objects.get(email=f'{scenario}-{role}@{TEST_EMAIL_DOMAIN}')
+                self.assertEqual(user.username, f'{scenario}-{role}')
+                self.assertTrue(user.is_active)
+                self.assertTrue(user.check_password(E2E_PASSWORD))
 
     def test_demo_setup_seeds_the_requested_demo_year(self) -> None:
         self.view._setup(SimpleNamespace(data={'demo_year': 2026}), self.scenario, dataset=DATASET_DEMO)
