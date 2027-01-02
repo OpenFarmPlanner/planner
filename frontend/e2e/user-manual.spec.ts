@@ -9,6 +9,11 @@ function chapterNav(page: Page) {
   return page.getByRole('navigation', { name: 'Kapitel des Handbuchs' });
 }
 
+/** Opens a page and waits until the app has replaced its prerendered version. */
+async function openLoaded(page: Page, path: string) {
+  await page.goto(path, { waitUntil: 'networkidle' });
+}
+
 test.describe('user manual', () => {
   test('opens from the public topbar and moves between chapters', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -72,6 +77,29 @@ test.describe('user manual', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Parzellen und Beete anlegen' })).toBeInViewport();
   });
 
+  test('keeps text typed into the search before the app has loaded (#3283)', async ({ page }) => {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    await page.route('**/assets/*.js', async (route) => {
+      await released;
+      await route.continue();
+    });
+    await page.goto('/handbuch', { waitUntil: 'commit' });
+    const search = page.getByRole('searchbox', { name: 'Handbuch durchsuchen' });
+    await search.click();
+    await page.keyboard.type('beete');
+    await expect(search).toHaveValue('beete');
+    await expect(page.getByRole('heading', { level: 1, name: 'Handbuch' })).toBeVisible();
+
+    release();
+    await expect(page.getByRole('heading', { level: 1, name: 'Suchergebnisse' })).toBeVisible();
+    await expect(search).toHaveValue('beete');
+    await expect(search).toBeFocused();
+    await page.keyboard.type(' anlegen');
+    await expect(search).toHaveValue('beete anlegen');
+    await expect(page.getByRole('link', { name: /Anbauflächen › Parzellen und Beete anlegen/ })).toBeVisible();
+  });
+
   test('says so when the search finds nothing', async ({ page }) => {
     await page.goto('/handbuch');
 
@@ -81,7 +109,7 @@ test.describe('user manual', () => {
   });
 
   test('switches to the same chapter in another language', async ({ page }) => {
-    await page.goto('/handbuch/anbauflaechen');
+    await openLoaded(page, '/handbuch/anbauflaechen');
 
     await page.getByRole('banner').getByRole('button', { name: /Sprache ändern/ }).click();
     await page.getByRole('menuitemradio', { name: 'English (UK)' }).click();
@@ -95,7 +123,7 @@ test.describe('user manual', () => {
 
   test('keeps the chapter list behind a contents button on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
-    await page.goto('/handbuch');
+    await openLoaded(page, '/handbuch');
 
     const contents = page.getByRole('button', { name: 'Inhalt' });
     const chapterLink = chapterNav(page).getByRole('link', { name: 'Häufige Fragen' });
@@ -115,7 +143,7 @@ test.describe('user manual', () => {
 
   test('reaches the chapter navigation and the text with the keyboard', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/handbuch');
+    await openLoaded(page, '/handbuch');
 
     await page.getByRole('searchbox', { name: 'Handbuch durchsuchen' }).focus();
     await page.keyboard.press('Tab');
