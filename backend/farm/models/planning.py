@@ -576,18 +576,19 @@ class PlantingPlan(TimestampedModel):
         if self._state.adding and getattr(self, '_planning_type_from_crop', False):
             self.initialize_planning_type()
 
-        # Detect if planting_date or crop has changed.
+        # Detect changes of what the harvest dates are calculated from.
         should_recalculate = False
         prev: PlantingPlan | None = None
 
         if self.pk:
-            # Existing instance - check if planting_date or crop changed.
+            # Existing instance - compare with the stored plan.
             try:
                 prev = PlantingPlan.objects.get(pk=self.pk)
                 if (
                     prev.planting_date != self.planting_date or prev.crop_id != self.crop_id
                     or prev.planning_type != self.planning_type
                     or prev.growing_method_id != self.growing_method_id
+                    or prev.cultivation_type != self.cultivation_type
                 ):
                     should_recalculate = True
             except PlantingPlan.DoesNotExist:
