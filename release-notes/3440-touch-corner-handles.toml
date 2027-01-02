@@ -1,0 +1,24 @@
+id = "3440-touch-corner-handles"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Kleine Pflanzbereiche behalten auf Touchscreens jetzt Eckgriffe zum Ändern der Größe."
+
+[text.en]
+summary = "Small planting layouts on touchscreens now keep corner handles for resizing."
+
+[text.fr]
+summary = "Sur écran tactile, les petites zones de plantation gardent des poignées d’angle pour les redimensionner."
+
+[text.es]
+summary = "En pantallas táctiles, las áreas de plantación pequeñas conservan tiradores en las esquinas para cambiar su tamaño."
+
+[text.it]
+summary = "Sui touchscreen, le piccole aree di impianto mantengono le maniglie agli angoli per ridimensionarle."
+
+[text.pt]
+summary = "Em ecrãs táteis, as pequenas áreas de plantação mantêm pegas nos cantos para redimensionar."
+
+[text.nl]
+summary = "Kleine plantvlakken houden op touchscreens nu hoekgrepen om de grootte aan te passen."

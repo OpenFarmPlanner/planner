@@ -139,9 +139,12 @@ function resizeAxis(origin: number, size: number, limit: number, delta: number, 
   if (edge === 'far') return { origin, size: roundWithin(Math.max(smallest, size + delta), -Infinity, limit - origin, grid) };
   return { origin, size };
 }
+const ALL_ANCHORS = ['top-left', 'top-center', 'top-right', 'middle-left',
+  'middle-right', 'bottom-left', 'bottom-center', 'bottom-right'];
+const CORNER_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 
 /** Keep pointer input separate from the snapped proxy, including at the end of a transform. */
-function CropLayoutHandles({ rect, surface, size, rotation, coarse, onDraft, onGesture, moveWithRegion }: {
+function CropLayoutHandles({ rect, surface, size, rotation, coarse, onDraft, onGesture, moveWithRegion, cornersOnly}: {
   rect: LayoutRect;
   surface: Surface;
   size: { width: number; height: number };
@@ -150,6 +153,7 @@ function CropLayoutHandles({ rect, surface, size, rotation, coarse, onDraft, onG
   onDraft: DraftLayoutGesture;
   onGesture?: LayoutGestureLifecycle;
   moveWithRegion?: boolean;
+  cornersOnly: boolean;
 }) {
   const theme = useTheme();
   const grid = useMetreGrid();
@@ -209,6 +213,7 @@ function CropLayoutHandles({ rect, surface, size, rotation, coarse, onDraft, onG
       name="graphical-editable" data-testid="crop-layout-drag-proxy" onMouseDown={press} onTouchStart={press}
       onDragStart={() => begin({ kind: 'move' })} onDragMove={report} onDragEnd={end} />
     <Transformer ref={transformer} name={GRAPHICAL_HANDLE_NAME} rotateEnabled={false} flipEnabled={false} keepRatio={false} ignoreStroke
+      enabledAnchors={cornersOnly ? CORNER_ANCHORS : ALL_ANCHORS}
       anchorSize={coarse ? 22 : 11} anchorCornerRadius={2}
       borderStroke={theme.palette.primary.main} anchorStroke={theme.palette.primary.main}
       anchorFill={theme.palette.background.paper}
@@ -353,8 +358,13 @@ export function GraphicalCropLayouts({
   const inverse = ((360 - rotation) % 360) as GraphicalRotation;
   // A directly edited layout (#2349) too small on screen for its handles stays draggable as a whole;
   // its exact values remain in the inspector, and zooming in brings the handles back.
-  const handlesFit = (region: LayoutRect, row: boolean) =>
-    (row ? Math.max(region.width, region.height) : Math.min(region.width, region.height)) * scale >= 3 * (coarse ? 22 : 11);
+    const handleSet = (region: LayoutRect, row: boolean): 'all' | 'corners' | 'none' => {
+    if (!moveWithRegion) return 'all';
+    const anchor = coarse ? 22 : 11;
+    const side = (row ? Math.max(region.width, region.height) : Math.min(region.width, region.height)) * scale;
+    if (side >= 3 * anchor) return 'all';
+    return coarse && !row && side >= 2 * anchor ? 'corners' : 'none';
+  };
   const visible = visibleRect && rotateRectBetweenSizes({
     ...visibleRect, x: visibleRect.x - surface.x, y: visibleRect.y - surface.y,
   }, surface, size, inverse);
@@ -417,6 +427,7 @@ export function GraphicalCropLayouts({
           const showTaskLabel = part === 0 && (mode === 'tasks' || taskOnly) && taskLabel
             && region.width * scale >= 34 && region.height * scale >= 22;
           const choosesPart = selectable && part !== activePart;
+                    const handles = handleSet(region, Boolean(corners));
           const regionProps = {
             fill: taskColors?.fill ?? alpha(color, succession ? 0.08 : taskLayer ? 0.18 : 0.4),
             ...(choosesPart ? { onClick: () => onSelectPart(part), onTap: () => onSelectPart(part) } : events),
@@ -447,7 +458,7 @@ export function GraphicalCropLayouts({
               fontStyle={TASK_MARKER_FONT.fontStyle} padding={4 / scale} align="center" verticalAlign="middle"
               wrap="none" ellipsis text={taskLabel} fill={taskColors?.glyph ?? theme.palette.text.primary}
               listening={false} data-testid={`crop-layout-label-${plan.id}`} />}
-            {part === activePart && onDraft && !(moveWithRegion && (translating || !handlesFit(region, Boolean(corners))))
+                        {part === activePart && onDraft && !(moveWithRegion && translating) && handles !== 'none'
               && (corners && angle !== undefined
               ? <RowLayoutHandles key={multiPart ? `part-${part}` : undefined} rect={rect} angle={angle} scale={scale}
                 coarse={coarse} toCanvas={toCanvas}
@@ -456,7 +467,7 @@ export function GraphicalCropLayouts({
                 corners={corners} onDraft={onDraft} onGesture={onGesture} moveWithRegion={moveWithRegion} />
               : (
               <CropLayoutHandles key={multiPart ? `part-${part}` : undefined} rect={rect} surface={surface} size={size}
-                rotation={rotation} coarse={coarse} onDraft={onDraft} onGesture={onGesture} moveWithRegion={moveWithRegion} />
+                                rotation={rotation} coarse={coarse} onDraft={onDraft} onGesture={onGesture} moveWithRegion={moveWithRegion}cornersOnly={handles === 'corners'} />
               ))}
           </Group>;
         })}
