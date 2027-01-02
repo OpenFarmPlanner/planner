@@ -239,6 +239,15 @@ hint. Set `app` to the most specific supported route for the persistent QA
 fixture. Use the dashboard's project link to select the intended project by ID
 and season when applicable. This matters when two projects share a name.
 
+The owner often has an agent demonstrate the walkthrough in a visible browser
+and only watches. The dashboard copies `manual` unchanged into that prompt, so
+write steps an agent can follow without guessing: number them, and give each
+step its starting place, the exact visible label of the control, any value to
+enter and the result to expect. When the local app has nothing to show, begin
+`manual` with „Keine Prüfung in der App nötig“ or „In der lokalen QA-App nicht
+prüfbar“. The dashboard hides the demonstration buttons on exactly these
+openings.
+
 The dashboard shows `project` in a prominent "Projekt wählen" box at the top
 of the card, so it must be the project of the walkthrough's **first** step,
 not a default. When that step runs under another QA account than the
@@ -300,6 +309,15 @@ After writing:
   before recording each caption. Mark missing or ambiguous evidence in the card.
 - Verify `curl http://127.0.0.1:4174/api` shows the new cards with the
   expected statuses, and that re-running `build()` does not duplicate rows.
+- The demonstration buttons „In Claude vorführen“ and „Vorführ-Prompt kopieren“
+  come from `demoPrompt()` and `demoControls()` in `.qa-review/dashboard/app.js`.
+  They build the prompt from the card, so never store a prompt in the card. The
+  first opens a Claude Desktop Code session through `claude://code/new`; a normal
+  desktop chat is no substitute, because its browser blocks part of the local
+  addresses. The second copies the prompt for any other agent with a visible
+  browser and opens the project link. Keep both buttons and the prompt's limits
+  (local QA app only, no passwords, no code, issue or dashboard changes). A
+  demonstration is never an acceptance decision.
 - The QA-Status box, the project box ("Projekt wählen") and the "Discuss in …"
   links live in `.qa-review/dashboard/app.js` (styles in `style.css`). Its
   "Discuss in …" links (`CHAT_TARGETS`) point to the owner's OpenFarmPlanner
