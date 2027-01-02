@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   GraphicalAreaDraftPanel,
   GraphicalDimensionToolbar,
@@ -54,6 +54,8 @@ function ControlledDimensionToolbar({
   saving = false,
   reviewCurrent,
   onSave = vi.fn(),
+  automatic = false,
+  savedHistory,
 }: {
   initialLength?: number | null;
   initialWidth?: number | null;
@@ -63,15 +65,20 @@ function ControlledDimensionToolbar({
   saving?: boolean;
   reviewCurrent?: () => void;
   onSave?: () => void;
+  automatic?: boolean;
+  savedHistory?: ComponentProps<typeof GraphicalDimensionToolbar>['savedHistory'];
 }) {
   const [lengthM, setLengthM] = useState<number | null>(initialLength);
   const [widthM, setWidthM] = useState<number | null>(initialWidth);
   const [declaredArea, setDeclaredArea] = useState<string | undefined>(initialDeclaredArea);
-  const unchanged = lengthM === initialLength && widthM === initialWidth && declaredArea === initialDeclaredArea;
+  const [stored, setStored] = useState({ lengthM: initialLength, widthM: initialWidth });
+  const unchanged = lengthM === stored.lengthM && widthM === stored.widthM && declaredArea === initialDeclaredArea;
   return (
     <GraphicalDimensionToolbar
       name="Nordparzelle"
       correction={correction}
+      automatic={automatic}
+      savedHistory={savedHistory}
       allowPartial={allowPartial}
       values={{ lengthM, widthM, declaredArea }}
       notice={null}
@@ -85,7 +92,11 @@ function ControlledDimensionToolbar({
         setWidthM(nextWidth);
       }}
       onDeclaredAreaChange={initialDeclaredArea !== undefined ? setDeclaredArea : undefined}
-      onSave={onSave}
+      onSave={() => {
+        // The automatic editor stores what it saves, so nothing is unsaved afterwards.
+        if (automatic) setStored({ lengthM, widthM });
+        onSave();
+      }}
       onCancel={vi.fn()}
       onEscape={vi.fn()}
     />
@@ -404,5 +415,70 @@ describe('area measurements in a US project (#3231)', () => {
     fireEvent.change(width, { target: { value: '4' } });
     fireEvent.change(width, { target: { value: '3,94' } });
     expect(save.hasAttribute('disabled')).toBe(unchanged);
+  });
+});
+
+describe('Undo and redo keys in the saved size fields (#3600)', () => {
+  const renderFields = (props: { saving?: boolean; canRedo?: boolean } = {}) => {
+    const history = { canUndo: true, canRedo: props.canRedo ?? true, onUndo: vi.fn(), onRedo: vi.fn() };
+    render(<ControlledDimensionToolbar automatic saving={props.saving} savedHistory={history} />);
+    return { history, length: screen.getByRole('textbox', { name: 'Länge (m)' }) };
+  };
+  const typeAndSave = (input: HTMLElement) => {
+    fireEvent.change(input, { target: { value: '10' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+  };
+  /** True when the browser's own handling of the key still runs. */
+  const press = (target: HTMLElement, key: string, modifiers: Partial<KeyboardEventInit> = { ctrlKey: true }) =>
+    fireEvent.keyDown(target, { key, ...modifiers });
+
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('steps through the saved changes once the typed size is saved', () => {
+    const { history, length } = renderFields();
+    typeAndSave(length);
+    expect(press(length, 'z')).toBe(false);
+    expect(press(length, 'y')).toBe(false);
+    expect(press(length, 'Z', { ctrlKey: true, shiftKey: true })).toBe(false);
+    expect(history.onUndo).toHaveBeenCalledTimes(1);
+    expect(history.onRedo).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the keys to the field while the typed text is unsaved', () => {
+    const { history, length } = renderFields();
+    fireEvent.change(length, { target: { value: '10' } });
+    expect(press(length, 'z')).toBe(true);
+    expect(press(length, 'y')).toBe(true);
+    expect(history.onUndo).not.toHaveBeenCalled();
+    expect(history.onRedo).not.toHaveBeenCalled();
+  });
+
+  it('leaves the keys to a field nothing was typed into', () => {
+    const { history, length } = renderFields();
+    expect(press(length, 'z')).toBe(true);
+    expect(history.onUndo).not.toHaveBeenCalled();
+  });
+
+  it('lets the field redo its own text when there is no saved change to redo', () => {
+    const { history, length } = renderFields({ canRedo: false });
+    typeAndSave(length);
+    expect(press(length, 'y')).toBe(true);
+    expect(history.onRedo).not.toHaveBeenCalled();
+  });
+
+  it('waits for a running save', () => {
+    const { history, length } = renderFields({ saving: true });
+    fireEvent.change(length, { target: { value: '10' } });
+    expect(press(length, 'z')).toBe(false);
+    expect(history.onUndo).not.toHaveBeenCalled();
+  });
+
+  it('uses Command on a Mac', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    const { history, length } = renderFields();
+    typeAndSave(length);
+    expect(press(length, 'z')).toBe(true);
+    expect(press(length, 'z', { metaKey: true })).toBe(false);
+    expect(history.onUndo).toHaveBeenCalledTimes(1);
   });
 });

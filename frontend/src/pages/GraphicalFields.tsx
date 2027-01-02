@@ -7216,6 +7216,7 @@ export default function GraphicalFields({
                         canUndo: Boolean(dimensionEdit.history?.past.length), canRedo: Boolean(dimensionEdit.history?.future.length),
                         onUndo: () => stepDimension('undo'), onRedo: () => stepDimension('redo'),
                       } : undefined}
+                      savedHistory={workspaceHistory}
                       onSave={() => { void saveDimensions(); }} onCancel={cancelDimensionEdit} onEscape={escapeDimensionEdit}
                       onRemove={canStartPhysicalAreaAction ? () => removeAreaFromMenu(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id)) : undefined}
                       extraActions={dimensionExtraActions}

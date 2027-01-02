@@ -11,6 +11,7 @@ import { useMetreGrid } from '../hooks/useMetreGrid';
 import { useTranslation } from '../i18n';
 import { normalizeAreaValue, parseAreaValue } from '../components/hierarchy/utils/hierarchyAreaParsing';
 import { focusFirstInvalidField } from '../utils/formValidation';
+import { undoRedoShortcut } from '../utils/platform';
 import { DraftHistoryButtons, GraphicalContextToolbar } from './GraphicalContextToolbar';
 import type { GraphicalParentArea } from './GraphicalParentAreaLink';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
@@ -431,9 +432,11 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   history?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
   /** The measurement group lost focus. */
   onInputsBlur?: () => void;
+  /** The saved changes that Ctrl/⌘+Z steps through once a size typed here is saved (#3600). */
+  savedHistory?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
 }>(function GraphicalDimensionToolbar({
   name, parentArea, correction, automatic, allowPartial, values, notice, banner, saving, blocked, error, errorRetryable = true, unchanged, focusInputs, onChange, onSave, onCancel, onEscape,
-  history, onInputsBlur, reviewCurrent, onDeclaredAreaChange, onRemove, extraActions,
+  history, onInputsBlur, savedHistory, reviewCurrent, onDeclaredAreaChange, onRemove, extraActions,
 }, ref) {
   const { t } = useTranslation(['fields', 'common', 'hierarchy']);
   const measurements = useMeasurements();
@@ -469,6 +472,15 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   const focusMissingWidth = !correction && values.declaredArea === undefined
     && values.lengthM !== null && values.widthM === null;
   useFocusAfterMenu(focusMissingWidth ? widthInput : lengthInput, focusInputs);
+
+  const typed = useRef(false);
+  // A history step disables the inputs, which drops the cursor; it returns with them.
+  const historyFocus = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (blocked || !historyFocus.current) return;
+    if (document.activeElement === document.body) historyFocus.current.focus({ preventScroll: true });
+    historyFocus.current = null;
+  }, [blocked]);
 
   useEffect(() => {
     if (!invalidFocusRequest) return;
@@ -579,7 +591,22 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           if (automatic && !saving && !blocked && !error && !unchanged) onSave();
         }}
         onKeyDown={event => {
-          if (!automatic || event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+          if (!automatic) return;
+          const shortcut = undoRedoShortcut(event.nativeEvent);
+          // Unsaved typed text keeps the field's own undo. Once it is saved, that undo would only bring
+          // back the old text, which leaving the field would save again.
+          if (shortcut && savedHistory && typed.current && (saving || effectivelyUnchanged)) {
+            const available = shortcut === 'undo' ? savedHistory.canUndo : savedHistory.canRedo;
+            // Without a saved redo, the field may still redo text it has just undone.
+            if (!saving && shortcut === 'redo' && !available) return;
+            event.preventDefault();
+            if (saving || !available) return;
+            historyFocus.current = event.target as HTMLInputElement;
+            if (shortcut === 'undo') savedHistory.onUndo();
+            else savedHistory.onRedo();
+            return;
+          }
+          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
           event.preventDefault();
           if (!saving && !blocked && !unchanged && !reviewCurrent) onSave();
         }}
@@ -620,6 +647,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
             compact allowPartial={allowPartial} requireComplete={automatic}
             disabled={blocked || Boolean(!automatic && saving)} readOnly={saving}
             onChange={(length, width, valid, state) => {
+              typed.current = true;
               setRawInvalid(valid ? null : { length, width, ...state });
               onChange(length, width);
             }} />}
