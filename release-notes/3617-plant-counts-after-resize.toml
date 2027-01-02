@@ -1,0 +1,27 @@
+id = "3617-plant-counts-after-resize"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Anbauflächen zeigt die geplanten Pflanzen nach einer Maßänderung und nach „Rückgängig“ sofort aktuell an."
+
+[text.en]
+summary = "Growing Areas now shows the current planned plant counts right after you change measurements or undo the change."
+
+[text.fr]
+summary = "Les surfaces de culture affichent aussitôt les plants prévus à jour après un changement de dimensions ou son annulation."
+
+[text.es]
+summary = "Las áreas de cultivo muestran al instante las plantas previstas actualizadas tras cambiar medidas o deshacer el cambio."
+
+[text.it]
+summary = "Le superfici coltivate mostrano subito le piante previste aggiornate dopo una modifica delle misure o il suo annullamento."
+
+[text.pt]
+summary = "As áreas de cultivo mostram de imediato as plantas previstas atualizadas após alterar medidas ou anular a alteração."
+
+[text.nl]
+summary = "Teeltoppervlakken tonen de geplande planten direct bijgewerkt nadat je maten wijzigt of de wijziging ongedaan maakt."
+
+[text.sv]
+summary = "Odlingsytor visar direkt rätt antal planerade plantor efter att du ändrat mått eller ångrat ändringen."

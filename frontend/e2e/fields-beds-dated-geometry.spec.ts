@@ -11,6 +11,19 @@ import deNavigation from '../src/i18n/locales/de/navigation.json' with { type: '
 
 const BED = 'Geometriebeet';
 
+const countCell = (page: Page, id: string | number): Locator =>
+  page.locator(`[role="row"][data-id="${id}"] [data-field="individualPlantCount"]`);
+
+const phoneRow = (page: Page, id: string | number): Locator => page.locator(`[data-hierarchy-mobile-row-id="${id}"]`);
+
+async function showPlantCounts(page: Page): Promise<void> {
+  await page.evaluate(() => localStorage.setItem(
+    'tableColumns.fieldsBedsHierarchy', JSON.stringify({ individualPlantCount: true }),
+  ));
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+}
+
 const bedCell = (page: Page, field: string): Locator =>
   page.locator('[role="row"][data-id]').filter({ hasText: BED }).locator(`[role="gridcell"][data-field="${field}"]`);
 
@@ -1119,7 +1132,7 @@ test.describe('shortening the planting plans with their bed (#3357)', () => {
     }
     await page.goto('/app/fields-beds');
     await selectSeason(page, season.id);
-    return { season, bed, plans };
+    return { season, site, field, bed, plans };
   }
 
   const savedPlans = async (page: Page, plans: number[]) => Promise.all(plans.map(async (id) => {
@@ -1188,6 +1201,116 @@ test.describe('shortening the planting plans with their bed (#3357)', () => {
     }
   });
 
+  test('updates the planned plant counts without loading the page again (#3617)', async ({ page, request }, info) => {
+    const scenario = `geometry-shorten-counts-${info.workerIndex}`;
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+      const { site, field, bed, plans } = await setup(page);
+      await showPlantCounts(page);
+      await page.locator(`[role="row"][data-id="${bed.id}"]`)
+        .getByRole('button', { name: 'Eintrag aufklappen', exact: true }).click();
+      const parents = [`location-${site.id}`, `field-${field.id}`, bed.id];
+      const planRow = page.locator(`[role="row"][data-id="individual-plan-${plans[0]}"]`);
+      for (const id of parents) await expect(countCell(page, id)).toHaveText('≈ 1.600');
+      await expect(countCell(page, `individual-plan-${plans[0]}`)).toHaveText('800');
+
+      const requests: string[] = [];
+      let releasePlans = () => {};
+      let releaseBed = () => {};
+      const plansHeld = new Promise<void>((resolve) => { releasePlans = resolve; });
+      const bedHeld = new Promise<void>((resolve) => { releaseBed = resolve; });
+      let confirmed = false;
+      await page.route(url => url.pathname.endsWith('/planting-plans/')
+        && url.searchParams.has('growing_area_hierarchy'), async (route) => {
+        requests.push('plans');
+        await plansHeld;
+        await route.continue();
+      });
+      await page.route(`**/api/beds/${bed.id}/`, async (route) => {
+        if (!['PUT', 'PATCH'].includes(route.request().method())) return route.continue();
+        requests.push('bed');
+        if (confirmed) await bedHeld;
+        await route.continue();
+      });
+      page.on('response', (response) => {
+        if (!response.url().endsWith('/growing-area-geometry/confirm/')) return;
+        confirmed = true;
+        requests.push('confirmed');
+      });
+
+      await page.locator(`[role="row"][data-id="${bed.id}"] [role="gridcell"][data-field="length_m"]`).dblclick();
+      const input = page.locator('.MuiDataGrid-row--editing [data-field="length_m"] input');
+      await input.fill('18');
+      await input.press('Enter');
+      const dialog = page.getByRole('dialog', { name: 'Maße von „Beet 1“ ändern' });
+      await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+      await expect(dialog).toHaveCount(0);
+      expect(requests).toEqual(['bed']);
+      const position = await planRow.boundingBox();
+
+      await input.click();
+      await input.press('Enter');
+      await dialog.getByRole('button', { name: 'Beet und Anbaupläne kürzen' }).click();
+      // While the plans load again, the rows and their counts stay where they are.
+      await expect.poll(() => requests).toContain('plans');
+      await expect(dialog).toHaveCount(0);
+      await expect(countCell(page, `individual-plan-${plans[0]}`)).toHaveText('800');
+      await expect(countCell(page, bed.id)).toHaveText('≈ 1.600');
+      expect(await planRow.boundingBox()).toEqual(position);
+
+      // The confirmation alone has saved the plans: the bed's follow-up save is still held.
+      releasePlans();
+      await expect(countCell(page, `individual-plan-${plans[0]}`)).toHaveText('720');
+      for (const id of parents) await expect(countCell(page, id)).toHaveText('≈ 1.440');
+      expect(requests.indexOf('confirmed')).toBeLessThan(requests.indexOf('plans'));
+      releaseBed();
+      await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+      await expect(countCell(page, bed.id)).toHaveText('≈ 1.440');
+    } finally {
+      await resetE2EScenario(request, scenario);
+    }
+  });
+
+  for (const [width, height] of [[375, 800], [800, 375]]) {
+    test(`updates the planned plant counts on the phone list at ${width}x${height} (#3617)`, async ({ browser, request }, info) => {
+      const scenario = `geometry-shorten-counts-${width}-${info.workerIndex}`;
+      const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+      const page = await context.newPage();
+      try {
+        await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+        const { site, field, bed, plans } = await setup(page);
+        const expand = async (id: string | number) => {
+          await phoneRow(page, id).getByRole('button', { name: /^Aufklappen:/ }).tap();
+        };
+        if (await phoneRow(page, bed.id).count() === 0) {
+          if (await phoneRow(page, `field-${field.id}`).count() === 0) await expand(`location-${site.id}`);
+          await expand(`field-${field.id}`);
+        }
+        await expand(bed.id);
+        const plan = phoneRow(page, `individual-plan-${plans[0]}`);
+        await expect(plan).toContainText('Geplante Pflanzen 800');
+        await expect(phoneRow(page, bed.id)).toContainText('Geplante Pflanzen ≈ 1.600');
+
+        await phoneRow(page, bed.id).getByRole('button', { name: /^Beet 1/ }).tap();
+        const sheet = page.getByRole('dialog', { name: 'Beet bearbeiten' });
+        await sheet.getByLabel('Länge (m)', { exact: true }).fill('18');
+        await sheet.getByRole('button', { name: 'Speichern' }).tap();
+        const dialog = page.getByRole('dialog', { name: 'Maße von „Beet 1“ ändern' });
+        await dialog.getByRole('button', { name: 'Beet und Anbaupläne kürzen' }).tap();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(plan).toContainText('Geplante Pflanzen 720');
+        for (const id of [`location-${site.id}`, `field-${field.id}`, bed.id]) {
+          await expect(phoneRow(page, id)).toContainText('Geplante Pflanzen ≈ 1.440');
+        }
+        await expectNoHorizontalPageOverflow(page);
+      } finally {
+        await resetE2EScenario(request, scenario);
+        await context.close();
+      }
+    });
+  }
+
   for (const [width, height] of [[375, 800], [800, 375]]) {
     test(`offers it by touch at ${width}x${height}`, async ({ browser, request }, info) => {
       const scenario = `geometry-shorten-plans-${width}-${info.workerIndex}`;
@@ -1238,7 +1361,10 @@ test.describe('beds follow the length of their parcel (#3358)', () => {
     }
     const plans: number[] = [];
     if (planArea) {
-      const crop = await post('/crops/', { name: 'Möhren', growth_duration_days: 50, harvest_duration_days: 15 });
+      const crop = await post('/crops/', {
+        name: 'Möhren', growth_duration_days: 50, harvest_duration_days: 15,
+        row_spacing_cm: 30, distance_within_row_cm: 10,
+      });
       for (const bed of beds.slice(0, 2)) {
         plans.push((await post('/planting-plans/', {
           crop: crop.id, bed, season: season.id, planting_date: `${year}-03-01`, area_usage_sqm: planArea,
@@ -1346,6 +1472,10 @@ test.describe('beds follow the length of their parcel (#3358)', () => {
       await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
       const data = await setup(page, { planArea: '15' });
       await open(page, '/app/fields-beds', data.season);
+      await showPlantCounts(page);
+      const counted = [`location-${data.site}`, `field-${data.field}`];
+      for (const id of counted) await expect(countCell(page, id)).toHaveText('≈ 1.000');
+      await expect(countCell(page, data.beds[0])).toHaveText('≈ 500');
 
       await enterLength(page, data.field, '18');
       const dialog = page.getByRole('dialog', { name: 'Maße von „Längenparzelle“ ändern' });
@@ -1373,9 +1503,13 @@ test.describe('beds follow the length of their parcel (#3358)', () => {
       await expect(lengthCell(page, String(data.beds[0]))).toHaveText(/^18/);
       expect(await lengths(page, data)).toEqual([18, all(18)]);
       expect(await areas(page, data.plans)).toEqual([13.5, 13.5]);
+      for (const id of counted) await expect(countCell(page, id)).toHaveText('≈ 900');
+      await expect(countCell(page, data.beds[0])).toHaveText('≈ 450');
 
       await pressByKeyboard(page, 'Rückgängig');
       await expect(lengthCell(page, String(data.beds[0]))).toHaveText(/^20/);
+      for (const id of counted) await expect(countCell(page, id)).toHaveText('≈ 1.000');
+      await expect(countCell(page, data.beds[0])).toHaveText('≈ 500');
       expect(await lengths(page, data)).toEqual([20, all(20)]);
       expect(await areas(page, data.plans)).toEqual([15, 15]);
     } finally {
@@ -1433,6 +1567,41 @@ test.describe('beds follow the length of their parcel (#3358)', () => {
         expect(await areas(page, data.plans)).toEqual([13.5, 13.5]);
         await page.reload();
         await expect(page.getByText('180 m²', { exact: true })).toBeVisible();
+      } finally {
+        await resetE2EScenario(request, scenario);
+        await context.close();
+      }
+    });
+  }
+
+  for (const [width, height] of [[375, 800], [800, 375]]) {
+    test(`updates the planned plant counts on the phone list at ${width}x${height}, also after undo (#3617)`, async ({ browser, request }, info) => {
+      const scenario = `parcel-length-counts-${width}-${info.workerIndex}`;
+      const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+      const page = await context.newPage();
+      try {
+        await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+        const data = await setup(page, { planArea: '15' });
+        await open(page, '/app/fields-beds', data.season);
+        const parcel = phoneRow(page, `field-${data.field}`);
+        if (await parcel.count() === 0) {
+          await phoneRow(page, `location-${data.site}`).getByRole('button', { name: /^Aufklappen:/ }).tap();
+        }
+        await expect(parcel).toContainText('Geplante Pflanzen ≈ 1.000');
+
+        await parcel.getByRole('button', { name: /^Längenparzelle/ }).tap();
+        const sheet = page.getByRole('dialog', { name: 'Parzelle bearbeiten' });
+        await sheet.getByLabel('Länge (m)', { exact: true }).fill('18');
+        await sheet.getByRole('button', { name: 'Speichern' }).tap();
+        const dialog = page.getByRole('dialog', { name: 'Maße von „Längenparzelle“ ändern' });
+        await dialog.getByRole('button', { name: 'Alles zusammen kürzen' }).tap();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(parcel).toContainText('Geplante Pflanzen ≈ 900');
+
+        await page.getByRole('button', { name: 'Rückgängig', exact: true }).tap();
+        await expect(parcel).toContainText('Geplante Pflanzen ≈ 1.000');
+        await expect(phoneRow(page, `location-${data.site}`)).toContainText('Geplante Pflanzen ≈ 1.000');
+        await expectNoHorizontalPageOverflow(page);
       } finally {
         await resetE2EScenario(request, scenario);
         await context.close();

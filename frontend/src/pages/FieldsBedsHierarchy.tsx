@@ -1476,12 +1476,13 @@ function FieldsBedsHierarchy({
         saveStatus.setSaving(rowKey, false);
         savingNewRowKeysRef.current.delete(rowKey);
       }
-      // The rows prop projects conditions from the latest hierarchy. MUI merges
-      // this result into its current row, so keep the edit snapshot's derived
-      // conditions out of that merge even if the rows prop has already updated.
+      // The rows prop projects conditions and plant counts from the latest data.
+      // MUI merges this result into its current row, so keep the edit snapshot's
+      // derived values out of that merge even if the rows prop has already updated.
       const rowUpdate = { ...savedRow };
       delete rowUpdate.effectiveSiteConditions;
       delete rowUpdate.inheritedSiteConditions;
+      delete rowUpdate.plannedPlantCount;
       const savedRowIdChanged = String(savedRow.id) !== String(newRow.id);
       const pendingTarget = pendingSameRowEditTargetRef.current;
       if (pendingTarget && String(pendingTarget.rowId) === String(newRow.id)) {
