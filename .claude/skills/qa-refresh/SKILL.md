@@ -245,15 +245,18 @@ not a default. When that step runs under another QA account than the
 reviewer, set `account` to `qa-contributor` or `qa-moderator`.
 
 Every link signs in the account it is for (`/api/qa/reviewer-session/` in
-`.qa-review/test-data/qa_urls.py` accepts `qa-reviewer`, `qa-contributor`
-and `qa-moderator`), so the reviewer never needs a password. When the
-walkthrough needs a further role, add one `logins[]` entry per role and step:
-the account, a project that account is a member of, the `/app/…` path to open
-and a short `label` naming the place (e.g. `Moderation`, `Meine Kulturen`).
+`.qa-review/test-data/qa_urls.py` accepts `qa-reviewer`, `qa-contributor`,
+`qa-moderator` and `qa-admin`), so the reviewer never copies a password. When
+the walkthrough needs a further role, add one `logins[]` entry per role and
+step: the account, a project that account is a member of, the `/app/…` path to
+open and a short `label` naming the place (e.g. `Moderation`, `Meine Kulturen`).
+For a Django admin step use `qa-admin` with the most specific `/admin/…` path
+and a `label`, without a `project`.
 The box shows them as "Weitere Rollen" links such as „qa-moderator ·
 Moderation“. In `manual`, refer to such a step by that link name, never by
-"als qa-… anmelden" or the credentials file. `qa-admin` is a superuser and
-has no automatic sign-in: say its credentials are under "Test login".
+"als qa-… anmelden", the credentials file or the credentials under "Test login".
+All tabs share one session, so when a step returns to an earlier role, tell the
+reviewer to open that role's link again.
 Name every further project in `manual` as Projekt „<name>“ or Projektlink
 („<name>“); projects without a link appear in the box as "Später im Ablauf".
 
@@ -281,7 +284,11 @@ After writing:
   issue's description under **Original problem**, alongside its QA outcome.
 - Regenerate project links: `python3 .qa-review/test-data/project-links.py`.
   It stops when an `account` or `logins[]` project does not exist for that
-  account; fix the card or the fixture.
+  account; fix the card or the fixture. It also writes the `login-qa-…` targets
+  of the sign-in buttons under "Test login". Open each of the four buttons once
+  and confirm that it lands signed in. When a walkthrough needs a new synthetic
+  account, add it to the session endpoint, these targets and the dialog, so
+  that every account keeps its button.
 - Clean up QA projects as in [Project cleanup](#project-cleanup) when this
   refresh archived cards.
 - For each new or changed manual walkthrough, open the rendered card's project
@@ -312,7 +319,8 @@ After writing:
   Never use the generic `claude.ai`, `gemini.google.com` or `chatgpt.com`
   start pages. Never regenerate or hand-edit `app.js` or `shortcuts.js` as
   part of a refresh; if they're ever touched for an unrelated reason, keep all
-  three links and their order, and the status badge and QA-Status box.
+  three links and their order, the status badge and QA-Status box, and the sign-in
+  buttons under "Test login".
 
 ## Project cleanup
 
