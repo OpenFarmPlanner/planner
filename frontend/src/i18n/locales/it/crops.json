@@ -229,6 +229,8 @@
     "discardSupplierEntryNamed": "Scarta voce: {{supplier}}",
     "addAnotherSupplier": "Assegna un altro fornitore",
     "supplierEntryUnselected": "Nessun fornitore selezionato",
+    "supplierEditExisting": "Modifica i dati esistenti",
+    "supplierOfferOpened": "Aperti i dati esistenti di {{supplier}}",
     "packageSizesGroup": "Formati delle confezioni",
     "supplierSeedGroup": "Sementi",
     "supplierMoreGroup": "Altre informazioni",
@@ -431,6 +433,31 @@
     "inheritedValuesChange_other": "In seguito le varietà ereditano da «{{name}}». I loro valori ereditati cambiano."
   },
   "seedDemand": {
+    "search": {
+      "ariaLabel": "Cerca nel fabbisogno di sementi",
+      "withoutSupplier": "Senza fornitore",
+      "incompleteOnly": "Solo incomplete",
+      "sortOptions": {
+        "cropAsc": "Coltura, dalla A alla Z",
+        "cropDesc": "Coltura, dalla Z alla A",
+        "supplierAsc": "Fornitore, dalla A alla Z",
+        "supplierDesc": "Fornitore, dalla Z alla A"
+      },
+      "count_one": "{{count}} coltura",
+      "count_many": "{{count}} colture",
+      "count_other": "{{count}} colture",
+      "filteredCount_one": "{{shown}} di {{count}} coltura",
+      "filteredCount_many": "{{shown}} di {{count}} colture",
+      "filteredCount_other": "{{shown}} di {{count}} colture",
+      "showResults_one": "Mostra {{count}} coltura",
+      "showResults_many": "Mostra {{count}} colture",
+      "showResults_other": "Mostra {{count}} colture",
+      "empty": {
+        "titleWithQuery": "Nessuna coltura trovata per «{{query}}»",
+        "title": "Nessuna coltura trovata",
+        "hint": "Modifica la ricerca o i filtri."
+      }
+    },
     "title": "Fabbisogno di sementi",
     "loadError": "Impossibile caricare il fabbisogno di sementi.",
     "saveError": "Impossibile salvare la selezione del fornitore.",
@@ -2927,7 +2954,21 @@
       "completed_many": "{{count}} colture aggiornate dalla biblioteca delle colture.",
       "completed_other": "{{count}} colture aggiornate dalla biblioteca delle colture.",
       "completedNoChanges": "Nessuna modifica applicata.",
-      "partialSummary": "{{updated}} aggiornate · {{skipped}} saltate · {{conflicts}} conflitti · {{failed}} non riuscite.",
+      "changeCount_one": "Verrà aggiornata {{count}} su {{crops}}.",
+      "changeCount_many": "Verranno aggiornate {{count}} su {{crops}}.",
+      "changeCount_other": "Verranno aggiornate {{count}} su {{crops}}.",
+      "resultUpdated_one": "{{count}} aggiornata",
+      "resultUpdated_many": "{{count}} aggiornate",
+      "resultUpdated_other": "{{count}} aggiornate",
+      "resultSkipped_one": "{{count}} saltata",
+      "resultSkipped_many": "{{count}} saltate",
+      "resultSkipped_other": "{{count}} saltate",
+      "resultFailed_one": "{{count}} non riuscita",
+      "resultFailed_many": "{{count}} non riuscite",
+      "resultFailed_other": "{{count}} non riuscite",
+      "resultKept_one": "{{count}} valore proprio mantenuto",
+      "resultKept_many": "{{count}} valori propri mantenuti",
+      "resultKept_other": "{{count}} valori propri mantenuti",
       "historySummary_one": "{{count}} coltura aggiornata dalla biblioteca delle colture",
       "historySummary_many": "{{count}} colture aggiornate dalla biblioteca delle colture",
       "historySummary_other": "{{count}} colture aggiornate dalla biblioteca delle colture",
@@ -3000,7 +3041,8 @@
         "entry_removed": "Voce rimossa",
         "entry_unpublished": "Voce non pubblicata",
         "crop_species_pending": "Specie coltivata in attesa di approvazione",
-        "error": "Voce non disponibile"
+        "error": "Voce non disponibile",
+        "unchanged": "Nessuna modifica"
       },
       "outcomeReasons": {
         "crop_name_conflict": "Nel progetto esiste già un'altra coltura generale con questo nome.",

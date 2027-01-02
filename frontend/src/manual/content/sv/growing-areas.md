@@ -30,6 +30,7 @@ Om du odlar på flera platser kan du lägga till fler under **Odlingsplatser** o
 - Med ikonen **Lägg till odlingsplan** planerar du direkt i en bädd.
 - Högerklicka för att öppna snabbmenyn där du bland annat kan byta namn och ta bort ytor.
 - När du tar bort en yta väljer du om du vill behålla dess poster. Om du behåller dem finns ytan kvar för registrerat arbete. Kopplingar som bara gäller planerat arbete tas bort.
+- Ta bort flera bäddar eller flera skiften på samma odlingsplats i ett steg: markera dem med `Shift`, `Ctrl` eller `⌘` och klicka (på pekskärm håller du ned och väljer **Välj flera**) och välj **Ta bort ytor**. Du bekräftar högst en gång, och **Ångra** återställer alla på en gång.
 
 ## Odlingsmiljö och växtföljd
 

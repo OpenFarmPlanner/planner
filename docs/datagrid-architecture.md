@@ -1169,6 +1169,20 @@ where they were and a gap is left (#2128). The success message offers Undo to pr
 the only role the history revert allows. The trash button
 of the selected area, its menu and the Delete key on a focused area start it.
 
+The hierarchy table removes several parcels or several beds through the same
+dialog (#3330). It selects like Graphic, not like My Crops: no mode or checkbox
+column, but Ctrl/⌘/Shift+click (`isAdditiveClick`), which takes along the row
+picked just before, and "Select several" in the row menu, after which taps add
+and drop rows. `useHierarchyAreaSelection` keeps one kind at one location, as
+Graphic's one canvas does, counts only shown rows and ends with a plain cell
+click or Escape. `HierarchySelectionBar` lies over the header row, so selecting
+never moves a row. The bar, the remove action in the menu of a selected row
+(labelled "Remove areas") and the remove command send one request for all of them, hence one confirmation, one batch and
+one Undo; shown Graphic positions are read once per affected parcel. Delete on
+an editable cell still edits that cell (spreadsheet model). Where a single click
+starts editing (up to 900 px), a selecting click on another row ends that edit
+like a click outside the grid. Mixed parcels and beds stay Graphic-only.
+
 Use `components/contextMenu/CustomContextMenu.tsx` for the shared menu shell,
 anchor positioning and focus behavior. Keyboard navigation is enabled by
 default. The shell handles arrows, Home, End, Enter, Escape and Tab during

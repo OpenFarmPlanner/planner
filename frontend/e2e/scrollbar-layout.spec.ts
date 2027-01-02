@@ -1,4 +1,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import de from '../src/i18n/locales/de/notifications.json' with { type: 'json' };
+import en from '../src/i18n/locales/en/notifications.json' with { type: 'json' };
+import es from '../src/i18n/locales/es/notifications.json' with { type: 'json' };
+import fr from '../src/i18n/locales/fr/notifications.json' with { type: 'json' };
+import it from '../src/i18n/locales/it/notifications.json' with { type: 'json' };
+import nl from '../src/i18n/locales/nl/notifications.json' with { type: 'json' };
+import pt from '../src/i18n/locales/pt/notifications.json' with { type: 'json' };
+import sv from '../src/i18n/locales/sv/notifications.json' with { type: 'json' };
+import { e2eBaseURL } from '../playwright.webservers';
 import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, waitForPageStable } from './utils';
 
 /**
@@ -484,4 +493,69 @@ test('growing-area columns fit when there is room and preserve a manual width', 
   await expect(horizontal).toBeHidden();
   await expect.poll(async () => Math.abs((await box(nameHeader)).width - manualWidth)).toBeLessThanOrEqual(1);
   await expectNoHorizontalPageOverflow(page);
+});
+
+test('keeps the notification title row clear of the classic scrollbar in every language (#3368)', async ({ page, request }, testInfo) => {
+  test.setTimeout(120_000);
+  const results = Array.from({ length: 22 }, (_, index) => ({
+    id: index + 1,
+    notification_type: 'crop_species_proposal_accepted',
+    message: 'Your proposal was accepted.',
+    context: { name: `Sorte ${index + 1}` },
+    target_type: 'public_crop',
+    target_id: index + 1,
+    is_read: false,
+    created_at: new Date().toISOString(),
+  }));
+  await page.route(/\/api\/notifications\//, async (route) => {
+    const sent = await route.request().allHeaders();
+    await route.fulfill({
+      status: route.request().method() === 'OPTIONS' ? 204 : 200,
+      headers: {
+        'access-control-allow-origin': sent.origin ?? e2eBaseURL,
+        'access-control-allow-credentials': 'true',
+        'access-control-allow-headers': sent['access-control-request-headers'] ?? '*',
+      },
+      json: { count: results.length, next: null, previous: null, results, unread_count: results.length },
+    });
+  });
+  await loginWithDeterministicProject(page, request, `scrollbar-notifications-${testInfo.workerIndex}`, { loginAsAdmin: true });
+
+  for (const [code, texts] of Object.entries({ de, en, es, fr, it, nl, pt, sv })) {
+    await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: code });
+    for (const [width, height] of code === 'de' ? [[1440, 900], [768, 900], [800, 375]] : [[1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/app/crops');
+      await expect(page.locator('html')).toHaveAttribute('lang', code);
+      await page.getByRole('button', { name: new RegExp(`^${texts.bell.title}`) }).click();
+      const menu = page.getByRole('menu');
+      const action = menu.getByRole('menuitem', { name: texts.markAllRead.label, exact: true });
+      await expect(action).toBeVisible();
+      const panel = menu.locator('xpath=..');
+      await expect.poll(() => panel.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return style.opacity === '1' && ['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(style.transform);
+      })).toBe(true);
+      const metrics = await panel.evaluate((element) => ({
+        scrollbar: element.offsetWidth - element.clientWidth,
+        overflow: element.scrollWidth - element.clientWidth,
+        right: element.getBoundingClientRect().left + element.clientWidth,
+      }));
+      expect(metrics.scrollbar, `${code}: classic scrollbar`).toBeGreaterThan(0);
+      expect(metrics.overflow, `${code}: no sideways scrolling`).toBeLessThanOrEqual(0);
+      const actionBox = await box(action);
+      expect(actionBox.x + actionBox.width, `${code}: action before the scrollbar`).toBeLessThan(metrics.right);
+      // One line: the action is no taller than a single body2 line with its padding.
+      expect(actionBox.height, `${code}: one line`).toBeLessThan(36);
+      const title = menu.getByText(texts.bell.title, { exact: true });
+      expect((await box(title)).height, `${code}: title on one line`).toBeLessThan(36);
+      const panelBox = await box(panel);
+      expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(width);
+      if (code === 'de' || code === 'es') {
+        await page.screenshot({ path: testInfo.outputPath(`notifications-${code}-${width}.png`), animations: 'disabled' });
+      }
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+    }
+  }
 });

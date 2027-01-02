@@ -30,6 +30,7 @@ Teel je op meerdere plekken, voeg dan meer toe onder **Locaties**, met adres, co
 - Met het pictogram **Teelt voor dit bed maken** plan je direct op een bed.
 - Naam wijzigen, verwijderen en andere acties staan in het contextmenu onder de rechtermuisknop.
 - Kies bij het verwijderen van een oppervlak of de bijbehorende gegevens blijven. Blijven ze, dan houdt vastgelegd werk zijn oorspronkelijke oppervlak en vervallen uitsluitend geplande toewijzingen.
+- Verwijder meerdere bedden of meerdere percelen van één locatie in één stap: selecteer ze met `Shift`, `Ctrl` of `⌘` + klik (op een aanraakscherm lang indrukken en **Meerdere selecteren** kiezen) en kies **Oppervlakken verwijderen**. Je bevestigt hoogstens één keer, en **Ongedaan maken** herstelt ze allemaal samen.
 
 ## Teeltomgeving en vruchtwisseling
 

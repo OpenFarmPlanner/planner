@@ -12,7 +12,7 @@ import { showGlobalSnackbar } from '../../../utils/globalSnackbar';
 import type { HierarchyRow } from '../utils/types';
 import { matchesHierarchyRowPrefill } from '../utils/hierarchyRowDraft';
 import { GROWING_AREA_UNDONE_EVENT } from './useHierarchyData';
-import { retireInsteadOfDelete } from '../geometryChange/geometryChangeBridge';
+import { isGeometryChangeCancelled, retireInsteadOfDelete } from '../geometryChange/geometryChangeBridge';
 
 /** Values a new bed row starts with ("Beet hinzufügen" after an existing bed). */
 export type BedPrefill = Pick<Bed, 'name' | 'length_m' | 'width_m'>;
@@ -102,8 +102,11 @@ export function useBedOperations(
         return response.data;
       }
     } catch (err) {
-      setError(saveBedError(err, t));
-      console.error('Error saving bed:', err);
+      // The caller says that the measurements stayed as they were.
+      if (!isGeometryChangeCancelled(err)) {
+        setError(saveBedError(err, t));
+        console.error('Error saving bed:', err);
+      }
       throw err;
     }
   }, [setBeds, setError, t]);

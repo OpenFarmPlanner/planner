@@ -1,0 +1,28 @@
+id = "3434-focus-on-chosen-value"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Ein Klick auf einen Wert beim Abgleich mit der Kulturbibliothek setzt den Tastaturfokus auf die Auswahl, sodass Pfeiltasten und Tab dort weitergehen."
+
+[text.en]
+summary = "Clicking a value when syncing with the crop library puts the keyboard focus on that choice, so the arrow keys and Tab continue from there."
+
+[text.fr]
+summary = "Cliquer sur une valeur lors de la synchronisation place le focus du clavier sur ce choix : les flèches et Tab repartent de là."
+
+[text.es]
+summary = "Al hacer clic en un valor durante la sincronización, el foco del teclado queda en esa opción y las flechas y Tab siguen desde ahí."
+
+[text.it]
+summary = "Con un clic su un valore durante la sincronizzazione il focus della tastiera va su quella scelta: frecce e Tab proseguono da lì."
+
+[text.pt]
+summary = "Um clique num valor ao sincronizar coloca o foco do teclado nessa opção, e as setas e o Tab continuam a partir daí."
+
+[text.nl]
+summary = "Een klik op een waarde bij het synchroniseren zet de toetsenbordfocus op die keuze; pijltjestoetsen en Tab gaan daar verder."
+
+[text.sv]
+summary = "Ett klick på ett värde vid synkningen sätter tangentbordsfokus på valet, så att piltangenterna och Tabb fortsätter därifrån."

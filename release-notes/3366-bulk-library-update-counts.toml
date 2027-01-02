@@ -1,0 +1,28 @@
+id = "3366-bulk-library-update-counts"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Beim Sammelupdate aus der Bibliothek siehst du, wie viele Kulturen sich ändern; das Ergebnis nennt behaltene Werte und übersprungene Kulturen."
+
+[text.en]
+summary = "The bulk update from the library shows how many crops will change; the result names kept values and each skipped crop with its reason."
+
+[text.fr]
+summary = "La mise à jour groupée indique combien de cultures changent ; le résultat cite les valeurs conservées et les cultures ignorées avec la raison."
+
+[text.es]
+summary = "La actualización en bloque indica cuántos cultivos cambian; el resultado nombra los valores conservados y los cultivos omitidos con su motivo."
+
+[text.it]
+summary = "L'aggiornamento di gruppo indica quante colture cambiano; il risultato riporta i valori mantenuti e le colture saltate con il motivo."
+
+[text.pt]
+summary = "A atualização em grupo indica quantas culturas mudam; o resultado indica os valores mantidos e as culturas ignoradas com o motivo."
+
+[text.nl]
+summary = "Bij bulkbijwerken zie je hoeveel gewassen wijzigen; het resultaat noemt behouden waarden en overgeslagen gewassen met de reden."
+
+[text.sv]
+summary = "Vid gruppuppdatering ser du hur många grödor som ändras; resultatet anger behållna värden och överhoppade grödor med orsak."

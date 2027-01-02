@@ -4,7 +4,7 @@
  * module mock the other PlantingPlans suites use, because the bug they guard
  * lives in what the picker writes back into the grid's own edit state.
  */
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -267,6 +267,27 @@ describe("PlantingPlans suggested area of a new row", () => {
     await waitFor(() => expect(inputOf("crop").value).toContain("Salat"));
     if (pickBed) await changeGrowingAreaToBedB(user);
   };
+
+  it("keeps the bed picker open when the new row takes its focus late (#3560)", async () => {
+    let held: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => held.push(callback));
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    await openNewRow(user, false);
+    await user.dblClick(cellOf("bed")!);
+    const picker = await screen.findByRole("combobox", { name: "Standort, Parzelle, Beet suchen" });
+
+    for (let round = 0; round < 5; round += 1) {
+      const frames = held;
+      held = [];
+      await act(async () => {
+        frames.forEach((callback) => callback(performance.now()));
+        await new Promise((resolve) => window.setTimeout(resolve, 10));
+      });
+    }
+    expect(picker).toBeInTheDocument();
+    expect(picker).toHaveFocus();
+  });
 
   it("suggests the area with its plant count and follows the period", async () => {
     const user = userEvent.setup();

@@ -226,6 +226,8 @@
     "discardSupplierEntryNamed": "Förkasta post för {{supplier}}",
     "addAnotherSupplier": "Tilldela en annan leverantör",
     "supplierEntryUnselected": "Ingen leverantör vald",
+    "supplierEditExisting": "Redigera befintliga uppgifter",
+    "supplierOfferOpened": "Befintliga uppgifter för {{supplier}} har öppnats",
     "packageSizesGroup": "Förpackningsstorlekar",
     "supplierSeedGroup": "Utsäde",
     "supplierMoreGroup": "Fler uppgifter",
@@ -419,6 +421,28 @@
     "inheritedValuesChange_other": "Sorterna ärver sedan från ”{{name}}”. Deras ärvda värden ändras."
   },
   "seedDemand": {
+    "search": {
+      "ariaLabel": "Sök i utsädesbehovet",
+      "withoutSupplier": "Utan leverantör",
+      "incompleteOnly": "Endast ofullständiga",
+      "sortOptions": {
+        "cropAsc": "Gröda, A till Ö",
+        "cropDesc": "Gröda, Ö till A",
+        "supplierAsc": "Leverantör, A till Ö",
+        "supplierDesc": "Leverantör, Ö till A"
+      },
+      "count_one": "{{count}} gröda",
+      "count_other": "{{count}} grödor",
+      "filteredCount_one": "{{shown}} av {{count}} gröda",
+      "filteredCount_other": "{{shown}} av {{count}} grödor",
+      "showResults_one": "Visa {{count}} gröda",
+      "showResults_other": "Visa {{count}} grödor",
+      "empty": {
+        "titleWithQuery": "Inga grödor hittades för ”{{query}}”",
+        "title": "Inga grödor hittades",
+        "hint": "Ändra sökningen eller filtren."
+      }
+    },
     "title": "Utsädesbehov",
     "loadError": "Det gick inte att läsa in utsädesbehovet.",
     "saveError": "Det gick inte att spara valet av leverantör.",
@@ -2829,7 +2853,16 @@
       "completed_one": "{{count}} gröda har uppdaterats från grödbiblioteket.",
       "completed_other": "{{count}} grödor har uppdaterats från grödbiblioteket.",
       "completedNoChanges": "Inga ändringar gjordes.",
-      "partialSummary": "Uppdaterade: {{updated}} · Överhoppade: {{skipped}} · Konflikter: {{conflicts}} · Misslyckade: {{failed}}.",
+      "changeCount_one": "{{count}} av {{crops}} uppdateras.",
+      "changeCount_other": "{{count}} av {{crops}} uppdateras.",
+      "resultUpdated_one": "{{count}} uppdaterad",
+      "resultUpdated_other": "{{count}} uppdaterade",
+      "resultSkipped_one": "{{count}} överhoppad",
+      "resultSkipped_other": "{{count}} överhoppade",
+      "resultFailed_one": "{{count}} misslyckad",
+      "resultFailed_other": "{{count}} misslyckade",
+      "resultKept_one": "{{count}} eget värde behållet",
+      "resultKept_other": "{{count}} egna värden behållna",
       "historySummary_one": "{{count}} gröda har uppdaterats från grödbiblioteket",
       "historySummary_other": "{{count}} grödor har uppdaterats från grödbiblioteket",
       "historyUndone": "Uppdateringen från grödbiblioteket har ångrats",
@@ -2895,7 +2928,8 @@
         "entry_removed": "Posten har tagits bort",
         "entry_unpublished": "Posten är inte publicerad",
         "crop_species_pending": "Växtarten väntar på godkännande",
-        "error": "Posten är inte tillgänglig"
+        "error": "Posten är inte tillgänglig",
+        "unchanged": "Ingen ändring"
       },
       "outcomeReasons": {
         "crop_name_conflict": "Det finns redan en annan övergripande gröda med samma namn i projektet.",

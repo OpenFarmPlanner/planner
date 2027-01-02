@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type RefObject } from 'react';
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   Alert,
   Box,
@@ -47,6 +47,7 @@ import {
   type PublicCropSyncChoices,
 } from './publicCropSync';
 import { comparisonSides } from './cropMeasurements';
+import { handleValueBoxClick } from './handleValueBoxClick';
 import { useMeasurements } from '../hooks/useMeasurements';
 import type { Measurements } from '../utils/measurements';
 import { wholeWordWrapSx } from '../components/text/wholeWordWrapStyles';
@@ -429,12 +430,6 @@ interface SyncOptionProps {
  * sides.
  */
 function SyncOption({ name, value, checked, disabled, label, onSelect, children }: SyncOptionProps) {
-  const handleClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (disabled || checked) return;
-    if (event.target instanceof Element && event.target.closest('a, input, button')) return;
-    onSelect();
-  };
-
   return (
     <Box
       sx={OPTION_SX}
@@ -442,7 +437,7 @@ function SyncOption({ name, value, checked, disabled, label, onSelect, children 
       data-disabled={disabled}
       data-choice={value}
       data-testid={`public-crop-sync-option-${value}-${name}`}
-      onClick={handleClick}
+      onClick={(event) => handleValueBoxClick(event, { disabled, checked, onSelect })}
     >
       <input
         type="radio"

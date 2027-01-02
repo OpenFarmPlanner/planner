@@ -125,6 +125,7 @@ export function CropFiltersPopover({
       ) : null}
       <FilterSelectField
         id="crop-method-filter"
+        sx={FULL_WIDTH_ROW}
         label={t('filters.cultivationType')}
         value={filters.selectedCultivationFilter}
         onChange={(event) => onFilterChange('selectedCultivationFilter', event.target.value as PersistedCropFilters['selectedCultivationFilter'])}
@@ -136,6 +137,7 @@ export function CropFiltersPopover({
       </FilterSelectField>
       <FilterSelectField
         id="crop-sowing-month-filter"
+        sx={FULL_WIDTH_ROW}
         label={t('filters.sowingMonth')}
         value={filters.sowingMonth}
         onChange={(event) => onFilterChange('sowingMonth', event.target.value as string)}
@@ -148,6 +150,7 @@ export function CropFiltersPopover({
       {filters.sowingMonth ? (
         <FilterSelectField
           id="crop-sowing-environment-filter"
+          sx={FULL_WIDTH_ROW}
           label={t('hierarchy:siteConditions.labels.cultivation_environment')}
           value={filters.sowingEnvironment}
           onChange={(event) => onFilterChange(
@@ -165,6 +168,7 @@ export function CropFiltersPopover({
       ) : null}
       <FilterSelectField
         id="crop-nutrient-filter"
+        sx={FULL_WIDTH_ROW}
         SelectDisplayProps={{ style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}
         label={t('filters.nutrientDemand')}
         value={filters.selectedNutrientFilter}
@@ -177,6 +181,7 @@ export function CropFiltersPopover({
       </FilterSelectField>
       <FilterSelectField
         id="crop-seed-type-filter"
+        sx={FULL_WIDTH_ROW}
         label={t('form.seedType')}
         value={filters.selectedSeedTypeFilter}
         onChange={(event) => onFilterChange('selectedSeedTypeFilter', event.target.value as string)}

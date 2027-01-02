@@ -103,6 +103,7 @@ from farm.services.crop_inheritance import (
     CROP_INHERITABLE_FIELDS,
     CROP_SPECIES_INVARIANT_FIELDS,
     GENERAL_CROP_ROW_Q,
+    GeneralCropIdentityConflict,
     GeneralCropIndex,
     build_inherited_crop_values,
     crop_group_rows_to_sync,
@@ -3290,7 +3291,12 @@ def build_public_crop_sync_preview(
             pinned=field in pinned and (field != 'germination_types' or field in explicit_pins),
             pinnable=pin_blocked_reason is None,
             pin_blocked_reason=pin_blocked_reason,
-            pull_blocked_reason=library_pull_blocked_reason(crop, field, public_value),
+            pull_blocked_reason=(
+                library_pull_blocked_reason(crop, field, public_value)
+                or _identity_pull_blocked_reason(
+                    _sync_comparison_crop(crop, public_crop), public_crop, field,
+                )
+            ),
             local_inherited=field in inherited,
             protected=is_protected,
             protected_inherited=protected_inherited,
@@ -3389,6 +3395,21 @@ def library_pull_blocked_reason(crop: Crop, field: str, value: Any) -> str | Non
     if crop_number_range_error(field, value) is None or get_crop_field_value(crop, field) == value:
         return None
     return PULL_BLOCKED_OUT_OF_RANGE
+
+
+def _identity_pull_blocked_reason(crop: Crop, public_crop: PublicCrop, field: str) -> str | None:
+    """The conflict code if taking the entry's name or variety would duplicate another crop.
+
+    An imported copy is renamed ("... (2)") to avoid exactly that, so the library
+    value cannot be taken back (#3515).
+    """
+    if field not in ('name', 'variety'):
+        return None
+    try:
+        _validate_crop_identity_pull(crop, public_crop, [field])
+    except GeneralCropIdentityConflict as error:
+        return error.default_code
+    return None
 
 
 def library_pull_blocked_fields(
@@ -3895,7 +3916,11 @@ def sync_crop_with_public_entry(
             )
             if pushed_notes_lang:
                 crop.notes_language_code = pushed_notes_lang
-        is_modified = bool(_public_crop_sync_changes(crop, locked))
+        # A name that cannot be taken back is not a local change worth contributing.
+        is_modified = any(
+            _identity_pull_blocked_reason(crop, locked, field) is None
+            for field, _local, _public in _public_crop_sync_changes(crop, locked)
+        )
         crop.source_public_crop = locked
         crop.source_public_version = locked.version
         crop.is_modified_from_source = is_modified

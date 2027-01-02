@@ -9035,6 +9035,37 @@ class PublicCropFieldSyncApiTest(DRFAPITestCase):
             format='json',
         )
 
+    def test_taken_library_name_of_a_renamed_copy_is_not_pullable(self):
+        for variety, reason in (('Matador', 'crop_variety_conflict'), ('', 'crop_name_conflict')):
+            with self.subTest(variety=variety):
+                self.entry.variety = variety
+                self.entry.save()
+                name = f'Spinat {reason}'
+                self.entry.name = name
+                self.entry.save()
+                Crop.objects.create(project=self.project, name=name, variety=variety)
+                copied = Crop.objects.create(
+                    project=self.project, name=f'{name} (2)', variety=variety,
+                    growth_duration_days=40, harvest_duration_days=20, notes='My notes',
+                )
+                copied.source_public_crop = self.entry
+                copied.source_public_version = self.entry.version
+                copied.save()
+
+                preview = self.client.get(
+                    f'/openfarmplanner/api/crops/{copied.id}/public-sync/',
+                    {'public_crop_id': self.entry.id},
+                )
+                rows = {row['field']: row for row in preview.data['changes']}
+                self.assertEqual(rows['name']['pull_blocked_reason'], reason)
+                self.assertIsNone(rows['notes']['pull_blocked_reason'])
+
+                response = self._sync(copied, pull_fields=['notes'])
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+                copied.refresh_from_db()
+                self.assertEqual(copied.name, f'{name} (2)')
+                self.assertFalse(copied.is_modified_from_source)
+
     def test_variety_pull_and_initial_link_reject_duplicates_without_any_writes(self):
         from farm.history.project_restore import ensure_project_checkpoint
         from farm.models import Supplier

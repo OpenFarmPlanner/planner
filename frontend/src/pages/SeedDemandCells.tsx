@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router';
-import { Box, FormControl, Link, MenuItem, Stack, Typography } from '@mui/material';
+import { Box, CircularProgress, FormControl, Link, MenuItem, Stack, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
@@ -93,9 +93,11 @@ interface SeedDemandSupplierProps {
   row: SeedDemand;
   onChange: (cropId: number, supplierId: number | null) => void;
   onOpenOffer?: OpenSeedDemandOffer;
+  /** The choice being saved; `undefined` while nothing is saving. */
+  savingSupplierId?: number | null;
 }
 
-export function SeedDemandSupplier({ row, onChange, onOpenOffer }: SeedDemandSupplierProps) {
+export function SeedDemandSupplier({ row, onChange, onOpenOffer, savingSupplierId }: SeedDemandSupplierProps) {
   const { t } = useTranslation(SEED_DEMAND_NAMESPACES);
   const supplierOptions = row.supplier_options ?? [];
   if (supplierOptions.length === 0) {
@@ -116,12 +118,16 @@ export function SeedDemandSupplier({ row, onChange, onOpenOffer }: SeedDemandSup
     );
   }
 
-  const selectedValue = row.selected_supplier_id == null ? '' : String(row.selected_supplier_id);
+  const isSaving = savingSupplierId !== undefined;
+  const shownSupplierId = isSaving ? savingSupplierId : row.selected_supplier_id;
+  const selectedValue = shownSupplierId == null ? '' : String(shownSupplierId);
   const selectValue = supplierOptions.some(option => String(option.supplier_id) === selectedValue) ? selectedValue : '';
   return (
     <FormControl size="small" fullWidth sx={{ minWidth: 0 }}>
       <Select
         fullWidth
+        /* Read-only rather than disabled, so the field keeps the focus. */
+        readOnly={isSaving}
         inputProps={{ 'aria-label': t('seedDemand.columns.supplier') }}
         value={selectValue}
         /* Long supplier names wrap instead of ending in an ellipsis. */
@@ -142,6 +148,13 @@ export function SeedDemandSupplier({ row, onChange, onOpenOffer }: SeedDemandSup
           </MenuItem>
         ))}
       </Select>
+      {isSaving && (
+        <CircularProgress
+          size={16}
+          aria-label={t('messages.saving')}
+          sx={{ position: 'absolute', right: 4 * 8, top: 'calc(50% - 8px)' }}
+        />
+      )}
     </FormControl>
   );
 }

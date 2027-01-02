@@ -30,6 +30,7 @@ Si cultivas en varios lugares, añádelos en **Ubicaciones** con dirección, coo
 - El icono **Crear una serie para este bancal** planifica directamente sobre un bancal.
 - Renombrar, quitar y otras acciones están en el menú contextual del clic derecho.
 - Al quitar una superficie, eliges si conservas sus entradas. Si las conservas, el trabajo registrado mantiene su superficie y las asignaciones solo previstas quedan libres.
+- Quita en un solo paso varios bancales o varias parcelas de una misma ubicación: selecciónalos con `Mayús`, `Ctrl` o `⌘` + clic (en pantallas táctiles, mantén pulsado y elige **Seleccionar varios**) y elige **Quitar superficies**. Confirmas como mucho una vez, y **Deshacer** los restaura todos juntos.
 
 ## Entorno de cultivo y rotación
 

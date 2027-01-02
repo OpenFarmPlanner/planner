@@ -231,6 +231,8 @@
     "discardSupplierEntryNamed": "Descartar entrada: {{supplier}}",
     "addAnotherSupplier": "Asignar otro proveedor",
     "supplierEntryUnselected": "Ningún proveedor seleccionado",
+    "supplierEditExisting": "Editar los datos existentes",
+    "supplierOfferOpened": "Se han abierto los datos existentes de {{supplier}}",
     "packageSizesGroup": "Tamaños de envase",
     "supplierSeedGroup": "Semillas",
     "supplierMoreGroup": "Más información",
@@ -431,6 +433,31 @@
     "inheritedValuesChange_other": "Después, las variedades heredan de «{{name}}». Sus valores heredados cambian."
   },
   "seedDemand": {
+    "search": {
+      "ariaLabel": "Buscar en la necesidad de semillas",
+      "withoutSupplier": "Sin proveedor",
+      "incompleteOnly": "Solo incompletos",
+      "sortOptions": {
+        "cropAsc": "Cultivo, de la A a la Z",
+        "cropDesc": "Cultivo, de la Z a la A",
+        "supplierAsc": "Proveedor, de la A a la Z",
+        "supplierDesc": "Proveedor, de la Z a la A"
+      },
+      "count_one": "{{count}} cultivo",
+      "count_many": "{{count}} cultivos",
+      "count_other": "{{count}} cultivos",
+      "filteredCount_one": "{{shown}} de {{count}} cultivo",
+      "filteredCount_many": "{{shown}} de {{count}} cultivos",
+      "filteredCount_other": "{{shown}} de {{count}} cultivos",
+      "showResults_one": "Mostrar {{count}} cultivo",
+      "showResults_many": "Mostrar {{count}} cultivos",
+      "showResults_other": "Mostrar {{count}} cultivos",
+      "empty": {
+        "titleWithQuery": "No se encontraron cultivos para «{{query}}»",
+        "title": "No se encontraron cultivos",
+        "hint": "Cambia la búsqueda o los filtros."
+      }
+    },
     "title": "Necesidad de semillas",
     "loadError": "No se ha podido cargar la necesidad de semillas.",
     "saveError": "No se ha podido guardar la selección de proveedor.",
@@ -2927,7 +2954,21 @@
       "completed_many": "Se han actualizado {{count}} cultivos desde la biblioteca de cultivos.",
       "completed_other": "Se han actualizado {{count}} cultivos desde la biblioteca de cultivos.",
       "completedNoChanges": "No se aplicaron cambios.",
-      "partialSummary": "{{updated}} actualizados · {{skipped}} omitidos · {{conflicts}} conflictos · {{failed}} fallidos.",
+      "changeCount_one": "Se actualizará {{count}} de {{crops}}.",
+      "changeCount_many": "Se actualizarán {{count}} de {{crops}}.",
+      "changeCount_other": "Se actualizarán {{count}} de {{crops}}.",
+      "resultUpdated_one": "{{count}} actualizado",
+      "resultUpdated_many": "{{count}} actualizados",
+      "resultUpdated_other": "{{count}} actualizados",
+      "resultSkipped_one": "{{count}} omitido",
+      "resultSkipped_many": "{{count}} omitidos",
+      "resultSkipped_other": "{{count}} omitidos",
+      "resultFailed_one": "{{count}} fallido",
+      "resultFailed_many": "{{count}} fallidos",
+      "resultFailed_other": "{{count}} fallidos",
+      "resultKept_one": "{{count}} valor propio conservado",
+      "resultKept_many": "{{count}} valores propios conservados",
+      "resultKept_other": "{{count}} valores propios conservados",
       "historySummary_one": "{{count}} cultivo actualizado desde la biblioteca de cultivos",
       "historySummary_many": "{{count}} cultivos actualizados desde la biblioteca de cultivos",
       "historySummary_other": "{{count}} cultivos actualizados desde la biblioteca de cultivos",
@@ -3000,7 +3041,8 @@
         "entry_removed": "Ficha eliminada",
         "entry_unpublished": "Ficha no publicada",
         "crop_species_pending": "Especie de cultivo pendiente de aprobación",
-        "error": "Entrada no disponible"
+        "error": "Entrada no disponible",
+        "unchanged": "Sin cambios"
       },
       "outcomeReasons": {
         "crop_name_conflict": "Ya existe otro cultivo general con este nombre en el proyecto.",

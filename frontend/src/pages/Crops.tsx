@@ -308,10 +308,14 @@ function Crops() {
     if (Number(window.localStorage.getItem('activeProjectId')) !== projectId) return;
     bulkSelection.completeLibraryUpdateTarget();
     void loadCrops(undefined, projectId);
+    const completed = result.updated_count > 0
+      ? t('library.bulkUpdate.completed', { count: result.updated_count })
+      : t('library.bulkUpdate.completedNoChanges');
+    const kept = result.kept_local_conflicts > 0
+      ? ` ${t('library.bulkUpdate.resultKept', { count: result.kept_local_conflicts })}.`
+      : '';
     showSnackbar(
-      result.updated_count > 0
-        ? t('library.bulkUpdate.completed', { count: result.updated_count })
-        : t('library.bulkUpdate.completedNoChanges'),
+      `${completed}${kept}`,
       result.updated_count > 0 ? 'success' : 'info',
     );
   };
@@ -942,6 +946,10 @@ function Crops() {
       navigate(`/app/planting-plans?cropId=${selectedCropId}`);
     }
   }, [isMissingActiveSeason, navigate, selectedCropId]);
+  // Touch has no hover to read why the action is locked, so there it leads to
+  // the missing season and on to the new plan (#3331).
+  const isCoarsePointer = useMediaQuery('(pointer: coarse)');
+  const planNeedsSeasonFirst = isCoarsePointer && isMissingActiveSeason && !outletContext?.activeSeasonError;
 
   const firstMissingPlanRequirement = getFirstMissingCultivationPlanRequirement({
     hasFields,
@@ -949,6 +957,12 @@ function Crops() {
     hasCrops: crops.length > 0,
   });
   const canCreatePlantingPlan = Boolean(selectedCrop) && firstMissingPlanRequirement === null && !isMissingActiveSeason;
+  const handleCreateSeasonThenPlan = () => {
+    // Without an area, the plan page names that step instead of opening a form.
+    outletContext?.requestSeasonCreationThenOpen(firstMissingPlanRequirement
+      ? '/app/planting-plans'
+      : `/app/planting-plans?cropId=${selectedCropId}`);
+  };
   const createPlanDisabledTooltip = isMissingActiveSeason
     ? t('buttons.createPlantingPlanMissingSeasonTooltip')
     : undefined;
@@ -1095,7 +1109,7 @@ function Crops() {
             void fetchCrops(saved);
           }}
           onAddVariety={handleAddVariety}
-          onCreatePlan={handleCreatePlantingPlan}
+          onCreatePlan={planNeedsSeasonFirst ? handleCreateSeasonThenPlan : handleCreatePlantingPlan}
           onOpenHistory={handleOpenHistory}
           exportViewRef={exportViewRef}
           onExportCrop={handleExportCurrentCrop}
@@ -1114,7 +1128,7 @@ function Crops() {
             }
           }}
           onUnlinkPublicCrop={handleRequestUnlinkPublicCrop}
-          canCreatePlan={canCreatePlantingPlan}
+          canCreatePlan={canCreatePlantingPlan || (planNeedsSeasonFirst && Boolean(selectedCrop))}
           createPlanDisabledTooltip={createPlanDisabledTooltip}
           isPublishingCrop={Boolean(selectedCrop && publishingCropId === selectedCrop.id)}
         />

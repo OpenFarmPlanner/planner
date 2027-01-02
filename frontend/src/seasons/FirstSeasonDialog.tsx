@@ -6,11 +6,10 @@ import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { useTranslation } from '../i18n';
 import { focusFirstInvalidField } from '../utils/formValidation';
 import { computeSeasonLabel, formatSeasonPeriod } from './formatSeasonDate';
-import { computeFirstSeasonPeriod } from './seasonPeriodMath';
+import { computeFirstSeasonPeriod, suggestFirstSeasonYear } from './seasonPeriodMath';
 import { LegacySeasonPatternNote, SeasonStartMonthField } from './SeasonStartMonthField';
 
-export function FirstSeasonDialog({ defaultYear, defaultMonth, existingDay, onCreate, onClose }: {
-  defaultYear: number;
+export function FirstSeasonDialog({ defaultMonth, existingDay, onCreate, onClose }: {
   defaultMonth: number;
   existingDay: number;
   onCreate: (year: number, month: number) => Promise<void>;
@@ -18,8 +17,11 @@ export function FirstSeasonDialog({ defaultYear, defaultMonth, existingDay, onCr
 }) {
   const { t } = useTranslation(['navigation', 'common']);
   const titleId = useId();
-  const [year, setYear] = useState(String(defaultYear));
   const [month, setMonth] = useState(defaultMonth);
+  const [today] = useState(() => new Date());
+  // Until the user types a year, the suggestion follows the chosen start month.
+  const [typedYear, setYear] = useState<string | null>(null);
+  const year = typedYear ?? String(suggestFirstSeasonYear(today, month));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [invalidFocusSeq, setInvalidFocusSeq] = useState(0);

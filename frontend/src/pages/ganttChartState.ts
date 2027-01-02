@@ -97,6 +97,11 @@ export interface StoredGanttState {
   calendarMode?: CalendarMode;
   timelineViewMode?: ViewMode;
   referenceDate?: string;
+  /**
+   * Where the center of the view lies relative to `referenceDate`, in columns of
+   * `timelineViewMode`. Absent: `referenceDate` itself is centered.
+   */
+  referenceColumnOffset?: number;
   rowScrollTop?: number;
   leftColumnWidth?: number;
   leftColumnWidthDesktop?: number;
@@ -162,6 +167,9 @@ const validateStoredGanttState = (raw: unknown): StoredGanttState | undefined =>
       ? parsed.timelineViewMode
       : undefined,
     referenceDate: typeof parsed.referenceDate === 'string' ? parsed.referenceDate : undefined,
+    referenceColumnOffset: typeof parsed.referenceColumnOffset === 'number' && Number.isFinite(parsed.referenceColumnOffset)
+      ? parsed.referenceColumnOffset
+      : undefined,
     rowScrollTop: typeof parsed.rowScrollTop === 'number' && Number.isFinite(parsed.rowScrollTop)
       ? parsed.rowScrollTop
       : undefined,
@@ -189,6 +197,10 @@ export function storeGanttState(storageKey: string | null, nextState: StoredGant
   }
 
   const currentState = getStoredGanttState(storageKey) ?? {};
+  // The offset belongs to the date it was read with.
+  if (nextState.referenceDate !== undefined) {
+    delete currentState.referenceColumnOffset;
+  }
   writeStoredViewState(storageKey, {
     ...currentState,
     ...nextState,
@@ -279,17 +291,52 @@ export function getDatePosition(date: Date, viewMode: ViewMode, startDate: Date)
   }
 }
 
-export function getReferenceDateFromScroll(
+/** Columns between the timeline start and a date, as a continuous position. */
+function getColumnIndex(date: Date, viewMode: ViewMode, startDate: Date): number {
+  const start = new Date(startDate);
+  start.setHours(0, 0, 0, 0);
+  const day = new Date(date);
+  day.setHours(0, 0, 0, 0);
+  const days = Math.round((day.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+
+  switch (viewMode) {
+    case ViewMode.DAY:
+      return days;
+    case ViewMode.WEEK:
+      return days / 7;
+    case ViewMode.MONTH:
+      return monthsBetween(start, date);
+    case ViewMode.QUARTER:
+      return Math.floor(monthsBetween(start, date) / 3);
+    case ViewMode.YEAR:
+      return date.getFullYear() - start.getFullYear();
+    default:
+      return 0;
+  }
+}
+
+export interface TimelineReferencePosition {
+  referenceDate: Date;
+  referenceColumnOffset: number;
+}
+
+/** The period in the center of the view, precise enough to restore the same scroll position. */
+export function getReferencePositionFromScroll(
   scrollLeft: number,
   containerWidth: number,
   viewMode: ViewMode,
   startDate: Date,
   endDate: Date,
   leftColumnWidth: number,
-): Date {
+): TimelineReferencePosition {
   const unitWidth = getGanttUnitWidth(viewMode);
   const timelineViewportWidth = Math.max(0, containerWidth - leftColumnWidth);
-  const centerPosition = Math.max(0, scrollLeft + timelineViewportWidth / 2);
+  let centerPosition = Math.max(0, scrollLeft + timelineViewportWidth / 2);
+  // Browsers round scroll positions: a center just short of a column boundary is on it.
+  const nextBoundary = Math.ceil(centerPosition / unitWidth) * unitWidth;
+  if (nextBoundary - centerPosition <= 1) {
+    centerPosition = nextBoundary;
+  }
   const start = new Date(startDate);
   start.setHours(0, 0, 0, 0);
   const nextDate = new Date(start);
@@ -314,7 +361,24 @@ export function getReferenceDateFromScroll(
       break;
   }
 
-  return clampDate(nextDate, startDate, endDate);
+  const referenceDate = clampDate(nextDate, startDate, endDate);
+  return {
+    referenceDate,
+    referenceColumnOffset: centerPosition / unitWidth - getColumnIndex(referenceDate, viewMode, startDate),
+  };
+}
+
+export function getReferenceDateFromScroll(
+  scrollLeft: number,
+  containerWidth: number,
+  viewMode: ViewMode,
+  startDate: Date,
+  endDate: Date,
+  leftColumnWidth: number,
+): Date {
+  return getReferencePositionFromScroll(
+    scrollLeft, containerWidth, viewMode, startDate, endDate, leftColumnWidth,
+  ).referenceDate;
 }
 
 export function getTimelineScrollLeftForDate(
@@ -323,11 +387,35 @@ export function getTimelineScrollLeftForDate(
   startDate: Date,
   container: HTMLElement,
   leftColumnWidth: number,
+  columnOffset?: number,
 ): number {
-  const position = getDatePosition(date, viewMode, startDate);
+  const position = columnOffset === undefined
+    ? getDatePosition(date, viewMode, startDate)
+    : (getColumnIndex(date, viewMode, startDate) + columnOffset) * getGanttUnitWidth(viewMode);
   const timelineViewportWidth = Math.max(0, container.clientWidth - leftColumnWidth);
   const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
   return Math.max(0, Math.min(maxScroll, position - timelineViewportWidth / 2));
+}
+
+/** The stored offset, if it was read with this date and time scale. */
+export function getStoredReferenceColumnOffset(
+  state: StoredGanttState | null, viewMode: ViewMode, startDate: Date, endDate: Date,
+): number | undefined {
+  return state?.timelineViewMode === viewMode && getStoredReferenceDate(state, startDate, endDate)
+    ? state.referenceColumnOffset
+    : undefined;
+}
+
+/**
+ * Whether a scroll event comes from a changed width alone: the browser keeps the
+ * position and only lowers it to the new maximum. Nobody scrolled then.
+ */
+export function isWidthOnlyScroll(previousScrollLeft: number | null, container: HTMLElement): boolean {
+  if (previousScrollLeft === null) {
+    return false;
+  }
+  const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+  return Math.abs(container.scrollLeft - Math.min(previousScrollLeft, maxScroll)) < 1;
 }
 
 /** Columns one Shift+arrow step moves, per view (a week, ~a month, a year, a year, five years). */
