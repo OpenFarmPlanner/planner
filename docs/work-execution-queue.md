@@ -801,14 +801,24 @@ required for this cloud workflow.
 
 `.github/workflows/issue-parent-link.yml` links trusted issues declaring
 `Parent epic: #123` (also accepted in bold) to GitHub's native parent/sub-issue
-hierarchy when an issue is opened, edited or reopened. The live child must be
+hierarchy when an issue is opened, edited or reopened. An issue event whose body
+does not contain `Parent epic:` is filtered in the job's `if`, so it takes no
+runner (edits of the work queue, for example). The live child must be
 authored by an owner, member or collaborator, and it must be open; PRs,
 untrusted and closed children are skipped, even on manual dispatch. The parent
 must be a different issue titled `Epic: ...`. An existing matching parent is a
 no-op; a different parent fails without replacement. Calls explicitly refuse
-replacement if the parent changes during execution. Jobs for the same child are
-serialized. A full parent fails with its capacity (native children, of which
-open) instead of GitHub's bare HTTP 422.
+replacement if the parent changes during execution.
+
+If the epic is full, the run first makes room: it detaches the child that has
+been closed longest (only as many as needed, under the detach rules below) and
+then links the issue. Open children are never detached. The run fails, naming
+the native and open children, when none can be detached: either the open
+children alone reach 100, which needs an owner decision, or no closed child can
+be detached safely. Jobs for the same child are serialized, jobs for different
+children of one epic are not: a run that loses a child to detach or the freed
+place to another run reads the epic again and retries, and fails after 10
+attempts.
 
 Link one issue with:
 
@@ -825,30 +835,40 @@ Changing an existing parent requires a deliberate manual hierarchy change.
 GitHub allows at most 100 native sub-issues per parent, closed ones included.
 Long-lived epics therefore keep only active and recently completed work
 natively; the `Parent epic: #N` declaration in each issue body is the durable,
-historical assignment (owner decision on #2399). Native progress on an epic
-shows active and recently completed work, not lifetime totals.
+historical assignment (owner decisions on #2399 and #3625). Native progress on
+an epic shows active and recently completed work, not lifetime totals.
 
 The same workflow reconciles every open epic daily (03:17 UTC) and on
-manual dispatch without an issue number:
+manual dispatch without an issue number, in this order:
 
-- It detaches native children that are still closed and whose current closure is
-  at least 7 days old. Before detaching, it re-reads the child and requires the
-  matching declaration. A trusted child without one gets the canonical
-  `Parent epic: #N` line prepended (its other text stays), which is read back
-  before the detach. A conflicting declaration, an untrusted author without a
-  declaration, or a child reopened or moved since the listing is left attached
-  and reported. Issues themselves, their state, labels, discussion and the
-  queue are never changed. The added line makes the bot the body's last editor,
-  so the task reader rejects such an issue if it is ever reopened as a task,
-  until the owner re-saves it.
-- It then backfills open, trusted children whose declaration has no native link,
-  through the same validated linking path. Archived closed children are not
-  backfilled; reopening one relinks it. If an epic is still full, the report
-  names its capacity; it never detaches open or recently closed children. If an
-  epic's open children alone reach 100, splitting it needs an owner decision.
-- Every run reports archived, linked, skipped and failed issues and the native
-  children per epic in the job summary. Outcomes that need a person (conflict,
-  full epic, manual, failed) fail an applying run.
+1. It detaches the native children that are still closed and whose current
+   closure is at least 7 days old.
+2. It backfills open, trusted children whose declaration has no native link,
+   through the same validated linking path, making room on demand as above.
+   Archived closed children are not backfilled; reopening one relinks it.
+3. It keeps a reserve: while an epic has more than 80 native children, including
+   the ones just backfilled, it detaches the child closed longest, however
+   recently. With more than 80 open children all closed ones are detached and
+   the open ones stay.
+
+Every detach, whether by age, on demand or for the reserve, follows the same
+rules. Children go in the order of their closing time, the longest closed first
+(same time: lower issue number first). Before detaching, the run re-reads the
+child and requires the matching declaration. A trusted child without one gets
+the canonical `Parent epic: #N` line prepended (its other text stays), which is
+read back before the detach. A conflicting declaration, an untrusted author
+without a declaration, a child of another repository, a failing request, or a
+child reopened, closed again or moved since the listing leaves it attached: it
+is reported and the next one is used. Issues themselves, their state, labels,
+discussion and the queue are never changed. The added line makes the bot the
+body's last editor, so the task reader rejects such an issue if it is ever
+reopened as a task, until the owner re-saves it.
+
+The reconciliation reports archived, linked, skipped and failed issues and the
+native children per epic in the job summary. Outcomes that need a person
+(conflict, full epic, manual, failed) fail an applying run. A run for a single
+issue logs what it detached and warns about a child it had to pass over, and
+stays green if the issue was linked.
 
 A manual run is a dry run unless `mode=apply`:
 

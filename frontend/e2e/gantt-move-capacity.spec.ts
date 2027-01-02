@@ -127,6 +127,8 @@ test.describe('calendar move respects bed capacity (#1519)', () => {
       await expect(dialog).toContainText('Verfügbare Restfläche: 12,00 m²');
       await expect(dialog).toContainText('Bereits belegt: 18,00 m²');
       await expect(dialog).toContainText('Angefragt: 20,00 m²');
+      // Only the neighbour is named, not the moved plan.
+      await expect(dialog.getByRole('listitem')).toHaveText([/^Testsalat · 1\.4\./]);
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
       expect(await stored(moved.id)).toEqual(validMove);

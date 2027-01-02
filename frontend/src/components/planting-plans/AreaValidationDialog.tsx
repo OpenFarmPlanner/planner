@@ -1,4 +1,5 @@
 import {
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -12,7 +13,14 @@ import { useMeasurements } from "../../hooks/useMeasurements";
 import { useTranslation } from "../../i18n";
 import { formatPlanArea } from "../../pages/plantingPlansUtils";
 import { areaValidationAcceptedArea, type AreaValidationDialogState } from "../../pages/useAreaValidationDialog";
-import { formatCalendarDate } from '../../utils/dateFormat';
+import { formatCalendarDate, formatCalendarRange } from '../../utils/dateFormat';
+import type { BedOccupyingPlan } from '../../api/types';
+
+const MAX_NAMED_OCCUPYING_PLANS = 3;
+
+function occupyingPeriod({ start_date: start, end_date: end }: BedOccupyingPlan): string {
+  return start && end ? formatCalendarRange(start, end) : formatCalendarDate(start ?? end);
+}
 
 interface AreaValidationDialogProps {
   dialog: AreaValidationDialogState;
@@ -36,6 +44,9 @@ export function AreaValidationDialog({
   const showRemainingArea = dialog.mode !== "bedLimit" && dialog.areaCapacityKnown !== false;
   const canApply = !dialog.reductionBlocker
     && (dialog.mode === "bedLimit" || (showRemainingArea && dialog.mode !== "noRemainingArea"));
+  const occupyingPlans = dialog.mode === "bedLimit" ? [] : dialog.occupyingPlans ?? [];
+  const namedPlans = occupyingPlans.filter((plan) => plan.crop_label).slice(0, MAX_NAMED_OCCUPYING_PLANS);
+  const otherPlansCount = occupyingPlans.length - namedPlans.length;
 
   return (
     <Dialog
@@ -79,6 +90,29 @@ export function AreaValidationDialog({
           <Typography sx={{ whiteSpace: "nowrap" }}>{t("plantingPlans:areaValidation.bedArea", { area: formatPlanArea(dialog.bedArea, measurements) })}</Typography>
           {dialog.mode !== "bedLimit" && (
             <Typography sx={{ whiteSpace: "nowrap" }}>{t("plantingPlans:areaValidation.occupiedArea", { area: formatPlanArea(dialog.occupiedArea, measurements) })}</Typography>
+          )}
+          {namedPlans.length > 0 && (
+            <div data-testid="area-validation-occupied-by">
+              <Typography>{t("plantingPlans:areaValidation.occupiedBy")}</Typography>
+              <Box component="ul" sx={{ m: 0, pl: 3 }}>
+                {namedPlans.map((plan) => (
+                  <Typography component="li" key={plan.plan_id}>
+                    {plan.crop_label}
+                    {occupyingPeriod(plan) && (
+                      <>
+                        {" · "}
+                        <Box component="span" sx={{ whiteSpace: "nowrap" }}>{occupyingPeriod(plan)}</Box>
+                      </>
+                    )}
+                  </Typography>
+                ))}
+              </Box>
+              {otherPlansCount > 0 && (
+                <Typography>
+                  {t("plantingPlans:areaValidation.occupiedByOthers", { count: otherPlansCount })}
+                </Typography>
+              )}
+            </div>
           )}
           {dialog.mode !== "noRemainingArea" && (
             <Typography sx={{ whiteSpace: "nowrap" }}>{t("plantingPlans:areaValidation.requestedArea", { area: formatPlanArea(dialog.requestedArea, measurements) })}</Typography>

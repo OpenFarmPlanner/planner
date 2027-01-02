@@ -37,7 +37,7 @@ Anche una serie posizionata in un’aiuola nella vista grafica può essere spost
 
 ## Superficie e numero di piante
 
-Una superficie vuota o **max** usa la superficie ancora libera dell’aiuola. Se non resta nulla di libero, una finestra di dialogo lo segnala. In una nuova riga della tabella, la scelta di un’aiuola propone la superficie libera con il numero di piante. La proposta segue aiuola e date finché non inserisci tu una superficie o un numero di piante.
+Una superficie vuota o **max** usa la superficie ancora libera dell’aiuola. Se non resta nulla di libero, una finestra di dialogo lo segnala. Indica le serie che occupano l’aiuola, con le loro date. In una nuova riga della tabella, la scelta di un’aiuola propone la superficie libera con il numero di piante. La proposta segue aiuola e date finché non inserisci tu una superficie o un numero di piante.
 
 Senza file, il numero di piante viene stimato dalla superficie e dalle distanze (≈). Se imposti le file nei dettagli, è il numero di file × piante per fila.
 
