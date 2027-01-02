@@ -185,3 +185,32 @@ test('shows equivalent compact ranges in project and library crop details', asyn
     }
   }
 });
+
+// Swedish has the widest headings of the seed table (#3299).
+test('the seed table of a crop fits a phone in Swedish', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await loginWithDeterministicProject(page, request, `crop-seed-table-${testInfo.workerIndex}`);
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Seed table crop',
+    cultivation_types: ['pre_cultivation', 'direct_sowing'],
+    cultivation_type: 'pre_cultivation',
+    seed_rate_pre_cultivation_value: 125,
+    seed_rate_pre_cultivation_unit: 'seeds_per_plant',
+    seed_rate_direct_value: 1250,
+    seed_rate_direct_unit: 'seeds_per_lfm',
+    sowing_calculation_safety_percent_pre_cultivation: 100,
+    sowing_calculation_safety_percent_direct: 15.5,
+  });
+  await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'sv' });
+  await page.goto(`/app/crops?cropId=${crop.id}`);
+
+  const table = page.getByRole('table').filter({ hasText: 'Metod' });
+  await table.scrollIntoViewIfNeeded();
+  const headings = table.getByRole('columnheader');
+  await expect(headings).toHaveCount(4);
+  for (let index = 0; index < 4; index += 1) {
+    await expect(headings.nth(index)).toBeInViewport({ ratio: 1 });
+  }
+  await expectNoHorizontalOverflow(page, 'Swedish seed table');
+  await testInfo.attach('seed-table-sv-375', { body: await page.screenshot(), contentType: 'image/png' });
+});

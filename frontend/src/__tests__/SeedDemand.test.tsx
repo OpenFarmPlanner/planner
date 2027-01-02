@@ -7,7 +7,9 @@ import { CommandProvider } from '../commands/CommandProvider';
 import { FocusManagerProvider } from '../focus/FocusManager';
 import { UsCustomaryProject } from './helpers/unitSystem';
 
-const { listMock, saveSelectionMock, cropListMock, cropGetMock, planListMock, locationListMock, fieldListMock, bedListMock, supplierListMock } = vi.hoisted(() => ({
+const { listMock, saveSelectionMock, cropListMock, cropGetMock, planListMock, locationListMock, fieldListMock, bedListMock, supplierListMock, fetchAllMock, downloadMock } = vi.hoisted(() => ({
+  fetchAllMock: vi.fn(),
+  downloadMock: vi.fn(),
   supplierListMock: vi.fn(),
   cropGetMock: vi.fn(),
   listMock: vi.fn(),
@@ -21,12 +23,14 @@ const { listMock, saveSelectionMock, cropListMock, cropGetMock, planListMock, lo
 const projectRequirementState = vi.hoisted(() => ({
   shouldShowProjectRequiredState: false,
   missingProjectReason: null as null | 'no_projects' | 'no_active_project',
+  activeProjectId: undefined as number | undefined,
 }));
 
 vi.mock('../api/api', async () => {
   const actual = await vi.importActual<typeof import('../api/api')>('../api/api');
   return {
     ...actual,
+    fetchAllPaginated: fetchAllMock,
     seedDemandAPI: {
       list: listMock,
       saveSupplierSelection: saveSelectionMock,
@@ -57,6 +61,8 @@ vi.mock('../api/api', async () => {
     },
   };
 });
+
+vi.mock('../export/tabularFile', () => ({ downloadTabularFile: downloadMock }));
 
 vi.mock('../i18n', () => ({
   useTranslation: () => ({
@@ -1560,7 +1566,7 @@ describe('SeedDemandPage', () => {
 
       const carrot = (await screen.findByRole('link', { name: 'Karotte' })).closest('li') as HTMLElement;
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
-      expect(document.querySelector('button[aria-expanded]')).toBeNull();
+      expect(document.querySelector('li button[aria-expanded]')).toBeNull();
       expect(carrot).toHaveTextContent('Beetfläche fehlt');
       expect(within(carrot).getByRole('link', { name: 'Beetfläche ergänzen\u00a0· Beet 1' })).toHaveAttribute(
         'href', '/app/planting-plans?planId=83&edit=true&demandField=area_m2&sourceSeason=7',
@@ -1698,5 +1704,209 @@ describe('SeedDemandPage offer editor', () => {
     expect(await screen.findByText('seedDemand.offerUnavailable')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'offer-editor' })).not.toBeInTheDocument();
     await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('SeedDemandPage search, filters and sorting', () => {
+  const NORTH = { supplier_id: 10, offer_id: 20, supplier_name: 'Nord' };
+  const SOUTH = { supplier_id: 11, offer_id: 21, supplier_name: 'Süd' };
+  const suggestion = {
+    selection: [{ size_value: 5, size_unit: 'g', count: 1 }], total_amount: 5, overage: 1, pack_count: 1,
+  };
+  const bean = (selected: number) => seedDemandRow({
+    crop_id: 1, crop_name: 'Bohne', supplier_options: [NORTH, SOUTH], selected_supplier_id: selected,
+    required_amount_value: selected === 10 ? 4 : 9, package_suggestion: suggestion,
+  });
+  const dill = (selected: number) => seedDemandRow({
+    crop_id: 2, crop_name: 'Dill', supplier_options: [NORTH, SOUTH], selected_supplier_id: selected,
+    required_amount_value: selected === 10 ? 6 : 8, package_suggestion: suggestion,
+  });
+  const tomato = seedDemandRow({ crop_id: 3, crop_name: 'Tomate' });
+  const rowNames = () => screen.getAllByRole('row').slice(1).map((item) => within(item).getByRole('link', {
+    name: /^(Bohne|Dill|Tomate)$/,
+  }).textContent);
+  const table = () => screen.getByRole('table');
+  const tableRow = (name: string) => screen.getByRole('link', { name }).closest('tr') as HTMLElement;
+  const supplierSelect = (name: string) => within(tableRow(name)).getByRole('combobox', { name: 'seedDemand.columns.supplier' });
+
+  const chooseSupplier = (crop: string, supplier: string) => {
+    fireEvent.mouseDown(supplierSelect(crop));
+    fireEvent.click(screen.getByRole('option', { name: supplier }));
+  };
+  const search = (value: string) => fireEvent.change(
+    screen.getByRole('searchbox', { name: 'seedDemand.search.ariaLabel' }), { target: { value } },
+  );
+  const filterSupplier = async (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name: /^plantingPlans:search.filterButton/ }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'plantingPlans:search.panelTitle' }))
+      .getByRole('button', { name }));
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'plantingPlans:search.panelTitle' }), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    projectRequirementState.shouldShowProjectRequiredState = false;
+    projectRequirementState.missingProjectReason = null;
+    cropListMock.mockResolvedValue({ data: { results: [
+      { id: 1, name: 'Bohne' }, { id: 2, name: 'Dill' },
+      { id: 3, name: 'Tomate', crop_species_search_names: ['Paradeiser'] },
+    ] } });
+    planListMock.mockResolvedValue({ data: { results: [{ id: 1 }] } });
+    locationListMock.mockResolvedValue({ data: { results: [{ id: 1, name: 'Hof' }] } });
+    fieldListMock.mockResolvedValue({ data: { results: [{ id: 1, name: 'Feld 1', location: 1 }] } });
+    bedListMock.mockResolvedValue({ data: { results: [{ id: 1, name: 'Beet 1' }] } });
+    saveSelectionMock.mockResolvedValue({ data: {} });
+    listMock.mockResolvedValue(listResponse([bean(10), dill(11), tomato]));
+  });
+
+  const renderLoaded = async () => {
+    renderSeedDemandPage();
+    await screen.findByRole('link', { name: 'Bohne' });
+  };
+
+  it('searches by species name and offers to reset when nothing matches', async () => {
+    await renderLoaded();
+    search('paradeis');
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Bohne' })).not.toBeInTheDocument());
+    expect(within(tableRow('Tomate')).getByText('plantingPlans:search.synonymHint')).toBeInTheDocument();
+
+    search('zzz');
+    const empty = await screen.findByTestId('seed-demand-search-empty');
+    expect(screen.queryByText('seedDemand.emptyStates.noResultsTitle')).not.toBeInTheDocument();
+    fireEvent.click(within(empty).getByRole('button', { name: 'plantingPlans:search.empty.clearSearch' }));
+    expect(rowNames()).toEqual(['Bohne', 'Dill', 'Tomate']);
+  });
+
+  it('filters by supplier and completeness, with removable chips', async () => {
+    await renderLoaded();
+    await filterSupplier('seedDemand.search.withoutSupplier');
+    expect(rowNames()).toEqual(['Tomate']);
+    await filterSupplier('Nord');
+    expect(rowNames()).toEqual(['Bohne', 'Tomate']);
+    fireEvent.click(screen.getByRole('button', { name: 'plantingPlans:search.removeChip' }));
+    expect(rowNames()).toEqual(['Bohne', 'Dill', 'Tomate']);
+
+    fireEvent.click(screen.getByRole('button', { name: /^plantingPlans:search.filterButton/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'seedDemand.search.incompleteOnly' }));
+    expect(screen.getByRole('table', { hidden: true })).not.toHaveTextContent('Bohne');
+    expect(screen.getByRole('table', { hidden: true })).toHaveTextContent('Tomate');
+  });
+
+  it('sorts by the crop and supplier headers and marks the sorted column', async () => {
+    await renderLoaded();
+    const header = (name: string) => within(table()).getByRole('columnheader', { name });
+    expect(header('seedDemand.columns.crop')).toHaveAttribute('aria-sort', 'ascending');
+
+    fireEvent.click(within(header('seedDemand.columns.crop')).getByRole('button'));
+    expect(header('seedDemand.columns.crop')).toHaveAttribute('aria-sort', 'descending');
+    expect(rowNames()).toEqual(['Tomate', 'Dill', 'Bohne']);
+
+    fireEvent.click(within(header('seedDemand.columns.supplier')).getByRole('button'));
+    expect(header('seedDemand.columns.supplier')).toHaveAttribute('aria-sort', 'ascending');
+    expect(header('seedDemand.columns.crop')).not.toHaveAttribute('aria-sort');
+    expect(rowNames()).toEqual(['Bohne', 'Dill', 'Tomate']);
+    fireEvent.click(within(header('seedDemand.columns.supplier')).getByRole('button'));
+    expect(rowNames()).toEqual(['Dill', 'Bohne', 'Tomate']);
+  });
+
+  it('keeps a changed row in place, saving only that row, until the sorting changes', async () => {
+    await renderLoaded();
+    await filterSupplier('Nord');
+    let save!: () => void;
+    saveSelectionMock.mockReturnValueOnce(new Promise<void>((resolve) => { save = resolve; }));
+    listMock.mockResolvedValue(listResponse([bean(11), dill(11), tomato]));
+
+    chooseSupplier('Bohne', 'Süd');
+    expect(supplierSelect('Bohne')).toHaveTextContent('Süd');
+    expect(within(tableRow('Bohne')).getByRole('progressbar')).toBeInTheDocument();
+    fireEvent.mouseDown(supplierSelect('Bohne'));
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(table()).toBeInTheDocument();
+
+    await act(async () => save());
+    expect(await within(tableRow('Bohne')).findByText('9,00 common:units.grams')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(saveSelectionMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(within(within(table()).getByRole('columnheader', { name: 'seedDemand.columns.crop' })).getByRole('button'));
+    expect(screen.queryByRole('link', { name: 'Bohne' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('seed-demand-search-empty')).toBeInTheDocument();
+  });
+
+  it('does not let an older response overwrite a newer one', async () => {
+    await renderLoaded();
+    const responses: Array<(value: unknown) => void> = [];
+    listMock.mockImplementation(() => new Promise((resolve) => { responses.push(resolve); }));
+
+    chooseSupplier('Bohne', 'Süd');
+    await waitFor(() => expect(responses).toHaveLength(1));
+    chooseSupplier('Dill', 'Nord');
+    await waitFor(() => expect(responses).toHaveLength(2));
+    await act(async () => responses[1](listResponse([bean(11), dill(10), tomato])));
+    // The first request was answered before Dill was saved on the server.
+    await act(async () => responses[0](listResponse([bean(11), dill(11), tomato])));
+
+    expect(supplierSelect('Bohne')).toHaveTextContent('Süd');
+    expect(supplierSelect('Dill')).toHaveTextContent('Nord');
+    expect(within(tableRow('Dill')).getByText('6,00 common:units.grams')).toBeInTheDocument();
+  });
+
+  it('shows the previous supplier and keeps the table when saving fails', async () => {
+    await renderLoaded();
+    saveSelectionMock.mockRejectedValueOnce(new Error('offline'));
+    chooseSupplier('Bohne', 'Süd');
+
+    expect(await screen.findByText('seedDemand.saveError')).toBeInTheDocument();
+    expect(supplierSelect('Bohne')).toHaveTextContent('Nord');
+    expect(table()).toBeInTheDocument();
+    expect(listMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the row in place after saving in the supplier editor', async () => {
+    await renderLoaded();
+    await filterSupplier('seedDemand.search.withoutSupplier');
+    cropGetMock.mockResolvedValue({ data: { id: 3, name: 'Tomate', supplier_data: [] } });
+    listMock.mockResolvedValue(listResponse([
+      bean(10), dill(11), { ...tomato, supplier_options: [NORTH], package_suggestion: suggestion },
+    ]));
+    fireEvent.click(screen.getByRole('link', { name: 'seedDemand.assignSupplierAction' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'offer-editor' }))
+      .getByRole('button', { name: 'editor-save' }));
+
+    expect(await screen.findByTestId('seed-demand-supplier-3')).toHaveTextContent('Nord');
+    expect(screen.getByRole('link', { name: 'Tomate' })).toBeInTheDocument();
+  });
+
+  it('copies the shown rows and exports the current view or all records', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    projectRequirementState.activeProjectId = 1;
+    window.localStorage.setItem('activeProjectId', '1');
+    fetchAllMock.mockResolvedValue({ results: [tomato, bean(10), dill(11)] });
+    await renderLoaded();
+    fireEvent.click(within(within(table()).getByRole('columnheader', { name: 'seedDemand.columns.crop' })).getByRole('button'));
+    await filterSupplier('Nord');
+    await filterSupplier('Süd');
+
+    fireEvent.contextMenu(tableRow('Bohne'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'actions.copyTable' }));
+    const firstColumn = (text: string) => text.split('\n').slice(1).map((line) => line.split('\t')[0]);
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    expect(firstColumn(writeText.mock.calls[0][0])).toEqual(['Dill', 'Bohne']);
+
+    const exported = async (scope: 'view' | 'all') => {
+      downloadMock.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: 'tableExport.action' }));
+      fireEvent.click(screen.getByRole('radio', { name: `tableExport.${scope}` }));
+      fireEvent.click(screen.getByRole('button', { name: 'export.submit' }));
+      await waitFor(() => expect(downloadMock).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      return (downloadMock.mock.calls[0][0][0].rows as string[][]).slice(1).map((line) => line[0]);
+    };
+    expect(await exported('view')).toEqual(['Dill', 'Bohne']);
+    expect(await exported('all')).toEqual(['Bohne', 'Dill', 'Tomate']);
   });
 });

@@ -225,6 +225,8 @@
     "discardSupplierEntryNamed": "Eintrag verwerfen: {{supplier}}",
     "addAnotherSupplier": "Weiteren Lieferanten zuordnen",
     "supplierEntryUnselected": "Kein Lieferant ausgewählt",
+    "supplierEditExisting": "Vorhandene Daten bearbeiten",
+    "supplierOfferOpened": "Vorhandene Daten von {{supplier}} geöffnet",
     "packageSizesGroup": "Packungsgrößen",
     "supplierSeedGroup": "Saatgut",
     "supplierMoreGroup": "Weitere Angaben",
@@ -417,6 +419,28 @@
     "inheritedValuesChange_other": "Die Sorten erben danach von „{{name}}“. Dabei ändern sich ihre geerbten Werte."
   },
   "seedDemand": {
+    "search": {
+      "ariaLabel": "Saatgutbedarf durchsuchen",
+      "withoutSupplier": "Ohne Lieferant",
+      "incompleteOnly": "Nur unvollständige",
+      "sortOptions": {
+        "cropAsc": "Kultur, A bis Z",
+        "cropDesc": "Kultur, Z bis A",
+        "supplierAsc": "Lieferant, A bis Z",
+        "supplierDesc": "Lieferant, Z bis A"
+      },
+      "count_one": "{{count}} Kultur",
+      "count_other": "{{count}} Kulturen",
+      "filteredCount_one": "{{shown}} von {{count}} Kultur",
+      "filteredCount_other": "{{shown}} von {{count}} Kulturen",
+      "showResults_one": "{{count}} Kultur anzeigen",
+      "showResults_other": "{{count}} Kulturen anzeigen",
+      "empty": {
+        "titleWithQuery": "Keine Kulturen gefunden für „{{query}}“",
+        "title": "Keine Kulturen gefunden",
+        "hint": "Ändere die Suche oder die Filter."
+      }
+    },
     "title": "Saatgutbedarf",
     "loadError": "Saatgutbedarf konnte nicht geladen werden.",
     "saveError": "Lieferantenauswahl konnte nicht gespeichert werden.",

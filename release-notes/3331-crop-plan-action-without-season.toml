@@ -1,0 +1,27 @@
+id = "3331-crop-plan-action-without-season"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Ohne Saison führt „Anbauplan hinzufügen“ an einer Kultur auf Touch-Geräten jetzt zum Anlegen der ersten Saison und dann zum Anbauplan."
+
+[text.en]
+summary = "Without a season, “Add planting plan” on a crop now leads touch devices to creating the first season, then on to the plan."
+
+[text.fr]
+summary = "Sans saison, « Ajouter une série » sur une culture mène, sur écran tactile, à la création de la première saison puis à la série."
+
+[text.es]
+summary = "Sin temporada, «Añadir serie» en un cultivo lleva ahora en pantallas táctiles a crear la primera temporada y luego a la serie."
+
+[text.it]
+summary = "Senza stagione, «Aggiungi serie» su una coltura ora porta sui dispositivi touch a creare la prima stagione e poi la serie."
+
+[text.pt]
+summary = "Sem época, «Adicionar série» numa cultura leva agora, em ecrãs táteis, à criação da primeira época e depois à série."
+
+[text.nl]
+summary = "Zonder seizoen leidt ‘Teelt toevoegen’ bij een gewas op aanraakschermen nu naar het eerste seizoen en daarna naar de teelt."
+
+[text.sv]
+summary = "Utan säsong leder ”Lägg till odlingsplan” på en gröda nu till att skapa första säsongen på pekskärmar, och sedan till planen."

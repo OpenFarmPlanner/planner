@@ -187,6 +187,13 @@ const normalizeSupplierRows = (rows: SupplierDataDraft[] | undefined): Record<st
     .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)))
 );
 
+export function hasSupplierRowChanges(
+  initialRows: SupplierDataDraft[],
+  currentRows: SupplierDataDraft[],
+): boolean {
+  return JSON.stringify(normalizeSupplierRows(initialRows)) !== JSON.stringify(normalizeSupplierRows(currentRows));
+}
+
 export function normalizeCropFormData(crop: Partial<Crop>): Record<string, unknown> {
   const normalized: Record<string, unknown> = {};
 

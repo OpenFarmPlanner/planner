@@ -3,6 +3,9 @@ import { useHierarchyDelete } from '../components/hierarchy/hooks/useHierarchyDe
 import { registerAreaRemovalHandler } from '../components/hierarchy/geometryChange/geometryChangeBridge';
 import type { HierarchyRow } from '../components/hierarchy/utils/types';
 import type { AreaRemovalReceipt } from '../api/types';
+import { loadListRemovalGraphicLayout } from '../pages/graphicalRemovalLayout';
+
+vi.mock('../pages/graphicalRemovalLayout', () => ({ loadListRemovalGraphicLayout: vi.fn() }));
 
 const location: HierarchyRow = { id: 'location-1', type: 'location', level: 0, locationId: 1, name: 'Hof' };
 const receipt: AreaRemovalReceipt = {
@@ -74,5 +77,50 @@ describe('useHierarchyDelete', () => {
     await view.remove({ id: -22, type: 'bed', level: 2, bedId: -22 });
     expect(view.request).not.toHaveBeenCalled();
     expect(view.params.setBeds.mock.calls[0][0]([{ id: -22 }, ...view.params.beds])).toEqual(view.params.beds);
+  });
+
+  describe('several areas at once (#3330)', () => {
+    const beds = [100, 101].map((id): HierarchyRow => ({
+      id, type: 'bed', level: 2, bedId: id, field: id === 100 ? 10 : 20, locationId: 1, name: `Beet ${id}`,
+    }));
+    const removeBeds = async () => {
+      const { result } = renderHook(() => useHierarchyDelete(view.params));
+      let removed = false;
+      await act(async () => { removed = await result.current.deleteHierarchyRowsWithUndo(beds); });
+      return removed;
+    };
+
+    it('asks for one removal of all of them and hides only what left this season', async () => {
+      view.request.mockResolvedValue({
+        ...receipt, kind: 'bed', season: 92,
+        targets: [{ id: 100, name: 'Beet 100', outcome: 'delete' }, { id: 101, name: 'Beet 101', outcome: 'retire' }],
+      });
+
+      expect(await removeBeds()).toBe(true);
+
+      expect(view.request).toHaveBeenCalledTimes(1);
+      expect(view.request).toHaveBeenCalledWith(expect.objectContaining({
+        kind: 'bed', targets: [{ id: 100, name: 'Beet 100' }, { id: 101, name: 'Beet 101' }],
+      }));
+      expect(view.params.setBeds.mock.calls[0][0](view.params.beds)).toEqual([view.params.beds[1]]);
+    });
+
+    it('keeps the shown Graphic positions of every affected parcel', async () => {
+      vi.mocked(loadListRemovalGraphicLayout).mockImplementation(async ({ fieldId }) => ({
+        scene_revision: 'r1', inferred_positions: [{ id: fieldId!, x: 0, y: 0 }],
+      }));
+      await removeBeds();
+
+      const graphicLayout = view.request.mock.calls[0][0].graphicLayout;
+      await expect(graphicLayout(new AbortController().signal)).resolves.toEqual({
+        scene_revision: 'r1', inferred_positions: [{ id: 10, x: 0, y: 0 }, { id: 20, x: 0, y: 0 }],
+      });
+    });
+
+    it('reports nothing removed when the confirmation is cancelled', async () => {
+      view.request.mockResolvedValue(null);
+      expect(await removeBeds()).toBe(false);
+      expect(view.params.setBeds).not.toHaveBeenCalled();
+    });
   });
 });

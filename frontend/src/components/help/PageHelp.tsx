@@ -18,6 +18,7 @@ import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import NoteAltIcon from '@mui/icons-material/NoteAlt';
 import OpenInFullIcon from '@mui/icons-material/OpenInFull';
+import SearchIcon from '@mui/icons-material/Search';
 import PushPinIcon from '@mui/icons-material/PushPin';
 import RemoveIcon from '@mui/icons-material/Remove';
 import RoomOutlinedIcon from '@mui/icons-material/RoomOutlined';
@@ -141,6 +142,7 @@ const PAGE_SYMBOL_DEFINITIONS: Partial<Record<HelpPageKey, SymbolDefinition[]>> 
   seedDemand: [
     { key: 'supplierSelect', icon: <ArrowDropDownIcon fontSize="small" sx={{ color: 'primary.main' }} /> },
     { key: 'packageInfo', icon: <OpenInFullIcon fontSize="small" sx={{ color: 'primary.main' }} /> },
+    { key: 'search', icon: <SearchIcon fontSize="small" sx={{ color: 'primary.main' }} /> },
   ],
   youngPlantDemand: [
     {

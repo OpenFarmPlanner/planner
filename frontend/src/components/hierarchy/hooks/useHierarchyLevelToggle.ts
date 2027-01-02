@@ -5,6 +5,28 @@ import {
   type TreeRowNode,
 } from '../utils/treeRows';
 
+/**
+ * `expandAll` for a level step while a search or filter hides rows: only the
+ * parents of shown rows are opened or closed, so the hidden rows keep their
+ * stored state.
+ */
+export function useShownRowsExpansion<T extends TreeRowNode>(
+  shownNodes: readonly T[],
+  expandedIds: ReadonlySet<string | number>,
+  ensureExpanded: (id: string | number) => void,
+  collapse: (id: string | number) => void,
+): (openIds: (string | number)[]) => void {
+  return useCallback((openIds: (string | number)[]) => {
+    const open = new Set(openIds);
+    new Set(shownNodes.map((node) => node.parentId)).forEach((id) => {
+      if (id === null || id === undefined) return;
+      const isOpen = expandedIds.has(id);
+      if (open.has(id) && !isOpen) ensureExpanded(id);
+      if (!open.has(id) && isOpen) collapse(id);
+    });
+  }, [collapse, ensureExpanded, expandedIds, shownNodes]);
+}
+
 interface VisibleExpandableRow {
   id: string | number;
   depth: number;

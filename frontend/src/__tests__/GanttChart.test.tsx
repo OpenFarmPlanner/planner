@@ -1968,6 +1968,46 @@ describe('GanttChartPage', () => {
       });
     };
 
+    it('lets the level buttons follow the shown rows only (#3465)', async () => {
+      window.localStorage.setItem(
+        'hierarchyExpanded.occupancyTree.42',
+        JSON.stringify(['location-1', 'field-10', 'location-2', 'field-20']),
+      );
+      setUpMultiLocationFixture();
+      mocks.fieldList.mockResolvedValue({
+        data: {
+          results: [
+            { id: 10, name: 'Nordfeld', location: 1 },
+            { id: 20, name: 'Südfeld', location: 2 },
+            { id: 30, name: 'Leerfeld', location: 1 },
+          ],
+        },
+      });
+      mocks.bedList.mockResolvedValue({
+        data: {
+          results: [
+            { id: 100, name: 'Karottenbeet', field: 10 },
+            { id: 200, name: 'Tomatenbeet', field: 20 },
+            { id: 300, name: 'Leerbeet', field: 30 },
+          ],
+        },
+      });
+      renderWithAuth();
+      await screen.findByText('Karottenbeet');
+      const button = (name: string): HTMLElement => screen.getByRole('button', { name });
+
+      // The closed parcel with only empty beds is hidden, so nothing is left to open.
+      expect(button('Eine Hierarchieebene mehr anzeigen')).toBeDisabled();
+
+      fireEvent.mouseDown(screen.getByText('Alle Standorte'));
+      fireEvent.click(await screen.findByRole('option', { name: 'Pacht' }));
+      fireEvent.click(button('Eine Hierarchieebene ausblenden'));
+      fireEvent.click(button('Eine Hierarchieebene ausblenden'));
+      expect(button('Eine Hierarchieebene ausblenden')).toBeDisabled();
+      expect(JSON.parse(window.localStorage.getItem('hierarchyExpanded.occupancyTree.42') ?? '[]'))
+        .toEqual(['location-1', 'field-10']);
+    });
+
     describe('structure summary in the timeline area', () => {
       it('shows Parzellen/Beete/belegt for a Standort and Beete/belegt for a Parzelle', async () => {
         setUpMultiLocationFixture();

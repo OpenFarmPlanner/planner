@@ -17,6 +17,7 @@ import { ConfirmationDialog } from "../../feedback/ConfirmationDialog";
 import { CustomContextMenu } from "../../contextMenu/CustomContextMenu";
 import { ContextMenuActionItem } from "../../contextMenu/ContextMenuActionItem";
 import { renderGroupedContextMenuActions } from "../../contextMenu/contextMenuGroups";
+import { isGeometryChangeCancelled } from "../geometryChange/geometryChangeBridge";
 import { calculateAreaValue } from "../utils/dimensionCellState";
 import { bedDimensionInputFormat, getNewBedDimensions, type BedDimensions } from "../utils/bedDimensions";
 import {
@@ -114,6 +115,7 @@ export function HierarchyEditSheet({
   const [values, setValues] = useState<SheetFormValues>(() => buildInitialValues(mode, row, measurements, createContext));
   const [initialValues, setInitialValues] = useState<SheetFormValues>(() => buildInitialValues(mode, row, measurements, createContext));
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<HierarchyValidationErrorField, string>>>({});
+  const [notice, setNotice] = useState("");
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [pendingCloseAction, setPendingCloseAction] = useState<HierarchyRowAction | null>(null);
   const [saving, setSaving] = useState(false);
@@ -127,6 +129,7 @@ export function HierarchyEditSheet({
     setValues(nextValues);
     setInitialValues(nextValues);
     setFieldErrors({});
+    setNotice("");
     setConfirmDiscardOpen(false);
     setPendingCloseAction(null);
     // Only re-derive when the sheet (re)opens for a given row/mode - not on
@@ -241,6 +244,7 @@ export function HierarchyEditSheet({
   const handleSave = async (): Promise<void> => {
     setSaving(true);
     setFieldErrors({});
+    setNotice("");
     try {
       const builtRow = buildRowForSave();
       const result = await validateAndSaveHierarchyRow(builtRow, {
@@ -251,6 +255,10 @@ export function HierarchyEditSheet({
       onClose();
     } catch (error) {
       const message = error instanceof Error ? error.message : t("errors.save");
+      if (isGeometryChangeCancelled(error)) {
+        setNotice(message);
+        return;
+      }
       const field = classifyHierarchyValidationError(message, t);
       setFieldErrors({ [field]: message });
     } finally {
@@ -329,6 +337,7 @@ export function HierarchyEditSheet({
         <Box sx={{ px: 2, pb: 2, overflowY: "auto", flex: "1 1 auto", minHeight: 0 }}>
           <Stack spacing={2} sx={{ mt: 1 }}>
             {fieldErrors.general ? <Alert severity="error">{fieldErrors.general}</Alert> : null}
+            {notice ? <Alert severity="info">{notice}</Alert> : null}
 
             <TextField
               fullWidth
