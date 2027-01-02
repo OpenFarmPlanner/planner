@@ -1,0 +1,28 @@
+id = "3291-import-capacity-decimal-comma"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Beim Import von Anbauplänen zeigt die Meldung zur vollen Beetfläche Zahlen in der Schreibweise deiner Sprache."
+
+[text.en]
+summary = "When importing planting plans, the full-bed message now writes areas the way your language writes numbers."
+
+[text.fr]
+summary = "À l’import de séries, le message de planche pleine écrit les surfaces selon les usages de votre langue."
+
+[text.es]
+summary = "Al importar series, el mensaje de bancal lleno escribe las superficies según tu idioma."
+
+[text.it]
+summary = "Nell’importazione delle serie, il messaggio di aiuola piena scrive le superfici secondo la tua lingua."
+
+[text.pt]
+summary = "Na importação de séries, a mensagem de canteiro cheio escreve as áreas de acordo com o seu idioma."
+
+[text.nl]
+summary = "Bij het importeren van teelten schrijft de melding over een vol bed oppervlakten volgens jouw taal."
+
+[text.sv]
+summary = "Vid import av odlingsplaner skrivs ytorna i meddelandet om full bädd enligt ditt språk."

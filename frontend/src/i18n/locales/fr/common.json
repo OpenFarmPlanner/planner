@@ -115,6 +115,10 @@
     "cropSourceAlt": "Image source du recadrage",
     "backendUnavailable": "Le traitement des images est actuellement indisponible sur le serveur. Veuillez installer Pillow et redémarrer le backend.",
     "uploadFailed": "L'envoi a échoué. Veuillez réessayer.",
+    "photoDeleted": "Photo supprimée",
+    "photoDeleteFailed": "Impossible de supprimer la photo.",
+    "photoRestoreFailed": "Impossible de restaurer la photo.",
+    "photoRestoreLimit": "Restauration impossible : une note contient au maximum 10 photos.",
     "camera": {
       "title": "Prendre une photo",
       "capture": "Capturer",

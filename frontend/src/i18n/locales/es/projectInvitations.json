@@ -145,7 +145,7 @@
   "acceptPage": {
     "title": "Aceptar la invitación al proyecto",
     "accepting": "Aceptando la invitación…",
-    "redirectingToLogin": "Redirigiendo al inicio de sesión…",
+    "chooseHint": "Te han invitado al proyecto {{project}}. Inicia sesión con {{email}} o crea una cuenta con esta dirección.",
     "redirectingBack": "Sesión iniciada correctamente. Procesando la invitación…",
     "addedToProject": "Se te ha añadido al proyecto."
   },

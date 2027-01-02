@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
-import { Box, IconButton, InputAdornment, TextField } from "@mui/material";
+import { Box, Button, IconButton, InputAdornment, TextField } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { formatEditableDate, getDatePlaceholder, parseEditableDateText, toIsoDateString } from "../data-grid/dateEditCellUtils";
 import { compactFieldSx } from "../forms/formLayout";
@@ -11,10 +11,12 @@ interface HarvestStartFieldProps {
   /** Why the date cannot be entered; null when it can. */
   disabledReason: string | null;
   error?: string;
+  /** Offered for a fixed date, and to take that back again (#3371). */
+  release?: { released: boolean; onToggle: () => void };
 }
 
 /** The start of the harvest in the plan form; the planting date follows from it (#3212). */
-export function HarvestStartField({ value, onChange, disabledReason, error }: HarvestStartFieldProps) {
+export function HarvestStartField({ value, onChange, disabledReason, error, release }: HarvestStartFieldProps) {
   const { t, i18n } = useTranslation(["plantingPlans", "common"]);
   const language = i18n.resolvedLanguage ?? i18n.language;
   const pickerRef = useRef<HTMLInputElement | null>(null);
@@ -69,6 +71,12 @@ export function HarvestStartField({ value, onChange, disabledReason, error }: Ha
         )}
         style={{ position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" }}
       />
+      {release && (
+        // One button for both, so the keyboard focus stays on it.
+        <Button type="button" onClick={release.onToggle} sx={{ minHeight: 44, px: 1 }}>
+          {release.released ? t("common:actions.undo") : t("plantingPlans:plannedHarvest.recalculate")}
+        </Button>
+      )}
     </Box>
   );
 }

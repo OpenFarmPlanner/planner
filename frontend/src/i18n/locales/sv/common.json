@@ -114,6 +114,10 @@
     "cropSourceAlt": "Bild som ska beskäras",
     "backendUnavailable": "Bildbehandling är inte tillgänglig på servern just nu. Installera Pillow och starta om serverdelen.",
     "uploadFailed": "Uppladdningen misslyckades. Försök igen.",
+    "photoDeleted": "Fotot har tagits bort",
+    "photoDeleteFailed": "Det gick inte att ta bort fotot.",
+    "photoRestoreFailed": "Det gick inte att återställa fotot.",
+    "photoRestoreLimit": "Kan inte återställa: en anteckning kan ha högst 10 foton.",
     "camera": {
       "title": "Ta foto",
       "capture": "Ta bild",

@@ -602,6 +602,20 @@ The phone has no date view and creates plans with planned dates; actual dates
 are recorded in the plan details there, and the form's season error offers the
 #2772 button above for a planned start the crop has already passed.
 
+## A planned start outside the selected season (#3322)
+
+A new plan's `planting_date` must lie in its season, so the server answers 400
+`planting_date_outside_season`. The planning page then looks for the season
+that takes the date (`frontend/src/planting-plans/plannedStartSeason.ts`): an
+existing one, or the next one from `creation-options` (`due_period`) when it
+needs no decision (no gap or overlap and no deleted season to restore). The
+season-choice dialog of #2371 offers to save there; a missing season is created
+first, empty. After the save the view switches to that season, unless another
+row still holds unsaved input; then it stays and says where the plan was saved.
+Declining keeps the row or form open with its values. A start before the season
+that may already have happened keeps the actual-date offer of #2772. Editing a
+saved plan's date gets no offer.
+
 ## Year-boundary marker on season-spanning axes
 
 A season whose period crosses a calendar-year boundary

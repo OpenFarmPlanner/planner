@@ -80,7 +80,8 @@
     "calculatedHarvestEndDate": "Calculated automatically from the harvest start and the crop's harvest duration. Perennials with an annual harvest window show the dates for the selected season.",
     "noPlannedPlantingDate": "No planned planting date, so no planned harvest date.",
     "missingGrowthDuration": "Cannot be calculated because this crop has no growth duration.",
-    "fixedHarvestDate": "The harvest date is fixed. You can remove it in Plan details under “{{action}}”.",
+    "fixedHarvestDate": "Fixed date. The harvest start does not move when you move the planting date.",
+    "fixedHarvestEndDate": "Fixed date. The harvest end does not move when you move the planting date.",
     "recordedFieldStart": "The harvest start can no longer be moved because propagation, sowing or transplanting is already recorded.",
     "missingHarvestDuration": "Cannot be calculated because this crop has no harvest duration.",
     "missingGrowthAndHarvestDuration": "Cannot be calculated because this crop has neither a growth duration nor a harvest duration.",
@@ -390,6 +391,7 @@
     },
     "ok": {
       "text": "Crop rotation fits: {{reason}}",
+      "textWithoutReason": "Crop rotation fits.",
       "reasons": {
         "lastFamily": "last {{family}} in {{year}}, previous crop {{previousCulture}}.",
         "lastFamilyWithoutPrevious": "last {{family}} in {{year}}.",
@@ -683,7 +685,11 @@
     "invalidStart": "Harvest cannot start before the planting date.",
     "invalidEnd": "Enter a harvest start on or before the harvest end.",
     "saveFailed": "Could not save the planned harvest dates.",
-    "unsaved": "You have unsaved planned harvest dates."
+    "unsaved": "You have unsaved planned harvest dates.",
+    "fixed": "Fixed date",
+    "recalculate": "Calculate again",
+    "releasedStart": "The harvest start is calculated again.",
+    "releasedEnd": "The harvest end is calculated again."
   },
   "perennial": {
     "title": "Perennial planting",
@@ -824,7 +830,10 @@
     "keepIn": "Keep in {{season}}",
     "keep": "Keep in current season",
     "saveIn": "Save in {{season}}",
-    "saved": "Saved in the {{season}} season."
+    "saved": "Saved in the {{season}} season.",
+    "plannedMessage": "The planned date falls in the {{season}} season. Switch there and save the planting plan in it?",
+    "plannedCreateMessage": "The planned date falls in the {{season}} season ({{period}}), which does not exist yet. Create it and save the planting plan there?",
+    "createAndSave": "Create season and save"
   },
   "recordedStart": {
     "capacityWarning": "Saved. The actual dates show a conflict: {{reason}} Adjust the area or dates if needed.",

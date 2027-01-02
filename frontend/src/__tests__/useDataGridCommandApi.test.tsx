@@ -88,6 +88,7 @@ describe('publishing the api', () => {
       'focusEditErrorAction',
       'focusTable',
       'getSelectedRowId',
+      'hasUnsavedChanges',
       'openRowById',
       'reload',
       'resolveSaveError',

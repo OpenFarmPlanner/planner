@@ -480,9 +480,12 @@ open, saves nothing and shows the refusal through the grid's error alert
 (`showEditError` / `clearEditError` on the command API), with the message at
 the cell as well. Where the Planned view can edit the date (propagation start,
 sowing, transplanting) the alert offers "Als Plandatum übernehmen"
-(`UseAsPlannedDateAction`); Tab moves to that button. Pressing it switches to
+(`UseAsPlannedDateAction`); Tab moves to that button, in a new row too: the
+editor marks itself (`data-grid-editor-owns-tab`) so the grid's own Tab handling
+of an open row leaves the key to it (#3276). Pressing it switches to
 the Planned view, moves the typed date there with the linked sowing or planting
-date (`plannedDatesFromColumn`), keeps the row in edit mode, returns focus to
+date (`plannedDatesFromColumn`) and the end of harvest that follows from it
+(#3346), keeps the row in edit mode, returns focus to
 the date and leaves saving to the user. Harvest dates are calculated in the
 table, so their refusal has no button. A stored actual date that is still in
 the future shows the same alert when its editor opens, and the button then
@@ -572,9 +575,21 @@ Season, capacity, rotation and timing-window checks run on the planting date.
 
 `getHarvestStartLock` locks the start, with a reason, when the row has no crop,
 the growth duration is missing, the plan has a fixed harvest date
-(`harvest_date_is_explicit`, removed in the plan details), or its propagation,
+(`harvest_date_is_explicit`, released as below), or its propagation,
 sowing or transplanting is recorded. Perennials keep their calculated annual
 harvest. A recorded harvest alone does not lock the planned start.
+
+**Fixed harvest dates (#3371).** An entered harvest start or end
+(`isFixedHarvestDate`; not for perennials or unsaved copies) carries a lock icon
+in the table and the plan details. Its locked cell names the reason and offers
+**Calculate again** (`releaseField` of the lock, like the originating-season
+action; not for a carried-over plan). The table saves at once: it patches
+`planned_harvest_start_date` or `planned_harvest_end_date` to `null`, and the
+undo message patches the old date back (`useHarvestDateRelease`). The phone form
+offers it for the harvest start only, as part of the draft
+(`releases_harvest_date`): it is saved with the form, and the same button takes
+it back before that. The server refuses a release that would put the start after
+a fixed end; its message is shown and nothing changes.
 
 A harvest start calculated with the growth duration of the other cultivation type
 carries a note ([growing methods](growing-methods.md#a-growth-duration-meant-for-the-other-cultivation-type-3500)).
@@ -1516,6 +1531,16 @@ downscale/re-encode to WebP (falling back to JPEG) client-side before
 upload. On touch screens a small selection also gets a magnified control with nine separate 44-pixel drag targets. The full image stays visible while moving or resizing the selected area. `noteAttachmentsCache.ts` caches attachment fetches per note id so
 re-hovering a row doesn't refetch; the drawer explicitly invalidates that
 cache after upload/delete.
+
+Deleting a photo needs no confirmation (#3450): `usePhotoDeletion` removes it at
+once and offers `DeleteUndoSnackbar`, inside the open drawer (so its focus trap
+reaches **Undo**) and outside it after closing. Undo calls
+`POST /attachments/<id>/restore/`, which recreates the photo from its deletion
+revision with the same ID, caption, image file and timestamps, so it returns to
+its place. It follows the project and season rules of deleting, never duplicates
+a photo, keeps the limit of 10 per note and records a `restored` history entry.
+The image file is available for this because deletion retains it
+(`RetainedUpload`).
 
 The editor itself (Tiptap, the largest frontend dependency) is loaded on demand
 through `LazyRichTextEditor.tsx`. Import that, never `RichTextEditor.tsx`

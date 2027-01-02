@@ -200,6 +200,8 @@ export interface MobileCreateFormState extends SupplementalPlannedDates {
   planting_date: string;
   /** The entered start of harvest (#3212); absent while it follows from the planting date. */
   harvest_date?: string;
+  /** The plan's fixed harvest start is to be calculated again on save (#3371). */
+  releases_harvest_date?: boolean;
   area_m2: string;
   plants_count: string;
   notes: string;

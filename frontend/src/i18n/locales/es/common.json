@@ -115,6 +115,10 @@
     "cropSourceAlt": "Imagen de origen del recorte",
     "backendUnavailable": "El procesamiento de imágenes no está disponible en el servidor en este momento. Instala Pillow y reinicia el backend.",
     "uploadFailed": "No se ha podido subir. Inténtalo de nuevo.",
+    "photoDeleted": "Foto eliminada",
+    "photoDeleteFailed": "No se ha podido eliminar la foto.",
+    "photoRestoreFailed": "No se ha podido restaurar la foto.",
+    "photoRestoreLimit": "No se puede restaurar: una nota admite como máximo 10 fotos.",
     "camera": {
       "title": "Hacer foto",
       "capture": "Capturar",

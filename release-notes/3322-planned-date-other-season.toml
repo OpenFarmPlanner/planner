@@ -1,0 +1,28 @@
+id = "3322-planned-date-other-season"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Liegt ein geplantes Datum in einer anderen Saison, kannst du den Anbauplan direkt dort speichern. Die Saison wird bei Bedarf angelegt."
+
+[text.en]
+summary = "A planned date in another season can now be saved there right away; the season is created if needed."
+
+[text.fr]
+summary = "Une date prévue dans une autre saison peut y être enregistrée directement ; la saison est créée au besoin."
+
+[text.es]
+summary = "Una fecha prevista de otra temporada ya se puede guardar allí; si hace falta, se crea la temporada."
+
+[text.it]
+summary = "Una data prevista in un’altra stagione si può salvare subito lì; se serve, la stagione viene creata."
+
+[text.pt]
+summary = "Uma data prevista de outra época pode ser guardada logo aí; se necessário, a época é criada."
+
+[text.nl]
+summary = "Een geplande datum in een ander seizoen kun je meteen daar opslaan; zo nodig wordt het seizoen aangemaakt."
+
+[text.sv]
+summary = "Ett planerat datum i en annan säsong kan nu sparas där direkt; säsongen skapas vid behov."

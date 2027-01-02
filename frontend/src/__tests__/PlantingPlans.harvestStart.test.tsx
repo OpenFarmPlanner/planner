@@ -296,7 +296,7 @@ describe("PlantingPlans plans from the harvest start (#3212)", () => {
 
   it.each([
     ["the growth duration is missing", { crop: 3, harvest_date: null, harvest_end_date: null }, /keine Wachstumsdauer hinterlegt/],
-    ["the harvest date is fixed", { harvest_date_is_explicit: true }, /in den Anbauplan-Details unter „Erntetermine bearbeiten“/],
+    ["the harvest date is fixed", { harvest_date_is_explicit: true }, /Fest eingetragen\. Der Erntebeginn wandert nicht mit/],
     ["the planting is recorded", { actual_transplanting_date: "2026-04-11" }, /weil Anzucht, Aussaat oder Pflanzung schon erfasst ist/],
   ] as const)("is locked and explained when %s", async (_label, values, reason) => {
     planWith(values);
@@ -306,6 +306,74 @@ describe("PlantingPlans plans from the harvest start (#3212)", () => {
     await user.dblClick(cellOf("harvest_date")!);
     expect(await screen.findAllByText(reason)).not.toHaveLength(0);
     expect(inputOf("harvest_date")).toBeNull();
+  });
+
+  describe("a fixed harvest date (#3371)", () => {
+    const FIXED = {
+      harvest_date: "2026-06-01", harvest_date_is_explicit: true,
+      harvest_end_date: "2026-06-30", harvest_end_date_is_explicit: true,
+    };
+    const lockIcon = (field: string): HTMLElement | null =>
+      within(cellOf(field)!).queryByRole("img", { name: "Fest eingetragen" });
+    const answerPatch = () => apiMocks.planPatch.mockImplementation(async (_id: number, data: Record<string, unknown>) => {
+      const start = "planned_harvest_start_date" in data;
+      const value = start ? data.planned_harvest_start_date : data.planned_harvest_end_date;
+      return { data: { ...PLAN, ...FIXED, ...(start
+        ? { harvest_date: value ?? "2026-06-09", harvest_date_is_explicit: value !== null }
+        : { harvest_end_date: value ?? "2026-06-15", harvest_end_date_is_explicit: value !== null }) } };
+    });
+
+    it.each([
+      ["harvest_date", "planned_harvest_start_date", "2026-06-09", "2026-06-01", "Der Erntebeginn wird wieder berechnet."],
+      ["harvest_end_date", "planned_harvest_end_date", "2026-06-15", "2026-06-30", "Das Ernteende wird wieder berechnet."],
+    ])("calculates %s again from its locked cell and brings it back in one step", async (
+      field, apiField, calculated, fixed, message,
+    ) => {
+      planWith(FIXED);
+      answerPatch();
+      const user = userEvent.setup();
+      await renderPage();
+      expect(lockIcon("harvest_date")).toBeInTheDocument();
+      expect(lockIcon("harvest_end_date")).toBeInTheDocument();
+
+      await user.dblClick(cellOf(field)!);
+      await user.click(await screen.findByRole("button", { name: "Wieder berechnen" }));
+
+      await waitFor(() => expect(apiMocks.planPatch).toHaveBeenCalledWith(9, { [apiField]: null }));
+      await waitFor(() => expect(cellOf(field)).toHaveTextContent(shown(calculated)));
+      expect(lockIcon(field)).toBeNull();
+      if (field === "harvest_date") expect(cellOf(field)).not.toHaveAttribute("aria-readonly", "true");
+
+      const snackbar = await screen.findByTestId("harvest-release-snackbar");
+      expect(snackbar).toHaveTextContent(message);
+      await user.click(within(snackbar).getByRole("button", { name: /^Rückgängig/ }));
+
+      await waitFor(() => expect(apiMocks.planPatch).toHaveBeenLastCalledWith(9, { [apiField]: fixed }));
+      await waitFor(() => expect(lockIcon(field)).toBeInTheDocument());
+      expect(cellOf(field)).toHaveTextContent(shown(fixed));
+    });
+
+    it("marks no calculated date", async () => {
+      await renderPage();
+      expect(screen.queryByRole("img", { name: "Fest eingetragen" })).toBeNull();
+    });
+
+    it("stays locked after the release of a recorded planting and names that reason", async () => {
+      planWith({ ...FIXED, actual_transplanting_date: "2026-04-11" });
+      apiMocks.planPatch.mockResolvedValue({ data: {
+        ...PLAN, actual_transplanting_date: "2026-04-11", harvest_date_is_explicit: false,
+      } });
+      const user = userEvent.setup();
+      await renderPage();
+      await user.dblClick(cellOf("harvest_date")!);
+      await user.click(await screen.findByRole("button", { name: "Wieder berechnen" }));
+      await waitFor(() => expect(lockIcon("harvest_date")).toBeNull());
+
+      expect(cellOf("harvest_date")).toHaveAttribute("aria-readonly", "true");
+      await user.dblClick(cellOf("harvest_date")!);
+      expect(await screen.findAllByText(/weil Anzucht, Aussaat oder Pflanzung schon erfasst ist/)).not.toHaveLength(0);
+      expect(screen.queryByRole("button", { name: "Wieder berechnen" })).toBeNull();
+    });
   });
 
   it("keeps the entered harvest start with another crop and locks it without a growth duration", async () => {

@@ -2190,6 +2190,8 @@ export function EditableDataGrid<T extends EditableRow>({
   ]);
 
   const handleGridEditNavigation = useCallback((event: KeyboardEvent): void => {
+    // A dedicated editor that hands Tab to its alert's action handles the key itself (#3276).
+    if (event.target instanceof Element && event.target.closest('[data-grid-editor-owns-tab]')) return;
     const focusedCell = getFocusedCellFromEvent(event);
     if (!focusedCell || rowModesModel[focusedCell.id]?.mode !== GridRowModes.Edit) {
       return;
@@ -2630,6 +2632,7 @@ export function EditableDataGrid<T extends EditableRow>({
     showEditError,
     clearEditError,
     focusEditErrorAction: focusEditErrorAlertAction,
+    hasUnsavedChanges,
     reload: fetchData,
     focusTable,
     openRowById,

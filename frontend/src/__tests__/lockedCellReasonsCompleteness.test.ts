@@ -204,8 +204,25 @@ describe('locked-cell reason completeness', () => {
     // The harvest start moves the planting date unless one of these holds (#3212).
     const planned = { id: 4, crop: 1, planting_date: '2026-04-01', harvest_date: '2026-05-31' };
     expect(resolve(planned, 'harvest_date')).toBeNull();
-    expect(resolve({ ...planned, harvest_date_is_explicit: true }, 'harvest_date')?.reason)
-      .toBe('Der Erntetermin ist fest eingetragen. Entfernen kannst du ihn in den Anbauplan-Details unter „Erntetermine bearbeiten“.');
+    // A fixed date is explained and can be calculated again where it is locked (#3371).
+    expect(resolve({ ...planned, harvest_date_is_explicit: true }, 'harvest_date')).toEqual({
+      reason: 'Fest eingetragen. Der Erntebeginn wandert nicht mit, wenn du die Pflanzung verschiebst.',
+      originSeasonAction: false,
+      releaseField: 'harvest_date',
+    });
+    const fixedEnd = { ...planned, harvest_end_date: '2026-06-30', harvest_end_date_is_explicit: true };
+    expect(resolve(fixedEnd, 'harvest_end_date')).toEqual({
+      reason: 'Fest eingetragen. Das Ernteende wandert nicht mit, wenn du die Pflanzung verschiebst.',
+      originSeasonAction: false,
+      releaseField: 'harvest_end_date',
+    });
+    expect(resolve(fixedEnd, 'harvest_date')).toBeNull();
+    // A carried-over plan is changed in its originating season only.
+    const carriedFixed = resolve({ ...fixedEnd, carried_over: true }, 'harvest_end_date');
+    expect(carriedFixed?.reason).toContain('Fest eingetragen.');
+    expect(carriedFixed?.releaseField).toBeUndefined();
+    // A copy that is not saved yet does not keep the fixed date of its source.
+    expect(resolve({ ...fixedEnd, isNew: true }, 'harvest_end_date')?.releaseField).toBeUndefined();
     for (const recorded of ['actual_propagation_start_date', 'actual_sowing_date', 'actual_transplanting_date']) {
       expect(resolve({ ...planned, [recorded]: '2026-04-02' }, 'harvest_date')?.reason)
         .toBe('Der Erntebeginn lässt sich nicht mehr verschieben, weil Anzucht, Aussaat oder Pflanzung schon erfasst ist.');

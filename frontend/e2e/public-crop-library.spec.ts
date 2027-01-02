@@ -9,6 +9,7 @@ import {
   resetE2EScenario,
   submitLoginFormAndAwaitApp,
   waitForPageStable,
+  openInvitationLogin,
 } from './utils';
 import fr from '../src/i18n/locales/fr/crops.json' with { type: 'json' };
 
@@ -794,7 +795,7 @@ test('my contributions shows status, field diff, moderator comment, withdraw, an
     // 2. Invitee accepts invite as normal project member, imports the crop, pushes a sync edit
     //    (source_project = project) and submits a standalone edit proposal (no source_project).
     await memberPage.setViewportSize({ width: 1440, height: 900 });
-    await memberPage.goto(fixture.inviteUrl);
+    await openInvitationLogin(memberPage, fixture.inviteUrl);
     await fillLoginForm(memberPage, fixture.invitee);
     await submitLoginFormAndAwaitApp(memberPage, fixture.invitee);
 
@@ -1112,7 +1113,7 @@ test('updating a crop with a pending proposal updates the single open proposal i
 
     // 2. Ordinary new-trust contributor imports the crop into a separate project and edits harvest_duration_days -> 72.
     await memberPage.setViewportSize({ width: 1440, height: 900 });
-    await memberPage.goto(contributorFixture.inviteUrl);
+    await openInvitationLogin(memberPage, contributorFixture.inviteUrl);
     await fillLoginForm(memberPage, contributorFixture.invitee);
     await submitLoginFormAndAwaitApp(memberPage, contributorFixture.invitee);
 
@@ -1279,7 +1280,7 @@ test('a sentence added to a long note is visible in the sync dialog and marked f
     const publicCrop = await publishUniquePublicCrop(page, variety, undefined, undefined, longNote);
 
     await memberPage.setViewportSize({ width: 1440, height: 900 });
-    await memberPage.goto(fixture.inviteUrl);
+    await openInvitationLogin(memberPage, fixture.inviteUrl);
     await fillLoginForm(memberPage, fixture.invitee);
     await submitLoginFormAndAwaitApp(memberPage, fixture.invitee);
     const imported = await apiRequest<{ crop: Crop }>(
@@ -1360,7 +1361,7 @@ test('a moderator approves several reviewed contributions at once and keeps a st
     const stale = await publishUniquePublicCrop(page, `E2E Veraltet ${stamp}`);
 
     // 2. A new contributor pushes a change to each entry.
-    await memberPage.goto(fixture.inviteUrl);
+    await openInvitationLogin(memberPage, fixture.inviteUrl);
     await fillLoginForm(memberPage, fixture.invitee);
     await submitLoginFormAndAwaitApp(memberPage, fixture.invitee);
     for (const entry of [fresh, stale]) {
@@ -1498,7 +1499,7 @@ test('a moderator filters by an AI suggestion, takes it over into the form and s
     await fillLoginForm(page, fixture.admin);
     await submitLoginFormAndAwaitApp(page, fixture.admin);
     const entry = await publishUniquePublicCrop(page, `E2E KI-Vorschlag ${Date.now()}`);
-    await memberPage.goto(fixture.inviteUrl);
+    await openInvitationLogin(memberPage, fixture.inviteUrl);
     await fillLoginForm(memberPage, fixture.invitee);
     await submitLoginFormAndAwaitApp(memberPage, fixture.invitee);
     const imported = await apiRequest<{ crop: Crop }>(
@@ -1632,7 +1633,7 @@ test('a fresh account publishes a new variety directly, its override waits, and 
     // 2. A fresh account publishes a new variety: the identity and the missing sowing depth go
     //    live, its own notes wait for review as one proposal on the published variety.
     await memberPage.setViewportSize({ width: 1440, height: 900 });
-    await memberPage.goto(fixture.inviteUrl);
+    await openInvitationLogin(memberPage, fixture.inviteUrl);
     await fillLoginForm(memberPage, fixture.invitee);
     await submitLoginFormAndAwaitApp(memberPage, fixture.invitee);
     const variety = `E2E Direkt ${stamp}`;

@@ -164,11 +164,15 @@ export function planFormHarvestStart(
     growing_method: toGrowingMethodId(form.growing_method),
   };
   if (plan?.seasonal_harvest || isPerennialRow(edited, crop)) return null;
+  // A fixed date that is released no longer stands (#3371).
+  const released = Boolean(form.releases_harvest_date && plan?.harvest_date_is_explicit);
+  if (released) edited.harvest_date_is_explicit = false;
   const lock = getHarvestStartLock(edited, crop) ?? (form.records_actual_start ? 'recordedFieldStart' : null);
-  if (lock) {
+  // After a release, a recorded start leaves the field locked on the calculated date.
+  if (lock && !(released && lock === 'recordedFieldStart' && !form.records_actual_start)) {
     // Without a growth duration, the saved harvest belongs to the saved crop and method only.
     const stale = lock === 'missingGrowthDuration' && plan
-      && (String(plan.crop) !== form.crop || (plan.growing_method ?? null) !== edited.growing_method);
+      && (released || String(plan.crop) !== form.crop || (plan.growing_method ?? null) !== edited.growing_method);
     return { value: formatEditableDate(stale ? null : plan?.harvest_date ?? null, language), lock };
   }
   const planting = toIsoDateString(parseEditableDateText(form.planting_date, language));

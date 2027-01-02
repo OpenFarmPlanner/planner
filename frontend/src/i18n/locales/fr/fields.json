@@ -29,6 +29,7 @@
     "graphical": "Graphique"
   },
   "graphical": {
+    "linkedPlanUnavailable": "Cette série n’est pas disponible dans le projet actif. Elle appartient peut-être à un autre projet.",
     "display": {
       "title": "Affichage du graphique",
       "layers": "Couches",

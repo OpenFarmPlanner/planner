@@ -115,6 +115,10 @@
     "cropSourceAlt": "Immagine originale",
     "backendUnavailable": "L'elaborazione delle immagini non è attualmente disponibile sul server. Installa Pillow e riavvia il backend.",
     "uploadFailed": "Caricamento non riuscito. Riprova.",
+    "photoDeleted": "Foto eliminata",
+    "photoDeleteFailed": "Impossibile eliminare la foto.",
+    "photoRestoreFailed": "Impossibile ripristinare la foto.",
+    "photoRestoreLimit": "Ripristino impossibile: una nota può contenere al massimo 10 foto.",
     "camera": {
       "title": "Scatta foto",
       "capture": "Scatta",

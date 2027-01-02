@@ -1,0 +1,28 @@
+id = "3346-use-as-planned-date"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Nach „Als Plandatum übernehmen“ zeigt die Zeile auch das neue Ernteende, und ein Doppelklick auf ein künftiges Ist-Datum bietet die Schaltfläche an."
+
+[text.en]
+summary = '"Use as planned date" now also updates the end of harvest, and double-clicking a future actual date offers the button.'
+
+[text.fr]
+summary = "« Enregistrer comme date prévue » actualise aussi la fin de récolte, et un double-clic sur une date réelle future propose le bouton."
+
+[text.es]
+summary = "«Registrar como fecha prevista» también actualiza el fin de cosecha, y el doble clic en una fecha real futura ofrece el botón."
+
+[text.it]
+summary = "«Usa come data prevista» aggiorna anche la fine raccolta, e il doppio clic su una data effettiva futura propone il pulsante."
+
+[text.pt]
+summary = "«Registar como data planeada» atualiza também o fim da colheita, e o duplo clique numa data real futura apresenta o botão."
+
+[text.nl]
+summary = "‘Vastleggen als geplande datum’ werkt ook het oogsteinde bij, en dubbelklikken op een toekomstige werkelijke datum toont de knop."
+
+[text.sv]
+summary = "”Använd som planerat datum” uppdaterar nu även skördens slut, och dubbelklick på ett framtida faktiskt datum visar knappen."

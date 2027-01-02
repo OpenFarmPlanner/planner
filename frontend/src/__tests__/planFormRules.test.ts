@@ -358,6 +358,17 @@ describe('start of harvest in the plan form (#3212)', () => {
     expect(planFormHarvestStart(form({ records_actual_start: true }), crop, undefined, 'de')?.lock).toBe('recordedFieldStart');
   });
 
+  it('shows the calculated date for a fixed harvest that is released (#3371)', () => {
+    const fixed = { ...saved, harvest_date: '2026-09-01', harvest_date_is_explicit: true };
+    const released = form({ releases_harvest_date: true });
+    expect(planFormHarvestStart(released, crop, fixed, 'de')).toEqual({ value: '14.07.2026', lock: null });
+    // Another lock stays and names itself, on the calculated date.
+    expect(planFormHarvestStart(released, crop, { ...fixed, actual_transplanting_date: '2026-05-16' }, 'de'))
+      .toEqual({ value: '14.07.2026', lock: 'recordedFieldStart' });
+    expect(planFormHarvestStart(released, { id: crop.id, name: 'Neu' } as Crop, fixed, 'de'))
+      .toEqual({ value: '', lock: 'missingGrowthDuration' });
+  });
+
   it('has no harvest start for a perennial', () => {
     expect(planFormHarvestStart(form({ planning_type: 'perennial' }), crop, undefined, 'de')).toBeNull();
     expect(planFormHarvestStart(form({}), { ...crop, planning_type: 'perennial' } as Crop, undefined, 'de')).toBeNull();

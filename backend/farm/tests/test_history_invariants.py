@@ -1091,6 +1091,8 @@ class HistoryRoundTripScenarioTests(HistoryInvariantTestCase):
         )
 
         self.write('delete note image', 'delete', f"/attachments/{ids['attachment']}/")
+        self.write('undo note image delete', 'post', f"/attachments/{ids['attachment']}/restore/")
+        self.write('delete note image again', 'delete', f"/attachments/{ids['attachment']}/")
         self.write('delete manual task', 'delete', f"/tasks/{ids['task']}/")
         self.write('delete companion', 'delete', f"/crop-companions/{ids['companion']}/")
         self.write('delete task template', 'delete', f"/crop-task-templates/{ids['template']}/")

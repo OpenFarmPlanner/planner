@@ -210,6 +210,145 @@ test('offers the season of a recorded start in another season', async ({ page, r
   await expect(page.getByRole('alert').filter({ hasText: `In der Saison ${earlier.label} gespeichert.` })).toBeVisible();
 });
 
+// Calendar-year seasons around today: only the next one can be created without further questions (#3322).
+async function seedCalendarSeason(page: Page, request: APIRequestContext, scenario: string) {
+  await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+  const create = <T = { id: number }>(path: string, data: Record<string, unknown>) =>
+    apiRequest<T>(page, 'POST', path, data);
+  const year = new Date().getFullYear();
+  const season = await create<{ id: number; label: string }>('/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await create('/locations/', { name: 'Ist-Hof' });
+  const field = await create('/fields/', { location: location.id, name: 'Ist-Parzelle' });
+  const bed = await create('/beds/', { field: field.id, name: 'Ist-Beet', length_m: 10, width_m: 1 });
+  const crop = await create('/crops/', {
+    name: CROP, cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing'],
+    growth_duration_days: 60, harvest_duration_days: 10,
+  });
+  await create('/planting-plans/', {
+    season: season.id, crop: crop.id, bed: bed.id, cultivation_type: 'direct_sowing',
+    planting_date: `${year}-05-01`, area_usage_sqm: 1,
+  });
+  const readSeasons = async () => (await apiRequest<{ results: { id: number; start_date: string; label: string }[] }>(
+    page, 'GET', '/seasons/',
+  )).results;
+  return { year, season, bed, crop, create, readSeasons };
+}
+
+const seasonDialog = (page: Page) => page.getByRole('dialog', { name: 'Saison wählen' });
+
+// Tab, not Enter: a new row with a suggested area would be saved before the area is typed.
+async function enterPlannedStart(cell: (field: string) => ReturnType<Page['locator']>, date: string) {
+  await cell('sowing_date').dblclick();
+  const input = cell('sowing_date').locator('input[type="text"]');
+  await input.fill(date);
+  await input.press('Tab');
+}
+
+test('creates the season of a planned date and saves the open row there (#3322)', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { year, season, readSeasons } = await seedCalendarSeason(page, request, 'planned-next-season-create');
+  await openPlans(page, season.id);
+  const { draft, cell } = await openDraft(page);
+  await enterPlannedStart(cell, `15.04.${year + 1}`);
+  await saveWithArea(cell, '1');
+
+  const dialog = seasonDialog(page);
+  await expect(dialog).toContainText(`Das geplante Datum liegt in der Saison ${year + 1}`);
+  await expect(dialog).toContainText('die es noch nicht gibt');
+  await page.screenshot({ path: info.outputPath('planned-season-create.png'), animations: 'disabled' });
+
+  // Declined, the row stays open with everything entered and no season is created.
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(draft).toHaveCount(1);
+  await expect(cell('sowing_date').locator('input[type="text"]')).toHaveValue(`15.04.${year + 1}`);
+  expect(await readSeasons()).toHaveLength(1);
+
+  await cell('area_m2').getByRole('textbox').press('Enter');
+  const created = page.waitForResponse(response => response.request().method() === 'POST'
+    && new URL(response.url()).pathname === '/api/planting-plans/' && response.status() === 201);
+  const switched = page.waitForURL(url => url.searchParams.has('planId'));
+  await dialog.getByRole('button', { name: 'Saison anlegen und speichern' }).click();
+  const plan = await (await created).json() as PlantingPlan & { id: number; season: number };
+  await switched;
+  await page.waitForLoadState('networkidle');
+  const next = (await readSeasons()).find(item => item.start_date === `${year + 1}-01-01`)!;
+  expect(plan).toMatchObject({ season: next.id, planting_date: `${year + 1}-04-15` });
+
+  // The table moves on to that season and shows the saved plan.
+  await expect(page.locator(`[role="row"][data-id="${plan.id}"]`)).toBeVisible();
+});
+
+test('switches to the existing season of a planned date and saves there (#3322)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { year, season, create } = await seedCalendarSeason(page, request, 'planned-next-season-switch');
+  const next = await create<{ id: number; label: string }>('/seasons/', {
+    start_date: `${year + 1}-01-01`, end_date: `${year + 1}-12-31`,
+  });
+  await openPlans(page, season.id);
+  const { cell } = await openDraft(page);
+  await enterPlannedStart(cell, `15.04.${year + 1}`);
+  await saveWithArea(cell, '1');
+
+  const dialog = seasonDialog(page);
+  await expect(dialog).toContainText(
+    `Das geplante Datum liegt in der Saison ${next.label}. Dorthin wechseln und den Anbauplan dort speichern?`,
+  );
+  const created = page.waitForResponse(response => response.request().method() === 'POST'
+    && new URL(response.url()).pathname === '/api/planting-plans/' && response.status() === 201);
+  await dialog.getByRole('button', { name: `In ${next.label} speichern` }).click();
+  const plan = await (await created).json() as PlantingPlan & { id: number };
+  expect(plan).toMatchObject({ season: next.id, planting_date: `${year + 1}-04-15` });
+  await expect(page.locator(`[role="row"][data-id="${plan.id}"]`)).toBeVisible();
+  await expect.poll(() => page.evaluate(() =>
+    localStorage.getItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`))).toBe(String(next.id));
+});
+
+for (const existing of [false, true]) {
+  test(`phone form saves a planned date in ${existing ? 'the existing season it belongs to' : 'the season it creates for it'} (#3322)`, async ({ page, request }, info) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    const { year, season, create, readSeasons } = await seedCalendarSeason(page, request, `planned-next-season-phone-${existing}`);
+    if (existing) await create('/seasons/', { start_date: `${year + 1}-01-01`, end_date: `${year + 1}-12-31` });
+    await openPlans(page, season.id);
+    await page.getByRole('button', { name: /^Anbauplan hinzufügen/ }).first().click();
+    const form = page.getByRole('dialog', { name: 'Anbauplan hinzufügen' });
+    const selects = form.getByRole('combobox');
+    await selects.nth(0).click();
+    await page.getByRole('option', { name: CROP, exact: true }).click();
+    await selects.nth(1).click();
+    await page.getByRole('option', { name: /\| Ist-Beet \(/ }).click();
+    await selects.nth(2).click();
+    await page.getByRole('option', { name: 'Direktsaat', exact: true }).click();
+    const date = form.getByRole('textbox', { name: 'Aussaattermin', exact: true });
+    await date.fill(`15.04.${year + 1}`);
+    await form.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+
+    const dialog = seasonDialog(page);
+    await expect(dialog).toContainText(existing ? 'Dorthin wechseln' : 'die es noch nicht gibt');
+    await page.screenshot({ path: info.outputPath('planned-season-phone.png'), animations: 'disabled' });
+    await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(date).toHaveValue(`15.04.${year + 1}`);
+    expect(await readSeasons()).toHaveLength(existing ? 2 : 1);
+
+    await form.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+    const created = page.waitForResponse(response => response.request().method() === 'POST'
+      && new URL(response.url()).pathname === '/api/planting-plans/' && response.status() === 201);
+    const switched = page.waitForURL(url => url.searchParams.has('planId'));
+    await dialog.getByRole('button', { name: existing ? /^In .+ speichern$/ : 'Saison anlegen und speichern' }).click();
+    const plan = await (await created).json() as PlantingPlan & { id: number; season: number };
+    await switched;
+    await page.waitForLoadState('networkidle');
+    const next = (await readSeasons()).find(item => item.start_date === `${year + 1}-01-01`)!;
+    expect(plan).toMatchObject({ season: next.id, planting_date: `${year + 1}-04-15` });
+    await expect.poll(() => page.evaluate(() =>
+      localStorage.getItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`))).toBe(String(next.id));
+    await expect(form).toBeHidden();
+  });
+}
+
 test('offers a planned start before the season as the actual one', async ({ page, request }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { season, bed, crop, create } = await seed(page, request, 'actual-only-record-planned');
@@ -272,7 +411,8 @@ test('keeps the plain season error for a date after the season or a future date 
   await openPlans(page, future.id);
   await expect(page.locator('[role="row"][data-id]').first()).toBeVisible();
   const message = 'Aussaattermin muss innerhalb der Saison liegen (1.1.2090 – 31.12.2090).';
-  for (const date of ['05.05.2091', '01.01.2089']) {
+  // Neither has a season to offer: the next one that could be created is 2091 (#3322).
+  for (const date of ['05.05.2092', '01.01.2089']) {
     const { cell } = await openDraft(page);
     await typePlannedStart(page, cell, date);
     const alert = gridAlert(page);
@@ -562,6 +702,8 @@ test('mobile form takes a planned start before the season over as the actual one
   expect(writes, 'pressing the button must not save by itself').toEqual([]);
   const actual = dialog.getByRole('textbox', { name: 'Ist-Aussaattermin', exact: true });
   await expect(actual).toHaveValue('19.12.2022');
+  // The button went with its alert, so the focus moves on to the date it filled (#3276).
+  await expect(actual).toBeFocused();
   await expect(dialog.getByRole('textbox', { name: 'Aussaattermin', exact: true })).toHaveCount(0);
 
   await dialog.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
@@ -622,6 +764,9 @@ test('refuses a future actual date and takes it over as the planned one (#3205)'
   await expect(planting.locator('input[type="text"]')).toHaveValue('22.04.2090');
   await expect(planting.locator('input[type="text"]')).toBeFocused();
   await expect(row.locator('[data-field="sowing_date"] input[type="text"]')).toHaveValue('01.04.2090');
+  // The calculated end of harvest follows at once, without another key press (#3346).
+  await expect(row.locator('[data-field="harvest_date"] input[type="text"]')).toHaveValue('21.06.2090');
+  await expect(row.locator('[data-field="harvest_end_date"]')).toHaveText('1.7.2090');
   expect(writes, 'pressing the button must not save by itself').toEqual([]);
 
   await planting.locator('input[type="text"]').press('Enter');
@@ -695,8 +840,10 @@ test('refuses a future actual date and takes it over as the planned one (#3205)'
   await start.press('Enter');
   const actualStart = start.getByRole('textbox', { name: 'Ist-Pflanztermin', exact: true });
   await actualStart.fill('10.07.2090');
-  await actualStart.press('Enter');
-  await usePlannedButton(page).click();
+  // Tab reaches the button in a new row too, as in a saved one (#3276).
+  await actualStart.press('Tab');
+  await expect(usePlannedButton(page)).toBeFocused();
+  await usePlannedButton(page).press('Enter');
 
   await expect(modeName('Geplant')).toBeVisible();
   await expect(start.locator('input[type="text"]')).toHaveValue('10.07.2090');
@@ -709,6 +856,43 @@ test('refuses a future actual date and takes it over as the planned one (#3205)'
   const body = response.request().postDataJSON() as Record<string, unknown>;
   expect(body).toMatchObject({ planting_date: '2090-07-10' });
   expect(Object.keys(body).filter(key => key.startsWith('actual_') && body[key])).toEqual([]);
+});
+
+test('offers the button when a stored future actual date is double-clicked (#3346)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { bed, crop, create } = await seed(page, request, 'actual-only-stored-future');
+  const future = await create<{ id: number }>('/seasons/', { start_date: '2090-01-01', end_date: '2090-12-31' });
+  const plan = await create<PlantingPlan & { id: number }>('/planting-plans/', {
+    season: future.id, crop: crop.id, bed: bed.id, cultivation_type: 'direct_sowing',
+    planting_date: '2090-03-01', area_usage_sqm: 1,
+  });
+  // The API refuses a future actual date today; such a value was stored before #3205.
+  await page.route(/\/api\/planting-plans\/(\?.*)?$/, async route => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    const body = await response.json() as { results: PlantingPlan[] };
+    for (const item of body.results) if (item.id === plan.id) item.actual_sowing_date = '2090-05-01';
+    await route.fulfill({ response, json: body });
+  });
+  await openPlans(page, future.id);
+  await selectMode(page, 'Tatsächlich');
+  const sowing = page.locator(`[role="row"][data-id="${plan.id}"] [data-field="sowing_date"]`);
+  await expect(sowing).toHaveText('1.5.2090');
+  const input = sowing.getByRole('textbox', { name: 'Ist-Aussaattermin', exact: true });
+  const alert = page.getByRole('alert').filter({ has: usePlannedButton(page) });
+
+  await sowing.dblclick();
+  await expect(alert).toContainText('Ist-Aussaattermin: Dieses Datum liegt in der Zukunft.');
+  await input.press('Escape');
+  await expect(input).toHaveCount(0);
+  await expect(alert).toHaveCount(0);
+
+  await sowing.dblclick();
+  await expect(input).toBeFocused();
+  await input.press('Tab');
+  await expect(usePlannedButton(page)).toBeFocused();
+  await usePlannedButton(page).click();
+  await expect(sowing.locator('input[type="text"]')).toHaveValue('01.05.2090');
 });
 
 test('phone form refuses a future actual date and takes it over as the planned one (#3205)', async ({ page, request }, info) => {

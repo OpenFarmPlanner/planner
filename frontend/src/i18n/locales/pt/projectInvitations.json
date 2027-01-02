@@ -145,7 +145,7 @@
   "acceptPage": {
     "title": "Aceitar convite para projeto",
     "accepting": "A aceitar convite…",
-    "redirectingToLogin": "A redirecionar para o início de sessão…",
+    "chooseHint": "Recebeu um convite para o projeto {{project}}. Inicie sessão com {{email}} ou crie uma conta com este endereço.",
     "redirectingBack": "Sessão iniciada com sucesso. A processar convite…",
     "addedToProject": "Foi adicionado ao projeto."
   },

@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expectNoHorizontalPageOverflow, openInvitationLogin } from './utils';
 
 type InviteFixture = {
   projectName: string;
@@ -71,13 +72,67 @@ async function expectActiveProject(page: Page, projectName: string): Promise<voi
 }
 
 test.describe('project invitation flow', () => {
+  test('offers signing in and creating an account alike, with or without an account (#3326)', async ({ browser, page, request }, testInfo) => {
+    const scenarioId = `invite-choice-${testInfo.workerIndex}`;
+    const fixture = await setupInviteFixture(request, scenarioId);
+
+    // An admin invites an address that has no account.
+    const admin = await (await browser.newContext()).newPage();
+    await admin.goto('/login');
+    await loginViaUi(admin, fixture.admin.email, fixture.admin.password);
+    await expect(admin).toHaveURL(/\/app\//);
+    const unknownAddress = `nobody-${scenarioId}@example.com`;
+    const unknownLink = await admin.evaluate(async (email) => {
+      const csrf = decodeURIComponent(document.cookie.match(/csrftoken=([^;]+)/)?.[1] ?? '');
+      const me = await (await fetch('/api/auth/me/', { credentials: 'include' })).json() as { memberships: { project_id: number }[] };
+      const response = await fetch(`/api/projects/${me.memberships[0].project_id}/invitations/`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        body: JSON.stringify({ email, role: 'member' }),
+      });
+      return ((await response.json()) as { invite_link: string }).invite_link;
+    }, unknownAddress);
+    await admin.context().close();
+
+    const login = page.locator('a[href^="/login?next="]');
+    const register = page.locator('a[href^="/register?next="]');
+    const pageText = async (inviteUrl: string, email: string): Promise<string> => {
+      await page.context().clearCookies();
+      await page.goto(inviteUrl);
+      await expect(page.getByText(fixture.projectName)).toBeVisible();
+      await expect(login).toHaveText('Anmelden');
+      await expect(register).toHaveText('Konto erstellen');
+      return (await page.locator('#root').innerText()).replace(maskEmail(email), 'ADDRESS');
+    };
+    const unknownToken = new URL(unknownLink).searchParams.get('token') as string;
+    const unknownPage = await pageText(`/invite/accept?token=${unknownToken}`, unknownAddress);
+    expect(await pageText(fixture.inviteUrl, fixture.invitee.email)).toBe(unknownPage);
+
+    for (const [width, height] of [[375, 800], [1440, 900]] as const) {
+      await page.setViewportSize({ width, height });
+      const first = (await login.boundingBox())!;
+      const second = (await register.boundingBox())!;
+      expect(Math.abs(first.width - second.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(first.height - second.height)).toBeLessThanOrEqual(1);
+      expect(first.y < second.y || first.x < second.x, 'signing in comes first').toBe(true);
+      await expectNoHorizontalPageOverflow(page);
+    }
+
+    // The registration keeps the invitation, reached with the keyboard.
+    await login.focus();
+    await page.keyboard.press('Tab');
+    await expect(register).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/register\?next=/);
+    await expect(page.getByText(/eingeladen\. Registriere dich mit/)).toBeVisible();
+  });
+
   test('continues invite context through login and accepts the invitation', async ({ page, request }, testInfo) => {
     const scenarioId = `invite-login-${testInfo.workerIndex}`;
     const fixture = await setupInviteFixture(request, scenarioId);
 
-    await page.goto(fixture.inviteUrl);
-    await expect(page).toHaveURL(/\/login\?next=/);
-
+    await openInvitationLogin(page, fixture.inviteUrl);
     await loginViaUi(page, fixture.invitee.email, fixture.invitee.password);
 
     await expect(page).toHaveURL(/\/app\/fields-beds/);
@@ -110,8 +165,7 @@ test.describe('project invitation flow', () => {
       await route.fulfill({ response: lateResponse });
     });
 
-    await page.goto(fixture.inviteUrl);
-    await expect(page).toHaveURL(/\/login\?next=/);
+    await openInvitationLogin(page, fixture.inviteUrl);
     await loginViaUi(page, fixture.invitee.email, fixture.invitee.password);
 
     await expect(page).toHaveURL(/\/app\/fields-beds/);
@@ -122,7 +176,7 @@ test.describe('project invitation flow', () => {
     const scenarioId = `invite-reuse-${testInfo.workerIndex}`;
     const fixture = await setupInviteFixture(request, scenarioId);
 
-    await page.goto(fixture.inviteUrl);
+    await openInvitationLogin(page, fixture.inviteUrl);
     await loginViaUi(page, fixture.invitee.email, fixture.invitee.password);
     await expect(page).toHaveURL(/\/app\/fields-beds/);
     await expectActiveProject(page, fixture.projectName);
@@ -135,7 +189,7 @@ test.describe('project invitation flow', () => {
     const scenarioId = `invite-remove-${testInfo.workerIndex}`;
     const fixture = await setupInviteFixture(request, scenarioId);
 
-    await page.goto(fixture.inviteUrl);
+    await openInvitationLogin(page, fixture.inviteUrl);
     await loginViaUi(page, fixture.invitee.email, fixture.invitee.password);
     await expect(page).toHaveURL(/\/app\/fields-beds/);
     await expectActiveProject(page, fixture.projectName);
@@ -150,7 +204,7 @@ test.describe('project invitation flow', () => {
     const scenarioId = `invite-mismatch-${testInfo.workerIndex}`;
     const fixture = await setupInviteFixture(request, scenarioId);
 
-    await page.goto(fixture.inviteUrl);
+    await openInvitationLogin(page, fixture.inviteUrl);
     await loginViaUi(page, fixture.outsider.email, fixture.outsider.password);
 
     await expect(

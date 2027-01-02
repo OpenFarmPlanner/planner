@@ -81,7 +81,8 @@
     "calculatedHarvestEndDate": "Calculé automatiquement à partir du début de récolte et de la durée de récolte de la culture. Pour les cultures vivaces avec une période annuelle de récolte, les dates correspondent à la saison sélectionnée.",
     "noPlannedPlantingDate": "Pas de date de plantation prévue, donc pas de date de récolte prévue.",
     "missingGrowthDuration": "Calcul impossible, car aucune durée de culture n'est indiquée pour cette culture.",
-    "fixedHarvestDate": "La date de récolte est fixe. Vous pouvez la supprimer dans Détails de la série, sous « {{action}} ».",
+    "fixedHarvestDate": "Date fixe. Le début de récolte ne suit pas quand vous déplacez la date de plantation.",
+    "fixedHarvestEndDate": "Date fixe. La fin de récolte ne suit pas quand vous déplacez la date de plantation.",
     "recordedFieldStart": "Le début de récolte ne peut plus être déplacé, car la pépinière, le semis ou la plantation est déjà enregistré.",
     "missingHarvestDuration": "Calcul impossible, car aucune durée de récolte n'est indiquée pour cette culture.",
     "missingGrowthAndHarvestDuration": "Calcul impossible, car ni la durée de culture ni la durée de récolte ne sont indiquées pour cette culture.",
@@ -399,6 +400,7 @@
     },
     "ok": {
       "text": "La rotation des cultures convient : {{reason}}",
+      "textWithoutReason": "La rotation des cultures convient.",
       "reasons": {
         "lastFamily": "dernière occurrence de {{family}} en {{year}}, culture précédente {{previousCulture}}.",
         "lastFamilyWithoutPrevious": "dernière occurrence de {{family}} en {{year}}.",
@@ -699,7 +701,11 @@
     "invalidStart": "La récolte ne peut pas commencer avant la date de plantation.",
     "invalidEnd": "Indiquez un début de récolte au plus tard à la date de fin.",
     "saveFailed": "Impossible d’enregistrer les dates de récolte prévues.",
-    "unsaved": "Des dates de récolte n’ont pas été enregistrées."
+    "unsaved": "Des dates de récolte n’ont pas été enregistrées.",
+    "fixed": "Date fixe",
+    "recalculate": "Recalculer",
+    "releasedStart": "Le début de récolte est de nouveau calculé.",
+    "releasedEnd": "La fin de récolte est de nouveau calculée."
   },
   "perennial": {
     "title": "Culture vivace",
@@ -846,7 +852,10 @@
     "keepIn": "Garder dans {{season}}",
     "keep": "Garder dans la saison actuelle",
     "saveIn": "Enregistrer dans {{season}}",
-    "saved": "Enregistrée dans la saison {{season}}."
+    "saved": "Enregistrée dans la saison {{season}}.",
+    "plannedMessage": "La date prévue se situe dans la saison {{season}}. Y passer et enregistrer la série ?",
+    "plannedCreateMessage": "La date prévue se situe dans la saison {{season}} ({{period}}), qui n’existe pas encore. La créer et y enregistrer la série ?",
+    "createAndSave": "Créer la saison et enregistrer"
   },
   "recordedStart": {
     "capacityWarning": "Enregistré. Les dates réelles révèlent un conflit : {{reason}} Ajustez la surface ou les dates si nécessaire.",

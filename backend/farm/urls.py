@@ -88,6 +88,7 @@ from .notes.views import (
     MediaFileUploadView,
     NoteAttachmentDeleteView,
     NoteAttachmentListCreateView,
+    NoteAttachmentRestoreView,
 )
 from .planning.crop_loss_views import CropLossViewSet
 from .planning.harvest_views import HarvestRecordViewSet
@@ -355,6 +356,10 @@ urlpatterns = [
     path('media-files/upload/', MediaFileUploadView.as_view(), name='media-file-upload'),
     path('notes/<int:note_id>/attachments/', NoteAttachmentListCreateView.as_view(), name='note-attachments'),
     path('attachments/<int:attachment_id>/', NoteAttachmentDeleteView.as_view(), name='note-attachment-delete'),
+    path(
+        'attachments/<int:attachment_id>/restore/',
+        NoteAttachmentRestoreView.as_view(), name='note-attachment-restore',
+    ),
     path('seed-demand/', SeedDemandListView.as_view(), name='seed-demand-list'),
     path('young-plant-demand/', YoungPlantDemandListView.as_view(), name='young-plant-demand-list'),
     path('yield-calendar/', YieldCalendarListView.as_view(), name='yield-calendar-list'),

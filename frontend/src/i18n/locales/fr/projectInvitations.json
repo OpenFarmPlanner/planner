@@ -145,7 +145,7 @@
   "acceptPage": {
     "title": "Accepter l'invitation au projet",
     "accepting": "Acceptation de l'invitation…",
-    "redirectingToLogin": "Redirection vers la connexion…",
+    "chooseHint": "Vous avez été invité au projet {{project}}. Connectez-vous avec {{email}} ou créez un compte avec cette adresse.",
     "redirectingBack": "Connexion réussie. Traitement de l'invitation en cours…",
     "addedToProject": "Vous avez été ajouté au projet."
   },

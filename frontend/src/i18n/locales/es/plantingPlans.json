@@ -81,7 +81,8 @@
     "calculatedHarvestEndDate": "Calculado automáticamente a partir del inicio de cosecha y de la duración de la cosecha del cultivo. Para los cultivos perennes con un periodo anual de cosecha se muestran las fechas de la temporada seleccionada.",
     "noPlannedPlantingDate": "Sin fecha de plantación prevista, por lo que no hay fecha de cosecha prevista.",
     "missingGrowthDuration": "No se puede calcular porque este cultivo no tiene duración del cultivo.",
-    "fixedHarvestDate": "La fecha de cosecha es fija. Puedes quitarla en Detalles de la serie, en «{{action}}».",
+    "fixedHarvestDate": "Fecha fija. El inicio de cosecha no se mueve cuando cambias la fecha de plantación.",
+    "fixedHarvestEndDate": "Fecha fija. El fin de cosecha no se mueve cuando cambias la fecha de plantación.",
     "recordedFieldStart": "El inicio de cosecha ya no se puede mover porque el semillero, la siembra o el trasplante ya están registrados.",
     "missingHarvestDuration": "No se puede calcular porque este cultivo no tiene duración de la cosecha.",
     "missingGrowthAndHarvestDuration": "No se puede calcular porque este cultivo no tiene ni duración del cultivo ni duración de la cosecha.",
@@ -399,6 +400,7 @@
     },
     "ok": {
       "text": "La rotación de cultivos encaja: {{reason}}",
+      "textWithoutReason": "La rotación de cultivos encaja.",
       "reasons": {
         "lastFamily": "{{family}} por última vez en {{year}}, cultivo anterior {{previousCulture}}.",
         "lastFamilyWithoutPrevious": "{{family}} por última vez en {{year}}.",
@@ -699,7 +701,11 @@
     "invalidStart": "La cosecha no puede empezar antes de la fecha de plantación.",
     "invalidEnd": "Indica un inicio de cosecha anterior o igual a su fin.",
     "saveFailed": "No se pudieron guardar las fechas de cosecha previstas.",
-    "unsaved": "Tienes fechas de cosecha sin guardar."
+    "unsaved": "Tienes fechas de cosecha sin guardar.",
+    "fixed": "Fecha fija",
+    "recalculate": "Volver a calcular",
+    "releasedStart": "El inicio de cosecha vuelve a calcularse.",
+    "releasedEnd": "El fin de cosecha vuelve a calcularse."
   },
   "perennial": {
     "title": "Cultivo perenne",
@@ -846,7 +852,10 @@
     "keepIn": "Mantener en {{season}}",
     "keep": "Mantener en la temporada actual",
     "saveIn": "Guardar en {{season}}",
-    "saved": "Guardada en la temporada {{season}}."
+    "saved": "Guardada en la temporada {{season}}.",
+    "plannedMessage": "La fecha prevista está en la temporada {{season}}. ¿Quieres cambiar a ella y guardar allí la serie?",
+    "plannedCreateMessage": "La fecha prevista está en la temporada {{season}} ({{period}}), que todavía no existe. ¿Quieres crearla y guardar allí la serie?",
+    "createAndSave": "Crear temporada y guardar"
   },
   "recordedStart": {
     "capacityWarning": "Guardado. Las fechas reales muestran un conflicto: {{reason}} Ajusta la superficie o las fechas si es necesario.",

@@ -1,0 +1,28 @@
+id = "3287-graphic-pan-keeps-selection"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Wenn du in der Grafik die Ansicht mit einem Finger verschiebst, bleiben ausgewählte Beete und Parzellen ausgewählt."
+
+[text.en]
+summary = "Moving the Graphic view with one finger now keeps your selected beds and parcels."
+
+[text.fr]
+summary = "Déplacer la vue Graphique avec un doigt conserve désormais les planches et parcelles sélectionnées."
+
+[text.es]
+summary = "Al mover la vista Gráfico con un dedo, los bancales y parcelas seleccionados siguen seleccionados."
+
+[text.it]
+summary = "Spostando con un dito la vista Grafica, le aiuole e gli appezzamenti selezionati restano selezionati."
+
+[text.pt]
+summary = "Ao mover a vista Gráfico com um dedo, os canteiros e parcelas selecionados mantêm-se selecionados."
+
+[text.nl]
+summary = "Als je de grafische weergave met één vinger verschuift, blijven geselecteerde bedden en percelen geselecteerd."
+
+[text.sv]
+summary = "När du flyttar vyn Grafik med ett finger förblir valda bäddar och skiften markerade."

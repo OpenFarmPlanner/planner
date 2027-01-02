@@ -206,7 +206,7 @@ test.describe('planning from the harvest start (#3212)', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const fixture = await createHarvestFixture(page, request, 'harvest-start-locks');
     const locks = [
-      { id: await fixture.createPlan({ planned_harvest_start_date: '2026-06-20' }), reason: /in den Anbauplan-Details unter „Erntetermine bearbeiten“/ },
+      { id: await fixture.createPlan({ planned_harvest_start_date: '2026-06-20' }), reason: /Fest eingetragen\. Der Erntebeginn wandert nicht mit/ },
       { id: await fixture.createPlan({ actual_transplanting_date: '2026-04-11' }), reason: /weil Anzucht, Aussaat oder Pflanzung schon erfasst ist/ },
     ];
     await page.goto('/app/planting-plans');
@@ -218,6 +218,55 @@ test.describe('planning from the harvest start (#3212)', () => {
       await page.mouse.move(0, 0);
       await expect(page.getByRole('tooltip')).toHaveCount(0);
     }
+  });
+
+  test('calculates a fixed harvest date again from the locked cell, with one step of undo (#3371)', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await createHarvestFixture(page, request, 'harvest-start-release');
+    const planId = await fixture.createPlan({
+      planned_harvest_start_date: '2026-06-20', planned_harvest_end_date: '2026-07-20',
+    });
+    await page.goto('/app/planting-plans');
+    const row = rowOf(page, planId);
+    const start = cellOf(row, 'harvest_date');
+    const end = cellOf(row, 'harvest_end_date');
+    const lock = (cell: Locator) => cell.getByRole('img', { name: 'Fest eingetragen' });
+    await expect(lock(start)).toBeVisible();
+    await expect(lock(end)).toBeVisible();
+    await expect(start).toHaveText('20.6.2026');
+
+    // Keyboard: Enter explains the lock, Tab reaches its button.
+    await start.click();
+    await page.keyboard.press('Enter');
+    const bubble = page.getByTestId('locked-cell-reason-bubble');
+    await expect(bubble).toContainText('Fest eingetragen. Der Erntebeginn wandert nicht mit, wenn du die Pflanzung verschiebst.');
+    await page.keyboard.press('Tab');
+    await expect(bubble.getByRole('button', { name: 'Wieder berechnen' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(start).toHaveText('9.6.2026');
+    await expect(lock(start)).toHaveCount(0);
+    await expect(start).not.toHaveAttribute('aria-readonly', 'true');
+    await expect(start).toBeFocused();
+    await expect(end).toHaveText('20.7.2026');
+    expect(await fixture.getPlan(planId)).toMatchObject({ harvest_date: '2026-06-09', harvest_date_is_explicit: false });
+
+    await page.getByTestId('harvest-release-snackbar').getByRole('button', { name: /^Rückgängig/ }).click();
+    await expect(lock(start)).toBeVisible();
+    await expect(start).toHaveText('20.6.2026');
+    expect(await fixture.getPlan(planId)).toMatchObject({ harvest_date: '2026-06-20', harvest_date_is_explicit: true });
+
+    // The end of harvest works the same; the released start is entered like any other.
+    await end.dblclick();
+    await expect(bubble).toContainText('Fest eingetragen. Das Ernteende wandert nicht mit');
+    await bubble.getByRole('button', { name: 'Wieder berechnen' }).click();
+    await expect(lock(end)).toHaveCount(0);
+    await expect(end).toHaveText('4.7.2026');
+    await start.dblclick();
+    await bubble.getByRole('button', { name: 'Wieder berechnen' }).click();
+    await expect(lock(start)).toHaveCount(0);
+    await enterHarvestStart(row, '10.08.2026');
+    await expect(inputOf(row, 'planting_date')).toHaveValue('11.06.2026');
+    await page.keyboard.press('Escape');
   });
 
   test('plans from the harvest start in the phone form', async ({ page, request }) => {
@@ -245,10 +294,22 @@ test.describe('planning from the harvest start (#3212)', () => {
       planting_date: '2026-06-11', harvest_date: '2026-08-10', harvest_date_is_explicit: false,
     });
 
-    const locked = (await openForm(fixedId)).getByRole('textbox', { name: 'Erntebeginn' });
+    const fixedForm = await openForm(fixedId);
+    const locked = fixedForm.getByRole('textbox', { name: 'Erntebeginn' });
     await expect(locked).toBeDisabled();
     await expect(locked).toHaveValue('20.06.2026');
-    await expect(locked).toHaveAccessibleDescription(/Erntetermine bearbeiten/);
+    await expect(locked).toHaveAccessibleDescription(/Fest eingetragen\. Der Erntebeginn wandert nicht mit/);
+    // The date is calculated again, and can be taken back before saving (#3371).
+    await fixedForm.getByRole('button', { name: 'Wieder berechnen' }).click();
+    await expect(locked).toBeEnabled();
+    await expect(locked).toHaveValue('09.06.2026');
+    await fixedForm.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+    await expect(locked).toBeDisabled();
+    await expect(locked).toHaveValue('20.06.2026');
+    await fixedForm.getByRole('button', { name: 'Wieder berechnen' }).click();
+    await fixedForm.getByRole('button', { name: 'Speichern' }).click();
+    await expect(fixedForm).toBeHidden();
+    expect(await fixture.getPlan(fixedId)).toMatchObject({ harvest_date: '2026-06-09', harvest_date_is_explicit: false });
   });
 });
 
