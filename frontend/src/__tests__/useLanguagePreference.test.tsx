@@ -108,9 +108,11 @@ describe('useLanguagePreference — resolution order', () => {
     expect(result.current.language).toBe('de');
   });
 
-  it('falls through to the local choice when the account says auto', () => {
-    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'de');
+  it('follows the browser, not a remembered language, when the account says auto (#3463)', () => {
+    vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['de-AT']);
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'fr');
     const { result } = setup({ authUser: user({ ui_language: 'auto' }) });
+    expect(result.current.preference).toBe('auto');
     expect(result.current.language).toBe('de');
   });
 
@@ -128,7 +130,8 @@ describe('useLanguagePreference — resolution order', () => {
   it('normalizes an unsupported account preference to auto', () => {
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'de');
     const { result } = setup({ authUser: user({ ui_language: 'klingon' }) });
-    expect(result.current.language).toBe('de');
+    expect(result.current.preference).toBe('auto');
+    expect(result.current.language).toBe('en');
   });
 });
 
@@ -252,15 +255,28 @@ describe('useLanguagePreference — setPreference', () => {
 });
 
 describe('useLanguagePreference — promoting a guest choice on sign-in', () => {
-  it('promotes the local choice to an account that has none', async () => {
+  it('promotes a marked choice to an account that has none', async () => {
     // The user picked it moments ago; losing it on sign-in would be surprising.
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'de');
+    window.localStorage.setItem(PENDING_LANGUAGE_CHOICE_KEY, 'de');
 
     const { refreshUser } = setup({ authUser: user({ ui_language: 'auto' }) });
 
     await waitFor(() => expect(updateUiLanguageMock).toHaveBeenCalledWith('de'));
     await waitFor(() => expect(refreshUser).toHaveBeenCalled());
   });
+
+  it.each(['de', 'en-US', 'fr'])(
+    'does not save an unmarked local %s to an account on auto (#3463)',
+    async (remembered) => {
+      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, remembered);
+
+      setup({ authUser: user({ ui_language: 'auto' }) });
+
+      await waitFor(() => expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('auto'));
+      expect(updateUiLanguageMock).not.toHaveBeenCalled();
+    },
+  );
 
   it('leaves an account that already carries a preference alone', async () => {
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
@@ -283,13 +299,7 @@ describe('useLanguagePreference — promoting a guest choice on sign-in', () => 
   });
 
   it('promotes only once per user, even when the user object is replaced', async () => {
-    // Note: the `promotedForUserRef` guard is redundant against the mirror
-    // effect below it. That effect writes the account's `auto` over the
-    // guest's stored choice on the same commit, so by the time the effect
-    // could re-run, `localChoice` is already `auto` and fails the
-    // "is an explicit choice" check anyway. Removing the ref leaves this file
-    // green. Asserted as the outcome, not as proof the ref does the work.
-    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'de');
+    window.localStorage.setItem(PENDING_LANGUAGE_CHOICE_KEY, 'de');
     const refreshUser = vi.fn().mockResolvedValue(undefined);
     let currentUser = user({ id: 1, ui_language: 'auto' });
     const wrapper = ({ children }: { children: ReactNode }) => (
@@ -315,7 +325,7 @@ describe('useLanguagePreference — promoting a guest choice on sign-in', () => 
     // The catch is what keeps a failed sync from breaking sign-in. Without it
     // the rejection escapes the async IIFE, where nothing is waiting for it.
     updateUiLanguageMock.mockRejectedValue(new Error('offline'));
-    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'de');
+    window.localStorage.setItem(PENDING_LANGUAGE_CHOICE_KEY, 'de');
     const rejections: unknown[] = [];
     const onRejection = (reason: unknown) => rejections.push(reason);
     process.on('unhandledRejection', onRejection);
@@ -330,53 +340,6 @@ describe('useLanguagePreference — promoting a guest choice on sign-in', () => 
     expect(rejections).toHaveLength(0);
   });
 
-  it('loses an unmarked local value when the promotion fails', async () => {
-    // Only a local value *without* the pending marker: that is just the cache
-    // of the last account, not a choice. The mirror effect writes the
-    // account's `auto` over the stored `de` on the same commit, so once the
-    // request fails there is nothing left to fall back to. A real switch also
-    // sets the marker and survives this (see "a choice not yet saved").
-    //
-    // Asserted after a rerender on purpose — reading `result.current` from the
-    // first render would still show `de`, because that render resolved its
-    // value before the mirror effect ran.
-    updateUiLanguageMock.mockRejectedValue(new Error('offline'));
-    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'de');
-
-    const { result, rerender } = setup({ authUser: user({ ui_language: 'auto' }) });
-
-    await waitFor(() => expect(updateUiLanguageMock).toHaveBeenCalled());
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
-    rerender();
-
-    expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('auto');
-    expect(result.current.language).toBe('en');
-  });
-
-  it('replaces the guest choice with the account value even when it succeeds', async () => {
-    // The same overwrite on the success path is harmless: refreshUser brings
-    // the account back carrying the promoted language. Pinned alongside the
-    // failure case so the difference between them is visible in one place.
-    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'de');
-
-    setup({ authUser: user({ ui_language: 'auto' }) });
-
-    await waitFor(() => expect(updateUiLanguageMock).toHaveBeenCalledWith('de'));
-    await waitFor(() => {
-      expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('auto');
-    });
-  });
-
-  it('sees the guest choice, not the value the mirror effect writes', async () => {
-    // The two effects run in declaration order on the same commit. If the
-    // mirror ran first it would write the account's `auto` over the guest's
-    // choice, and the promotion check would then find nothing to promote.
-    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'de');
-
-    setup({ authUser: user({ ui_language: 'auto' }) });
-
-    await waitFor(() => expect(updateUiLanguageMock).toHaveBeenCalledWith('de'));
-  });
 });
 
 describe('useLanguagePreference — a choice not yet saved to the account', () => {
