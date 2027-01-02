@@ -148,6 +148,7 @@ from farm.services.bed_capacity import (
     SuccessionRule,
     calculate_bed_capacity,
     lock_crop_layout_project,
+    occupying_plans_payload,
     remaining_area_payload,
     succession_limit_payload,
 )
@@ -2043,6 +2044,9 @@ class PlantingPlanViewSet(
                     capacity, rule, crop=crop, start=occupancy_start,
                     harvest_start=occupancy_harvest_start, language_code=language_code,
                     region=region,
+                ),
+                occupying_plans=occupying_plans_payload(
+                    capacity, language_code=language_code, region=region, crop_index=crop_index,
                 ),
             ),
             'harvest_overlaps': [overlap.as_dict() for overlap in harvest_overlaps],

@@ -4,7 +4,8 @@ name: Link issues to native epic sub-issues
   issues:
     types: [opened, edited, reopened]
   schedule:
-    # Daily reconciliation (#2399, #2652): archive old closed children, backfill open ones.
+    # Daily reconciliation (#2399, #2652, #3625): archive old closed children, backfill
+    # open ones and keep a reserve of free places.
     - cron: "17 3 * * *"
   workflow_dispatch:
     inputs:
@@ -24,12 +25,15 @@ permissions:
 
 jobs:
   attach-parent:
+    # An issue without a declaration takes no runner (contains() ignores case and matches
+    # the bold form). Its text appears only in this expression, never in the script source.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.event_name == 'schedule' ||
-      github.event.issue.author_association == 'OWNER' ||
+      (contains(github.event.issue.body, 'Parent epic:') &&
+      (github.event.issue.author_association == 'OWNER' ||
       github.event.issue.author_association == 'MEMBER' ||
-      github.event.issue.author_association == 'COLLABORATOR'
+      github.event.issue.author_association == 'COLLABORATOR'))
     concurrency:
       group: issue-parent-${{ github.event.issue.number || inputs.issue_number || 'reconcile' }}
       cancel-in-progress: false
@@ -49,8 +53,13 @@ jobs:
             const TRUSTED = ["OWNER", "MEMBER", "COLLABORATOR"];
             const DECLARATION = /^\s*(?:\*\*)?Parent epic:\s*(?:\*\*)?\s*#(\d+)\b/im;
             const MAX_CHILDREN = 100;
+            // The reconciliation leaves at most this many, so that places are free during the day.
+            const RESERVE_CHILDREN = 80;
             const RETENTION_DAYS = 7;
             const DAY_MS = 24 * 60 * 60 * 1000;
+            // Runs for different issues of one epic are not serialized; a loser tries again.
+            const MAX_LINK_ROUNDS = 10;
+            const RETRY_PAUSE_MS = 250;
             // Outcomes that need a person; they fail an applying run so they are noticed.
             const ATTENTION = ["failed", "conflict", "full", "manual"];
 
@@ -59,6 +68,7 @@ jobs:
               const match = (issue.body || "").match(DECLARATION);
               return match ? Number(match[1]) : null;
             };
+            const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
             const getIssue = async number =>
               (await github.rest.issues.get({ owner, repo, issue_number: number })).data;
             const nativeParent = async number => {
@@ -95,58 +105,15 @@ jobs:
               return { parent };
             };
 
-            // The one validated linking path for issue events, manual dispatch and the
-            // reconciliation's backfill. Unexpected API errors propagate.
-            async function linkIssue(issue, { apply = true, knownChildren = null } = {}) {
-              if (issue.pull_request) return { status: "skipped", message: "pull request" };
-              if (!TRUSTED.includes(issue.author_association)) {
-                return { status: "skipped", message: "not authored by a repository collaborator" };
-              }
-              if (!isOpen(issue)) {
-                // Archived closed children stay detached; reopening relinks them.
-                return { status: "skipped", message: "closed issue" };
-              }
-              const epicNumber = declaredEpic(issue);
-              if (epicNumber === null) {
-                return { status: "skipped", message: "no 'Parent epic: #123' declaration" };
-              }
-              const { parent, error } = await validEpic(epicNumber, issue.number);
-              if (error) return { status: "failed", message: error };
-              const existing = await nativeParent(issue.number);
-              if (existing && existing.number === epicNumber) {
-                return { status: "unchanged", message: "already belongs to epic #" + epicNumber };
-              }
-              if (existing) {
-                return { status: "conflict", message: "already has epic #" + existing.number +
-                  "; refusing to silently replace its parent" };
-              }
-              let children = knownChildren?.get(epicNumber);
-              if (!children) {
-                children = await listChildren(epicNumber);
-                knownChildren?.set(epicNumber, children);
-              }
-              if (children.length >= MAX_CHILDREN) {
-                return { status: "full", message: "epic #" + epicNumber + " is full (" + children.length +
-                  " native children, " + children.filter(isOpen).length + " open). Run the reconciliation " +
-                  "to archive children closed for " + RETENTION_DAYS + "+ days; if its open children alone " +
-                  "reach " + MAX_CHILDREN + ", splitting the epic needs an owner decision" };
-              }
-              if (apply) {
-                await github.request("POST /repos/{owner}/{repo}/issues/{issue_number}/sub_issues",
-                  { owner, repo, issue_number: parent.number, sub_issue_id: issue.id,
-                    replace_parent: false, headers: API });
-              }
-              children.push(issue);
-              return { status: "linked", message: "attached under epic #" + epicNumber };
-            }
-
             // Detach one closed child, only once its historical declaration is durable.
-            async function archiveChild(epic, listed, apply, now) {
+            async function archiveChild(epic, listed, apply) {
               // Re-read: it may have been reopened, re-declared or moved since the listing.
               const child = await getIssue(listed.number);
-              const closedAt = child.closed_at ? Date.parse(child.closed_at) : NaN;
-              if (isOpen(child) || !(now - closedAt >= RETENTION_DAYS * DAY_MS)) {
-                return { status: "skipped", message: "no longer closed for " + RETENTION_DAYS + "+ days" };
+              if (child.id !== listed.id) {
+                return { status: "manual", message: "not an issue of this repository" };
+              }
+              if (isOpen(child) || Date.parse(child.closed_at) !== Date.parse(listed.closed_at)) {
+                return { status: "skipped", message: "reopened or closed again since the listing" };
               }
               const declared = declaredEpic(child);
               if (declared !== null && declared !== epic) {
@@ -168,14 +135,121 @@ jobs:
                 }
               }
               if (apply) {
-                const parent = await nativeParent(child.number);
-                if (!parent || parent.number !== epic) {
-                  return { status: "skipped", message: "native parent changed during the run" };
+                const moved = { status: "skipped", message: "native parent changed during the run" };
+                if ((await nativeParent(child.number))?.number !== epic) return moved;
+                try {
+                  await github.request("DELETE /repos/{owner}/{repo}/issues/{issue_number}/sub_issue",
+                    { owner, repo, issue_number: epic, sub_issue_id: child.id, headers: API });
+                } catch (error) {
+                  // Another run may have detached it between the check and the request.
+                  if ((await nativeParent(child.number))?.number === epic) throw error;
+                  return moved;
                 }
-                await github.request("DELETE /repos/{owner}/{repo}/issues/{issue_number}/sub_issue",
-                  { owner, repo, issue_number: epic, sub_issue_id: child.id, headers: API });
               }
               return { status: "archived", message: "declaration " + declaration };
+            }
+
+            // Shared by the 7-day rule, room on demand and the reserve: detach the children
+            // closed longest (ties: lower issue number) until at most `target` remain. `list`
+            // is updated in place; a child that stays attached is reported and passed over.
+            async function detachOldest(epic, list, target,
+              { apply, blocked, note, eligible = () => true, stopWhenStale = false }) {
+              const candidates = list
+                .filter(child => !isOpen(child) && child.closed_at && !blocked.has(child.id) && eligible(child))
+                .sort((a, b) => Date.parse(a.closed_at) - Date.parse(b.closed_at) || a.number - b.number);
+              for (const child of candidates) {
+                if (list.length <= target) break;
+                let result;
+                try {
+                  result = await archiveChild(epic, child, apply);
+                } catch (error) {
+                  result = { status: "failed", message: String(error.message || error) };
+                }
+                note(child.number, epic, result);
+                if (result.status === "archived") {
+                  list.splice(list.indexOf(child), 1);
+                  continue;
+                }
+                blocked.add(child.id);
+                if (stopWhenStale && result.status === "skipped") return "stale";
+              }
+              return list.length <= target ? "ready" : "short";
+            }
+
+            const logDetach = (number, epic, result) => {
+              const line = "#" + number + " (epic #" + epic + "): " + result.status + ", " + result.message;
+              if (result.status === "archived") core.info(line);
+              else core.warning(line);
+            };
+
+            // The one validated linking path for issue events, manual dispatch and the
+            // reconciliation's backfill. Unexpected API errors propagate.
+            async function linkIssue(issue,
+              { apply = true, knownChildren = null, blocked = new Set(), note = logDetach } = {}) {
+              if (issue.pull_request) return { status: "skipped", message: "pull request" };
+              if (!TRUSTED.includes(issue.author_association)) {
+                return { status: "skipped", message: "not authored by a repository collaborator" };
+              }
+              if (!isOpen(issue)) {
+                // Archived closed children stay detached; reopening relinks them.
+                return { status: "skipped", message: "closed issue" };
+              }
+              const epicNumber = declaredEpic(issue);
+              if (epicNumber === null) {
+                return { status: "skipped", message: "no 'Parent epic: #123' declaration" };
+              }
+              const { parent, error } = await validEpic(epicNumber, issue.number);
+              if (error) return { status: "failed", message: error };
+              const parentResult = existing => existing.number === epicNumber
+                ? { status: "unchanged", message: "already belongs to epic #" + epicNumber }
+                : { status: "conflict", message: "already has epic #" + existing.number +
+                  "; refusing to silently replace its parent" };
+              const existing = await nativeParent(issue.number);
+              if (existing) return parentResult(existing);
+              let children = knownChildren?.get(epicNumber);
+              let setback = "";
+              for (let round = 1; round <= MAX_LINK_ROUNDS; round++) {
+                if (round > 1) {
+                  // Another run changed the epic; start again from its current children.
+                  await pause(Math.random() * RETRY_PAUSE_MS * round);
+                  children = null;
+                }
+                if (!children) {
+                  children = await listChildren(epicNumber);
+                  knownChildren?.set(epicNumber, children);
+                }
+                const room = await detachOldest(epicNumber, children, MAX_CHILDREN - 1,
+                  { apply, blocked, note, stopWhenStale: true });
+                if (room === "stale") {
+                  setback = "a child to detach changed during the run";
+                  continue;
+                }
+                if (room === "short") {
+                  const open = children.filter(isOpen).length;
+                  return { status: "full", message: "epic #" + epicNumber + " is full (" + children.length +
+                    " native children, " + open + " open) and " + (open >= MAX_CHILDREN
+                      ? "open children are never detached; splitting the epic needs an owner decision"
+                      : "no closed child could be detached safely") };
+                }
+                if (apply) {
+                  try {
+                    await github.request("POST /repos/{owner}/{repo}/issues/{issue_number}/sub_issues",
+                      { owner, repo, issue_number: parent.number, sub_issue_id: issue.id,
+                        replace_parent: false, headers: API });
+                  } catch (refused) {
+                    // 422: another run took the free place, or linked this issue meanwhile.
+                    if (refused.status !== 422) throw refused;
+                    const current = await nativeParent(issue.number);
+                    if (current) return parentResult(current);
+                    setback = String(refused.message || refused);
+                    continue;
+                  }
+                }
+                children.push(issue);
+                return { status: "linked", message: "attached under epic #" + epicNumber };
+              }
+              return { status: "failed", message: "could not be attached under epic #" + epicNumber +
+                " after " + MAX_LINK_ROUNDS + " attempts: " + setback };
             }
 
             async function reconcile(apply) {
@@ -203,22 +277,21 @@ jobs:
                 for (const child of list) nativeOf.set(child.number, epic.number);
               }
 
-              for (const epic of epics) {
-                const list = children.get(epic.number);
-                for (const child of [...list]) {
-                  if (isOpen(child) || !child.closed_at) continue;
-                  if (now - Date.parse(child.closed_at) < RETENTION_DAYS * DAY_MS) continue;
-                  const result = await attempt(child.number, epic.number,
-                    () => archiveChild(epic.number, child, apply, now));
-                  if (result?.status === "archived") list.splice(list.indexOf(child), 1);
-                }
-              }
+              const blocked = new Set();
+              const detach = (epic, target, eligible) => detachOldest(epic.number,
+                children.get(epic.number), target, { apply, blocked, note, eligible });
+              const isOld = child => now - Date.parse(child.closed_at) >= RETENTION_DAYS * DAY_MS;
+              for (const epic of epics) await detach(epic, 0, isOld);
 
               for (const issue of openIssues) {
                 const epic = declaredEpic(issue);
                 if (epic === null || nativeOf.get(issue.number) === epic) continue;
-                await attempt(issue.number, epic, () => linkIssue(issue, { apply, knownChildren: children }));
+                await attempt(issue.number, epic,
+                  () => linkIssue(issue, { apply, knownChildren: children, blocked, note }));
               }
+
+              // After the backfill, so that the linked issues count towards the reserve.
+              for (const epic of epics) await detach(epic, RESERVE_CHILDREN);
 
               const counts = {};
               for (const entry of report) counts[entry.status] = (counts[entry.status] || 0) + 1;

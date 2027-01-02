@@ -55,6 +55,9 @@
     "acceptedArea": "Använd yta: {{area}}",
     "applyRemainingArea": "Använd återstående yta",
     "applyBedArea": "Använd bäddens yta",
+    "occupiedBy": "Upptagen av:",
+    "occupiedByOthers_one": "och {{count}} odlingsplan till",
+    "occupiedByOthers_other": "och {{count}} odlingsplaner till",
     "successionLimit_one": "Efter {{crop}} kan du odla nästa gröda tidigast {{count}} dag efter skördestarten ({{date}}).",
     "successionLimit_other": "Efter {{crop}} kan du odla nästa gröda tidigast {{count}} dagar efter skördestarten ({{date}}).",
     "reductionBlocked": {

@@ -207,6 +207,8 @@ test('shows compact auto-growing harvest notes directly across overview, plan de
   await expect(editNote).toBeVisible();
   await expect(editNote).toHaveValue('Morgenernte\nGute Größe\nDirekt gewaschen\nKühl gelagert');
   await expect(editDialog.getByRole('button', { name: 'Optionale Angaben ergänzen' })).toHaveCount(0);
+  // The plan suggestions add this button and move Speichern down.
+  await expect(editDialog.getByRole('button', { name: 'Anbauplan zuordnen' })).toBeVisible();
   await editNote.fill('Morgenernte\nAktualisiert');
   await editDialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(editDialog).toBeHidden();

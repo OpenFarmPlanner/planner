@@ -72,6 +72,7 @@ from farm.services.bed_capacity import (
     crop_layout_capacity_issue,
     direct_layout_capacity_issue,
     lock_crop_layout_project,
+    occupying_plans_payload,
     planned_area_shortage,
     planned_occupancy_interval,
     remaining_area_payload,
@@ -1598,14 +1599,18 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
         if capacity is None:
             return
         start, end, harvest_start = planned_occupancy_interval(proposed, rule)
+        language_code, region = self._request_language(), self._request_region()
         succession_limit = succession_limit_payload(
             capacity, rule, crop=proposed.crop, start=start, harvest_start=harvest_start,
-            language_code=self._request_language(), region=self._request_region(),
+            language_code=language_code, region=region,
         )
         raise PlannedBedCapacityConflict('bed_capacity_exceeded', {
             **remaining_area_payload(
                 capacity, start=start, end=end, harvest_start=harvest_start,
                 succession_limit=succession_limit,
+                occupying_plans=occupying_plans_payload(
+                    capacity, language_code=language_code, region=region,
+                ),
             ),
             'requested_area_sqm': float(proposed.area_usage_sqm),
             'reduction_blocker': blocker,

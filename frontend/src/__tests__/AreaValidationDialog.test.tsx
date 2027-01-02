@@ -182,6 +182,55 @@ describe('AreaValidationDialog', () => {
     });
   });
 
+  describe('the plans occupying the bed (#3577)', () => {
+    const occupying = (id: number, crop: string) => ({
+      plan_id: id, crop_label: crop, start_date: '2026-04-20', end_date: '2026-06-29',
+    });
+    const occupiedBy = (): HTMLElement | null => screen.queryByTestId('area-validation-occupied-by');
+
+    it('shows nothing without an occupying plan', () => {
+      renderDialog(state('noRemainingArea', { occupyingPlans: [] }));
+      expect(occupiedBy()).not.toBeInTheDocument();
+    });
+
+    it.each<Mode>(['noRemainingArea', 'remainingLimit'])('names a plan with its dates in %s', (mode) => {
+      renderDialog(state(mode, { occupyingPlans: [occupying(2, 'Salat (Lollo)')] }));
+      expect(screen.getByText('Belegt durch:')).toBeInTheDocument();
+      expect(screen.getByRole('listitem')).toHaveTextContent(
+        /^Salat \(Lollo\) · 20\.4\.2026 – 29\.6\.2026$/,
+      );
+      expect(occupiedBy()).not.toHaveTextContent('weitere');
+    });
+
+    it('shows one date when the card has no end', () => {
+      renderDialog(state('noRemainingArea', {
+        occupyingPlans: [{ ...occupying(2, 'Salat'), end_date: null }],
+      }));
+      expect(screen.getByRole('listitem')).toHaveTextContent(/^Salat · 20\.4\.2026$/);
+    });
+
+    it('names three of many plans and counts the others', () => {
+      renderDialog(state('noRemainingArea', {
+        occupyingPlans: ['Salat', 'Spinat', 'Kohl', 'Lauch', 'Rettich'].map((crop, id) => occupying(id, crop)),
+      }));
+      expect(screen.getAllByRole('listitem').map((item) => item.textContent?.split(' · ')[0]))
+        .toEqual(['Salat', 'Spinat', 'Kohl']);
+      expect(occupiedBy()).toHaveTextContent('und 2 weitere Anbaupläne');
+    });
+
+    it('counts a single other plan in the singular', () => {
+      renderDialog(state('noRemainingArea', {
+        occupyingPlans: [1, 2, 3, 4].map((id) => occupying(id, `Salat ${id}`)),
+      }));
+      expect(occupiedBy()).toHaveTextContent('und 1 weiterer Anbauplan');
+    });
+
+    it('stays out of the bed-limit mode', () => {
+      renderDialog(state('bedLimit', { occupyingPlans: [occupying(2, 'Salat')] }));
+      expect(occupiedBy()).not.toBeInTheDocument();
+    });
+  });
+
   describe('formatting', () => {
     it('always shows two decimals', () => {
       renderDialog(state('bedLimit', { bedArea: 7, requestedArea: 12.345 }));

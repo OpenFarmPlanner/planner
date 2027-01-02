@@ -233,7 +233,14 @@ Only project admins can change it, like the other general project settings.
   start, the minimum gap and the earliest follow-up date — for the error
   message; `succession_limit` is null when the project setting is off or the
   previous crop has no harvest start, or the earliest follow-up date would
-  fall past the end of the calendar.
+  fall past the end of the calendar. `occupying_plans` (#3577) lists the other
+  plans whose firm stage takes up measured area on the bed in the checked
+  period, carried-over plans included: `plan_id`, `crop_label` (empty without a
+  crop), `start_date` and `end_date`, ordered by area (largest first), then
+  start date. The dates are the ones the plan's card shows, not the occupancy
+  interval: the planned planting date, else the recorded field start; the
+  planned harvest end, else harvest start, and for a perennial the removal date.
+  Either may be null. Individual plants of unknown area are not listed.
 - `PUT`/`PATCH /planting-plans/{id}/?check_bed_area=true` (#1519) enforces
   the bed's area on that write. Inside the write's transaction and project
   lock, after the derived harvest dates are recalculated, the plan's full firm
@@ -243,7 +250,8 @@ Only project admins can change it, like the other general project settings.
   `409` with `code: bed_capacity_exceeded` and a `capacity` object that mirrors
   `remaining-area` (`bed_area_sqm`, `overlapping_used_area_sqm`,
   `remaining_area_sqm`, `unallocated_measured_area_sqm`, the interval,
-  `succession_limit`) plus `requested_area_sqm` and `reduction_blocker`.
+  `succession_limit`, `occupying_plans`) plus `requested_area_sqm` and
+  `reduction_blocker`.
   `reduction_blocker` names why the plan's area must not be reduced on this
   route: `rows`, `layout` (placed in Graphic), `individual` or
   `recorded_work` (recorded dates, harvests, harvest allocations or crop
@@ -291,6 +299,11 @@ The open editor also gives two neutral hints that never disable saving (#3354):
 
 ## UI
 
+- **Capacity dialog** ("Beetfläche überschritten", from the phone form, the
+  planting-plan table and a Crop Calendar move): in the remaining-area modes it
+  names up to three of `occupying_plans` with their dates and counts the others
+  ("Belegt durch", #3577). The dialog for an area larger than the whole bed
+  names none.
 - **Planting-plan table:** only previous crops are marked, because only their
   harvest has to end early: the "Ernteende" date gets a dotted underline in
   the theme `info` colour, and the whole cell shows the overlap lines as

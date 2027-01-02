@@ -15,6 +15,7 @@ constant query (a new prefetch) is normally fine; a count that grows with
 
 from collections.abc import Callable
 from datetime import date, timedelta
+from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
@@ -1402,6 +1403,48 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             '/openfarmplanner/api/planting-plans/', PLANTING_PLAN_LIST_QUERIES,
         )
         self.assert_list_query_count('/openfarmplanner/api/harvests/', 7)
+
+    def test_bed_capacity_occupying_plans_cost_no_query_per_plan(self) -> None:
+        """`remaining-area` and the calendar move's 409 name the plans on the bed (#3577)."""
+        def add_plan(crop: Crop, area: str, start: date) -> PlantingPlan:
+            return PlantingPlan.objects.create(
+                crop=crop, bed=self.bed, planting_date=start, project=self.project,
+                season=self.seasons[0], area_usage_sqm=Decimal(area),
+            )
+
+        PlantingPlan.objects.filter(bed=self.bed).delete()
+        moved = add_plan(self.crops[0], '20', date(2020, 8, 1))
+        add_plan(self.crops[1], '1', date(2020, 4, 1))
+        capacity_url = (
+            '/openfarmplanner/api/planting-plans/remaining-area/'
+            f'?bed_id={self.bed.pk}&start_date=2020-04-01&end_date=2020-04-30'
+        )
+        move_url = f'/openfarmplanner/api/planting-plans/{moved.pk}/?check_bed_area=true'
+        season = {'HTTP_X_SEASON_ID': str(self.seasons[0].pk)}
+
+        def measure() -> tuple[list[int], list[int]]:
+            with CaptureQueriesContext(connection) as capacity_queries:
+                capacity = self.client.get(capacity_url, **season)
+            with CaptureQueriesContext(connection) as move_queries:
+                rejected = self.client.patch(
+                    move_url, {'planting_date': '2020-04-01'}, format='json', **season,
+                )
+            self.assertEqual(rejected.status_code, 409, rejected.data)
+            return (
+                [len(capacity.data['occupying_plans']),
+                 len(rejected.data['capacity']['occupying_plans'])],
+                [len(capacity_queries), len(move_queries)],
+            )
+
+        # Warm up connection setup and caches outside the comparison.
+        measure()
+        one_plan, baseline = measure()
+        for index in range(2, ROW_COUNT + 1):
+            add_plan(self.crops[index % ROW_COUNT], '2', date(2020, 4, 1))
+        many_plans, grown = measure()
+
+        self.assertEqual((one_plan, many_plans), ([1, 1], [ROW_COUNT, ROW_COUNT]))
+        self.assertEqual(grown, baseline)
 
     def test_planting_plans_expected_harvest_stays_flat(self):
         """Inherited yield rates, default harvest units, weights and recurring
