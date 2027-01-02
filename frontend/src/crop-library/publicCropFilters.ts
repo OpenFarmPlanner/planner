@@ -48,8 +48,9 @@ export interface PublicCropFilterOptions {
 }
 
 export function getPublicCropFilterOptions(crops: readonly PublicCrop[]): PublicCropFilterOptions {
+  const speciesEntries = crops.filter(crop => !(crop.variety || '').trim());
   const generalEntries = new Map(crops.flatMap<[number, PublicCrop]>(crop => {
-    const general = findSpeciesCrop(crop, crops);
+    const general = findSpeciesCrop(crop, speciesEntries);
     return general ? [[crop.id, general]] : [];
   }));
   const plantHealthValues = new Map(crops.map(crop => [crop.id,
