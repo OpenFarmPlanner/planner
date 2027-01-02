@@ -15,7 +15,15 @@ supplier offers, the dropdown selects the supplier. A single supplier appears
 as plain text. **Assign supplier** opens the shared supplier editor as a
 dialog over Seed demand, where a user can select or create a supplier.
 Missing inputs and package sizes link to their editors. Amounts and package
-suggestions are computed server-side.
+suggestions are computed server-side. Search, the supplier and completeness
+filters and sorting run in the browser on the loaded rows
+([rules](./search.md#seed-demand)).
+
+Choosing a supplier saves only that row: the table stays, the field is
+read-only until the save is answered, and a failed save shows the previous
+supplier again. The endpoint returns the whole list, and `useSeedDemandRows.ts`
+applies only the changed crop's row from it, never over the data of a newer
+request.
 `frontend/src/pages/requirementFlow.ts`, despite the
 name, is *not* part of the calculation — it only decides which "you're
 missing setup step X" empty-state card to show when the project has no

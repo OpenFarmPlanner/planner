@@ -34,6 +34,7 @@ from farm.growth_durations import (
     GROWTH_DURATION_FIELDS,
     growth_duration_type,
     needed_growth_duration_type,
+    offered_growth_durations,
     other_growth_duration_type,
 )
 from farm.models import Crop, EntityRevision, PlantingPlan, Project
@@ -1150,9 +1151,7 @@ def offered_growth_duration_types(
     owner = crop
     if not (crop.cultivation_types or crop.cultivation_type):
         owner = get_general_crop(crop, crop_index) or crop
-    return {item for item in owner.cultivation_types or () if item in GROWTH_DURATION_FIELDS} or {
-        growth_duration_type(owner.cultivation_types, owner.cultivation_type),
-    }
+    return offered_growth_durations(owner.cultivation_types, owner.cultivation_type)
 
 
 def resolve_growth_duration(

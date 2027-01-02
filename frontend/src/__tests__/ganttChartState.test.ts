@@ -25,6 +25,9 @@ import {
   getGanttUnitWidth,
   getPrimaryTouch,
   getReferenceDateFromScroll,
+  getReferencePositionFromScroll,
+  getStoredReferenceColumnOffset,
+  isWidthOnlyScroll,
   getTimelineScrollLeftForDate,
   getTimelineScrollLeftAfterStep,
   isTimelineViewMode,
@@ -590,5 +593,71 @@ describe('getTimelineScrollLeftAfterStep (#906)', () => {
   it('moves by the larger period with Shift', () => {
     expect(getTimelineScrollLeftAfterStep(0, 10000, ViewMode.DAY, 1, true)).toBe(7 * 50);
     expect(getTimelineScrollLeftAfterStep(0, 10000, ViewMode.MONTH, 1, true)).toBe(12 * 150);
+  });
+});
+
+describe('timeline position round trip', () => {
+  const year = new Date().getFullYear();
+  const startDate = new Date(year - 1, 0, 1);
+  const endDate = new Date(year + 2, 11, 31);
+  const leftColumnWidth = 240;
+  const container = (clientWidth: number): HTMLElement =>
+    ({ clientWidth, scrollWidth: 200_000 }) as HTMLElement;
+
+  it.each([ViewMode.DAY, ViewMode.WEEK, ViewMode.MONTH, ViewMode.QUARTER, ViewMode.YEAR])(
+    'stores a %s view precisely enough to restore the same scroll position',
+    (viewMode) => {
+      const unitWidth = getGanttUnitWidth(viewMode);
+      // Odd and even widths, and centers exactly on, just beside and inside a column.
+      for (const width of [811, 826, 1200]) {
+        const halfViewport = (width - leftColumnWidth) / 2;
+        const onBoundary = 5 * unitWidth - halfViewport + Math.ceil(halfViewport / unitWidth) * unitWidth;
+        for (const scrollLeft of [onBoundary, Math.floor(onBoundary), onBoundary - 7, onBoundary + 63]) {
+          const position = getReferencePositionFromScroll(
+            scrollLeft, width, viewMode, startDate, endDate, leftColumnWidth,
+          );
+          const restored = getTimelineScrollLeftForDate(
+            position.referenceDate, viewMode, startDate, container(width), leftColumnWidth,
+            position.referenceColumnOffset,
+          );
+          expect(Math.abs(restored - scrollLeft)).toBeLessThanOrEqual(1);
+
+          const again = getReferencePositionFromScroll(
+            Math.floor(restored), width, viewMode, startDate, endDate, leftColumnWidth,
+          );
+          expect(again.referenceDate).toEqual(position.referenceDate);
+        }
+      }
+    },
+  );
+
+  it('keeps the offset with its date and time scale only', () => {
+    const state = {
+      referenceDate: `${year}-07-01`, referenceColumnOffset: 0.4, timelineViewMode: ViewMode.MONTH,
+    };
+    storeGanttState(KEY, state);
+    expect(getStoredReferenceColumnOffset(getStoredGanttState(KEY), ViewMode.MONTH, startDate, endDate)).toBe(0.4);
+    expect(getStoredReferenceColumnOffset(getStoredGanttState(KEY), ViewMode.YEAR, startDate, endDate)).toBeUndefined();
+
+    storeGanttState(KEY, { referenceDate: `${year}-08-01` });
+    expect(getStoredGanttState(KEY)?.referenceColumnOffset).toBeUndefined();
+  });
+
+  it('still reads a stored date without an offset and centers it', () => {
+    storeGanttState(KEY, { referenceDate: `${year}-07-01`, timelineViewMode: ViewMode.MONTH });
+    const state = getStoredGanttState(KEY);
+    const date = getStoredReferenceDate(state, startDate, endDate) as Date;
+
+    expect(getStoredReferenceColumnOffset(state, ViewMode.MONTH, startDate, endDate)).toBeUndefined();
+    expect(getTimelineScrollLeftForDate(date, ViewMode.MONTH, startDate, container(840), leftColumnWidth))
+      .toBe(getDatePosition(date, ViewMode.MONTH, startDate) - 300);
+  });
+
+  it('tells a scroll caused by a wider view from one by the user', () => {
+    const wider = { scrollLeft: 139, clientWidth: 826, scrollWidth: 965 } as HTMLElement;
+
+    expect(isWidthOnlyScroll(154, wider)).toBe(true);
+    expect(isWidthOnlyScroll(100, wider)).toBe(false);
+    expect(isWidthOnlyScroll(null, wider)).toBe(false);
   });
 });

@@ -8,6 +8,8 @@ Una serie stabilisce quale coltura cresce in quale aiuola e quando. Pianifichi i
 4. Inserisci la data di trapianto (per la semina diretta, la data di semina) e scegli l’aiuola.
 5. Inserisci la superficie usata o il numero di piante. L’altro valore viene calcolato dalle distanze.
 
+Su una coltura, **Aggiungi serie** apre la nuova serie con quella coltura. Senza una stagione, sui dispositivi touch il pulsante fa prima creare la prima stagione.
+
 Con il clic destro duplichi una serie, ad esempio per una semina scalare. Il campo di ricerca e **Filtra** ritrovano ogni voce. Le vocali tedesche con dieresi si trovano anche come ae, oe, ue («Moehre» trova «Möhre»).
 
 Sul telefono, il modulo di una nuova serie preseleziona il **tipo di coltivazione** insieme alla coltura. Il tipo che scegli tu resta quando cambi coltura, se la nuova coltura lo offre. Come nella tabella, il modulo offre solo i tipi di coltivazione della coltura; il tipo salvato di una serie resta, anche se la coltura non lo offre più, finché non lo cambi.

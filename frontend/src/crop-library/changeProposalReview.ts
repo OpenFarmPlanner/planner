@@ -7,6 +7,7 @@
  */
 import type { TFunction } from 'i18next';
 import type {
+  CultivationType,
   PublicCropEarlierDeclinedDecision,
   PublicCropModerationSuggestion,
   PublicCropModeratorNote,
@@ -163,8 +164,9 @@ export function groupLabel(
   fields: readonly string[],
   t: TFunction<'crops'>,
   measurements: Measurements,
+  types?: readonly CultivationType[],
 ): string {
-  return [...new Set(fields.map((field) => getCropFieldLabel(field, t, measurements)))].join(' / ');
+  return [...new Set(fields.map((field) => getCropFieldLabel(field, t, measurements, types)))].join(' / ');
 }
 
 export function proposedGroupFields(group: PublicCropProposalGroupReview): string[] {

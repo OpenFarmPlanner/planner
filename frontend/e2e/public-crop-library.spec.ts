@@ -942,7 +942,7 @@ test('my contributions shows status, field diff, moderator comment, withdraw, an
         expected_proposal_updated_at: review.proposal_updated_at,
         group_decisions: [
           { group: 'notes', decision: 'accept', note: 'Hilfreiche Praxisnotiz.' },
-          { group: 'growth_duration_days', decision: 'reject', note: 'Bleibt beim bisherigen Richtwert.' },
+          { group: 'growth_duration_pre_cultivation_days', decision: 'reject', note: 'Bleibt beim bisherigen Richtwert.' },
         ],
       },
     );

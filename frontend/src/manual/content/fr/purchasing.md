@@ -6,6 +6,7 @@ Le **besoin en semences** indique la quantité de semences nécessaire pour le s
 
 - La quantité découle de la densité de semis de la culture et de la surface planifiée. Pour les séries en rangs, les doses par mètre utilisent la longueur de rang prévue.
 - Définissez un fournisseur par culture. La page propose des combinaisons de conditionnements adaptées. S’il y en a plusieurs, **Aucun fournisseur** annule votre choix.
+- Recherchez par culture, variété ou synonyme, filtrez par **Fournisseur** ou **Incomplètes uniquement** et triez par culture ou fournisseur. Une ligne modifiée reste à sa place jusqu’à ce que vous changiez la recherche, un filtre ou le tri.
 - La vue pépinière du [calendrier de culture](manual:planting-plans#calendrier-de-culture) indique quand semer.
 
 Les plantations de plants achetés n’y figurent pas.

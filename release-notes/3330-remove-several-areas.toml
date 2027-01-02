@@ -1,0 +1,28 @@
+id = "3330-remove-several-areas"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Anbauflächen: Mehrere Beete oder Parzellen mit Strg/Umschalt + Klick auswählen, in einem Schritt entfernen und mit einem Rückgängig zurückholen."
+
+[text.en]
+summary = "Growing areas: select several beds or fields with Ctrl/Shift + click, remove them in one step and bring them back with one undo."
+
+[text.fr]
+summary = "Surfaces de culture : sélectionnez plusieurs planches ou parcelles avec Ctrl/Maj + clic, retirez-les d'un coup et annulez en une fois."
+
+[text.es]
+summary = "Superficies de cultivo: elige varios bancales o parcelas con Ctrl/Mayús + clic, quítalos de una vez y recupéralos con un solo deshacer."
+
+[text.it]
+summary = "Superfici coltivate: seleziona più aiuole o appezzamenti con Ctrl/Maiusc + clic, rimuovili insieme e recuperali con un solo annulla."
+
+[text.pt]
+summary = "Áreas de cultivo: selecione vários canteiros ou parcelas com Ctrl/Shift + clique, remova-os de uma vez e anule tudo num só passo."
+
+[text.nl]
+summary = "Teeltoppervlakken: selecteer meerdere bedden of percelen met Ctrl/Shift + klik, verwijder ze in één keer en herstel ze in één stap."
+
+[text.sv]
+summary = "Odlingsytor: markera flera bäddar eller skiften med Ctrl/Shift och klick, ta bort dem i ett steg och ångra allt på en gång."

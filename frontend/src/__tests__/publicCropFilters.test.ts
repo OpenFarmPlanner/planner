@@ -156,20 +156,39 @@ describe('matchesPublicCropFilters', () => {
 
   describe('numeric ranges', () => {
     it('applies a minimum, inclusively', () => {
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 30 }), filters({ growthDaysMin: '30' }), testMeasurements())).toBe(true);
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 29 }), filters({ growthDaysMin: '30' }), testMeasurements())).toBe(false);
+      expect(matchesPublicCropFilters(crop({ growth_duration_pre_cultivation_days: 30 }), filters({ growthDaysMin: '30' }), testMeasurements())).toBe(true);
+      expect(matchesPublicCropFilters(crop({ growth_duration_pre_cultivation_days: 29 }), filters({ growthDaysMin: '30' }), testMeasurements())).toBe(false);
     });
 
     it('applies a maximum, inclusively', () => {
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 60 }), filters({ growthDaysMax: '60' }), testMeasurements())).toBe(true);
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 61 }), filters({ growthDaysMax: '60' }), testMeasurements())).toBe(false);
+      expect(matchesPublicCropFilters(crop({ growth_duration_pre_cultivation_days: 60 }), filters({ growthDaysMax: '60' }), testMeasurements())).toBe(true);
+      expect(matchesPublicCropFilters(crop({ growth_duration_pre_cultivation_days: 61 }), filters({ growthDaysMax: '60' }), testMeasurements())).toBe(false);
     });
 
     it('applies both ends together', () => {
       const range = filters({ growthDaysMin: '30', growthDaysMax: '60' });
 
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 45 }), range, testMeasurements())).toBe(true);
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 90 }), range, testMeasurements())).toBe(false);
+      expect(matchesPublicCropFilters(crop({ growth_duration_pre_cultivation_days: 45 }), range, testMeasurements())).toBe(true);
+      expect(matchesPublicCropFilters(crop({ growth_duration_pre_cultivation_days: 90 }), range, testMeasurements())).toBe(false);
+    });
+
+    it('matches either growth duration, or that of the cultivation type chosen (#3500)', () => {
+      const both = crop({
+        cultivation_types: ['pre_cultivation', 'direct_sowing'],
+        growth_duration_pre_cultivation_days: 52, growth_duration_direct_sowing_days: 66,
+      });
+      const matches = (values: Parameters<typeof filters>[0], entry = both) => (
+        matchesPublicCropFilters(entry, filters(values), testMeasurements())
+      );
+
+      expect(matches({ growthDaysMin: '60' })).toBe(true);
+      expect(matches({ growthDaysMax: '60' })).toBe(true);
+      // No single duration lies in between.
+      expect(matches({ growthDaysMin: '55', growthDaysMax: '60' })).toBe(false);
+      expect(matches({ growthDaysMin: '60', cultivationType: 'pre_cultivation' })).toBe(false);
+      expect(matches({ growthDaysMin: '60', cultivationType: 'direct_sowing' })).toBe(true);
+      // A value of a type the entry no longer offers is not shown, so it does not match.
+      expect(matches({ growthDaysMin: '60' }, { ...both, cultivation_types: ['pre_cultivation'] })).toBe(false);
     });
 
     it('excludes a crop with no value once a bound is set', () => {

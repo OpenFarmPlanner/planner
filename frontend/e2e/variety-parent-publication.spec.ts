@@ -111,7 +111,7 @@ for (const { language, text, height } of [
       expect(linked.source_public_crop).toBe(publicParent.id);
       expect(linked.name).toBe(existing.name);
       expect(linked.growth_duration_days).toBe(60);
-      expect(linked.library_pinned_fields).toContain('growth_duration_days');
+      expect(linked.library_pinned_fields).toContain('growth_duration_pre_cultivation_days');
       expect(linked.notes).toBe('Synthetic library notes');
       const published = await apiRequest<Crop>(page, 'GET', `/crops/${variety.id}/`);
       expect(published.source_public_crop).toBeTruthy();

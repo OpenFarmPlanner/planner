@@ -8,6 +8,8 @@ Ein Anbauplan legt fest, welche Kultur wann auf welchem Beet wächst. Du planst 
 4. Trage den Pflanztermin ein – bei Direktsaat den Aussaattermin – und wähle das Beet.
 5. Gib die genutzte Fläche oder die Pflanzenanzahl ein. Der jeweils andere Wert wird aus den Pflanzabständen berechnet.
 
+An einer Kultur öffnet **Anbauplan hinzufügen** den neuen Anbauplan mit dieser Kultur. Gibt es noch keine Saison, führt die Schaltfläche auf Touch-Geräten zuerst durch das Anlegen der ersten Saison.
+
 Per Rechtsklick duplizierst du einen Anbauplan, zum Beispiel für eine Folgesaat. Über das Suchfeld und **Filter** findest du einzelne Einträge wieder. Umlaute findest du auch als ae, oe, ue („Moehre“ findet „Möhre“).
 
 Auf dem Handy wählt das Formular eines neuen Anbauplans mit der Kultur auch deren **Anbauart** vor. Eine selbst gewählte Anbauart bleibt beim Kulturwechsel, wenn die neue Kultur sie anbietet. Zur Auswahl stehen dort wie in der Tabelle nur die Anbauarten der Kultur; die gespeicherte Anbauart eines Anbauplans bleibt, auch wenn die Kultur sie nicht mehr anbietet, bis du sie änderst.

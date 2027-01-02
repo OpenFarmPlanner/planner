@@ -116,6 +116,12 @@ export const PAGE_SHORTCUT_HELP_GROUPS: readonly PageShortcutHelpGroup[] = [
     ],
   },
   {
+    titleKey: 'commandPalette.allPageShortcuts.seedDemand.title',
+    entries: [
+      { labelKey: 'commandPalette.allPageShortcuts.seedDemand.search', shortcutHint: '/' },
+    ],
+  },
+  {
     titleKey: 'commandPalette.allPageShortcuts.suppliers.title',
     entries: [
       { labelKey: 'commandPalette.allPageShortcuts.suppliers.create', shortcutHint: CREATE_SHORTCUT_HINT },

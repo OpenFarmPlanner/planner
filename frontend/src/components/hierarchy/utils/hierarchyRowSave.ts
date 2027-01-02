@@ -274,14 +274,19 @@ async function saveLocationRow(
   }
 
   const existingLocation = locations.find((locationItem) => locationItem.id === row.locationId);
-  const updated = await locationAPI.update(row.locationId!, {
-    ...(existingLocation ?? {}),
-    id: row.locationId!,
-    name: row.name,
-    notes: row.notes,
-    length_m: lengthM,
-    width_m: widthM,
-  });
+  let updated: Awaited<ReturnType<typeof locationAPI.update>>;
+  try {
+    updated = await locationAPI.update(row.locationId!, {
+      ...(existingLocation ?? {}),
+      id: row.locationId!,
+      name: row.name,
+      notes: row.notes,
+      length_m: lengthM,
+      width_m: widthM,
+    });
+  } catch (err) {
+    throw new Error(extractApiErrorMessage(err, t, t("errors.save"), "area_save"), { cause: err });
+  }
 
   setLocations((previousLocations) =>
     previousLocations.map((locationItem) =>

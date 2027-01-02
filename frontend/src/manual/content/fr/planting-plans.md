@@ -8,6 +8,8 @@ Une série définit quelle culture pousse sur quelle planche, et quand. Vous pla
 4. Saisissez la date de plantation – pour un semis direct, la date de semis – et choisissez la planche.
 5. Saisissez la surface occupée ou le nombre de plants. L’autre valeur est calculée à partir de l’espacement.
 
+Sur une culture, **Ajouter une série** ouvre la nouvelle série avec cette culture. Sans saison, le bouton des appareils tactiles vous fait d’abord créer la première saison.
+
 Un clic droit duplique une série, par exemple pour un semis échelonné. Le champ de recherche et **Filtrer** retrouvent une entrée. Les trémas allemands se tapent aussi ae, oe, ue (« Moehre » trouve « Möhre »).
 
 Sur mobile, le formulaire d’une nouvelle série présélectionne le **mode de culture** avec la culture. Un mode que vous choisissez vous-même reste quand vous changez de culture, si la nouvelle culture le propose. Comme dans le tableau, le formulaire ne propose que les modes de culture de la culture ; le mode enregistré d’une série reste, même si la culture ne le propose plus, jusqu’à ce que vous le changiez.

@@ -499,6 +499,10 @@
       "suppliers": {
         "title": "Fornitori",
         "create": "Aggiungi fornitore"
+      },
+      "seedDemand": {
+        "title": "Fabbisogno di sementi",
+        "search": "Attiva ricerca fabbisogno di sementi"
       }
     },
     "versionHistoryTitle": "Cronologia delle versioni",

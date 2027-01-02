@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AxiosError, type AxiosResponse } from 'axios';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import FieldsBedsHierarchyMobile from '../pages/FieldsBedsHierarchyMobile';
@@ -11,10 +12,14 @@ const {
   locationUpdateMock,
   fieldCreateMock,
   bedCreateMock,
+  fieldUpdateMock,
+  bedUpdateMock,
 } = vi.hoisted(() => ({
   locationUpdateMock: vi.fn(),
   fieldCreateMock: vi.fn(),
   bedCreateMock: vi.fn(),
+  fieldUpdateMock: vi.fn(),
+  bedUpdateMock: vi.fn(),
 }));
 
 vi.mock('../api/api', async () => {
@@ -28,10 +33,12 @@ vi.mock('../api/api', async () => {
     fieldAPI: {
       ...actual.fieldAPI,
       create: fieldCreateMock,
+      update: fieldUpdateMock,
     },
     bedAPI: {
       ...actual.bedAPI,
       create: bedCreateMock,
+      update: bedUpdateMock,
     },
   };
 });
@@ -310,5 +317,70 @@ describe('FieldsBedsHierarchyMobile sheet of a phone (#3473)', () => {
     const items = await screen.findAllByRole('menuitem');
     expect(items.length).toBeGreaterThan(1);
     items.forEach((item) => expect(item).not.toHaveTextContent(/Einfg|Strg\+|⌘/));
+  });
+});
+
+describe('FieldsBedsHierarchyMobile cancelled measurement dialog (#3459)', () => {
+  beforeEach(() => {
+    locationUpdateMock.mockReset();
+    fieldUpdateMock.mockReset();
+    bedUpdateMock.mockReset();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  // What a write rejects with once the measurement dialog was cancelled.
+  const cancelledDialog = (): AxiosError => new AxiosError(
+    'Request failed with status code 409', 'ERR_BAD_REQUEST', undefined, undefined,
+    { status: 409, data: { code: 'geometry_preview_required' } } as AxiosResponse,
+  );
+
+  const saveNewLength = async (rows: RegExp[]): Promise<HTMLElement> => {
+    const user = userEvent.setup();
+    render(
+      <MobileHierarchyHarness
+        initialLocations={[{ id: 1, name: 'Hofstelle', length_m: 100, width_m: 50 }]}
+        initialFields={[{ id: 10, name: 'Nordfeld', location: 1, length_m: 30, width_m: 10 }]}
+        initialBeds={[{ id: 101, name: 'Beet 1', field: 10, length_m: 20, width_m: 1 }]}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Aufklappen: Hofstelle' }));
+    await user.click(screen.getByRole('button', { name: 'Aufklappen: Nordfeld' }));
+    await user.click(screen.getByRole('button', { name: rows[0] }));
+    const sheet = await screen.findByRole('dialog');
+    const length = within(sheet).getByLabelText('Länge (m)');
+    await user.clear(length);
+    await user.type(length, '18');
+    await user.click(within(sheet).getByRole('button', { name: 'Speichern' }));
+    return sheet;
+  };
+
+  it.each([
+    ['location', /^Hofstelle/, locationUpdateMock],
+    ['parcel', /^Nordfeld/, fieldUpdateMock],
+    ['bed', /^Beet 1/, bedUpdateMock],
+  ])('does not report a failed save for a %s', async (_type, row, updateMock) => {
+    updateMock.mockRejectedValue(cancelledDialog());
+
+    const sheet = await saveNewLength([row]);
+
+    const notice = await within(sheet).findByRole('alert');
+    expect(notice).toHaveTextContent('Die Maße wurden nicht geändert.');
+    expect(notice).toHaveClass('MuiAlert-colorInfo');
+    expect(screen.queryByText(/Fehler beim Speichern/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Request failed|409/)).not.toBeInTheDocument();
+    expect(within(sheet).getByLabelText('Länge (m)')).toHaveValue('18');
+  });
+
+  it.each([
+    ['location', /^Hofstelle/, locationUpdateMock, 'Fehler beim Speichern'],
+    ['bed', /^Beet 1/, bedUpdateMock, 'Fehler beim Speichern des Beets'],
+  ])('keeps the localized message of a real failure for a %s', async (_type, row, updateMock, message) => {
+    updateMock.mockRejectedValue(new AxiosError('Network Error', 'ERR_NETWORK'));
+
+    const sheet = await saveNewLength([row]);
+
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(message);
+    expect(screen.queryByText(/Network Error/)).not.toBeInTheDocument();
   });
 });

@@ -60,6 +60,8 @@ export interface RootLayoutOutletContext {
   hasSeasons: boolean;
   /** Opens the shared suggested-season creation dialog. */
   requestSeasonCreation: () => void;
+  /** The same dialog; once the season is created, the app opens `destination`. */
+  requestSeasonCreationThenOpen: (destination: string) => void;
   /** Opens the topbar's existing season picker. */
   requestSeasonSelection?: () => void;
   openProjectHistory?: () => void;

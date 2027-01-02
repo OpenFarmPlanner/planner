@@ -29,6 +29,9 @@ import { usePlantFamilies } from '../../crops/plantFamilies';
 import { CropSearchFilterButton, CropSearchToolbar } from '../../crops/CropSearchToolbar';
 import { formatAnnualHarvestWindow } from '../../crops/annualHarvestWindow';
 import { findSpeciesCrop } from '../../crops/cropHierarchy';
+import {
+  GROWTH_DURATION_FIELDS, growthDurationLabelKey, publicCropGrowthDurationTypes,
+} from '../../crops/growthDurations';
 import { filterCropGroupsForSearch } from '../../crops/cropGroupSearch';
 import {
   normalizePublicCropSearchQuery,
@@ -344,6 +347,7 @@ export function PublicCropLibraryDialog({
     }
   };
   const selectedParent = useMemo(() => findSpeciesCrop(selectedCrop, crops), [selectedCrop, crops]);
+  const growthDurationTypes = selectedCrop ? publicCropGrowthDurationTypes(selectedCrop, selectedParent) : [];
   const isPerennial = (
     selectedCrop?.recommended_planning_type || selectedParent?.recommended_planning_type
   ) === 'perennial';
@@ -558,9 +562,11 @@ export function PublicCropLibraryDialog({
                     </Typography>
                   ) : (
                     <>
-                      <Typography variant="body2" sx={{ lineHeight: 1.35 }}>
-                        <strong>{t('form.growthDurationDays')}:</strong> {selectedCrop.growth_duration_days ?? t('noData')}
-                      </Typography>
+                      {growthDurationTypes.map((type) => (
+                        <Typography key={type} variant="body2" sx={{ lineHeight: 1.35 }}>
+                          <strong>{t(growthDurationLabelKey(type, growthDurationTypes))}:</strong> {selectedCrop[GROWTH_DURATION_FIELDS[type]] ?? t('noData')}
+                        </Typography>
+                      ))}
                       <Typography variant="body2" sx={{ lineHeight: 1.35 }}>
                         <strong>{t('form.harvestDurationDays')}:</strong> {selectedCrop.harvest_duration_days ?? t('noData')}
                       </Typography>

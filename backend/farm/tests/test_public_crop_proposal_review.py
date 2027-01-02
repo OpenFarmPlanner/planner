@@ -49,6 +49,8 @@ from farm.services.public_crops import (
 from farm.tests.api_base import User
 from notifications.models import Notification
 
+GROWTH_FIELD = 'growth_duration_pre_cultivation_days'
+
 API = '/openfarmplanner/api/public-crops/'
 
 
@@ -188,7 +190,7 @@ class PublicCropProposalReviewTest(ProposalReviewCase):
 
     def test_unchanged_and_already_applied_groups_are_no_ops(self):
         entry = self._entry(notes='Old note')
-        proposal = self._submit(entry, {'notes': 'New note', 'growth_duration_days': 50})
+        proposal = self._submit(entry, {'notes': 'New note', GROWTH_FIELD: 50})
         self._edit(entry, {'notes': 'New note'})
         entry.refresh_from_db()
         version = entry.version
@@ -198,7 +200,7 @@ class PublicCropProposalReviewTest(ProposalReviewCase):
 
         self.assertEqual(
             self._statuses(review),
-            {'growth_duration_days': GROUP_UNCHANGED, 'notes': GROUP_ALREADY_APPLIED},
+            {GROWTH_FIELD: GROUP_UNCHANGED, 'notes': GROUP_ALREADY_APPLIED},
         )
         self.assertEqual(review['status'], REVIEW_APPROVABLE)
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
@@ -1769,7 +1771,7 @@ class PublicCropBulkApprovalTest(ProposalReviewCase):
         proposal, parent, parent_entry = self._unlinked_variety_proposal_with_parent_pins(
             'Lazio',
             slug='empty-pin-botanical',
-            pin_fields=['botanical_name', 'growth_duration_days'],
+            pin_fields=['botanical_name', 'growth_duration_pre_cultivation_days'],
             parent_kwargs={'botanical_name': 'Local spinacia'},
         )
         # Emptying the pinned field before approval updates the parent crop.
@@ -1784,11 +1786,11 @@ class PublicCropBulkApprovalTest(ProposalReviewCase):
         proposal.refresh_from_db()
         self.assertEqual(parent.source_public_crop_id, parent_entry.pk)
         self.assertEqual(parent.botanical_name, '')
-        self.assertEqual(parent.library_pinned_fields, ['growth_duration_days'])
+        self.assertEqual(parent.library_pinned_fields, ['growth_duration_pre_cultivation_days'])
         # The stored submission keeps the contributor's original decision.
         self.assertEqual(
             proposal.proposed_data['_variety_parent']['pin_fields'],
-            ['botanical_name', 'growth_duration_days'],
+            ['botanical_name', 'growth_duration_pre_cultivation_days'],
         )
 
         # Compatibility with #3164 Part 2 approval undo snapshot.

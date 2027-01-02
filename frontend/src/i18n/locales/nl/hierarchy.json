@@ -786,5 +786,8 @@
     "cultivationEnvironmentLocation": "De teeltomgeving stel je in op het perceel.",
     "cultivationEnvironmentBed": "De teeltomgeving stel je in op het bovenliggende perceel.",
     "projectReadOnly": "Dit project is alleen-lezen voor jou."
+  },
+  "selection": {
+    "sameKindAndSite": "Alleen bedden of alleen percelen van één locatie kunnen samen worden geselecteerd."
   }
 }

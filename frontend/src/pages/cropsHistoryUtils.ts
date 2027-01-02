@@ -4,7 +4,8 @@ import { formatSpecificProperties, type SpecificProperties } from '../crops/spec
 import { isAxiosError } from 'axios';
 import type { TFunction } from 'i18next';
 import { extractApiErrorMessage } from '../api/errors';
-import type { CropHistoryChange, CropHistoryEntry, CropTimingWindow, ImportUndoIssue } from '../api/types';
+import type { CropHistoryChange, CropHistoryEntry, CropTimingWindow, CultivationType, ImportUndoIssue } from '../api/types';
+import { plainGrowthDurationLabelKey } from '../crops/growthDurations';
 import { formatSiteHealthValue, normalizeLightRequirements } from '../crops/siteHealth';
 import { HARVEST_UNITS } from '../harvests/harvestDisplay';
 import { getSeedTypeLabel } from '../crops/seedType';
@@ -138,10 +139,16 @@ export function isCurrentHistoryEntry(
   return entry.is_current_version ?? index === 0;
 }
 
-/** Localized label for a raw crop field name, for any surface that shows one. */
-export function getCropFieldLabel(field: string, t: TFunction<'crops'>, measurements: Measurements): string {
+/**
+ * Localized label for a raw crop field name, for any surface that shows one.
+ * `types` are the cultivation types the surface is about, if it knows them: a
+ * growth duration names its type only where both occur.
+ */
+export function getCropFieldLabel(
+  field: string, t: TFunction<'crops'>, measurements: Measurements, types?: readonly CultivationType[],
+): string {
   const kind = cropFieldKind(field);
-  return t(HISTORY_FIELD_LABEL_KEYS[field] ?? 'history.fieldLabels.fallback', {
+  return t(plainGrowthDurationLabelKey(field, types) ?? HISTORY_FIELD_LABEL_KEYS[field] ?? 'history.fieldLabels.fallback', {
     unit: kind ? measurements.unit(kind) : undefined,
   });
 }

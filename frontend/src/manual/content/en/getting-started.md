@@ -15,7 +15,7 @@ In a new project, the **Overview** shows the "Project start" checklist. It guide
 1. **Add field**, see [Growing areas](manual:growing-areas).
 2. **Add bed**.
 3. **Add crop**, see [Crops](manual:crops).
-4. **Create season**, see [Seasons](manual:projects-and-seasons#seasons).
+4. **Create season**, see [Seasons](manual:projects-and-seasons#seasons). The dialog suggests the current season, or the following one during its last three months. You can change the year.
 5. **Add planting plan**, see [Planting plans](manual:planting-plans).
 
 After that, the Overview shows the tasks of the active season.

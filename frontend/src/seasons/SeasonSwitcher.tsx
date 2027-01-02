@@ -73,6 +73,8 @@ interface SeasonCreateSuggestionDialogProps {
   controller: UseActiveSeasonReturn;
   open: boolean;
   onClose: () => void;
+  /** Route to open once the created season is active. */
+  destination?: string;
   /**
    * Close the dialog (no season is created) and open the project settings page
    * scrolled to the season-pattern section.
@@ -122,18 +124,17 @@ function getSeasonCreateErrorMessage(
 }
 
 export function SeasonCreateSuggestionDialog(props: SeasonCreateSuggestionDialogProps) {
-  const { controller, open, onClose } = props;
+  const { controller, open, onClose, destination } = props;
   const options = controller.seasonCreationOptions;
-  if (options?.first_season && options.due_period) {
+  if (options?.first_season) {
     return open ? <FirstSeasonDialog
-      defaultYear={Number(options.due_period.start_date.slice(0, 4))}
       defaultMonth={options.start_month}
       existingDay={options.start_day}
       onClose={onClose}
       onCreate={async (year, month) => {
         const season = await controller.createFirstSeason(year, month);
         onClose();
-        controller.switchSeason(season.id);
+        controller.switchSeason(season.id, destination);
       }}
     /> : null;
   }
@@ -144,6 +145,7 @@ function SuggestedSeasonDialog({
   controller,
   open,
   onClose,
+  destination,
   onEditSeasonPattern,
 }: SeasonCreateSuggestionDialogProps) {
   const { t } = useTranslation(['navigation', 'common', 'hierarchy']);
@@ -458,7 +460,8 @@ function SuggestedSeasonDialog({
       }
       resetTransientState();
       onClose();
-      switchSeason(seasonToActivate.id);
+      if (destination) switchSeason(seasonToActivate.id, destination);
+      else switchSeason(seasonToActivate.id);
     } catch (error) {
       const code = extractApiErrorCode(error);
       if (code === 'season_copy_source_not_earlier' || code === 'source_season_not_found') {

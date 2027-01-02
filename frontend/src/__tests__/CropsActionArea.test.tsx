@@ -190,8 +190,13 @@ function renderCrops(initialPath = '/crops'): ReturnType<typeof render> {
   );
 }
 
-function renderCropsWithoutSeason(): ReturnType<typeof render> {
-  const outletContext = { activeSeason: null, activeSeasonLoaded: true, requestSeasonCreation: vi.fn() };
+function renderCropsWithoutSeason(
+  requestSeasonCreationThenOpen: (destination: string) => void = vi.fn(),
+): ReturnType<typeof render> {
+  const outletContext = {
+    activeSeason: null, activeSeasonLoaded: true,
+    requestSeasonCreation: vi.fn(), requestSeasonCreationThenOpen,
+  };
   return render(
     <MemoryRouter initialEntries={['/crops?cropId=1']}>
       <Routes>
@@ -1163,5 +1168,31 @@ describe('Crops action area', () => {
     expect(screen.getByTestId('create-plan-disabled-tooltip')).toHaveTextContent('Lege zuerst eine Saison an.');
     expect(screen.queryByText('Noch keine Saison angelegt')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Saison anlegen' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [true, '/app/planting-plans?cropId=1'],
+    [false, '/app/planting-plans'],
+  ])('leads to the missing season from the plan action on touch devices (beds: %s)', async (hasBeds, destination) => {
+    if (!hasBeds) bedListMock.mockResolvedValue({ data: { results: [] } });
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = (query: string) => ({
+      matches: query === '(pointer: coarse)', media: query, onchange: null,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: () => false,
+      addListener: vi.fn(), removeListener: vi.fn(),
+    });
+    try {
+      const requestSeasonCreationThenOpen = vi.fn();
+      renderCropsWithoutSeason(requestSeasonCreationThenOpen);
+      await screen.findByTestId('crop-row-1');
+
+      const createPlanButton = screen.getByRole('button', { name: 'Anbauplan erstellen' });
+      await waitFor(() => expect(createPlanButton).toBeEnabled());
+      fireEvent.click(createPlanButton);
+
+      expect(requestSeasonCreationThenOpen).toHaveBeenCalledExactlyOnceWith(destination);
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

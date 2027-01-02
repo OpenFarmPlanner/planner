@@ -86,7 +86,10 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
   **Correct measurements** is also available in area menus and previews the
   retroactive interval before confirmation. A recorded area without dimensions
   can be corrected as an area. List, detail pages and Graphic share this
-  workflow. The future Map uses the same semantics for measurements.
+  workflow. Cancelling the dialog keeps the measurements and is not a failed
+  save (#3459): the table says so at the row and returns the focus to the
+  edited cell, and the phone sheet shows the same sentence as a notice.
+  `isGeometryChangeCancelled` tells such a rejection from a real failure. The future Map uses the same semantics for measurements.
 - **Undo.** The history entry's Undo calls `undo_geometry_change`. It removes a physical change, including restoring the applicability of its original setup, or restores corrected facts when current plans still fit the previous facts and no later edit relies on the change. Newly recorded or uncertain cultivation also protects a physical change from Undo. Otherwise the server reports `geometry_undo_changed` or `geometry_undo_blocked`.
 - **Mirror and project restore.**
   - **Mirror refresh:** the present-row mirror always reflects the version in effect today. A physical change that comes into effect is copied onto the row at the project's next write request, with an internal revision.

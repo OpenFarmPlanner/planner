@@ -1,0 +1,28 @@
+id = "3334-calendar-remembered-period"
+category = "fixed"
+highlight = false
+link = "/app/gantt-chart"
+
+[text.de]
+summary = "Der Anbaukalender öffnet wieder genau beim zuletzt sichtbaren Zeitraum, auch wenn sich zwischendurch die Fensterbreite geändert hat."
+
+[text.en]
+summary = "The crop calendar now reopens exactly at the period you last saw, even if the window width changed in the meantime."
+
+[text.fr]
+summary = "Le calendrier de culture rouvre exactement sur la dernière période affichée, même si la largeur de la fenêtre a changé."
+
+[text.es]
+summary = "El calendario de cultivo vuelve a abrirse exactamente en el último periodo visto, aunque haya cambiado el ancho de la ventana."
+
+[text.it]
+summary = "Il calendario colturale si riapre esattamente sull’ultimo periodo visto, anche se la larghezza della finestra è cambiata."
+
+[text.pt]
+summary = "O calendário de cultivo volta a abrir exatamente no último período visto, mesmo que a largura da janela tenha mudado."
+
+[text.nl]
+summary = "De teeltkalender opent weer precies bij de laatst bekeken periode, ook als de vensterbreedte intussen is veranderd."
+
+[text.sv]
+summary = "Odlingskalendern öppnas nu exakt vid den senast visade perioden, även om fönstrets bredd har ändrats under tiden."

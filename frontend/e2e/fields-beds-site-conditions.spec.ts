@@ -48,7 +48,10 @@ test.describe('related planting plans', () => {
     const plan = results.find(item => item.bed !== null);
     expect(plan).toBeDefined();
     const bed = await apiRequest<Entity>(page, 'GET', `/beds/${plan!.bed}/`);
-    await page.evaluate(() => localStorage.setItem('ui.language', 'fr'));
+    await page.evaluate(() => {
+      localStorage.setItem('ui.language', 'fr');
+      localStorage.setItem('ui.language.pendingChoice', 'fr');
+    });
     await page.setViewportSize({ width: 375, height: 800 });
 
     let failPlans = true;

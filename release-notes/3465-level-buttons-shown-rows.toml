@@ -1,0 +1,27 @@
+id = "3465-level-buttons-shown-rows"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "„−“ und „+“ richten sich nur noch nach den Zeilen, die Suche und Filter zeigen. Ausgeblendete Zeilen bleiben auf- oder zugeklappt wie zuvor."
+
+[text.en]
+summary = "“−” and “+” now follow only the rows that search and filters show. Hidden rows stay open or closed as before."
+
+[text.fr]
+summary = "« − » et « + » suivent désormais les seules lignes affichées par la recherche et les filtres. Les lignes masquées ne changent pas."
+
+[text.es]
+summary = "«−» y «+» atienden solo a las filas que muestran la búsqueda y los filtros. Las filas ocultas siguen como estaban."
+
+[text.it]
+summary = "«−» e «+» seguono ora solo le righe mostrate da ricerca e filtri. Le righe nascoste restano aperte o chiuse come prima."
+
+[text.pt]
+summary = "«−» e «+» seguem agora apenas as linhas mostradas pela pesquisa e pelos filtros. As linhas ocultas ficam como estavam."
+
+[text.nl]
+summary = "‘−’ en ‘+’ kijken nu alleen naar de rijen die zoeken en filters tonen. Verborgen rijen blijven open of dicht zoals ze waren."
+
+[text.sv]
+summary = "”−” och ”+” utgår nu bara från raderna som sökning och filter visar. Dolda rader förblir utfällda eller hopfällda som förut."

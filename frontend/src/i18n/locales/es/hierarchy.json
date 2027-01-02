@@ -836,5 +836,8 @@
     "cultivationEnvironmentLocation": "El entorno de cultivo se define en la parcela.",
     "cultivationEnvironmentBed": "El entorno de cultivo se define en la parcela principal.",
     "projectReadOnly": "Este proyecto es de solo lectura para ti."
+  },
+  "selection": {
+    "sameKindAndSite": "Solo se pueden seleccionar juntos bancales o parcelas de una misma ubicación."
   }
 }

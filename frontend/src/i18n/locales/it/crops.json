@@ -228,6 +228,8 @@
     "discardSupplierEntryNamed": "Scarta voce: {{supplier}}",
     "addAnotherSupplier": "Assegna un altro fornitore",
     "supplierEntryUnselected": "Nessun fornitore selezionato",
+    "supplierEditExisting": "Modifica i dati esistenti",
+    "supplierOfferOpened": "Aperti i dati esistenti di {{supplier}}",
     "packageSizesGroup": "Formati delle confezioni",
     "supplierSeedGroup": "Sementi",
     "supplierMoreGroup": "Altre informazioni",
@@ -269,7 +271,6 @@
     "notesPlaceholder": "Informazioni aggiuntive…",
     "growthDurationDays": "Durata della coltura (giorni)",
     "growthDurationDaysPlaceholder": "es. 56",
-    "growthDurationDaysHelp": "Tempo dalla data di trapianto all'inizio della raccolta.",
     "growthDurationDirectSowingDays": "Semina diretta: durata della coltura (giorni)",
     "growthDurationDirectSowingDaysHelp": "Tempo dalla semina nell'aiuola all'inizio della raccolta.",
     "growthDurationPreCultivationDays": "Trapianto: durata della coltura (giorni)",
@@ -430,6 +431,31 @@
     "inheritedValuesChange_other": "In seguito le varietà ereditano da «{{name}}». I loro valori ereditati cambiano."
   },
   "seedDemand": {
+    "search": {
+      "ariaLabel": "Cerca nel fabbisogno di sementi",
+      "withoutSupplier": "Senza fornitore",
+      "incompleteOnly": "Solo incomplete",
+      "sortOptions": {
+        "cropAsc": "Coltura, dalla A alla Z",
+        "cropDesc": "Coltura, dalla Z alla A",
+        "supplierAsc": "Fornitore, dalla A alla Z",
+        "supplierDesc": "Fornitore, dalla Z alla A"
+      },
+      "count_one": "{{count}} coltura",
+      "count_many": "{{count}} colture",
+      "count_other": "{{count}} colture",
+      "filteredCount_one": "{{shown}} di {{count}} coltura",
+      "filteredCount_many": "{{shown}} di {{count}} colture",
+      "filteredCount_other": "{{shown}} di {{count}} colture",
+      "showResults_one": "Mostra {{count}} coltura",
+      "showResults_many": "Mostra {{count}} colture",
+      "showResults_other": "Mostra {{count}} colture",
+      "empty": {
+        "titleWithQuery": "Nessuna coltura trovata per «{{query}}»",
+        "title": "Nessuna coltura trovata",
+        "hint": "Modifica la ricerca o i filtri."
+      }
+    },
     "title": "Fabbisogno di sementi",
     "loadError": "Impossibile caricare il fabbisogno di sementi.",
     "saveError": "Impossibile salvare la selezione del fornitore.",
@@ -1193,7 +1219,6 @@
         "cropSpecies": "Specie coltivata",
         "name": "Specie coltivata",
         "variety": "Varietà",
-        "growthDurationDays": "Durata della coltura (giorni)",
         "harvestDurationDays": "Durata della raccolta (giorni)",
         "propagationDurationDays": "Durata in vivaio (giorni)",
         "cropFamily": "Famiglia botanica",
@@ -2362,7 +2387,6 @@
           "nutrient_demand": "Fabbisogno nutritivo",
           "cultivation_type": "Tipo di coltivazione principale",
           "cultivation_types": "Tipi di coltivazione",
-          "growth_duration_days": "Durata della coltura (giorni)",
           "harvest_duration_days": "Durata della raccolta (giorni)",
           "propagation_duration_days": "Durata in vivaio (giorni)",
           "harvest_method": "Unità di resa",

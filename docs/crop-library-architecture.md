@@ -663,18 +663,8 @@ The public Crop Library follows an open-data model:
   value differs from the crop's *effective* one. A Sorte that inherits a field
   from its general Kultur, and whose library value equals that inherited
   value, keeps inheriting instead of gaining a frozen local override.
-- **Growth duration (#3500).** A project crop stores a growth duration per
-  cultivation type ([data-model.md](data-model.md#growth-durations-per-cultivation-type-3500)),
-  an entry still one `growth_duration_days`. Publishing sends the value of the
-  crop's default type. Against a linked entry, the value compared, pulled and
-  pushed is the one for the **entry's** default type, or for the crop's own
-  default type when the crop does not offer the entry's
-  (`_entry_growth_duration_field()` in `public_crops.py`). The crop's other value
-  is never a difference, never marks the crop as modified and is never
-  overwritten or cleared by an update. When a push also changes the entry's
-  cultivation types so that another type becomes its default, the duration of
-  that type goes along, unless it is pinned or empty. The pin keeps the name
-  `growth_duration_days`.
+- **Growth durations (#3500).** See
+  [growth durations of an entry](#growth-durations-of-an-entry-3500).
 - **Locally pinned fields ("Nur lokal").** A linked crop can keep single
   values locally on purpose — a growing or harvest duration, a yield or a
   spacing that differs because of climate or altitude — while every other
@@ -904,7 +894,7 @@ The public Crop Library follows an open-data model:
   species-level publish, where the backend forces an empty variety anyway.
 - The comparison resolves inheritance before diffing: `buildPublicCropUpdatePayload`
   overlays `effective_values` for every field in `inherited_fields`, so a Sorte
-  that only inherits e.g. `growth_duration_days` from its general Kultur is not
+  that only inherits e.g. `harvest_duration_days` from its general Kultur is not
   shown as clearing the public value (`privateValue` "Nicht angegeben"). The
   server-side payload resolves the same fields through `resolve_crop_field`,
   except the inherited values of a species-linked Sorte, which stay with the
@@ -2102,6 +2092,44 @@ propagation durations), seasonal time windows (project-only), plant spacing, yie
 germination, site and plant health, companion planting, display colour, notes
 (project form only).
 
+### Growth durations of an entry (#3500)
+
+An entry stores one growth duration per cultivation type, in the same two columns
+as a project crop ([data-model.md](data-model.md#growth-durations-per-cultivation-type-3500)).
+Each is a library field of its own: compared, pulled, shared, pinned, reviewed
+and sourced separately.
+
+- **Shown** are the durations of the types the entry offers; a variety without
+  own types uses its general entry's. Labels name the type only where both occur,
+  for a review via `growth_duration_types` in its payload.
+- **Required for publishing** stays one duration: the value of the only or the
+  default type (`growth_duration_days` in the gate). A missing second value
+  neither blocks publishing nor marks the entry as incomplete.
+- **Compared** (`_growth_durations_left_out()` in `public_crops.py`) are the types
+  both sides offer. While the cultivation types differ openly, the durations of
+  both sides' types are listed, because they belong to that decision. Where the
+  types differ without being shown (pinned, or not named by the entry) and no type
+  has a value on both sides, nothing is compared. A pinned duration stays listed,
+  so that its pin can be released.
+- **A duration only the project knows**, beside the one the entry has, is no value
+  the library removed (`growth_durations_only_in_crop()`): an update never clears
+  it and it is no available update; the sync offers to share it.
+- **The former name** `growth_duration_days` stays a deprecated alias for the
+  default type's value in entry edits, contributions, sync, link and import field
+  lists, pins and provenance keys. Remove it once no API or MCP client sends it
+  any more. Group decisions are not translated: a tab from before the deploy gets
+  the fresh review or preview instead.
+- **Stored history is not rewritten.** Revisions, proposals (also decided ones and
+  not accepted values) and synced baselines that name `growth_duration_days` are
+  upgraded when read (`farm/services/legacy_growth_durations.py`): the value
+  belongs to the default type of that snapshot, for a proposal to the types it
+  proposes or else those of the version it was made for.
+- **Migration.** `0241` renames the column and adds the second, `0242` moves the
+  value of entries whose default type is direct sowing and renames the pins and
+  the entries' provenance keys. A pin goes to the duration it protected. They are
+  separate because PostgreSQL does not mix data and schema changes on one table.
+  Reversing keeps the default type's value, or the only one there is.
+
 ### Plant families (Pflanzenfamilien)
 
 `crop_family` on `Crop` and `PublicCrop` is a foreign key to
@@ -2652,7 +2680,8 @@ non-blocking gaps in one response:
 
 - official `CropSpecies` selected;
 - a supported original language supplied automatically from the current UI language;
-- public-library **required (blocking)** fields complete: `growth_duration_days`
+- public-library **required (blocking)** fields complete: `growth_duration_days`,
+  the value of the crop's only or default cultivation type
   (or, for perennial crops, `annual_harvest_window` instead) and `variety` for
   a variety-level publication. Missing required fields appear together with
   inline inputs directly inside the dialog.

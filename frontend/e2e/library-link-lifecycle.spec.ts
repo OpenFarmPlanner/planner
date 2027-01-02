@@ -538,7 +538,7 @@ for (const entryPoint of ['publish', 'import', 'copy', 'resolve', 'resolve-brows
         return option;
       };
       await page.getByRole('radio', { name: labels.library.importDecision.link, exact: true }).click();
-      const pinGrowth = await choose('growth_duration_days', labels.library.sync.chooseLocal);
+      const pinGrowth = await choose('growth_duration_pre_cultivation_days', labels.library.sync.chooseLocal);
       const pinNotes = await choose('notes', labels.library.sync.chooseLocal);
       await page.getByRole('radio', { name: labels.library.importDecision.copy, exact: true }).click();
       await choose('harvest_duration_days', labels.library.linkExisting.keepLocal);
@@ -546,7 +546,7 @@ for (const entryPoint of ['publish', 'import', 'copy', 'resolve', 'resolve-brows
       await expect(pinGrowth).toBeChecked();
       await expect(pinNotes).toBeChecked();
       await page.getByRole('radio', { name: labels.library.importDecision.copy, exact: true }).click();
-      await choose('growth_duration_days', labels.library.linkExisting.takeLibrary);
+      await choose('growth_duration_pre_cultivation_days', labels.library.linkExisting.takeLibrary);
     }
     if (resolvesDifferences) {
       await expect(page.getByTestId('public-crop-sync-row-germination_types')).toHaveCount(0);
@@ -1348,7 +1348,7 @@ test.describe('bulk library import', () => {
         source_public_crop: existing.id,
         notes: local.notes,
         growth_duration_days: local.growth_duration_days,
-        library_pinned_fields: expect.arrayContaining(['notes', 'growth_duration_days']),
+        library_pinned_fields: expect.arrayContaining(['notes', 'growth_duration_pre_cultivation_days']),
       });
       expect(rows.find(row => row.id === unclassified.id)).toMatchObject({ source_public_crop: null });
       expect(rows.find(row => row.derived_from_public_crop === variety.publicCropId)).toMatchObject({ source_public_crop: null });
@@ -1593,7 +1593,7 @@ test.describe('bulk library import', () => {
         growth_duration_days: 65,
         harvest_duration_days: 21,
         notes: 'Isolated synthetic selection fixture',
-        library_pinned_fields: expect.arrayContaining(['growth_duration_days']),
+        library_pinned_fields: expect.arrayContaining(['growth_duration_pre_cultivation_days']),
       });
       expect(rows.find(row => row.id === localSynonym.id)?.source_public_crop).toBeNull();
     } finally {

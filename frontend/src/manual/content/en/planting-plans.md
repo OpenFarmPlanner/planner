@@ -8,6 +8,8 @@ A planting plan sets which crop grows in which bed and when. You plan in three v
 4. Enter the planting date – for direct sowing the sowing date – and choose the bed.
 5. Enter the area used or the plant count. The other value is calculated from the spacing.
 
+On a crop, **Add planting plan** opens the new planting plan with that crop. Without a season, the button on touch devices first takes you through creating the first season.
+
 Right-click to duplicate a planting plan, for example for a succession sowing. The search field and **Filter** find individual entries again. Umlauts are also found as ae, oe, ue (“Moehre” finds “Möhre”).
 
 On a phone, the form for a new planting plan preselects the **cultivation type** along with the crop. A type you pick yourself stays when you change the crop, if the new crop offers it. As in the table, the form offers only the crop's cultivation types; a plan's saved type stays, even if the crop no longer offers it, until you change it.

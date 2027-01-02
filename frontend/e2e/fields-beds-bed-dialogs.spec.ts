@@ -2,6 +2,7 @@ import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import { translatePage } from '../src/test-utils/translatePage';
+import { screenRect } from './graphic-planting-helpers';
 import { VIEWPORTS, apiRequest, loginWithDeterministicProject, setViewportPreset } from './utils';
 
 type IdResponse = { id: number };
@@ -493,5 +494,189 @@ test.describe('bed dialogs at mobile', () => {
     await dialog.getByRole('button', { name: 'Duplizieren' }).click();
     await expect(dialog).not.toBeVisible();
     await expect(page.getByText(`Parzelle „${fieldName} 2“ mit 2 Beeten angelegt`)).toBeVisible();
+  });
+});
+
+/** A parcel with six beds: two with a saved position in Graphic, the third with a plan. */
+async function seedBedsToRemove(page: Page) {
+  const year = new Date().getFullYear() + 1;
+  const season = await apiRequest<IdResponse>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<IdResponse>(page, 'POST', '/locations/', { name: 'Auswahlstandort' });
+  const field = await apiRequest<IdResponse>(page, 'POST', '/fields/', {
+    name: 'Auswahlparzelle', location: location.id, length_m: 20, width_m: 12,
+  });
+  const beds: Array<{ id: number; name: string }> = [];
+  for (const name of ['M 1', 'M 2', 'M 3', 'M 4', 'M 5', 'M 6']) {
+    const bed = await apiRequest<IdResponse>(page, 'POST', '/beds/', {
+      name, field: field.id, length_m: 20, width_m: 1.2,
+    });
+    beds.push({ id: bed.id, name });
+  }
+  await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
+    bed_layouts: beds.slice(0, 2).map((bed, index) => ({ bed: bed.id, x: index * 48, y: 0 })),
+    field_layouts: [],
+  });
+  const crop = await apiRequest<IdResponse>(page, 'POST', '/crops/', {
+    name: 'Möhren', growth_duration_days: 70, harvest_duration_days: 20,
+  });
+  await apiRequest(page, 'POST', '/planting-plans/', {
+    crop: crop.id, bed: beds[2].id, season: season.id, planting_date: `${year}-05-01`, area_usage_sqm: '10',
+  });
+  await page.goto('/app/fields-beds');
+  await page.evaluate((id) => {
+    localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(id));
+  }, season.id);
+  await page.reload();
+  const layouts = () => apiRequest<{ bed_layouts: Array<{ bed: number; x: number; y: number }> }>(
+    page, 'GET', `/locations/${location.id}/layouts/`,
+  ).then((response) => response.bed_layouts.map(({ bed, x, y }) => ({ bed, x, y })).sort((a, b) => a.bed - b.bed));
+  /** Where Graphic draws each bed. */
+  const drawn = async () => {
+    await page.goto('/app/fields-beds');
+    const loaded = page.waitForResponse((response) => response.url().endsWith(`/locations/${location.id}/layouts/`));
+    await openPlanningDestination(page, 'graphic-planning');
+    await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+    await page.getByRole('option', { name: 'Auswahlstandort', exact: true }).click();
+    await loaded;
+    await page.waitForLoadState('networkidle');
+    const rects = [];
+    for (const bed of beds) {
+      const { x, y } = await screenRect(page, `bed-rect-${bed.id}`);
+      rects.push({ x: Math.round(x), y: Math.round(y) });
+    }
+    return rects;
+  };
+  return { fieldId: field.id, beds, layouts, drawn };
+}
+
+test.describe('removing several beds at once (#3330)', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('selects with Ctrl and Shift, asks once and restores everything with one undo', async ({ page, request }) => {
+    await loginWithDeterministicProject(page, request, 'remove-several-beds', { loginAsAdmin: true });
+    const { fieldId, beds, layouts, drawn } = await seedBedsToRemove(page);
+    const drawnBefore = await drawn();
+    await page.goto('/app/fields-beds');
+    const row = (id: number | string) => page.locator(`[role="row"][data-id="${id}"]`);
+    const cell = (index: number, field = 'name') => row(beds[index].id).locator(`[data-field="${field}"]`);
+    const bar = page.getByTestId('hierarchy-selection-bar');
+    await expect(row(beds[5].id)).toBeVisible();
+    const positionsBefore = await layouts();
+    const confirms: string[] = [];
+    page.on('request', (item) => {
+      if (item.url().endsWith('/growing-area-removal/confirm/')) confirms.push(item.url());
+    });
+
+    // A plain click only selects a cell.
+    await cell(0).click();
+    await expect(cell(0)).toBeFocused();
+    await expect(bar).toHaveCount(0);
+    const top = (await row(beds[5].id).boundingBox())!.y;
+
+    // The cell picked before counts as the first row, as in Graphic.
+    await cell(1, 'width_m').click({ modifiers: ['Control'] });
+    await expect(bar.getByRole('status')).toHaveText('2 Anbauflächen ausgewählt');
+    await cell(3).click({ modifiers: ['Shift'] });
+    await expect(bar.getByRole('status')).toHaveText('3 Anbauflächen ausgewählt');
+    expect((await row(beds[5].id).boundingBox())!.y).toBe(top);
+    await expect(page.locator('[role="grid"] input')).toHaveCount(0);
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('');
+
+    // Parcels and beds are not removed in one step.
+    await row(`field-${fieldId}`).locator('[data-field="width_m"]').click({ modifiers: ['Control'] });
+    await expect(page.getByText('Gemeinsam auswählbar sind nur Beete oder nur Parzellen eines Standorts.')).toBeVisible();
+    await expect(bar.getByRole('status')).toHaveText('3 Anbauflächen ausgewählt');
+
+    await page.keyboard.press('Escape');
+    await expect(bar).toHaveCount(0);
+
+    // Delete on the focused cell still edits that cell.
+    await cell(0).click();
+    await cell(1).click({ modifiers: ['Control'] });
+    await page.keyboard.press('Delete');
+    await expect(row(beds[0].id).getByRole('textbox').first()).toHaveValue('');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[role="grid"] input')).toHaveCount(0);
+    await expect(bar.getByRole('status')).toHaveText('2 Anbauflächen ausgewählt');
+
+    // Without plans: no dialog, one request, one undo.
+    await cell(1).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Flächen entfernen' }).click();
+    await expect(row(beds[1].id)).toHaveCount(0);
+    await expect(row(beds[0].id)).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(confirms).toHaveLength(1);
+    await page.getByRole('button', { name: 'Rückgängig' }).click();
+    await expect(row(beds[0].id)).toBeVisible();
+    await expect(row(beds[1].id)).toBeVisible();
+    await expect.poll(layouts).toEqual(expect.arrayContaining(positionsBefore));
+
+    // Five beds, one of them planned: one confirmation that names them all.
+    await cell(0).click();
+    for (const index of [1, 2, 3, 4]) await cell(index).click({ modifiers: ['Control'] });
+    await expect(bar.getByRole('status')).toHaveText('5 Anbauflächen ausgewählt');
+    await attachScreenshot(page, 'several-beds-selected');
+    await bar.getByRole('button', { name: 'Flächen entfernen' }).click();
+    const dialog = page.getByRole('dialog', { name: '5 Anbauflächen entfernen?' });
+    await expect(dialog).toBeVisible();
+    for (const bed of beds.slice(0, 5)) await expect(dialog.getByText(bed.name, { exact: true }).first()).toBeVisible();
+    await expect(dialog.getByText('Möhren', { exact: false }).first()).toBeVisible();
+    await expectDialogFits(page, dialog);
+    await attachScreenshot(page, 'several-beds-confirmation');
+    await dialog.getByRole('button', { name: 'Entfernen', exact: true }).click();
+    for (const bed of beds.slice(0, 5)) await expect(row(bed.id)).toHaveCount(0);
+    await expect(row(beds[5].id)).toBeVisible();
+    await expect(bar).toHaveCount(0);
+    expect(confirms).toHaveLength(2);
+    await page.getByRole('button', { name: 'Rückgängig' }).click();
+    for (const bed of beds) await expect(row(bed.id)).toBeVisible();
+    // The removal also saved the shown spot of beds that had none (#2128), so nothing moves.
+    await expect.poll(layouts).toEqual(expect.arrayContaining(positionsBefore));
+    expect(await drawn()).toEqual(drawnBefore);
+  });
+});
+
+test.describe('selecting several beds where a click starts editing (#3330)', () => {
+  test.use({ viewport: { width: 768, height: 900 } });
+
+  test('Ctrl+click on another row ends the edit and selects both', async ({ page, request }) => {
+    await loginWithDeterministicProject(page, request, 'select-several-tablet', { loginAsAdmin: true });
+    const { beds } = await seedBedsToRemove(page);
+    const cell = (index: number) => page.locator(`[role="row"][data-id="${beds[index].id}"] [data-field="name"]`);
+
+    await cell(0).click();
+    await expect(cell(0).getByRole('textbox')).toBeVisible();
+    await cell(3).click({ modifiers: ['Control'] });
+
+    await expect(page.getByTestId('hierarchy-selection-bar').getByRole('status')).toHaveText('2 Anbauflächen ausgewählt');
+    await expect(page.locator('[role="grid"] input')).toHaveCount(0);
+    await expect(cell(0)).toHaveText('M 1');
+    await attachScreenshot(page, 'several-beds-tablet');
+  });
+});
+
+for (const width of [768, 1024]) test.describe(`selecting several beds by touch at ${width}px (#3330)`, () => {
+  test.use({ viewport: { width, height: 900 }, hasTouch: true });
+
+  test('"Mehrere auswählen" in the row menu lets taps add and drop rows', async ({ page, request }) => {
+    await loginWithDeterministicProject(page, request, `select-several-touch-${width}`, { loginAsAdmin: true });
+    const { beds } = await seedBedsToRemove(page);
+    const cell = (index: number) => page.locator(`[role="row"][data-id="${beds[index].id}"] [data-field="name"]`);
+    const status = page.getByTestId('hierarchy-selection-bar').getByRole('status');
+
+    await cell(0).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Mehrere auswählen' }).click();
+    await expect(status).toHaveText('1 Anbaufläche ausgewählt');
+    await cell(1).tap();
+    await cell(2).tap();
+    await expect(status).toHaveText('3 Anbauflächen ausgewählt');
+    await cell(1).tap();
+    await expect(status).toHaveText('2 Anbauflächen ausgewählt');
+    await attachScreenshot(page, 'several-beds-touch');
+    await expect(page.locator('[role="grid"] input')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Auswahl aufheben' }).tap();
+    await expect(status).toHaveCount(0);
   });
 });

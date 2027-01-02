@@ -8,6 +8,8 @@ En odlingsplan anger vilken gröda som växer i vilken bädd och när. Under **O
 4. Ange planteringsdatum – vid direktsådd sådatum – och välj bädd.
 5. Ange hur stor yta du använder eller hur många plantor du har. Det andra värdet beräknas utifrån avstånden.
 
+På en gröda öppnar **Lägg till odlingsplan** den nya planen med grödan. Finns ingen säsong låter knappen på pekenheter dig först skapa den första säsongen.
+
 Högerklicka för att kopiera en odlingsplan, till exempel för att så en ny omgång. Använd sökfältet och **Filter** för att hitta enskilda poster. Tyska omljud hittas även som ae, oe, ue (”Moehre” hittar ”Möhre”).
 
 På telefonen förväljer formuläret för en ny odlingsplan **odlingsmetoden** när du väljer gröda. En metod som du själv väljer behålls när du byter gröda, om den nya grödan erbjuder den. Precis som i tabellen erbjuder formuläret bara grödans odlingsmetoder; en plans sparade metod står kvar, även om grödan inte längre erbjuder den, tills du ändrar den.

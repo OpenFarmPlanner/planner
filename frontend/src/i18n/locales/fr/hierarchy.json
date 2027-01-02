@@ -836,5 +836,8 @@
     "cultivationEnvironmentLocation": "L’environnement de culture est défini sur la parcelle.",
     "cultivationEnvironmentBed": "L’environnement de culture est défini sur la parcelle parente.",
     "projectReadOnly": "Ce projet est en lecture seule pour vous."
+  },
+  "selection": {
+    "sameKindAndSite": "Seules des planches ou seules des parcelles d’un même site peuvent être sélectionnées ensemble."
   }
 }

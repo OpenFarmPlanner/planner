@@ -47,4 +47,9 @@ describe('growingAreaActions', () => {
     remove.onClick();
     expect(handlers.remove).toHaveBeenCalledOnce();
   });
+
+  it('says in the label that removing takes several selected areas along', () => {
+    const remove = growingAreaActions('bed', { ...all(), removesSelection: true }, t).at(-1)!;
+    expect(remove).toMatchObject({ id: 'delete', label: 'fields:graphical.areaSelection.remove' });
+  });
 });

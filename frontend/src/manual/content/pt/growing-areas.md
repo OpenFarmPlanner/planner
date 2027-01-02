@@ -30,6 +30,7 @@ Se cultivar em vários locais, crie mais em **Explorações**, com morada, coord
 - O ícone **Criar série para este canteiro** planeia diretamente num canteiro.
 - Mudar o nome, remover e outras ações estão no menu de contexto do botão direito.
 - Ao remover uma área, escolha se os registos se mantêm. Ao mantê-los, a área é preservada nos trabalhos registados e as atribuições apenas planeadas são limpas.
+- Remova num só passo vários canteiros ou várias parcelas da mesma exploração: selecione-os com `Shift`, `Ctrl` ou `⌘` + clique (em ecrãs táteis, prima longamente e escolha **Selecionar vários**) e escolha **Remover áreas**. Confirma no máximo uma vez, e **Anular** repõe todos em conjunto.
 
 ## Ambiente de cultivo e rotação de culturas
 

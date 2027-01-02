@@ -3,7 +3,7 @@ import { alpha } from '@mui/material/styles';
 import type { TFunction } from 'i18next';
 import type { Crop } from '../api/types';
 import type { Measurements } from '../utils/measurements';
-import { defaultGrowthDurationType, GROWTH_DURATION_FIELDS } from './growthDurations';
+import { cropGrowthDurationTypes } from './growthDurations';
 import {
   formatPublicCropValue,
   getPublicCropFormUnitFieldLabel,
@@ -24,7 +24,8 @@ export const LIBRARY_PIN_FORM_FIELDS = {
   seed_type: ['seed_type'],
   nutrient_demand: ['nutrient_demand'],
   cultivation_types: ['cultivation_types', 'cultivation_type'],
-  growth_duration_days: ['growth_duration_days'],
+  growth_duration_pre_cultivation_days: ['growth_duration_pre_cultivation_days'],
+  growth_duration_direct_sowing_days: ['growth_duration_direct_sowing_days'],
   harvest_duration_days: ['harvest_duration_days'],
   annual_harvest_window: ['annual_harvest_window'],
   first_harvest_delay_years: ['first_harvest_delay_years'],
@@ -88,10 +89,6 @@ export function hasLibraryPinFormValue(formData: Partial<Crop>, field: LibraryPi
   if (field === 'plant_health') return Boolean(formData.plant_health?.entries.some(entry => entry.catalogue_identity));
   if (field === 'cultivation_types') {
     return Boolean(formData.cultivation_types?.length || formData.cultivation_type);
-  }
-  if (field === 'growth_duration_days') {
-    // The entry's one duration is that of the crop's default cultivation type (#3500).
-    return !isEmptyPublicValue(formData[GROWTH_DURATION_FIELDS[defaultGrowthDurationType(formData)]]);
   }
   return !isEmptyPublicValue(formData[field]);
 }
@@ -203,12 +200,13 @@ export function getLibraryPinTooltip(libraryValue: string | undefined, t: TFunct
 
 /** The crop's pinned fields as labels, deduplicated by form control, in a stable order. */
 export function getPinnedFieldLabels(
-  crop: Pick<Crop, 'library_pinned_fields'> | null | undefined,
+  crop: Partial<Crop> | null | undefined,
   t: TFunction,
   measurements: Measurements,
 ): string[] {
   const pinned = crop?.library_pinned_fields ?? [];
   // `cultivation_type` is the single-value echo of `cultivation_types`.
   const shown = pinned.filter((field) => !(field === 'cultivation_type' && pinned.includes('cultivation_types')));
-  return shown.map((field) => getPublicCropFormUnitFieldLabel(field, t, measurements));
+  const growthDurationTypes = crop ? cropGrowthDurationTypes(crop) : [];
+  return shown.map((field) => getPublicCropFormUnitFieldLabel(field, t, measurements, growthDurationTypes));
 }
