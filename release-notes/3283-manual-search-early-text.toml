@@ -1,0 +1,27 @@
+id = "3283-manual-search-early-text"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Im Handbuch bleibt ein Suchtext erhalten, den du eingibst, während die Seite noch lädt."
+
+[text.en]
+summary = "The user manual keeps a search text that you type while the page is still loading."
+
+[text.fr]
+summary = "Le manuel conserve un texte de recherche saisi pendant le chargement de la page."
+
+[text.es]
+summary = "El manual conserva el texto de búsqueda que escribes mientras la página aún se está cargando."
+
+[text.it]
+summary = "Il manuale conserva il testo di ricerca inserito mentre la pagina si sta ancora caricando."
+
+[text.pt]
+summary = "O manual mantém o texto de pesquisa escrito enquanto a página ainda está a carregar."
+
+[text.nl]
+summary = "De handleiding bewaart een zoektekst die je typt terwijl de pagina nog laadt."
+
+[text.sv]
+summary = "Användarhandboken behåller en söktext som du skriver medan sidan fortfarande laddas."

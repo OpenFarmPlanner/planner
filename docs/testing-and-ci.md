@@ -944,15 +944,18 @@ about 30 to 40 runner minutes once a day. A PR that changes migrations adds one 
 one that changes backend dependencies or CI pays the old full set. Re-measure
 after the first week.
 
-The four full release jobs each allow 45 minutes for setup, production build,
-tests and artifact upload. Each shard retains timings, failure screenshots and
-traces for seven days. The final job downloads the four checkout records for
-its own run attempt and compares each one with the event SHA, so it only passes
-when all four shards passed in one attempt; production evidence stays that strict
+The full release suite runs in five shards (#3558; four until then). Each job
+allows 45 minutes for setup, production build, tests and artifact upload. With
+four shards the suite had grown to about 40 minutes per job. Of the 25 runs
+before the change, 6 had a shard cancelled at the limit and 6 more came within a
+minute of it. Each shard retains timings, failure screenshots and traces for
+seven days. The final job downloads the five checkout records for its own run
+attempt and compares each one with the event SHA, so it only passes when all
+five shards passed in one attempt; production evidence stays that strict
 (#2984). When failed jobs are re-run, GitHub lists the shards that did not run
 again in the new attempt too, with their earlier result; their receipts keep the
-attempt that ran them. GitHub's workflow, event, run ID,
-attempt, head SHA, jobs and steps provide the machine-readable evidence.
+attempt that ran them. GitHub's workflow, event, run ID, attempt, head SHA, jobs
+and steps provide the machine-readable evidence.
 See [release instructions](releases.md#full-browser-regression-evidence) for
 tag dispatch and fresh runs. Supplemental cross-browser PR checks use their own
 workflow. The live-site smoke configuration targets a running environment.
@@ -970,7 +973,7 @@ after a fix or a head change. Playwright retries and raised timeouts stay
 forbidden.
 
 The run's **Full release E2E result** job is re-run too and stays red: it still
-requires all four receipts from the current attempt, so a mixed-attempt run is
+requires all five receipts from the current attempt, so a mixed-attempt run is
 never production evidence and never lets a scheduled run skip. Check the run
 from the root of a trusted checkout of freshly fetched `origin/main`, never from
 the PR's worktree (a PR could otherwise certify itself by editing the checker or
@@ -984,7 +987,8 @@ It reads, through the authenticated `gh` CLI, the newest manual dispatch of
 `release-e2e.yml` for the open PR's head SHA. It passes only when:
 
 - the run is complete and its shard count (from the run's own job names) equals
-  the one in that checkout's `release-e2e.yml`;
+  the one in that checkout's `release-e2e.yml` (a PR that changes the shard count
+  therefore needs a run that passes in a single attempt);
 - for each shard, an unexpired `release-shard-<k>-attempt-<a>` receipt of that
   run and SHA exists, the shard job of attempt `a` passed its SHA check, full
   partition verification and receipt upload, and the shard passed in every later
@@ -1120,7 +1124,7 @@ Signing in still checks the password with the production hasher.
 ### Duration-aware file partitions
 
 `.github/workflows/release-e2e.yml` calls
-`node scripts/ci/run_e2e_shard.cjs INDEX/4 --verify-full` from the repository root. The runner
+`node scripts/ci/run_e2e_shard.cjs INDEX/5 --verify-full` from the repository root. The runner
 first discovers all tests with Playwright's normal configuration and JSON list
 reporter, then assigns whole files longest-first to the currently lightest
 partition. `scripts/ci/e2e_timings.json` records the measured source run, file
@@ -1202,7 +1206,7 @@ the union of passing test/project pairs in the four-shard
 
 #### Refreshing the timing profile
 
-`scripts/ci/refresh_e2e_timings.cjs` writes the profile from the four shard logs
+`scripts/ci/refresh_e2e_timings.cjs` writes the profile from the shard logs
 of one full run on `main`; do not edit durations by hand except to add the
 estimate for a new spec described above.
 

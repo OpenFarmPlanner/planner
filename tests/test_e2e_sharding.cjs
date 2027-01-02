@@ -13,12 +13,12 @@ const profile = { schema: 1, files: {
 } };
 const group = (file, count) => ({ file: `e2e/${file}.spec.ts`, tests: Array.from({ length: count }, (_, n) => `${file}-${n}`) });
 
-test('all four release partitions cover every file and test exactly once', () => {
+test('all five release partitions cover every file and test exactly once', () => {
   const files = [group('a', 4), group('b', 1), group('new', 2), group('small', 1),
     { file: 'e2e/scrollbar-layout.spec.ts', tests: ['layout:chromium-scrollbars'] }];
-  const shards = partition(files, profile, 4);
-  assert.equal(shards.length, 4);
-  assert.deepEqual(partition([...files].reverse(), profile, 4), shards);
+  const shards = partition(files, profile, 5);
+  assert.equal(shards.length, 5);
+  assert.deepEqual(partition([...files].reverse(), profile, 5), shards);
   const assigned = shards.flatMap(shard => shard.files);
   assert.deepEqual(assigned.map(file => file.file).sort(), files.map(file => file.file).sort());
   assert.deepEqual(assigned.flatMap(file => file.tests).sort(), files.flatMap(file => file.tests).sort());
@@ -114,9 +114,9 @@ test('release success requires each discovered test to pass in the expected part
   assert.throws(() => verifyResults({ index: 4, files: [] }, 4, { ...report, tests: [] }));
 });
 
-test('the full release aggregate requires four checkout receipts from the same SHA and attempt', t => {
+test('the full release aggregate requires five checkout receipts from the same SHA and attempt', t => {
   const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/release-e2e.yml'), 'utf8');
-  const script = workflow.match(/- name: Require four passing checkouts at the run SHA\n(?: +if: .*\n)? +run: \|\n((?: {10}.*\n)+)/)[1];
+  const script = workflow.match(/- name: Require five passing checkouts at the run SHA\n(?: +if: .*\n)? +run: \|\n((?: {10}.*\n)+)/)[1];
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'release-receipts-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const sha = '1'.repeat(40);
@@ -128,22 +128,22 @@ test('the full release aggregate requires four checkout receipts from the same S
       PATH: process.env.PATH, GITHUB_SHA: sha, GITHUB_RUN_ATTEMPT: '2', GITHUB_STEP_SUMMARY: path.join(root, 'summary'),
     } }).status;
   }
-  for (let index = 1; index <= 4; index++) {
+  for (let index = 1; index <= 5; index++) {
     const dir = receiptDir(index, 2);
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, `shard-${index}.sha`), `${sha}\n`);
   }
   assert.equal(verify(), 0);
-  fs.mkdirSync(receiptDir(5, 2));
+  fs.mkdirSync(receiptDir(6, 2));
   assert.notEqual(verify(), 0, 'extra checkout');
-  fs.rmdirSync(receiptDir(5, 2));
-  fs.renameSync(receiptDir(4, 2), receiptDir(4, 1));
+  fs.rmdirSync(receiptDir(6, 2));
+  fs.renameSync(receiptDir(5, 2), receiptDir(5, 1));
   assert.notEqual(verify(), 0, 'wrong attempt');
-  fs.renameSync(receiptDir(4, 1), receiptDir(4, 2));
-  const fourth = path.join(receiptDir(4, 2), 'shard-4.sha');
-  fs.writeFileSync(fourth, `${'2'.repeat(40)}\n`);
+  fs.renameSync(receiptDir(5, 1), receiptDir(5, 2));
+  const fifth = path.join(receiptDir(5, 2), 'shard-5.sha');
+  fs.writeFileSync(fifth, `${'2'.repeat(40)}\n`);
   assert.notEqual(verify(), 0, 'wrong SHA');
-  fs.unlinkSync(fourth);
+  fs.unlinkSync(fifth);
   assert.notEqual(verify(), 0, 'missing checkout');
 });
 
@@ -277,7 +277,7 @@ test('only a green first-attempt run on main that executed every shard is measur
 
 test('reads the shard count from the release workflow and rejects unknown arguments', () => {
   const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/release-e2e.yml'), 'utf8');
-  assert.equal(refresh.shardCount(workflow), 4);
+  assert.equal(refresh.shardCount(workflow), 5);
   assert.throws(() => refresh.shardCount('nothing'));
   assert.deepEqual(refresh.parseArguments(['--run', '12', '--check']),
     { run: '12', report: null, check: true, force: false });
