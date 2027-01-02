@@ -55,6 +55,9 @@
     "acceptedArea": "Übernommen wird: {{area}}",
     "applyRemainingArea": "Restfläche übernehmen",
     "applyBedArea": "Beetfläche übernehmen",
+    "occupiedBy": "Belegt durch:",
+    "occupiedByOthers_one": "und {{count}} weiterer Anbauplan",
+    "occupiedByOthers_other": "und {{count}} weitere Anbaupläne",
     "successionLimit_one": "Auf {{crop}} kann frühestens {{count}} Tag nach Erntebeginn ({{date}}) eine Folgekultur folgen.",
     "successionLimit_other": "Auf {{crop}} kann frühestens {{count}} Tage nach Erntebeginn ({{date}}) eine Folgekultur folgen.",
     "reductionBlocked": {

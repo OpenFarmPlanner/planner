@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { BedCapacityConflict, RemainingAreaResponse, SuccessionLimit } from "../api/types";
+import type {
+  BedCapacityConflict, BedOccupyingPlan, RemainingAreaResponse, SuccessionLimit,
+} from "../api/types";
 import { exceedsArea, isSameMeasurement, type UnitSystem } from "../utils/measurementConversion";
 
 /**
@@ -31,6 +33,8 @@ export interface AreaValidationDialogState {
   mode: "bedLimit" | "remainingLimit" | "noRemainingArea";
   /** When a follow-up may take over the bed; named in the remaining-area modes. */
   successionLimit?: SuccessionLimit | null;
+  /** The plans taking up the bed; named in the remaining-area modes. */
+  occupyingPlans?: BedOccupyingPlan[];
   /** Why the plan's area must not be reduced here; the dialog then only explains (#1519). */
   reductionBlocker?: AreaReductionBlocker | null;
   /** The cell that takes the focus after cancelling; otherwise it returns to where it was. */
@@ -46,6 +50,7 @@ export interface AreaCapacity {
   availableArea: number;
   areaCapacityKnown: boolean;
   successionLimit?: SuccessionLimit | null;
+  occupyingPlans?: BedOccupyingPlan[];
 }
 
 /** Null when the bed has no recorded area: the check is skipped then. */
@@ -59,6 +64,7 @@ export function areaCapacityFromResponse(data: RemainingAreaResponse): AreaCapac
     availableArea: data.unallocated_measured_area_sqm ?? data.remaining_area_sqm ?? 0,
     areaCapacityKnown: data.area_capacity_known ?? true,
     successionLimit: data.succession_limit ?? null,
+    occupyingPlans: data.occupying_plans ?? [],
   };
 }
 

@@ -1,0 +1,28 @@
+id = "3577-capacity-dialog-occupying-plans"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Ist ein Beet voll, nennt der Dialog jetzt die Anbaupläne, die es belegen, mit ihren Terminen."
+
+[text.en]
+summary = "When a bed is full, the dialog now names the planting plans that occupy it, with their dates."
+
+[text.fr]
+summary = "Quand une planche est pleine, la boîte de dialogue nomme désormais les séries qui l’occupent, avec leurs dates."
+
+[text.es]
+summary = "Si un bancal está lleno, el diálogo nombra ahora las series que lo ocupan, con sus fechas."
+
+[text.it]
+summary = "Quando un’aiuola è piena, la finestra di dialogo indica ora le serie che la occupano, con le loro date."
+
+[text.pt]
+summary = "Quando um canteiro está cheio, a caixa de diálogo nomeia agora as séries que o ocupam, com as datas."
+
+[text.nl]
+summary = "Is een bed vol, dan noemt het dialoogvenster nu de teelten die het bezetten, met hun data."
+
+[text.sv]
+summary = "När en bädd är full visar dialogrutan nu vilka odlingsplaner som upptar den, med deras datum."
