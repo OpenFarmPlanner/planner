@@ -112,6 +112,11 @@ checked completed rows and linked implementation-PR gates, and backfill concise
 same-line manual test hints for completed work. Keep hints with their rows.
 The optional API controller does not yet support this maintenance; do not enable it.
 
+The coordinator adds `**Waiting:** <reason>` to a row when only owner steps or
+evidence remain, and removes it when implementation resumes. Follow
+[queue labels](../../../docs/work-execution-queue.md#queue-labels); never set
+`queue` or `queue:waiting` by hand.
+
 For implemented user-facing flows needing setup, follow the
 [local test data handoff](../../../docs/work-execution-queue.md#local-test-data-handoff).
 

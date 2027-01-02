@@ -287,6 +287,64 @@ rules. Keep that route disabled for this workflow until a separate reviewed
 controller change supports them; the existing subscription chat is the current
 execution route. This documentation change does not enable or modify it.
 
+## Queue labels
+
+`.github/workflows/queue-labels.yml` mirrors the rows of #1058 as two labels so
+that queued issues can be filtered and counted (#3641). The queue stays the only
+source of truth: nobody sets these two labels by hand, and the sync undoes such
+a change. `queue:active` is a separate, hand-maintained label that the sync
+never touches.
+
+| Label | Meaning |
+| --- | --- |
+| `queue` | The issue has a row under **Ordered work items**, open or closed |
+| `queue:waiting` | The row also has `**Waiting:** <reason>`: no implementation work is left in this repository; it waits for the owner or for evidence |
+
+| To see | Filter |
+| --- | --- |
+| Still to implement | `is:issue is:open label:queue -label:"queue:waiting"` |
+| Waiting | `is:issue is:open label:"queue:waiting"` |
+| To be tested | `is:issue is:closed label:queue` |
+
+The coordinator adds the marker to a row when only owner steps or evidence
+remain, and removes it when implementation resumes. Write it on the row's line
+before the manual-test hint, always with a reason:
+
+```markdown
+- [ ] #123 — Title · **Waiting:** owner verifies it in production<br>**Manual test:** ...
+```
+
+A marker inside code, in or after the `**Manual test` hint, or without a reason
+does not count. Only the number at the start of a row counts. Rows of other
+repositories, `PR #N` gates and numbers that are pull requests are skipped and
+reported.
+
+The sync runs hourly (minute 37) and by hand; an edit of #1058 does not start it
+(#3625). A manual run is a dry run unless `mode=apply`:
+
+```bash
+gh workflow run queue-labels.yml --ref main            # dry run, no writes
+gh workflow run queue-labels.yml --ref main -f mode=apply
+```
+
+It reads the queue only when the owner wrote it and made the last edit, the same
+rule as for [authorized task input](#authorized-task-input). The job summary
+lists the changes. Problems:
+
+- Untrusted author or editor, a missing or repeated section heading, or no
+  readable row of this repository: nothing changes and the run fails.
+- An unreadable row (any non-blank line of the section that is not a checkbox
+  row): labels are still added, none is removed.
+- A duplicate row: its `queue:waiting` stays as it is.
+- More than 30 issues leaving the queue at once: their labels are kept. After
+  checking #1058, start a manual run with `mode=apply` and
+  `allow_mass_removal=true`.
+- A GitHub rate limit is waited out a few times; otherwise the run lists the
+  writes left, and the next run makes them.
+
+An applied run fails on any of these, and on a row without an issue or a marker
+without a reason.
+
 ## Authorized task input
 
 Only `stipsitzm` (GitHub user ID `159707412`) commissions task scope. Before
@@ -898,8 +956,8 @@ false condition. Re-enabling it requires an explicit owner decision.
 ## Validation
 
 `node --test tests/test_codex_queue.cjs tests/test_work_queue_worker.cjs` checks ordering, PR gates, malformed
-input, cross-repository rows, trigger admission and safe/idempotent epic linking
-without GitHub writes. The existing test filename is retained for CI callers.
+input, cross-repository rows, trigger admission, safe/idempotent epic linking and
+the queue label sync without GitHub writes. The existing test filename is retained for CI callers.
 After merging, dispatch the parent workflow for an existing declared child and
 verify its native parent. A GitHub Project may visualize the queue but must not
 introduce a competing order.
