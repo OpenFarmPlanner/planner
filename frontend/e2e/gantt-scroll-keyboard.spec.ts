@@ -106,8 +106,10 @@ test('a changed width or a reload keeps the remembered period (#3334)', async ({
   });
   const end = await maxScroll();
   await scrollTimelineTo(page, end - 150);
-  await scrollTimelineTo(page, end);
   await expect.poll(async () => (await storedPeriod()).referenceColumnOffset).toBeDefined();
+  const monthBefore = await storedPeriod();
+  await scrollTimelineTo(page, end);
+  await expect.poll(storedPeriod).not.toEqual(monthBefore);
   const period = await storedPeriod();
 
   await page.reload();
