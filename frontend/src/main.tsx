@@ -13,6 +13,7 @@ import PrerenderLanguageVisibilityGate from './startup/PrerenderLanguageVisibili
 import { registerServiceWorker } from './pwa/registerServiceWorker'
 import { startInstallPromptCapture } from './pwa/installPromptStore'
 import { redirectToPreferredLanguageVersion } from './i18n/publicPageLanguageRedirect'
+import { rememberEarlySearchField } from './startup/earlySearchField'
 import { handleTranslationLoadFailure } from './startup/translationLoadFailure'
 import { installOverlayHistoryPopstateGuard } from './hooks/overlayHistoryPopstate'
 
@@ -30,7 +31,9 @@ if (!redirectToPreferredLanguageVersion()) {
 function renderApp() {
   // Must run before BrowserRouter registers its window popstate listener.
   installOverlayHistoryPopstateGuard()
-  createRoot(document.getElementById('root')!).render(
+  const root = document.getElementById('root')!
+  rememberEarlySearchField(root)
+  createRoot(root).render(
     <StrictMode>
       <PrerenderLanguageVisibilityGate>
         <LocalizedThemeProvider>

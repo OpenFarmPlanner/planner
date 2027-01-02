@@ -1,6 +1,6 @@
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { Alert, Box, Button, Container, Link, List, ListItemButton, Stack, Typography } from '@mui/material';
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Link as RouterLink, useLocation } from 'react-router';
 import MarketingTopbar from '../../components/layout/MarketingTopbar';
 import { usePublicSession } from '../../auth/usePublicSession';
@@ -20,6 +20,7 @@ import { PageSearchField } from '../../search/PageSearchField';
 import { SearchHighlightedText } from '../../search/SearchHighlightedText';
 import { tokenizeSearchQuery } from '../../search/searchText';
 import { usePublicPageLanguage } from '../../seo/usePublicPagePath';
+import { earlySearchText, restoreEarlySearchFocus } from '../../startup/earlySearchField';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -209,7 +210,9 @@ export default function ManualPage({ chapter }: { chapter: ManualChapterId }): R
   const { t } = useTranslation('home');
   const session = usePublicSession();
   const language = usePublicPageLanguage();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(earlySearchText);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => restoreEarlySearchFocus(searchInputRef.current), []);
   const [contentsOpen, setContentsOpen] = useState(false);
   const closeNavigation = () => {
     setQuery('');
@@ -238,6 +241,7 @@ export default function ManualPage({ chapter }: { chapter: ManualChapterId }): R
               placeholder={t('manual.searchPlaceholder')}
               ariaLabel={t('manual.searchLabel')}
               clearLabel={t('manual.searchClear')}
+              inputRef={searchInputRef}
               sx={{ width: '100%', mb: 1.5 }}
             />
             <Button
