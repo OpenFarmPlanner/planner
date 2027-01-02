@@ -1,0 +1,27 @@
+id = "3597-library-duration-own-type"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Eine Kultur aus der Bibliothek ohne Anbauart füllt jetzt die sichtbare Wachstumsdauer. Ein eigener Name stellt deine Werte wieder her."
+
+[text.en]
+summary = "A library crop without a cultivation type now fills the growth duration you see. Typing your own name again restores your values."
+
+[text.fr]
+summary = "Une culture de la bibliothèque sans mode de culture remplit désormais la durée affichée. Ressaisir votre nom rétablit vos valeurs."
+
+[text.es]
+summary = "Un cultivo de la biblioteca sin tipo de cultivo rellena ahora la duración visible. Al escribir su nombre vuelven sus valores."
+
+[text.it]
+summary = "Una coltura della libreria senza tipo di coltivazione ora compila la durata visibile. Riscrivendo il tuo nome tornano i tuoi valori."
+
+[text.pt]
+summary = "Uma cultura da biblioteca sem tipo de cultivo preenche agora a duração visível. Ao escrever o seu nome, os seus valores voltam."
+
+[text.nl]
+summary = "Een gewas uit de bibliotheek zonder teeltwijze vult nu de zichtbare groeiduur in. Typ je eigen naam en je waarden komen terug."
+
+[text.sv]
+summary = "En gröda ur biblioteket utan odlingsmetod fyller nu i den synliga tillväxttiden. Skriver du ditt namn igen kommer dina värden tillbaka."

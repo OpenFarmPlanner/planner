@@ -887,10 +887,11 @@ describe('CropForm keeps own values the library entry does not have (#3454)', ()
 
     await pickName('Rucola');
     await screen.findByText('form.publicCropSourceHint');
-    fireEvent.change(getNameInput(), { target: { value: 'Rauke' } });
+    fireEvent.change(getNameInput(), { target: { value: 'Rauke neu' } });
 
     expect(await save(onSave)).toMatchObject({
       crop_species: null, crop_family: 'Brassicaceae', nutrient_demand: 'low', harvest_duration_days: 20,
+      growth_duration_pre_cultivation_days: 30,
     });
   });
 
@@ -980,13 +981,25 @@ describe('CropForm drops the link of a pick when an own name is typed again (#35
     const { onSave } = renderCrop(OWN);
 
     await pickRucola();
-    typeName('Testkultur');
+    typeName('Testkultur neu');
 
     expect(sourceHint()).not.toBeInTheDocument();
-    const saved = await save(onSave);
-    expect(saved).toMatchObject({
+    expect(screen.getByLabelText('form.growthDurationDays')).toHaveValue(30);
+    expect(await save(onSave)).toMatchObject({
       crop_species: null, source_public_crop: null, source_public_version: null, origin_type: 'manual',
-      growth_duration_pre_cultivation_days: 55,
+      growth_duration_pre_cultivation_days: 30,
+    });
+  });
+
+  it('keeps the values of an entry that names its cultivation type', async () => {
+    serve({ ...RUCOLA, cultivation_types: ['pre_cultivation'], cultivation_type: 'pre_cultivation' });
+    const { onSave } = renderCrop(OWN);
+
+    await pickRucola();
+    typeName('Testkultur neu');
+
+    expect(await save(onSave)).toMatchObject({
+      source_public_crop: null, growth_duration_pre_cultivation_days: 55,
     });
   });
 
@@ -996,7 +1009,7 @@ describe('CropForm drops the link of a pick when an own name is typed again (#35
     await pickRucola();
     await pickName('Tomate');
     await waitFor(() => expect(screen.getByLabelText('form.growthDurationDays')).toHaveValue(80));
-    typeName('Testkultur');
+    typeName('Testkultur neu');
 
     expect(sourceHint()).not.toBeInTheDocument();
     expect(await save(onSave)).toMatchObject({
@@ -1094,6 +1107,80 @@ describe('CropForm drops the link of a pick when an own name is typed again (#35
 
       expect(sourceHint()).toBeInTheDocument();
       expect(await save(onSave)).toMatchObject({ source_public_crop: 40 });
+    });
+  });
+});
+
+describe('CropForm places the duration of an entry without cultivation type (#3597)', () => {
+  const RUCOLA = {
+    id: 50, status: 'published', name: 'Rucola', display_name: 'Rucola', variety: '', crop_species: 7,
+    growth_duration_pre_cultivation_days: 55, version: 1,
+  } as unknown as PublicCrop;
+
+  const SOWN: Crop = {
+    id: 301, name: 'Testkultur', variety: '', crop_species: null,
+    cultivation_types: ['direct_sowing'], cultivation_type: 'direct_sowing',
+    growth_duration_pre_cultivation_days: null, growth_duration_direct_sowing_days: 30,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cropDuplicateCheckMock.mockResolvedValue({ data: { exists: false } });
+    supplierListMock.mockResolvedValue({ data: { results: [] } });
+    serve(RUCOLA);
+  });
+
+  const renderSown = () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<CropForm crop={SOWN} crops={[SOWN]} formKind="crop" onSave={onSave} onCancel={() => {}} />);
+    return onSave;
+  };
+
+  const duration = () => screen.getByLabelText('form.growthDurationDays');
+
+  it('fills the visible direct-sowing field, and an own name brings the own value back', async () => {
+    const onSave = renderSown();
+
+    await pickName('Rucola');
+    await waitFor(() => expect(duration()).toHaveValue(55));
+    fireEvent.change(getNameInput(), { target: { value: 'Testkultur neu' } });
+
+    expect(duration()).toHaveValue(30);
+    expect(await save(onSave)).toMatchObject({
+      growth_duration_pre_cultivation_days: null, growth_duration_direct_sowing_days: 30,
+    });
+  });
+
+  it('stores only the duration of the shown type', async () => {
+    const onSave = renderSown();
+
+    await pickName('Rucola');
+    await waitFor(() => expect(duration()).toHaveValue(55));
+
+    expect(await save(onSave)).toMatchObject({
+      growth_duration_pre_cultivation_days: null, growth_duration_direct_sowing_days: 55,
+    });
+  });
+
+  it('does not add the entry’s types to a new crop that links it', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<CropForm formKind="crop" onSave={onSave} onCancel={() => {}} />);
+
+    await pickName('Rucola');
+    await screen.findByText('form.publicCropLinkedHint');
+    expect(duration()).toHaveValue(55);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /form\.cultivationType/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /directSowing|direct_sowing/i }));
+    const options = screen.getAllByRole('option');
+    fireEvent.click(options.find((option) => option.getAttribute('data-value') === 'pre_cultivation') as HTMLElement);
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+
+    await waitFor(() => expect(duration()).toHaveValue(55));
+    fireEvent.click(screen.getByRole('button', { name: 'form.create' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      cultivation_types: ['direct_sowing'], link_public_crop: 50,
+      growth_duration_pre_cultivation_days: null, growth_duration_direct_sowing_days: 55,
     });
   });
 });

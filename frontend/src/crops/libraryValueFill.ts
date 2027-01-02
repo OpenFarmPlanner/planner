@@ -2,6 +2,7 @@ import type { Crop, CultivationType, PublicCrop, SeedRateByCultivation } from '.
 import { isEmptyPublicValue } from '../crop-library/components/publicCropLibrary/formatters';
 import type { UnitSystem } from '../utils/measurementConversion';
 import { buildDraftFromPublicCrop } from './cropFormDraft';
+import { cropGrowthDurationTypes, defaultGrowthDurationType, GROWTH_DURATION_FIELDS } from './growthDurations';
 import { mergeOfficialPlantHealth, officialPlantHealth } from './plantHealth';
 import type { SpecificProperties } from './specificProperties';
 import { SPECIES_INVARIANT_FIELDS } from './varietyValueSource';
@@ -57,12 +58,15 @@ export interface LibraryFillMemory {
   groups: ReadonlyMap<string, FilledGroup>;
   properties: FilledEntries<SpecificProperties[string]>;
   seedRates: FilledEntries<SeedRate>;
+  /** The last pick's entry names no cultivation type, so its duration goes with the crop's (#3597). */
+  untyped: boolean;
 }
 
 export const EMPTY_LIBRARY_FILL: LibraryFillMemory = {
   groups: new Map(),
   properties: { before: {}, applied: {} },
   seedRates: { before: {}, applied: {} },
+  untyped: false,
 };
 
 const sameValue = (left: unknown, right: unknown): boolean => (
@@ -88,6 +92,105 @@ export function buildLibraryValuesFromPublicCrop(publicCrop: PublicCrop, system:
   const draft = buildDraftFromPublicCrop(publicCrop, system);
   if (publicCrop.cultivation_type || publicCrop.cultivation_types?.length) return draft;
   return { ...draft, cultivation_type: '', cultivation_types: [] };
+}
+
+const DURATION_FIELDS = Object.entries(GROWTH_DURATION_FIELDS) as [
+  CultivationType, (typeof GROWTH_DURATION_FIELDS)[CultivationType],
+][];
+
+const namesNoType = (values: Partial<Crop>): boolean => (
+  values.cultivation_types?.length === 0 && !values.cultivation_type
+);
+
+/**
+ * An entry naming no cultivation type keeps its only duration as the transplanting one,
+ * but it counts for the default type of `form` (#3597). Of two, only the offered stay.
+ */
+function placeUntypedDuration(values: Partial<Crop>, form: Partial<Crop>): Partial<Crop> {
+  if (!namesNoType(values)) return values;
+  const days = DURATION_FIELDS.flatMap(([, field]) => values[field] ?? []);
+  if (!days.length) return values;
+  const offered = cropGrowthDurationTypes(form);
+  const target = defaultGrowthDurationType(form);
+  return {
+    ...values,
+    ...Object.fromEntries(DURATION_FIELDS.map(([type, field]) => {
+      if (days.length === 1) return [field, type === target ? days[0] : null];
+      return [field, offered.includes(type) ? values[field] : null];
+    })),
+  };
+}
+
+/**
+ * `buildLibraryValuesFromPublicCrop` for linking into or creating from `form`:
+ * the duration is placed, and an entry without types leaves the form's.
+ */
+export function buildLibraryValuesForForm(
+  publicCrop: PublicCrop, system: UnitSystem, form: Partial<Crop>,
+): Partial<Crop> {
+  const values = buildLibraryValuesFromPublicCrop(publicCrop, system);
+  if (!namesNoType(values)) return values;
+  const placed = placeUntypedDuration(values, form);
+  delete placed.cultivation_type;
+  delete placed.cultivation_types;
+  return placed;
+}
+
+/** Remembers the durations a library link filled, so that they follow the cultivation type too. */
+export function rememberLinkedDurations(
+  form: Partial<Crop>, values: Partial<Crop>, entry: PublicCrop, memory: LibraryFillMemory,
+): LibraryFillMemory {
+  const groups = new Map(memory.groups);
+  for (const [, field] of DURATION_FIELDS) {
+    if (values[field] == null) continue;
+    groups.set(field, { before: pick(form, [field]), applied: pick(values, [field]) });
+  }
+  return { ...memory, groups, untyped: !entry.cultivation_type && !entry.cultivation_types?.length };
+}
+
+/**
+ * Moves the untouched duration of an entry without types to the default type, once
+ * the type holding it is no longer offered: the form would store it without showing it.
+ */
+export function followCultivationTypes(
+  form: Partial<Crop>, memory: LibraryFillMemory,
+): { form: Partial<Crop>; memory: LibraryFillMemory } {
+  if (!memory.untyped) return { form, memory };
+  const offered = cropGrowthDurationTypes(form);
+  const target = GROWTH_DURATION_FIELDS[defaultGrowthDurationType(form)];
+  for (const [type, field] of DURATION_FIELDS) {
+    const group = memory.groups.get(field);
+    if (!group || offered.includes(type) || memory.groups.has(target)) continue;
+    if (!sameValue(form[field], group.applied[field])) continue;
+    const restored: Partial<Crop> = { ...form, ...group.before };
+    const moved: Partial<Crop> = { ...restored, [target]: group.applied[field] };
+    const groups = new Map(memory.groups);
+    groups.delete(field);
+    groups.set(target, { before: pick(restored, [target]), applied: pick(moved, [target]) });
+    return { form: moved, memory: { ...memory, groups } };
+  }
+  return { form, memory };
+}
+
+/** `form` without what the picks wrote and the user left untouched. */
+export function takeBackLibraryValues(form: Partial<Crop>, memory: LibraryFillMemory): Partial<Crop> {
+  const restored: Partial<Crop> = { ...form };
+  for (const { before, applied } of memory.groups.values()) takeBackGroup(restored, before, applied);
+  if (form.specific_properties) {
+    restored.specific_properties = fillEntries(
+      form.specific_properties, {}, memory.properties,
+    ).restored as SpecificProperties;
+  }
+  if (form.seed_rate_by_cultivation) {
+    const rates = fillEntries(form.seed_rate_by_cultivation, {}, memory.seedRates).restored;
+    restored.seed_rate_by_cultivation = Object.keys(rates).length ? rates : null;
+  }
+  return restored;
+}
+
+function takeBackGroup(target: Partial<Crop>, before: Partial<Crop>, applied: Partial<Crop>): void {
+  const fields = Object.keys(applied) as (keyof Crop)[];
+  if (fields.every((field) => sameValue(target[field], applied[field]))) Object.assign(target, before);
 }
 
 /** `applyLibraryValues` for a map whose entries stand alone. */
@@ -171,20 +274,18 @@ export function applyLibraryValues(
   const nextGroups = new Map(memory.groups);
   for (const key of groups.keys()) {
     const earlier = memory.groups.get(key);
-    const fields = groups.get(key)?.fields ?? [];
-    if (earlier && fields.every((field) => sameValue(restored[field], earlier.applied[field]))) {
-      Object.assign(restored, earlier.before);
-    }
+    if (earlier) takeBackGroup(restored, earlier.before, earlier.applied);
     nextGroups.delete(key);
   }
+  const placed = placeUntypedDuration(values, restored);
 
   const filled: Partial<Crop> = { ...restored, ...entryValues };
   for (const [key, { fields, leads }] of groups) {
     let taken: readonly (keyof Crop)[] = [];
-    if (leads.some((field) => hasValue(values, field))) taken = fields;
-    else if (!leads.some((field) => hasValue(restored, field))) taken = fields.filter((field) => hasValue(values, field));
+    if (leads.some((field) => hasValue(placed, field))) taken = fields;
+    else if (!leads.some((field) => hasValue(restored, field))) taken = fields.filter((field) => hasValue(placed, field));
     if (!taken.length) continue;
-    Object.assign(filled, pick(values, taken));
+    Object.assign(filled, pick(placed, taken));
     if (taken.includes('plant_health')) {
       filled.plant_health = mergeOfficialPlantHealth(restored.plant_health, values.plant_health);
     }
@@ -234,5 +335,7 @@ export function applyLibraryValues(
     }
   }
 
-  return { restored, filled: synced, memory: { groups: nextGroups, properties, seedRates } };
+  // Only a whole pick says whether its entry names types; partial ones keep the answer.
+  const untyped = 'cultivation_types' in values ? namesNoType(values) : memory.untyped;
+  return { restored, filled: synced, memory: { groups: nextGroups, properties, seedRates, untyped } };
 }

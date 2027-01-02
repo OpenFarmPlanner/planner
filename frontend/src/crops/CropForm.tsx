@@ -1,5 +1,5 @@
 import { resolveBotanicalNameDisplay } from './botanicalNameFallback';
-import { buildInitialFormData, buildDraftFromPublicCrop, getPublicCropDraftName, emptyInheritableValue } from './cropFormDraft';
+import { buildInitialFormData, getPublicCropDraftName, emptyInheritableValue } from './cropFormDraft';
 import { SpecificPropertiesSection } from './sections/SpecificPropertiesSection';
 /**
  * Crop Form component for creating and editing crops.
@@ -138,7 +138,7 @@ import { buildLibraryFieldPinProps, type GetLibraryFieldPinProps } from './libra
 import { PublicCropSyncPanel } from './PublicCropSyncPanel';
 import { buildDefaultSyncChoices, type PublicCropSyncChoices } from './publicCropSync';
 import { libraryLinkMarkers, pickLibraryChoices, pickLibraryLinkValues, planLibraryLink } from './libraryLink';
-import { buildLibraryValuesFromPublicCrop } from './libraryValueFill';
+import { buildLibraryValuesForForm, buildLibraryValuesFromPublicCrop } from './libraryValueFill';
 import { useLibraryValueFill } from './useLibraryValueFill';
 import type { PublicCropSyncFieldChange } from '../api/types';
 import { findFirstInvalidControl, focusFirstInvalidField, INVALID_CANDIDATE_SELECTOR } from '../utils/formValidation';
@@ -543,7 +543,7 @@ export function CropForm({
     }
     const trimmedFirstVarietyName = firstVarietyName.trim();
     const firstVarietyDraft = firstVarietyPublicCrop && normalizeIdentityValue(firstVarietyPublicCrop.variety) === normalizeIdentityValue(trimmedFirstVarietyName)
-      ? { ...buildDraftFromPublicCrop(firstVarietyPublicCrop, unitSystem), specific_properties: { ...(draft.specific_properties ?? {}) } }
+      ? { ...buildLibraryValuesForForm(firstVarietyPublicCrop, unitSystem, draft), specific_properties: { ...(draft.specific_properties ?? {}) } }
       : undefined;
     const firstVariety: FirstVarietyDraft | undefined = showFirstVarietyField && trimmedFirstVarietyName
       ? {
@@ -551,7 +551,7 @@ export function CropForm({
         draft: firstVarietyDraft,
         ...(copyValuesToCrop ? { copyValuesToCrop: true } : {}),
         ...(canLinkOnCreate && pendingLibraryLink
-          ? { libraryLinkValues: pickLibraryLinkValues(buildDraftFromPublicCrop(pendingLibraryLink, unitSystem)) }
+          ? { libraryLinkValues: pickLibraryLinkValues(buildLibraryValuesForForm(pendingLibraryLink, unitSystem, draft)) }
           : {}),
       }
       : undefined;
@@ -720,7 +720,10 @@ export function CropForm({
   // Name suggestion; the species entries are fetched by the variety-options
   // effect anyway, so this avoids a second request for the same rows.
   const pendingSpeciesPrefillRef = useRef<number | null>(null);
-  const { apply: applyLibraryFill, reset: resetLibraryFill } = useLibraryValueFill();
+  const {
+    apply: applyLibraryFill, link: rememberLibraryLink, followTypes: followLibraryTypes,
+    takeBackUntyped: takeBackUntypedPick, reset: resetLibraryFill,
+  } = useLibraryValueFill();
   // isDirty alone would also fire for purely programmatic state changes (e.g.
   // auto-selecting a public crop template); userInteracted is set at every
   // real edit site, so pairing it here keeps "unsaved changes" tied to an
@@ -1046,7 +1049,9 @@ export function CropForm({
       setCultivationTypesReset(false);
     }
     setFormData((prev) => {
-      const updated = { ...prev, [name]: value, ...(dropsPickedVariety ? libraryLinkMarkers(openedFormData) : {}) };
+      const changed = { ...prev, [name]: value, ...(dropsPickedVariety ? libraryLinkMarkers(openedFormData) : {}) };
+      const updated = name === 'cultivation_types' || name === 'cultivation_type'
+        ? followLibraryTypes(prev, changed) : changed;
       setIsDirty(true);
       setUserInteracted(true);
       setSaveError('');
@@ -1169,6 +1174,7 @@ export function CropForm({
       setActivePlanningTab(values.planning_type);
     }
     setFormData((prev) => {
+      rememberLibraryLink(prev, values, entry);
       const updated = { ...prev, ...values, crop_species: entry.crop_species ?? prev.crop_species ?? null, specific_property_profile: entry.specific_property_profile ?? '' };
       setIsDirty(true);
       setUserInteracted(true);
@@ -1177,7 +1183,7 @@ export function CropForm({
       validateAndSet(updated);
       return updated;
     });
-  }, [validateAndSet]);
+  }, [rememberLibraryLink, validateAndSet]);
 
   /**
    * Links the new Kultur to a library entry, the same for a list pick and the
@@ -1187,7 +1193,8 @@ export function CropForm({
    * The link itself is created with the crop (`link_public_crop`).
    */
   const linkLibraryEntry = useCallback((entry: PublicCrop) => {
-    const { fills, conflicts } = planLibraryLink(formData, buildDraftFromPublicCrop(entry, unitSystem), measurements);
+    const values = buildLibraryValuesForForm(entry, unitSystem, formData);
+    const { fills, conflicts } = planLibraryLink(formData, values, measurements);
     if (conflicts.length > 0) {
       setLibraryLinkConflict({ entry, fills, changes: conflicts, choices: buildDefaultSyncChoices(conflicts) });
       return;
@@ -1292,7 +1299,8 @@ export function CropForm({
       setFormData((prev) => {
         // An own name takes back the link of a pick, never one the crop already had.
         const updated = {
-          ...prev,
+          // A Kultur being created only drops its link; what the form holds stays.
+          ...(canLinkOnCreate ? prev : takeBackUntypedPick(prev)),
           ...libraryLinkMarkers(openedFormData),
           crop_species: null,
           specific_property_profile: '',
@@ -1306,7 +1314,7 @@ export function CropForm({
       return;
     }
     applySpeciesGeneralPrefill(option.cropSpeciesId, option.specific_property_profile);
-  }, [applySpeciesGeneralPrefill, clearLibraryLink, openedFormData, validateAndSet]);
+  }, [applySpeciesGeneralPrefill, canLinkOnCreate, clearLibraryLink, openedFormData, takeBackUntypedPick, validateAndSet]);
 
   // Explicit apply action for free text that matches a Name suggestion
   // exactly without having been picked from the dropdown — reuses the exact

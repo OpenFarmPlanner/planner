@@ -1430,7 +1430,8 @@ the form restores the link markers the dialog was opened with
 therefore stays, also when the crop is only renamed; removing that one remains
 "Verknüpfung aufheben". Editing the Name drops any pick; editing "Sorte" drops
 only a picked Sorte entry, not the general entry a Name suggestion linked. The
-note below disappears with the link; the values the pick filled in stay.
+note below disappears with the link; the values the pick filled in stay,
+unless the picked entry names no cultivation type (below).
 A changed `source_public_crop` alone counts as an unsaved change
 (`cropFormChangeDetection.ts`), so a pick that changes no value is saved too.
 
@@ -1473,6 +1474,22 @@ replaces one of the crop.
 - `crop_family` / `nutrient_demand` on a species-linked Sorte still follow the
   project's general Kultur (`syncSpeciesInvariantFieldsForLinkedVariety`).
   The next pick takes those values back too, with `rotation_break_years`.
+
+**An entry that names no cultivation type** (#3597) stores its only growth
+duration as the one for transplanting, but it counts for the crop's own type in
+the form, with two types the default one. This applies to a copy, to linking a
+new Kultur and to the first variety created with it, which also keep the
+form's cultivation types.
+
+- While the user leaves the value untouched, it moves along when its type is
+  no longer offered, and the old field returns to what it held. A typed value,
+  and one of an entry with types, stays with its type.
+- After a copy, typing an own name takes back everything the pick wrote and the
+  user left unchanged (not only the link), so no value of the entry stays. A
+  Kultur being created keeps its form values, as for every entry.
+
+Import and library updates are decided by the backend and are not covered by
+this rule.
 
 Linking a new Kultur (above) is planned by `planLibraryLink()`, which asks
 before replacing and does not use this rule.
