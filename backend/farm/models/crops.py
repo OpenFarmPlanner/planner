@@ -34,10 +34,9 @@ from farm.germination import (
     sync_germination_requirements,
 )
 from farm.growth_durations import (
-    GROWTH_DURATION_ALIAS,
     GROWTH_DURATION_FIELDS,
+    GrowthDurationAliasMixin,
     expand_growth_duration_alias,
-    growth_duration_type,
 )
 from farm.harvest_window import validate_annual_harvest_window
 from farm.measurements import LENGTH_PLACES
@@ -317,7 +316,7 @@ class ActiveCropManager(models.Manager):
         return super().get_queryset().filter(deleted_at__isnull=True)
 
 
-class Crop(TimestampedModel):
+class Crop(GrowthDurationAliasMixin, TimestampedModel):
     """A crop or plant type with growth, harvest, and planning metadata."""
     ORIGIN_MANUAL = 'manual'
     ORIGIN_IMPORTED = 'imported'
@@ -849,40 +848,6 @@ class Crop(TimestampedModel):
         help_text="Display color for cultivation calendar (hex format: #RRGGBB)"
     )
     
-    @property
-    def growth_duration_days(self) -> int | None:
-        """Alias for the growth duration of the default cultivation type (#3500)."""
-        return getattr(self, GROWTH_DURATION_FIELDS[self.default_growth_duration_type()])
-
-    @growth_duration_days.setter
-    def growth_duration_days(self, value: int | None) -> None:
-        self._settle_growth_duration_alias()
-        written = self.default_growth_duration_type()
-        self._growth_duration_alias = (written, getattr(self, GROWTH_DURATION_FIELDS[written]))
-        setattr(self, GROWTH_DURATION_FIELDS[written], value)
-
-    def _settle_growth_duration_alias(self) -> None:
-        """Move a value set through the alias when the default type changed after it.
-
-        Generic copies assign fields in any order, so ``cultivation_types`` may follow.
-        """
-        pending = self.__dict__.pop('_growth_duration_alias', None)
-        if pending is None:
-            return
-        written, before = pending
-        actual = self.default_growth_duration_type()
-        if actual != written:
-            value = getattr(self, GROWTH_DURATION_FIELDS[written])
-            setattr(self, GROWTH_DURATION_FIELDS[written], before)
-            setattr(self, GROWTH_DURATION_FIELDS[actual], value)
-
-    def default_growth_duration_type(self) -> str:
-        """The type ``growth_duration_days`` names; a variety without types uses its Kultur's."""
-        owner = self
-        if not (self.cultivation_types or self.cultivation_type):
-            owner = self._general_crop_for_types() or self
-        return growth_duration_type(owner.cultivation_types, owner.cultivation_type)
-
     def clean(self) -> None:
         """Validate the crop; each helper below covers one field group."""
         super().clean()
@@ -1096,7 +1061,8 @@ class Crop(TimestampedModel):
     _SOURCE_DIVERGENCE_TRACKED_FIELDS = {
         'name', 'variety', 'seed_type', 'notes', 'botanical_name', 'crop_family_id',
         'nutrient_demand', 'cultivation_types',
-        'cultivation_type', 'growth_duration_days', 'harvest_duration_days', 'propagation_duration_days',
+        'cultivation_type', *GROWTH_DURATION_FIELDS.values(), 'harvest_duration_days',
+        'propagation_duration_days',
         'annual_harvest_window', 'first_harvest_delay_years',
         'germination_temperature_optimal_min_c', 'germination_temperature_optimal_max_c',
         'germination_temperature_min_c', 'germination_days_min', 'germination_days_max',
@@ -1628,23 +1594,10 @@ class Crop(TimestampedModel):
             plant_health_identities(previous.get('plant_health'))
             != plant_health_identities(self.plant_health)
         )
-        # The library holds the default type's duration only; the other one never diverges.
-        duration_changed = GROWTH_DURATION_ALIAS in tracked and (
-            self._stored_growth_duration(previous) != self.growth_duration_days
-        )
-        if health_changed or duration_changed or any(
-            previous.get(field) != getattr(self, field)
-            for field in tracked - {'plant_health', GROWTH_DURATION_ALIAS}
+        if health_changed or any(
+            previous.get(field) != getattr(self, field) for field in tracked - {'plant_health'}
         ):
             self.is_modified_from_source = True
-
-    def _stored_growth_duration(self, row: dict[str, Any]) -> int | None:
-        types, default = row['cultivation_types'], row['cultivation_type']
-        belongs_to = (
-            growth_duration_type(types, default) if types or default
-            else self.default_growth_duration_type()
-        )
-        return row[GROWTH_DURATION_FIELDS[belongs_to]]
 
     @staticmethod
     def _compute_changed_fields(previous: dict[str, Any] | None, current: dict[str, Any]) -> list[str]:
@@ -2070,7 +2023,7 @@ class CropSupplierData(TimestampedModel):
             raise ValidationError(errors)
 
 
-class PublicCrop(TimestampedModel):
+class PublicCrop(GrowthDurationAliasMixin, TimestampedModel):
     """Published crop data in the shared public knowledge base.
 
     Candidate for extraction into a separate service consumed by OFP over an
@@ -2193,7 +2146,14 @@ class PublicCrop(TimestampedModel):
     )
     cultivation_types = models.JSONField(default=list, blank=True)
     cultivation_type = models.CharField(max_length=30, choices=Crop.CULTIVATION_TYPE_CHOICES, blank=True)
-    growth_duration_days = models.IntegerField(null=True, blank=True)
+    growth_duration_pre_cultivation_days = models.IntegerField(
+        null=True, blank=True,
+        help_text='Growth duration in days from planting (transplanting) to the first harvest.',
+    )
+    growth_duration_direct_sowing_days = models.IntegerField(
+        null=True, blank=True,
+        help_text='Growth duration in days from direct sowing to the first harvest.',
+    )
     harvest_duration_days = models.IntegerField(null=True, blank=True)
     annual_harvest_window = models.CharField(
         max_length=11,
@@ -2339,9 +2299,43 @@ class PublicCrop(TimestampedModel):
         if errors:
             raise ValidationError(errors)
 
+    # Set by a list that loads the general entries of its page at once.
+    general_entry_for_types: 'PublicCrop | None' = None
+
+    def needs_general_entry_types(self) -> bool:
+        """Whether only the general entry tells which growth duration is the default one."""
+        return bool(
+            (self.variety or '').strip() and self.crop_species_id
+            and not (self.cultivation_types or self.cultivation_type)
+            and all(getattr(self, field) is not None for field in GROWTH_DURATION_FIELDS.values())
+        )
+
+    def default_growth_duration_type(self) -> str:
+        if not (self.cultivation_types or self.cultivation_type):
+            filled = [
+                duration_type for duration_type, field in GROWTH_DURATION_FIELDS.items()
+                if getattr(self, field) is not None
+            ]
+            if len(filled) == 1:
+                return filled[0]
+        return super().default_growth_duration_type()
+
+    def _general_crop_for_types(self) -> 'PublicCrop | None':
+        """The published general entry a variety without own cultivation types uses."""
+        if self.general_entry_for_types is not None:
+            return self.general_entry_for_types
+        if not (self.variety or '').strip() or not self.crop_species_id:
+            return None
+        from farm.services.public_crops import find_general_public_crop
+
+        return find_general_public_crop(self.crop_species_id)
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         from farm.utils import normalize_text
 
+        self._settle_growth_duration_alias()
+        if kwargs.get('update_fields') is not None:
+            kwargs['update_fields'] = expand_growth_duration_alias(kwargs['update_fields'])
         self.name_normalized = normalize_text(self.name) or ''
         self.variety_normalized = normalize_text(self.variety) or ''
         self.light_requirement = normalize_crop_light(self.light_requirement)
@@ -2837,6 +2831,39 @@ class PublicCropChangePackage(models.Model):
         return f'Change package {self.pk} ({self.token_prefix or "-"}, {self.status})'
 
 
+class GrowthDurationHistoryQuerySet(models.QuerySet):
+    """Reads stored JSON that names the single ``growth_duration_days`` in today's fields.
+
+    Nothing is rewritten; see ``farm.services.legacy_growth_durations``. Covers model
+    rows and ``values()``; a ``values_list()`` of the JSON upgrades it itself.
+    """
+
+    def _fetch_all(self) -> None:
+        is_fetched = self._result_cache is not None
+        super()._fetch_all()
+        if not is_fetched and self._result_cache and not isinstance(self._result_cache[0], tuple):
+            self._upgrade(self._result_cache)
+
+    def _upgrade(self, rows: list[Any]) -> None:
+        raise NotImplementedError
+
+
+class PublicCropChangeProposalQuerySet(GrowthDurationHistoryQuerySet):
+    def _upgrade(self, rows: list[Any]) -> None:
+        from farm.services.legacy_growth_durations import upgrade_proposals
+
+        upgrade_proposals([
+            row for row in rows if isinstance(row, dict | PublicCropChangeProposal)
+        ])
+
+
+class PublicCropRevisionQuerySet(GrowthDurationHistoryQuerySet):
+    def _upgrade(self, rows: list[Any]) -> None:
+        from farm.services.legacy_growth_durations import upgrade_revisions
+
+        upgrade_revisions([row for row in rows if isinstance(row, dict | PublicCropRevision)])
+
+
 class PublicCropChangeProposal(models.Model):
     """Reviewed edit proposal for a shared crop-library entry.
 
@@ -3133,6 +3160,8 @@ class PublicCropChangeProposal(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = PublicCropChangeProposalQuerySet.as_manager()
 
     class Meta:
         ordering = ['-created_at', '-id']
@@ -3453,6 +3482,8 @@ class PublicCropRevision(models.Model):
         ),
     )
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = PublicCropRevisionQuerySet.as_manager()
 
     class Meta:
         ordering = ['-version', '-id']

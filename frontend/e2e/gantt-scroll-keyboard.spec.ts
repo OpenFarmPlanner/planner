@@ -92,3 +92,35 @@ test('rows scroll with the viewport and the last row can be reached', async ({ p
     return rowBox.y >= viewportBox.y && rowBox.y + rowBox.height <= viewportBox.y + viewportBox.height;
   }).toBe(true);
 });
+
+test('a changed width or a reload keeps the remembered period (#3334)', async ({ page }) => {
+  await openCalendar(page, '3');
+  const storedPeriod = () => page.evaluate(() => {
+    const key = Object.keys(localStorage).find((name) => /^openfarmplanner:gantt:\d+:state$/.test(name)) as string;
+    const { referenceDate, referenceColumnOffset } = JSON.parse(localStorage.getItem(key) as string);
+    return { referenceDate, referenceColumnOffset };
+  });
+  const maxScroll = () => page.evaluate(() => {
+    const container = document.querySelector('[data-testid="gantt-virtual-viewport"] .rmg-container') as HTMLElement;
+    return container.scrollWidth - container.clientWidth;
+  });
+  const end = await maxScroll();
+  await scrollTimelineTo(page, end - 150);
+  await scrollTimelineTo(page, end);
+  await expect.poll(async () => (await storedPeriod()).referenceColumnOffset).toBeDefined();
+  const period = await storedPeriod();
+
+  await page.reload();
+  await expect(page.locator('[data-testid="gantt-virtual-viewport"] .rmg-container')).toBeVisible();
+  await expect.poll(() => timelineScrollLeft(page)).toBe(end);
+  expect(await storedPeriod()).toEqual(period);
+
+  // At the right end a wider window makes the browser lower the scroll position.
+  await page.setViewportSize({ width: 1560, height: 900 });
+  await expect.poll(maxScroll).toBeLessThan(end - 100);
+  await expect.poll(async () => await timelineScrollLeft(page) - await maxScroll()).toBe(0);
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+  expect(await storedPeriod()).toEqual(period);
+});

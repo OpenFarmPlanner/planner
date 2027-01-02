@@ -499,6 +499,10 @@
       "suppliers": {
         "title": "Fornecedores",
         "create": "Adicionar fornecedor"
+      },
+      "seedDemand": {
+        "title": "Necessidades de sementes",
+        "search": "Focar pesquisa das necessidades de sementes"
       }
     },
     "versionHistoryTitle": "Histórico de versões",

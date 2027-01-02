@@ -166,7 +166,9 @@ A crop has one growth duration for transplanting, counted from the planting,
 and one for direct sowing, counted from the sowing in the bed. Neither is ever
 converted into the other, and harvest duration and spacing stay shared. Where
 they are stored and why, and what the alias `growth_duration_days` does, is in
-[data-model.md](data-model.md#growth-durations-per-cultivation-type-3500).
+[data-model.md](data-model.md#growth-durations-per-cultivation-type-3500). An
+import from the crop library brings both, see
+[growth durations of an entry](crop-library-architecture.md#growth-durations-of-an-entry-3500).
 
 A plan uses the duration of its cultivation type; bought-in plants use the one
 for transplanting. The first value found wins (owner decision 2026-12-31):

@@ -78,7 +78,7 @@ const GENERAL = item({
     left_behind_varieties: [{
       crop_id: 41,
       display_name: 'Salat (Little Gem)',
-      changed_values: [{ field: 'growth_duration_days', old_value: 60, new_value: null }],
+      changed_values: [{ field: 'growth_duration_pre_cultivation_days', old_value: 60, new_value: null }],
     }],
   })),
   group_varieties: [{ crop_id: 43, display_name: 'Salat (Maikönig)' }],

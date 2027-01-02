@@ -786,5 +786,8 @@
     "cultivationEnvironmentLocation": "The cultivation environment is set on the field.",
     "cultivationEnvironmentBed": "The cultivation environment is set on the parent field.",
     "projectReadOnly": "This project is read-only for you."
+  },
+  "selection": {
+    "sameKindAndSite": "Only beds or only fields of one location can be selected together."
   }
 }

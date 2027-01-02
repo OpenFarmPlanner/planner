@@ -18,7 +18,7 @@ const FULL_ENTRY = {
   ...IDENTITY,
   description: 'Library note', crop_family: 'Library family', seed_type: 'organic', nutrient_demand: 'high',
   cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing'],
-  growth_duration_days: 55, harvest_duration_days: 21, annual_harvest_window: '05-06',
+  growth_duration_direct_sowing_days: 55, harvest_duration_days: 21, annual_harvest_window: '05-06',
   first_harvest_delay_years: 1, propagation_duration_days: 14,
   germination_temperature_optimal_min_c: 15, germination_temperature_optimal_max_c: 20,
   germination_temperature_min_c: 5, germination_days_min: 4, germination_days_max: 8,
@@ -116,7 +116,7 @@ describe('applying a crop library entry to the crop form', () => {
 
   it('treats 0 and false in the entry as values', () => {
     const { filled } = pickEntry(OWN, {
-      ...IDENTITY, germination_temperature_min_c: 0, growth_duration_days: 0, sowing_depth_m: 0,
+      ...IDENTITY, germination_temperature_min_c: 0, growth_duration_pre_cultivation_days: 0, sowing_depth_m: 0,
       specific_properties: { own: false },
     } as unknown as PublicCrop);
 

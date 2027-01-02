@@ -337,9 +337,15 @@ export function ActualPlanDateCell({
   };
 
   const shownError = draft.notice ?? error;
+  const typed = draftText === undefined ? null : toIsoDateString(parseEditableDateText(draftText, language));
+  // Where Tab goes to the alert's button, an open row's own Tab handling has to leave it alone (#3276).
+  const tabReachesButton = draft.offersPlanned || Boolean(
+    typed && typed !== editDates.actual && isFuture(typed) && getUseAsPlanned(editDates, typed),
+  );
 
   return <AppTooltip title={shownError} open={hasFocus && Boolean(shownError)} allowedDuringEdit>
-    <Box data-grid-dedicated-editor sx={{ width: '100%', minWidth: 0 }}>
+    <Box data-grid-dedicated-editor data-grid-editor-owns-tab={tabReachesButton || undefined}
+      sx={{ width: '100%', minWidth: 0 }}>
       <DateEditCell key={editDates.activity} {...params} value={toGridDateValue(editDates.actual ?? editDates.planned, language)}
         ariaLabel={t(`actualDates.actualLabels.${editDates.activity}`)}
         standalone={{

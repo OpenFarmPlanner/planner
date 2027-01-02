@@ -16,7 +16,7 @@ import {
 import { isEmptyPublicValue } from '../crop-library/components/publicCropLibrary/formatters';
 
 const change = (over: Partial<PublicCropSyncFieldChange>): PublicCropSyncFieldChange => ({
-  field: 'growth_duration_days',
+  field: 'growth_duration_pre_cultivation_days',
   local_value: 60,
   public_value: 50,
   pushable: true,
@@ -80,14 +80,14 @@ describe('getDefaultSyncChoice', () => {
 
 describe('sync quick actions and split', () => {
   const changes = [
-    change({ field: 'growth_duration_days', local_value: 60, public_value: 50 }),
+    change({ field: 'growth_duration_pre_cultivation_days', local_value: 60, public_value: 50 }),
     change({ field: 'notes', local_value: 'Mein Text', public_value: '' }),
     change({ field: 'name', local_value: 'Tomate', public_value: 'Tomato', pushable: false }),
   ];
 
   it('preselects every field by the rules', () => {
     expect(buildDefaultSyncChoices(changes)).toEqual({
-      growth_duration_days: 'library',
+      growth_duration_pre_cultivation_days: 'library',
       notes: 'mine',
       name: 'library',
     });
@@ -96,7 +96,7 @@ describe('sync quick actions and split', () => {
   it('"Alle aus Bibliothek" pulls everything', () => {
     const choices = buildUniformSyncChoices(changes, 'library');
     expect(splitSyncChoices(changes, choices)).toEqual({
-      pullFields: ['growth_duration_days', 'notes', 'name'],
+      pullFields: ['growth_duration_pre_cultivation_days', 'notes', 'name'],
       pushFields: [],
       pinFields: [],
     });
@@ -106,7 +106,7 @@ describe('sync quick actions and split', () => {
     const choices = buildUniformSyncChoices(changes, 'mine');
     expect(splitSyncChoices(changes, choices)).toEqual({
       pullFields: ['name'],
-      pushFields: ['growth_duration_days', 'notes'],
+      pushFields: ['growth_duration_pre_cultivation_days', 'notes'],
       pinFields: [],
     });
   });
@@ -114,7 +114,7 @@ describe('sync quick actions and split', () => {
 
 describe('"Nur lokal" (pinned fields)', () => {
   const pinnedChange = change({ field: 'harvest_duration_days', pinned: true, pinnable: true });
-  const pinnableChange = change({ field: 'growth_duration_days', pinnable: true });
+  const pinnableChange = change({ field: 'growth_duration_pre_cultivation_days', pinnable: true });
   const namedChange = change({ field: 'name', pushable: false, pinnable: false });
   const changes = [pinnedChange, pinnableChange, namedChange];
 
@@ -127,26 +127,26 @@ describe('"Nur lokal" (pinned fields)', () => {
 
   it('"Alle nur lokal" keeps every pinnable field locally and leaves the rest on the library side', () => {
     const choices = buildUniformSyncChoices(changes, 'local');
-    expect(choices).toEqual({ harvest_duration_days: 'local', growth_duration_days: 'local', name: 'library' });
+    expect(choices).toEqual({ harvest_duration_days: 'local', growth_duration_pre_cultivation_days: 'local', name: 'library' });
     expect(splitSyncChoices(changes, choices, { allowLocal: true })).toEqual({
       pullFields: ['name'],
       pushFields: [],
-      pinFields: ['harvest_duration_days', 'growth_duration_days'],
+      pinFields: ['harvest_duration_days', 'growth_duration_pre_cultivation_days'],
     });
   });
 
   it('releases a pinned field chosen for the library or for sharing', () => {
-    const choices = { harvest_duration_days: 'mine', growth_duration_days: 'library', name: 'library' } as const;
+    const choices = { harvest_duration_days: 'mine', growth_duration_pre_cultivation_days: 'library', name: 'library' } as const;
     expect(splitSyncChoices(changes, choices, { allowLocal: true })).toEqual({
-      pullFields: ['growth_duration_days', 'name'],
+      pullFields: ['growth_duration_pre_cultivation_days', 'name'],
       pushFields: ['harvest_duration_days'],
       pinFields: [],
     });
   });
 
   it('never pins without the third option, even when a choice says local', () => {
-    expect(splitSyncChoices([pinnableChange], { growth_duration_days: 'local' })).toEqual({
-      pullFields: ['growth_duration_days'],
+    expect(splitSyncChoices([pinnableChange], { growth_duration_pre_cultivation_days: 'local' })).toEqual({
+      pullFields: ['growth_duration_pre_cultivation_days'],
       pushFields: [],
       pinFields: [],
     });
@@ -218,10 +218,10 @@ describe('pest names that are only the own ones (#3490)', () => {
 describe('buildKeepOwnValuesSelection (#2707)', () => {
   it('pins own values, fills empty fields and never touches a non-pinnable value', () => {
     expect(buildKeepOwnValuesSelection([
-      change({ field: 'growth_duration_days', local_value: 110, public_value: 100, pinnable: true }),
+      change({ field: 'growth_duration_pre_cultivation_days', local_value: 110, public_value: 100, pinnable: true }),
       change({ field: 'notes', local_value: null, public_value: 'Library', pinnable: false }),
       change({ field: 'name', local_value: 'Karotte', public_value: 'Möhre', pinnable: false }),
-    ])).toEqual({ pullFields: ['notes'], pushFields: [], pinFields: ['growth_duration_days'] });
+    ])).toEqual({ pullFields: ['notes'], pushFields: [], pinFields: ['growth_duration_pre_cultivation_days'] });
   });
 
   it('never lets one cultivation field take the library while the other keeps its own value', () => {
@@ -305,7 +305,7 @@ describe('contributing on an already-linked crop (`preferOwnValues`, #3365)', ()
 
   it('counts only non-empty, non-inherited pulled fields as replaced own values', () => {
     const changes: PublicCropSyncFieldChange[] = [
-      change({ field: 'growth_duration_days', local_value: 95, public_value: 90 }),
+      change({ field: 'growth_duration_pre_cultivation_days', local_value: 95, public_value: 90 }),
       change({ field: 'harvest_duration_days', local_value: 20, public_value: 25, pinned: true, pinnable: true }),
       change({ field: 'propagation_duration_days', local_value: null, public_value: 14, pushable: false, push_blocked_reason: 'empty' }),
       change({ field: 'row_spacing_m', local_value: 0.4, public_value: 0.3, local_inherited: true }),
@@ -313,8 +313,8 @@ describe('contributing on an already-linked crop (`preferOwnValues`, #3365)', ()
     ];
     expect(countReplacedOwnSyncValues(changes, [])).toBe(0);
     expect(countReplacedOwnSyncValues(changes, ['propagation_duration_days', 'row_spacing_m', 'notes'])).toBe(0);
-    expect(countReplacedOwnSyncValues(changes, ['growth_duration_days', 'propagation_duration_days'])).toBe(1);
-    expect(countReplacedOwnSyncValues(changes, ['growth_duration_days', 'harvest_duration_days', 'row_spacing_m'])).toBe(2);
+    expect(countReplacedOwnSyncValues(changes, ['growth_duration_pre_cultivation_days', 'propagation_duration_days'])).toBe(1);
+    expect(countReplacedOwnSyncValues(changes, ['growth_duration_pre_cultivation_days', 'harvest_duration_days', 'row_spacing_m'])).toBe(2);
   });
 });
 

@@ -65,6 +65,8 @@ from farm.services.public_crops import (
 from farm.tests.api_base import User, reviewed_approval
 from notifications.models import Notification
 
+GROWTH_FIELD = 'growth_duration_pre_cultivation_days'
+
 
 class PublicCropLibraryApiTest(DRFAPITestCase):
     def setUp(self):
@@ -241,7 +243,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         comparison = self.batch_group(existing)
         comparison['decisions'][0].update({
             'target_id': local.pk, 'expected_updated_at': local.updated_at.isoformat(),
-            'pin_fields': ['growth_duration_days'],
+            'pin_fields': ['growth_duration_pre_cultivation_days'],
         })
         groups = [self.batch_group(parent, *varieties), comparison, self.batch_group(linked)]
         request_id = uuid4()
@@ -257,7 +259,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         local.refresh_from_db()
         self.assertEqual(local.source_public_crop_id, existing.pk)
         self.assertEqual(local.growth_duration_days, 75)
-        self.assertIn('growth_duration_days', local.library_pinned_fields)
+        self.assertIn('growth_duration_pre_cultivation_days', local.library_pinned_fields)
         existing.refresh_from_db()
         self.assertEqual(existing.growth_duration_days, 50)
         batch = BatchOperation.objects.get(project=self.project, request_id=request_id)
@@ -1734,7 +1736,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         decision = {
             'crop_id': parent.pk, 'public_crop_id': entry.pk, 'already_linked': False,
             'expected_updated_at': parent.updated_at.isoformat(), 'base_version': 1,
-            'pull_fields': ['growth_duration_days'], 'pin_fields': ['notes'],
+            'pull_fields': ['growth_duration_pre_cultivation_days'], 'pin_fields': ['notes'],
         }
         body = {
             'accepted_public_library_terms': True, 'original_language_code': 'en',
@@ -1758,7 +1760,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(parent.notes, 'Local parent notes')
         self.assertEqual(parent.library_pinned_fields, ['notes'])
         self.assertEqual(entry.notes, 'Public parent notes')
-        self.assertEqual(published.data['public_crop']['growth_duration_days'], 50)
+        self.assertEqual(published.data['public_crop']['growth_duration_pre_cultivation_days'], 50)
 
     def test_new_parent_entry_keeps_varieties_in_the_same_private_inheritance_group(self):
         parent = self._create_general_kultur(notes='Private parent values')
@@ -1842,7 +1844,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             'crop_species_id': self.species.pk, 'variety_parent': {
                 'crop_id': parent.pk, 'public_crop_id': entry.pk, 'already_linked': False,
                 'expected_updated_at': parent.updated_at.isoformat(), 'base_version': 1,
-                'pull_fields': ['growth_duration_days'], 'pin_fields': ['notes'],
+                'pull_fields': ['growth_duration_pre_cultivation_days'], 'pin_fields': ['notes'],
             },
         }, format='json')
         self.assertEqual(queued.status_code, 202, queued.data)
@@ -1882,7 +1884,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         parent.refresh_from_db()
         self.assertEqual(parent.source_public_crop_id, self._keep_entry.pk)
         self.assertEqual(parent.growth_duration_days, 110)
-        self.assertEqual(parent.library_pinned_fields, ['growth_duration_days'])
+        self.assertEqual(parent.library_pinned_fields, ['growth_duration_pre_cultivation_days'])
         self.assertEqual(parent.notes, 'Library notes')
         self.assertEqual(parent.name, 'Karotte')
 
@@ -1971,7 +1973,9 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         proposal = self._queue_variety_with_parent(
             parent, entry, already_linked=True, username='linked-parent',
         )
-        PublicCrop.objects.filter(pk=entry.pk).update(version=2, growth_duration_days=80)
+        PublicCrop.objects.filter(pk=entry.pk).update(
+            version=2, growth_duration_pre_cultivation_days=80,
+        )
         Crop.objects.filter(pk=parent.pk).update(notes='Saved again')
 
         review = self._moderate_variety(proposal, 'review')
@@ -2364,7 +2368,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(update_response.status_code, status.HTTP_200_OK)
         self.assertTrue(update_response.data['available'])
         changed_fields = {change['field'] for change in update_response.data['changes']}
-        self.assertIn('growth_duration_days', changed_fields)
+        self.assertIn('growth_duration_pre_cultivation_days', changed_fields)
 
         # The Kultur's Sorte can then be linked/published under the same
         # (now shared) species too.
@@ -2682,7 +2686,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
                                          notes='Library notes')
         response = self.client.post(f'/openfarmplanner/api/crops/{general.pk}/link-public-crop/', {
             'public_crop_id': entry.pk, 'base_version': entry.version,
-            'pull_fields': ['growth_duration_days'], 'pin_fields': ['notes'],
+            'pull_fields': ['growth_duration_pre_cultivation_days'], 'pin_fields': ['notes'],
         }, format='json')
         self.assertEqual(response.status_code, 200, response.data)
         general.refresh_from_db()
@@ -2792,7 +2796,9 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         ).latest('id')
         self.assertIsNone(revision.snapshot['source_public_crop_id'])
         self.assertEqual(revision.snapshot['derived_from_public_crop_id'], entry.pk)
-        PublicCrop.objects.filter(pk=entry.pk).update(version=2, growth_duration_days=120)
+        PublicCrop.objects.filter(pk=entry.pk).update(
+            version=2, growth_duration_pre_cultivation_days=120,
+        )
         general.refresh_from_db()
         self.assertFalse(has_pending_public_crop_update(general))
         self.assertFalse(self.client.get(f'/openfarmplanner/api/crops/{general.pk}/')
@@ -2939,7 +2945,9 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertIsNone(crop.source_public_crop_id)
         self.assertIsNone(crop.source_public_version)
         self.assertEqual(crop.library_pinned_fields, [])
-        PublicCrop.objects.filter(pk=entry.pk).update(version=2, growth_duration_days=120)
+        PublicCrop.objects.filter(pk=entry.pk).update(
+            version=2, growth_duration_pre_cultivation_days=120,
+        )
         crop.refresh_from_db()
         self.assertFalse(has_pending_public_crop_update(crop))
         repeated = self.client.post(
@@ -3085,7 +3093,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
                 if establish_link:
                     response = self.client.post(
                         f'/openfarmplanner/api/crops/{general.pk}/link-public-crop/', {
-                            'public_crop_id': entry.pk, 'pull_fields': ['growth_duration_days'],
+                            'public_crop_id': entry.pk, 'pull_fields': [GROWTH_FIELD],
                             'base_version': entry.version,
                             'expected_updated_at': general.updated_at.isoformat(),
                         }, format='json',
@@ -3132,7 +3140,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         preview = self.client.get(f'/openfarmplanner/api/public-crops/{entry.pk}/import-preview/')
         self.assertEqual([row['id'] for row in preview.data['candidates']], [general.pk])
         result = self.client.post(f'/openfarmplanner/api/crops/{general.pk}/link-public-crop/',
-                                  {'public_crop_id': entry.pk, 'pull_fields': ['growth_duration_days'],
+                                  {'public_crop_id': entry.pk, 'pull_fields': [GROWTH_FIELD],
                                    'base_version': entry.version}, format='json')
         self.assertEqual(result.status_code, 200, result.data)
         general.refresh_from_db()
@@ -3153,7 +3161,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
                                          created_by=self.user, growth_duration_days=110)
         url = f'/openfarmplanner/api/crops/{general.pk}/link-public-crop/'
         response = self.client.post(url, {'public_crop_id': entry.pk, 'base_version': entry.version + 1,
-                                         'pull_fields': ['growth_duration_days']}, format='json')
+                                         'pull_fields': [GROWTH_FIELD]}, format='json')
         self.assertEqual(response.status_code, 409)
         general.refresh_from_db()
         self.assertIsNone(general.source_public_crop_id)
@@ -3163,7 +3171,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         general.save()
         response = self.client.post(url, {'public_crop_id': entry.pk, 'base_version': entry.version,
                                          'expected_updated_at': before_edit,
-                                         'pull_fields': ['growth_duration_days']}, format='json')
+                                         'pull_fields': [GROWTH_FIELD]}, format='json')
         self.assertEqual(response.status_code, 409)
         general.refresh_from_db()
         self.assertIsNone(general.source_public_crop_id)
@@ -4650,7 +4658,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
 
         preview = self.client.get(f'/openfarmplanner/api/crops/{imported.id}/public-update/')
         self.assertEqual(preview.data, {'available': False})
-        PublicCrop.objects.filter(pk=public_crop.pk).update(growth_duration_days=90)
+        PublicCrop.objects.filter(pk=public_crop.pk).update(growth_duration_pre_cultivation_days=90)
         applied = self.client.post(
             f'/openfarmplanner/api/public-crops/{public_crop.id}/import/',
             {'mode': 'update'}, format='json',
@@ -5452,11 +5460,11 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         entry = PublicCrop.objects.create(
             name='Tomato', variety='Legacy', status='published', version=1,
         )
-        PublicCrop.objects.filter(pk=entry.pk).update(growth_duration_days=4000)
+        PublicCrop.objects.filter(pk=entry.pk).update(growth_duration_pre_cultivation_days=4000)
         url = f'/openfarmplanner/api/public-crops/{entry.id}/'
 
         response = self.client.patch(url, {
-            'base_version': 1, 'growth_duration_days': 4000, 'notes': 'Kept duration',
+            'base_version': 1, GROWTH_FIELD: 4000, 'notes': 'Kept duration',
         }, format='json')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
@@ -5469,7 +5477,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             name='Ranged import', status='published', created_by=self.user,
             growth_duration_days=80,
         )
-        PublicCrop.objects.filter(pk=entry.pk).update(growth_duration_days=4000)
+        PublicCrop.objects.filter(pk=entry.pk).update(growth_duration_pre_cultivation_days=4000)
 
         created = self.client.post(
             f'/openfarmplanner/api/public-crops/{entry.pk}/import/',
@@ -5490,7 +5498,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             harvest_duration_days=20, source_public_crop=entry, source_public_version=1,
         )
         PublicCrop.objects.filter(pk=entry.pk).update(
-            version=2, growth_duration_days=4000, harvest_duration_days=30,
+            version=2, growth_duration_pre_cultivation_days=4000, harvest_duration_days=30,
         )
         crop_url = f'/openfarmplanner/api/crops/{linked.pk}'
 
@@ -5499,11 +5507,11 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
 
         self.assertEqual(update_preview.status_code, status.HTTP_200_OK, update_preview.data)
         reasons = {c['field']: c['pull_blocked_reason'] for c in update_preview.data['changes']}
-        self.assertEqual(reasons['growth_duration_days'], 'library_value_out_of_range')
+        self.assertEqual(reasons[GROWTH_FIELD], 'library_value_out_of_range')
         self.assertIsNone(reasons['harvest_duration_days'])
         self.assertEqual(sync_preview.status_code, status.HTTP_200_OK, sync_preview.data)
         sync_reasons = {c['field']: c['pull_blocked_reason'] for c in sync_preview.data['changes']}
-        self.assertEqual(sync_reasons['growth_duration_days'], 'library_value_out_of_range')
+        self.assertEqual(sync_reasons[GROWTH_FIELD], 'library_value_out_of_range')
 
         pulled = self.client.post(
             f'/openfarmplanner/api/public-crops/{entry.pk}/import/',
@@ -5526,12 +5534,12 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             harvest_duration_days=20, source_public_crop=entry, source_public_version=1,
         )
         PublicCrop.objects.filter(pk=entry.pk).update(
-            version=2, growth_duration_days=4000, harvest_duration_days=30,
+            version=2, growth_duration_pre_cultivation_days=4000, harvest_duration_days=30,
         )
 
         response = self.client.post(f'/openfarmplanner/api/crops/{linked.pk}/public-sync/', {
             'public_crop_id': entry.pk, 'base_version': 2,
-            'pull_fields': ['growth_duration_days', 'harvest_duration_days'], 'push_fields': [],
+            'pull_fields': [GROWTH_FIELD, 'harvest_duration_days'], 'push_fields': [],
         }, format='json')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
@@ -6457,7 +6465,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         # changed values.
         crop.notes = 'Injected content on the live entry'
         crop.growth_duration_days = 999
-        crop.save(update_fields=['notes', 'growth_duration_days'])
+        crop.save(update_fields=['notes', 'growth_duration_pre_cultivation_days'])
         client = APIClient()
         client.force_authenticate(user=new_user)
         client.defaults['HTTP_X_PROJECT_ID'] = str(crop.project_id)
@@ -6477,7 +6485,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         queued = PublicCropChangeProposal.objects.get(
             public_crop=draft, status=PublicCropChangeProposal.STATUS_PENDING,
         )
-        self.assertEqual(queued.proposed_data['growth_duration_days'], 999)
+        self.assertEqual(queued.proposed_data['growth_duration_pre_cultivation_days'], 999)
 
         # The queued payload must survive the approval path's re-validation,
         # or the contributor's update would be unapprovable rather than merely
@@ -9027,6 +9035,37 @@ class PublicCropFieldSyncApiTest(DRFAPITestCase):
             format='json',
         )
 
+    def test_taken_library_name_of_a_renamed_copy_is_not_pullable(self):
+        for variety, reason in (('Matador', 'crop_variety_conflict'), ('', 'crop_name_conflict')):
+            with self.subTest(variety=variety):
+                self.entry.variety = variety
+                self.entry.save()
+                name = f'Spinat {reason}'
+                self.entry.name = name
+                self.entry.save()
+                Crop.objects.create(project=self.project, name=name, variety=variety)
+                copied = Crop.objects.create(
+                    project=self.project, name=f'{name} (2)', variety=variety,
+                    growth_duration_days=40, harvest_duration_days=20, notes='My notes',
+                )
+                copied.source_public_crop = self.entry
+                copied.source_public_version = self.entry.version
+                copied.save()
+
+                preview = self.client.get(
+                    f'/openfarmplanner/api/crops/{copied.id}/public-sync/',
+                    {'public_crop_id': self.entry.id},
+                )
+                rows = {row['field']: row for row in preview.data['changes']}
+                self.assertEqual(rows['name']['pull_blocked_reason'], reason)
+                self.assertIsNone(rows['notes']['pull_blocked_reason'])
+
+                response = self._sync(copied, pull_fields=['notes'])
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+                copied.refresh_from_db()
+                self.assertEqual(copied.name, f'{name} (2)')
+                self.assertFalse(copied.is_modified_from_source)
+
     def test_variety_pull_and_initial_link_reject_duplicates_without_any_writes(self):
         from farm.history.project_restore import ensure_project_checkpoint
         from farm.models import Supplier
@@ -9069,9 +9108,9 @@ class PublicCropFieldSyncApiTest(DRFAPITestCase):
                         model: list(model._base_manager.order_by('pk').values()) for model in models
                     }
                     response = (
-                        self._link(crop, ['variety', 'growth_duration_days'])
+                        self._link(crop, ['variety', 'growth_duration_pre_cultivation_days'])
                         if operation == 'link' else self._sync(
-                            crop, pull_fields=['variety', 'growth_duration_days'],
+                            crop, pull_fields=['variety', 'growth_duration_pre_cultivation_days'],
                             push_fields=['harvest_duration_days'],
                         )
                     )
@@ -9169,7 +9208,7 @@ class PublicCropFieldSyncApiTest(DRFAPITestCase):
             self.assertFalse(PublicCropChangeProposal.objects.exists())
 
     def test_link_with_pulled_fields_changes_only_those_fields(self):
-        response = self._link(self.kultur, ['growth_duration_days'])
+        response = self._link(self.kultur, ['growth_duration_pre_cultivation_days'])
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.kultur.refresh_from_db()
@@ -9376,7 +9415,7 @@ class PublicCropFieldSyncApiTest(DRFAPITestCase):
             variety = Crop.objects.get(pk=variety.pk)
             self.assertEqual(variety.growth_duration_days, 105 if index == 0 else None)
             self.assertEqual(
-                resolve_crop_field(variety, 'growth_duration_days'), 105 if index == 0 else 40,
+                resolve_crop_field(variety, GROWTH_FIELD), 105 if index == 0 else 40,
             )
         self.kultur.refresh_from_db()
         self.kultur.harvest_duration_days = 28
@@ -9488,7 +9527,7 @@ class PublicCropFieldSyncApiTest(DRFAPITestCase):
             'germination_temperature_requirement', 'germination_light_requirement',
         }.issubset(fields))
         response = self._initial_resolution(
-            pull_fields=['growth_duration_days'], push_fields=['germination_light_requirement'],
+            pull_fields=[GROWTH_FIELD], push_fields=['germination_light_requirement'],
             pin_fields=['notes', 'germination_temperature_requirement'],
         )
         self.assertEqual(response.status_code, 200, response.data)
@@ -9553,7 +9592,7 @@ class PublicCropFieldSyncApiTest(DRFAPITestCase):
         ):
             with self.assertRaises(RuntimeError):
                 link_project_crop_to_public_reference(
-                    crop=self.kultur, public_crop=self.entry, pull_fields=['growth_duration_days'],
+                    crop=self.kultur, public_crop=self.entry, pull_fields=[GROWTH_FIELD],
                 )
 
         self.kultur.refresh_from_db()
@@ -9581,7 +9620,7 @@ class PublicCropFieldSyncApiTest(DRFAPITestCase):
             f'/openfarmplanner/api/crops/{sorte.id}/link-public-crop/',
             {
                 'public_crop_id': variety_entry.id,
-                'pull_fields': ['growth_duration_days', 'harvest_duration_days'],
+                'pull_fields': ['growth_duration_pre_cultivation_days', 'harvest_duration_days'],
             },
             format='json',
         )
@@ -9590,7 +9629,7 @@ class PublicCropFieldSyncApiTest(DRFAPITestCase):
         sorte.refresh_from_db()
         # 55 is what the Sorte already inherits from its Kultur: no raw copy.
         self.assertIsNone(sorte.growth_duration_days)
-        self.assertIn('growth_duration_days', response.data['inherited_fields'])
+        self.assertIn('growth_duration_pre_cultivation_days', response.data['inherited_fields'])
         # 30 differs from the inherited 20, so it becomes the Sorte's own value.
         self.assertEqual(sorte.harvest_duration_days, 30)
         self.assertFalse(sorte.is_modified_from_source)
@@ -9653,9 +9692,9 @@ class PublicCropFieldSyncApiTest(DRFAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         changes = {change['field']: change for change in response.data['changes']}
-        self.assertEqual(set(changes), {'growth_duration_days', 'notes'})
-        self.assertEqual(changes['growth_duration_days']['local_value'], 55)
-        self.assertEqual(changes['growth_duration_days']['public_value'], 40)
+        self.assertEqual(set(changes), {'growth_duration_pre_cultivation_days', 'notes'})
+        self.assertEqual(changes['growth_duration_pre_cultivation_days']['local_value'], 55)
+        self.assertEqual(changes['growth_duration_pre_cultivation_days']['public_value'], 40)
         self.assertTrue(changes['notes']['pushable'])
         self.assertFalse(response.data['requires_moderation'])
 
@@ -9738,7 +9777,7 @@ class PublicCropFieldSyncApiTest(DRFAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         fields = {change['field'] for change in response.data['changes']}
-        self.assertEqual(fields, {'growth_duration_days', 'notes'})
+        self.assertEqual(fields, {'growth_duration_pre_cultivation_days', 'notes'})
         self.kultur.refresh_from_db()
         self.assertIsNone(self.kultur.source_public_crop_id)
 
@@ -10210,7 +10249,7 @@ class PublicCropUnlinkApiTest(DRFAPITestCase):
 
         response = self.client.post(
             f'/openfarmplanner/api/crops/{self.kultur.id}/link-public-crop/',
-            {'public_crop_id': self.entry.id, 'pull_fields': ['growth_duration_days']},
+            {'public_crop_id': self.entry.id, 'pull_fields': [GROWTH_FIELD]},
             format='json',
         )
 
@@ -10706,16 +10745,16 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         revisions = EntityRevision.objects.filter(entity_type='crop', object_id=self.kultur.id)
         before = revisions.count()
 
-        response = self._pin(self.kultur, ['growth_duration_days', 'growth_duration_days'])
+        response = self._pin(self.kultur, [GROWTH_FIELD, GROWTH_FIELD])
 
-        self.assertEqual(self.kultur.library_pinned_fields, ['growth_duration_days'])
-        self.assertEqual(response.data['library_pinned_fields'], ['growth_duration_days'])
-        self.assertEqual(response.data['library_pinned_values'], {'growth_duration_days': 60})
-        self.assertIn('growth_duration_days', response.data['library_pinnable_fields'])
+        self.assertEqual(self.kultur.library_pinned_fields, [GROWTH_FIELD])
+        self.assertEqual(response.data['library_pinned_fields'], [GROWTH_FIELD])
+        self.assertEqual(response.data['library_pinned_values'], {GROWTH_FIELD: 60})
+        self.assertIn(GROWTH_FIELD, response.data['library_pinnable_fields'])
         self.assertEqual(revisions.count(), before + 1)
         latest = revisions.order_by('-id').first()
         self.assertIn('library_pinned_fields', latest.changed_fields)
-        self.assertEqual(latest.snapshot['library_pinned_fields'], ['growth_duration_days'])
+        self.assertEqual(latest.snapshot['library_pinned_fields'], [GROWTH_FIELD])
 
     def test_name_and_variety_can_never_be_pinned(self):
         for field in ('name', 'variety', 'display_color'):
@@ -10773,23 +10812,23 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         self.assertEqual(response.data['code'], 'library_pin_field_empty')
 
     def test_clearing_a_pinned_field_releases_the_pin(self):
-        self._pin(self.kultur, ['expected_yield', 'growth_duration_days'])
+        self._pin(self.kultur, ['expected_yield', 'growth_duration_pre_cultivation_days'])
 
         response = self._patch(self.kultur, {
             'expected_yield': None,
-            'library_pinned_fields': ['expected_yield', 'growth_duration_days'],
+            'library_pinned_fields': ['expected_yield', 'growth_duration_pre_cultivation_days'],
         })
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.kultur.refresh_from_db()
-        self.assertEqual(self.kultur.library_pinned_fields, ['growth_duration_days'])
+        self.assertEqual(self.kultur.library_pinned_fields, [GROWTH_FIELD])
 
     # --- diffs and case resolution -------------------------------------------
 
     def test_editing_a_pinned_field_is_not_a_local_change(self):
-        self._pin(self.kultur, ['growth_duration_days'])
+        self._pin(self.kultur, ['growth_duration_pre_cultivation_days'])
 
-        response = self._patch(self.kultur, {'growth_duration_days': 75})
+        response = self._patch(self.kultur, {'growth_duration_pre_cultivation_days': 75})
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.kultur.refresh_from_db()
@@ -10798,7 +10837,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         self.assertFalse(response.data['public_update_available'])
         self.assertEqual(response.data['public_publish_blocked_reason'], 'no_local_changes')
         self.assertEqual(public_crop_update_changes(self.kultur), [])
-        self.assertEqual(response.data['library_pinned_values'], {'growth_duration_days': 60})
+        self.assertEqual(response.data['library_pinned_values'], {GROWTH_FIELD: 60})
 
     def test_a_crop_differing_only_in_pinned_fields_is_up_to_date(self):
         Crop.objects.filter(pk=self.kultur.pk).update(
@@ -10815,7 +10854,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         self.assertEqual(data['public_publish_blocked_reason'], 'no_local_changes')
 
     def test_a_library_change_of_only_a_pinned_field_offers_no_pull(self):
-        self._pin(self.kultur, ['growth_duration_days'])
+        self._pin(self.kultur, ['growth_duration_pre_cultivation_days'])
 
         self._library_edit(growth_duration_days=90)
 
@@ -10824,13 +10863,13 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         data = self._get(self.kultur).data
         self.assertFalse(data['public_update_available'])
         self.assertEqual(data['public_publish_blocked_reason'], 'no_local_changes')
-        self.assertEqual(data['library_pinned_values'], {'growth_duration_days': 90})
+        self.assertEqual(data['library_pinned_values'], {GROWTH_FIELD: 90})
         self.assertTrue(is_project_crop_up_to_date(self.kultur, self.entry))
         response = self.client.get(self._crop_url(self.kultur, 'public-update/'))
         self.assertEqual(response.data, {'available': False})
 
     def test_pull_never_overwrites_pinned_fields(self):
-        self._pin(self.kultur, ['growth_duration_days'])
+        self._pin(self.kultur, ['growth_duration_pre_cultivation_days'])
         self._library_edit(growth_duration_days=90, harvest_duration_days=40)
 
         preview = self.client.get(self._crop_url(self.kultur, 'public-update/')).data
@@ -10840,7 +10879,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
             [change['field'] for change in preview['changes']], ['harvest_duration_days'],
         )
         self.assertEqual(preview['pinned_changes'], [{
-            'field': 'growth_duration_days',
+            'field': 'growth_duration_pre_cultivation_days',
             'local_value': 60,
             'previous_public_value': 60,
             'public_value': 90,
@@ -10856,7 +10895,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         self.kultur.refresh_from_db()
         self.assertEqual(self.kultur.growth_duration_days, 60)
         self.assertEqual(self.kultur.harvest_duration_days, 40)
-        self.assertEqual(self.kultur.library_pinned_fields, ['growth_duration_days'])
+        self.assertEqual(self.kultur.library_pinned_fields, [GROWTH_FIELD])
         self.assertEqual(self.kultur.source_public_version, self.entry.version)
         self.assertEqual(response.data['crop']['public_publish_blocked_reason'], 'no_local_changes')
 
@@ -10902,15 +10941,15 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         )
 
     def test_pull_marks_locally_changed_fields_as_keepable(self):
-        self._patch(self.kultur, {'growth_duration_days': 75})
+        self._patch(self.kultur, {'growth_duration_pre_cultivation_days': 75})
         self._library_edit(harvest_duration_days=40)
 
         preview = self.client.get(self._crop_url(self.kultur, 'public-update/')).data
 
         changes = {change['field']: change for change in preview['changes']}
-        self.assertEqual(set(changes), {'growth_duration_days', 'harvest_duration_days'})
-        self.assertTrue(changes['growth_duration_days']['locally_changed'])
-        self.assertTrue(changes['growth_duration_days']['can_keep_local'])
+        self.assertEqual(set(changes), {GROWTH_FIELD, 'harvest_duration_days'})
+        self.assertTrue(changes['growth_duration_pre_cultivation_days']['locally_changed'])
+        self.assertTrue(changes['growth_duration_pre_cultivation_days']['can_keep_local'])
         # Only the library changed this one: a plain update, which may be kept too.
         self.assertFalse(changes['harvest_duration_days']['locally_changed'])
         self.assertFalse(changes['harvest_duration_days']['can_keep_local'])
@@ -10919,13 +10958,13 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
             self.assertIsNone(change['pin_blocked_reason'])
 
     def test_pull_field_changed_on_both_sides_is_keepable(self):
-        self._patch(self.kultur, {'growth_duration_days': 75})
+        self._patch(self.kultur, {'growth_duration_pre_cultivation_days': 75})
         self._library_edit(growth_duration_days=90)
 
         preview = self.client.get(self._crop_url(self.kultur, 'public-update/')).data
 
         self.assertEqual(preview['changes'], [{
-            'field': 'growth_duration_days',
+            'field': 'growth_duration_pre_cultivation_days',
             'local_value': 75,
             'public_value': 90,
             'locally_changed': True,
@@ -10938,22 +10977,22 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         }])
 
     def test_pull_keep_local_pins_the_field_and_does_not_overwrite_it(self):
-        self._patch(self.kultur, {'growth_duration_days': 75})
+        self._patch(self.kultur, {'growth_duration_pre_cultivation_days': 75})
         self._library_edit(growth_duration_days=90, harvest_duration_days=40)
         revisions = EntityRevision.objects.filter(entity_type='crop', object_id=self.kultur.id)
         before = revisions.count()
 
-        response = self._pull(pin_fields=['growth_duration_days'], base_version=self.entry.version)
+        response = self._pull(pin_fields=[GROWTH_FIELD], base_version=self.entry.version)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.kultur.refresh_from_db()
         self.assertEqual(self.kultur.growth_duration_days, 75)
         self.assertEqual(self.kultur.harvest_duration_days, 40)
-        self.assertEqual(self.kultur.library_pinned_fields, ['growth_duration_days'])
+        self.assertEqual(self.kultur.library_pinned_fields, [GROWTH_FIELD])
         self.assertEqual(self.kultur.source_public_version, self.entry.version)
         self.assertFalse(self.kultur.is_modified_from_source)
         self.assertEqual(
-            response.data['crop']['library_pinned_values'], {'growth_duration_days': 90},
+            response.data['crop']['library_pinned_values'], {GROWTH_FIELD: 90},
         )
         self.assertEqual(response.data['crop']['public_publish_blocked_reason'], 'no_local_changes')
         self.assertEqual(revisions.count(), before + 1)
@@ -10995,11 +11034,11 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         self.assertEqual(revisions.count(), before + 1)
 
     def test_pull_keeps_every_value_when_all_differing_fields_are_pinned(self):
-        self._patch(self.kultur, {'growth_duration_days': 75})
+        self._patch(self.kultur, {'growth_duration_pre_cultivation_days': 75})
         self._library_edit(harvest_duration_days=40)
 
         response = self._pull(
-            pin_fields=['growth_duration_days', 'harvest_duration_days'],
+            pin_fields=['growth_duration_pre_cultivation_days', 'harvest_duration_days'],
             base_version=self.entry.version,
         )
 
@@ -11008,7 +11047,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         self.assertEqual(self.kultur.growth_duration_days, 75)
         self.assertEqual(self.kultur.harvest_duration_days, 30)
         self.assertEqual(
-            self.kultur.library_pinned_fields, ['growth_duration_days', 'harvest_duration_days'],
+            self.kultur.library_pinned_fields, [GROWTH_FIELD, 'harvest_duration_days'],
         )
         self.assertEqual(self.kultur.source_public_version, self.entry.version)
         self.assertFalse(has_pending_public_crop_update(self.kultur))
@@ -11193,8 +11232,8 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         self.assertEqual(self._pull(base_version='3').data['code'], 'invalid_base_version')
 
     def test_local_change_in_an_unpinned_field_still_offers_the_push(self):
-        self._pin(self.kultur, ['growth_duration_days'])
-        self._patch(self.kultur, {'growth_duration_days': 75})
+        self._pin(self.kultur, ['growth_duration_pre_cultivation_days'])
+        self._patch(self.kultur, {'growth_duration_pre_cultivation_days': 75})
 
         response = self._patch(self.kultur, {'harvest_duration_days': 45})
 
@@ -11203,9 +11242,9 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
             self._crop_url(self.kultur, 'public-sync/'), {'public_crop_id': self.entry.id},
         ).data
         changes = {change['field']: change for change in preview['changes']}
-        self.assertEqual(set(changes), {'growth_duration_days', 'harvest_duration_days'})
-        self.assertTrue(changes['growth_duration_days']['pinned'])
-        self.assertTrue(changes['growth_duration_days']['pinnable'])
+        self.assertEqual(set(changes), {GROWTH_FIELD, 'harvest_duration_days'})
+        self.assertTrue(changes['growth_duration_pre_cultivation_days']['pinned'])
+        self.assertTrue(changes['growth_duration_pre_cultivation_days']['pinnable'])
         self.assertFalse(changes['harvest_duration_days']['pinned'])
 
     def test_sync_pins_fields_against_an_owned_but_unlinked_entry(self):
@@ -11227,14 +11266,14 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
 
         changes = self._sync_preview(unlinked, own_entry)
 
-        self.assertTrue(changes['growth_duration_days']['pushable'])
-        self.assertTrue(changes['growth_duration_days']['pinnable'])
+        self.assertTrue(changes['growth_duration_pre_cultivation_days']['pushable'])
+        self.assertTrue(changes['growth_duration_pre_cultivation_days']['pinnable'])
         own_entry.refresh_from_db()
-        response = self._sync_entry(unlinked, own_entry, pin_fields=['growth_duration_days'])
+        response = self._sync_entry(unlinked, own_entry, pin_fields=[GROWTH_FIELD])
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         unlinked.refresh_from_db()
         self.assertEqual(unlinked.source_public_crop_id, own_entry.id)
-        self.assertEqual(unlinked.library_pinned_fields, ['growth_duration_days'])
+        self.assertEqual(unlinked.library_pinned_fields, ['growth_duration_pre_cultivation_days'])
         self.assertEqual(unlinked.growth_duration_days, 100)
 
     # --- sync -----------------------------------------------------------------
@@ -11248,7 +11287,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         version = self.entry.version
 
         response = self._sync(
-            self.kultur, pin_fields=['growth_duration_days'], push_fields=['harvest_duration_days'],
+            self.kultur, pin_fields=[GROWTH_FIELD], push_fields=['harvest_duration_days'],
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
@@ -11258,7 +11297,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         # The pinned value is never shared.
         self.assertEqual(self.entry.growth_duration_days, 60)
         self.assertEqual(self.entry.version, version + 1)
-        self.assertEqual(self.kultur.library_pinned_fields, ['growth_duration_days'])
+        self.assertEqual(self.kultur.library_pinned_fields, [GROWTH_FIELD])
         self.assertEqual(self.kultur.source_public_version, self.entry.version)
         self.assertFalse(self.kultur.is_modified_from_source)
         self.assertEqual(response.data['crop']['public_publish_blocked_reason'], 'no_local_changes')
@@ -11266,7 +11305,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
             EntityRevision.objects.filter(entity_type='crop', object_id=self.kultur.id)
             .order_by('-id').first()
         )
-        self.assertEqual(latest.snapshot['library_pinned_fields'], ['growth_duration_days'])
+        self.assertEqual(latest.snapshot['library_pinned_fields'], [GROWTH_FIELD])
 
     def test_sync_releases_a_pin_chosen_for_the_library_value(self):
         self._pin(self.kultur, ['growth_duration_days'])
@@ -11292,7 +11331,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         self.assertEqual(self.kultur.library_pinned_fields, [])
 
     def test_sync_keeps_pins_the_decision_does_not_name(self):
-        self._pin(self.kultur, ['growth_duration_days'])
+        self._pin(self.kultur, ['growth_duration_pre_cultivation_days'])
         Crop.objects.filter(pk=self.kultur.pk).update(harvest_duration_days=45)
         self.kultur.refresh_from_db()
 
@@ -11300,18 +11339,18 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.kultur.refresh_from_db()
-        self.assertEqual(self.kultur.library_pinned_fields, ['growth_duration_days'])
+        self.assertEqual(self.kultur.library_pinned_fields, [GROWTH_FIELD])
 
     def test_sync_rejects_a_field_both_pinned_and_pushed(self):
         Crop.objects.filter(pk=self.kultur.pk).update(growth_duration_pre_cultivation_days=75)
         self.kultur.refresh_from_db()
 
         response = self._sync(
-            self.kultur, pin_fields=['growth_duration_days'], push_fields=['growth_duration_days'],
+            self.kultur, pin_fields=[GROWTH_FIELD], push_fields=[GROWTH_FIELD],
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(response.data['fields'], ['growth_duration_days'])
+        self.assertEqual(response.data['fields'], ['growth_duration_pre_cultivation_days'])
 
     def test_sync_rejects_pinning_name(self):
         Crop.objects.filter(pk=self.kultur.pk).update(name='Mangold lokal')
@@ -11453,14 +11492,14 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
                 self.assertEqual(response.data['fields'], [field])
 
         changes = self._sync_preview(sorte, variety_entry)
-        self.assertTrue(changes['growth_duration_days']['pinnable'])
+        self.assertTrue(changes['growth_duration_pre_cultivation_days']['pinnable'])
         self.assertTrue(changes['notes']['pinnable'])
         response = self._sync_entry(
-            sorte, variety_entry, pin_fields=['growth_duration_days', 'notes'],
+            sorte, variety_entry, pin_fields=['growth_duration_pre_cultivation_days', 'notes'],
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         sorte.refresh_from_db()
-        self.assertEqual(sorte.library_pinned_fields, ['growth_duration_days', 'notes'])
+        self.assertEqual(sorte.library_pinned_fields, [GROWTH_FIELD, 'notes'])
 
     def test_pinned_fields_are_never_part_of_a_publish_payload(self):
         self._pin(self.kultur, ['growth_duration_days', 'notes'])
@@ -11474,7 +11513,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
     # --- lifecycle --------------------------------------------------------------
 
     def test_unlink_clears_the_pins_and_restore_brings_them_back(self):
-        self._pin(self.kultur, ['growth_duration_days'])
+        self._pin(self.kultur, ['growth_duration_pre_cultivation_days'])
         pinned_revision = (
             EntityRevision.objects.filter(entity_type='crop', object_id=self.kultur.id)
             .order_by('-id').first()
@@ -11496,7 +11535,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.kultur.refresh_from_db()
         self.assertEqual(self.kultur.source_public_crop_id, self.entry.id)
-        self.assertEqual(self.kultur.library_pinned_fields, ['growth_duration_days'])
+        self.assertEqual(self.kultur.library_pinned_fields, [GROWTH_FIELD])
 
     def test_restore_without_the_link_does_not_restore_pins(self):
         self._pin(self.kultur, ['growth_duration_days'])
@@ -11522,8 +11561,8 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
 
     def test_a_sorte_inherits_the_pinned_kultur_value_and_syncs_it_with_its_own_entry(self):
         Crop.objects.filter(pk=self.kultur.pk).update(crop_species=self.species)
-        self._pin(self.kultur, ['growth_duration_days'])
-        self._patch(self.kultur, {'growth_duration_days': 75})
+        self._pin(self.kultur, ['growth_duration_pre_cultivation_days'])
+        self._patch(self.kultur, {'growth_duration_pre_cultivation_days': 75})
         variety_entry = PublicCrop.objects.create(
             name='Mangold', variety='Bright Lights', status=PublicCrop.STATUS_PUBLISHED,
             crop_species=self.species, created_by=self.other_user,
@@ -11541,17 +11580,17 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         data = self._get(sorte).data
 
         # Inherits the Kultur's pinned value...
-        self.assertEqual(data['effective_values']['growth_duration_days'], 75)
-        self.assertIn('growth_duration_days', data['inherited_fields'])
+        self.assertEqual(data['effective_values']['growth_duration_pre_cultivation_days'], 75)
+        self.assertIn('growth_duration_pre_cultivation_days', data['inherited_fields'])
         # ...which its own link compares like any other value: the Kultur's pin
         # does not reach the Sorte's own entry.
         self.assertEqual(
             [field for field, _local, _public in public_crop_update_changes(sorte)],
-            ['growth_duration_days'],
+            ['growth_duration_pre_cultivation_days'],
         )
 
         # Pinning the inherited field on the Sorte keeps it inheriting.
-        self._pin(sorte, ['growth_duration_days'])
+        self._pin(sorte, ['growth_duration_pre_cultivation_days'])
         self.assertIsNone(sorte.growth_duration_days)
         self.assertEqual(public_crop_update_changes(sorte), [])
         self.assertEqual(self._get(sorte).data['public_publish_blocked_reason'], 'no_local_changes')
@@ -11831,15 +11870,15 @@ class VarietyInheritedValueContributionTest(DRFAPITestCase):
         sorte = self._sorte('Linked')
         self.assertEqual(self._publish(sorte).status_code, status.HTTP_201_CREATED)
         entry = PublicCrop.objects.get(source_project_crop=sorte)
-        PublicCrop.objects.filter(pk=entry.pk).update(growth_duration_days=48)
+        PublicCrop.objects.filter(pk=entry.pk).update(growth_duration_pre_cultivation_days=48)
 
         response = self._sync_preview(sorte, entry)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         changes = {change['field']: change for change in response.data['changes']}
         # The entry's own variety value differs from the inherited one: shown, marked.
-        self.assertEqual(changes['growth_duration_days']['local_value'], 55)
-        self.assertTrue(changes['growth_duration_days']['local_inherited'])
+        self.assertEqual(changes['growth_duration_pre_cultivation_days']['local_value'], 55)
+        self.assertTrue(changes['growth_duration_pre_cultivation_days']['local_inherited'])
         # Fields the entry leaves to its general entry are no difference at all.
         self.assertNotIn('row_spacing_m', changes)
         self.assertNotIn('expected_yield', changes)
@@ -12670,7 +12709,7 @@ class PublicCropExpectedYieldPrecisionTest(DRFAPITestCase):
         # does not record expected_yield as changed.
         entry.growth_duration_days = 95
         entry.version = 3
-        entry.save(update_fields=['growth_duration_days', 'version'])
+        entry.save(update_fields=['growth_duration_pre_cultivation_days', 'version'])
         PublicCropRevision.objects.create(
             public_crop=entry,
             version=3,
@@ -12684,7 +12723,7 @@ class PublicCropExpectedYieldPrecisionTest(DRFAPITestCase):
         latest_rev = restored.revisions.order_by('-version').first()
         self.assertIsNotNone(latest_rev)
         changed_names = [item['field'] for item in latest_rev.changed_fields]
-        self.assertEqual(changed_names, ['growth_duration_days'])
+        self.assertEqual(changed_names, ['growth_duration_pre_cultivation_days'])
 
 
 

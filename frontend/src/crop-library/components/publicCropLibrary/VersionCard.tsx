@@ -13,6 +13,7 @@ import {
 } from './formatters';
 import { DisabledActionTooltip } from '../../../components/DisabledActionTooltip';
 import { AppTooltip } from '../../../components/AppTooltip';
+import { comparedGrowthDurationTypes } from '../../../crops/growthDurations';
 import type { Measurements } from '../../../utils/measurements';
 
 export interface VersionCardProps {
@@ -51,6 +52,7 @@ export function VersionCard({
     revision.changed_fields ?? [], valuesAfter?.original_language_code,
   );
   const formatT = t as TFunction;
+  const growthDurationTypes = comparedGrowthDurationTypes(valuesBefore ?? {}, valuesAfter ?? {});
 
   return (
     <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
@@ -107,7 +109,7 @@ export function VersionCard({
             <Box key={`${change.field}-${change.language ?? ''}`}>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
                 {getPublicCropDiffLabel(
-                  change, getPublicCropFormUnitFieldLabel(change.field, formatT, measurements), formatT, measurements,
+                  change, getPublicCropFormUnitFieldLabel(change.field, formatT, measurements, growthDurationTypes), formatT, measurements,
                 )}
               </Typography>
               <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>

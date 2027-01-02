@@ -32,7 +32,8 @@ const NOTIFICATION_MENU_STICKY_ROW_HEIGHT = 6;
  */
 export const NOTIFICATION_MENU_PAPER_SX: SxProps<Theme> = {
   mt: 0.5,
-  width: { xs: 280, sm: 360 },
+  // From sm up the German title row still fits beside a classic scrollbar (#3368).
+  width: { xs: 280, sm: 384 },
   maxWidth: '100vw',
   maxHeight: 'min(480px, calc(100% - 32px))',
   scrollPaddingTop: (theme) => theme.spacing(NOTIFICATION_MENU_STICKY_ROW_HEIGHT),

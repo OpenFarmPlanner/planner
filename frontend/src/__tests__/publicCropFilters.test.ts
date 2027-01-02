@@ -73,7 +73,7 @@ describe('getPublicCropFilterOptions', () => {
   it('has nothing to offer for an empty library', () => {
     expect(getPublicCropFilterOptions([])).toEqual({
       cropFamilyOptions: [], varietyOptions: [], nutrientOptions: [],
-      plantHealthOptions: [], plantHealthValues: new Map(), harvestMethods: new Map(),
+      plantHealthOptions: [], plantHealthValues: new Map(), generalEntries: new Map(),
     });
   });
 });
@@ -156,20 +156,39 @@ describe('matchesPublicCropFilters', () => {
 
   describe('numeric ranges', () => {
     it('applies a minimum, inclusively', () => {
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 30 }), filters({ growthDaysMin: '30' }), testMeasurements())).toBe(true);
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 29 }), filters({ growthDaysMin: '30' }), testMeasurements())).toBe(false);
+      expect(matchesPublicCropFilters(crop({ growth_duration_pre_cultivation_days: 30 }), filters({ growthDaysMin: '30' }), testMeasurements())).toBe(true);
+      expect(matchesPublicCropFilters(crop({ growth_duration_pre_cultivation_days: 29 }), filters({ growthDaysMin: '30' }), testMeasurements())).toBe(false);
     });
 
     it('applies a maximum, inclusively', () => {
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 60 }), filters({ growthDaysMax: '60' }), testMeasurements())).toBe(true);
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 61 }), filters({ growthDaysMax: '60' }), testMeasurements())).toBe(false);
+      expect(matchesPublicCropFilters(crop({ growth_duration_pre_cultivation_days: 60 }), filters({ growthDaysMax: '60' }), testMeasurements())).toBe(true);
+      expect(matchesPublicCropFilters(crop({ growth_duration_pre_cultivation_days: 61 }), filters({ growthDaysMax: '60' }), testMeasurements())).toBe(false);
     });
 
     it('applies both ends together', () => {
       const range = filters({ growthDaysMin: '30', growthDaysMax: '60' });
 
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 45 }), range, testMeasurements())).toBe(true);
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 90 }), range, testMeasurements())).toBe(false);
+      expect(matchesPublicCropFilters(crop({ growth_duration_pre_cultivation_days: 45 }), range, testMeasurements())).toBe(true);
+      expect(matchesPublicCropFilters(crop({ growth_duration_pre_cultivation_days: 90 }), range, testMeasurements())).toBe(false);
+    });
+
+    it('matches either growth duration, or that of the cultivation type chosen (#3500)', () => {
+      const both = crop({
+        cultivation_types: ['pre_cultivation', 'direct_sowing'],
+        growth_duration_pre_cultivation_days: 52, growth_duration_direct_sowing_days: 66,
+      });
+      const matches = (values: Parameters<typeof filters>[0], entry = both) => (
+        matchesPublicCropFilters(entry, filters(values), testMeasurements())
+      );
+
+      expect(matches({ growthDaysMin: '60' })).toBe(true);
+      expect(matches({ growthDaysMax: '60' })).toBe(true);
+      // No single duration lies in between.
+      expect(matches({ growthDaysMin: '55', growthDaysMax: '60' })).toBe(false);
+      expect(matches({ growthDaysMin: '60', cultivationType: 'pre_cultivation' })).toBe(false);
+      expect(matches({ growthDaysMin: '60', cultivationType: 'direct_sowing' })).toBe(true);
+      // A value of a type the entry no longer offers is not shown, so it does not match.
+      expect(matches({ growthDaysMin: '60' }, { ...both, cultivation_types: ['pre_cultivation'] })).toBe(false);
     });
 
     it('excludes a crop with no value once a bound is set', () => {
@@ -209,10 +228,10 @@ describe('matchesPublicCropFilters', () => {
         crop({ id: 2, crop_species: 7, variety: 'Fläche', expected_yield: 4 }),
         crop({ id: 3, crop_species: 7, variety: 'Pflanze', expected_yield: 4, harvest_method: 'per_plant' }),
       ];
-      const { harvestMethods } = getPublicCropFilterOptions(entries);
+      const { generalEntries } = getPublicCropFilterOptions(entries);
 
       expect(entries.filter((entry) => matchesPublicCropFilters(
-        entry, filters({ yieldMin: '3' }), testMeasurements(), undefined, harvestMethods,
+        entry, filters({ yieldMin: '3' }), testMeasurements(), undefined, generalEntries,
       )).map((entry) => entry.id)).toEqual([2]);
     });
 
@@ -290,5 +309,34 @@ describe('plant-health filters', () => {
     expect(matchesPublicCropFilters(variety, filters({ plantHealth: [b] }), testMeasurements(), options.plantHealthValues)).toBe(false);
     const unspecified = getPublicCropFilterOptions([{ ...first, plant_health: null }, duplicate, variety]);
     expect(matchesPublicCropFilters(variety, filters({ plantHealth: [b] }), testMeasurements(), unspecified.plantHealthValues)).toBe(false);
+  });
+});
+
+describe('values a variety inherits from its species entry (#3538)', () => {
+  const general = crop({
+    id: 20, crop_species: 8, nutrient_demand: 'high', growth_duration_pre_cultivation_days: 90,
+    expected_yield: 4, harvest_method: 'per_sqm', cultivation_types: ['pre_cultivation'],
+  } as Partial<PublicCrop>);
+  const inheriting = crop({ id: 21, crop_species: 8, variety: 'Inherits' });
+  const own = crop({
+    id: 22, crop_species: 8, variety: 'Own', nutrient_demand: 'low', growth_duration_pre_cultivation_days: 40,
+    expected_yield: 1, cultivation_types: ['direct_sowing'], growth_duration_direct_sowing_days: 40,
+  } as Partial<PublicCrop>);
+  const crops = [general, inheriting, own];
+  const matching = (value: Partial<PublicCropFilterState>) => {
+    const { plantHealthValues, generalEntries } = getPublicCropFilterOptions(crops);
+    return crops.filter((row) => matchesPublicCropFilters(
+      row, filters(value), testMeasurements(), plantHealthValues, generalEntries,
+    )).map((row) => row.id);
+  };
+
+  it.each<Partial<PublicCropFilterState>>([
+    { nutrientDemand: 'high' },
+    { growthDaysMin: '60' },
+    { yieldMin: '3' },
+    { cultivationType: 'pre_cultivation' },
+    { cultivationType: 'pre_cultivation', growthDaysMin: '60' },
+  ])('lists the inheriting variety for %o and judges an own value by itself', (value) => {
+    expect(matching(value)).toEqual([20, 21]);
   });
 });

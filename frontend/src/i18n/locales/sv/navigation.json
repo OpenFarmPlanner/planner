@@ -475,6 +475,10 @@
       "suppliers": {
         "title": "Leverantörer",
         "create": "Lägg till leverantör"
+      },
+      "seedDemand": {
+        "title": "Utsädesbehov",
+        "search": "Gå till sökfältet för utsädesbehovet"
       }
     },
     "versionHistoryTitle": "Versionshistorik",

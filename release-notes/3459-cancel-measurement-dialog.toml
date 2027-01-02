@@ -1,0 +1,28 @@
+id = "3459-cancel-measurement-dialog"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Abbrechen im Maße-Dialog gilt nicht mehr als Speicherfehler. Beim Standort bleibt der Fokus in der bearbeiteten Längen- oder Breitenzelle."
+
+[text.en]
+summary = "Cancelling the measurements dialog no longer counts as a failed save. For a location, focus stays in the length or width cell you edited."
+
+[text.fr]
+summary = "Annuler le dialogue des dimensions n’est plus une erreur. Pour un site, la saisie reste dans la cellule de longueur ou de largeur modifiée."
+
+[text.es]
+summary = "Cancelar el diálogo de medidas ya no es un error. En una ubicación, el foco queda en la celda de longitud o anchura que estabas editando."
+
+[text.it]
+summary = "Annullare la finestra delle misure non è più un errore. Per un sito il focus resta nella cella di lunghezza o larghezza modificata."
+
+[text.pt]
+summary = "Cancelar a janela das medidas já não é um erro. Numa exploração, o foco mantém-se na célula de comprimento ou largura que editou."
+
+[text.nl]
+summary = "Het afmetingenvenster annuleren is geen opslagfout meer. Bij een locatie blijft de focus in de bewerkte lengte- of breedtecel."
+
+[text.sv]
+summary = "Att avbryta måttdialogen räknas inte längre som ett sparfel. För en odlingsplats stannar fokus i den längd- eller breddcell du redigerade."

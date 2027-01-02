@@ -35,7 +35,7 @@ describe('ExistingCropLinkDialog', () => {
     vi.clearAllMocks();
     window.localStorage.setItem('activeProjectId', '42');
     preview.mockResolvedValue({ data: { public_version: 4, crop_updated_at: '2026-11-14T12:00:00Z', changes: [
-      { field: 'growth_duration_days', local_value: 90, public_value: 80, pushable: true, pinnable: true },
+      { field: 'growth_duration_pre_cultivation_days', local_value: 90, public_value: 80, pushable: true, pinnable: true },
       { field: 'notes', local_value: 'Private notes', public_value: '', pushable: true, pinnable: true },
     ] } });
     link.mockResolvedValue({ data: { id: 1, name: 'Tomato' } });
@@ -53,7 +53,7 @@ describe('ExistingCropLinkDialog', () => {
     await waitFor(() => expect(button()).toBeEnabled());
     expect(copy).not.toHaveBeenCalled();
     fireEvent.click(button());
-    await waitFor(() => expect(link).toHaveBeenCalledWith(1, 77, ['growth_duration_days'], 4, '2026-11-14T12:00:00Z', ['notes'], contribution));
+    await waitFor(() => expect(link).toHaveBeenCalledWith(1, 77, ['growth_duration_pre_cultivation_days'], 4, '2026-11-14T12:00:00Z', ['notes'], contribution));
     expect(onLinked).toHaveBeenCalledWith({ id: 1, name: 'Tomato' });
     expect(copy).not.toHaveBeenCalled();
     expect(screen.getByTestId('public-crop-sync-local-info')).toBeInTheDocument();
@@ -67,13 +67,13 @@ describe('ExistingCropLinkDialog', () => {
     fireEvent.click(notes.querySelector('input[value="local"]')!);
     expect(screen.getByTestId('public-crop-sync-local-info')).toBeInTheDocument();
     fireEvent.click(button('link'));
-    await waitFor(() => expect(link).toHaveBeenCalledWith(1, 77, ['growth_duration_days'], 4, '2026-11-14T12:00:00Z', ['notes'], contribution));
+    await waitFor(() => expect(link).toHaveBeenCalledWith(1, 77, ['growth_duration_pre_cultivation_days'], 4, '2026-11-14T12:00:00Z', ['notes'], contribution));
     expect(copy).not.toHaveBeenCalled();
   });
 
   it.each(['link', 'copy'] as const)('says how many own values a %s import replaces (#3476)', async (mode) => {
     preview.mockResolvedValue({ data: { public_version: 4, crop_updated_at: '2026-11-14T12:00:00Z', changes: [
-      { field: 'growth_duration_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
+      { field: 'growth_duration_pre_cultivation_days', local_value: 95, public_value: 90, pushable: true, pinnable: true },
       { field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: true, pinnable: true, local_inherited: true },
       { field: 'propagation_duration_days', local_value: null, public_value: 14, pushable: false, pinnable: false },
     ] } });
@@ -83,7 +83,7 @@ describe('ExistingCropLinkDialog', () => {
     const summary = screen.getByTestId('public-crop-sync-summary');
     expect(summary).toHaveTextContent('3 Werte werden in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert.');
 
-    const row = screen.getByTestId('public-crop-sync-row-growth_duration_days');
+    const row = screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
     fireEvent.click(row.querySelector(`input[value="${mode === 'copy' ? 'mine' : 'local'}"]`)!);
 
     expect(summary).not.toHaveTextContent('davon ersetz');
@@ -131,7 +131,7 @@ describe('ExistingCropLinkDialog', () => {
     expect(screen.queryByText(t('library.importDecision.targetRequired'))).not.toBeInTheDocument();
     await waitFor(() => expect(button()).toBeEnabled());
     fireEvent.click(button());
-    await waitFor(() => expect(link).toHaveBeenCalledWith(2, 77, ['growth_duration_days'], 4, '2026-11-14T12:00:00Z', ['notes'], contribution));
+    await waitFor(() => expect(link).toHaveBeenCalledWith(2, 77, ['growth_duration_pre_cultivation_days'], 4, '2026-11-14T12:00:00Z', ['notes'], contribution));
   });
 
   it.each([
@@ -172,7 +172,7 @@ describe('ExistingCropLinkDialog', () => {
     await waitFor(() => expect(button()).toBeEnabled());
     expect(screen.getByRole('combobox')).toHaveTextContent('Paradeiser');
     fireEvent.click(button());
-    await waitFor(() => expect(link).toHaveBeenCalledWith(5, 77, ['growth_duration_days'], 4, '2026-11-14T12:00:00Z', ['notes'], contribution));
+    await waitFor(() => expect(link).toHaveBeenCalledWith(5, 77, ['growth_duration_pre_cultivation_days'], 4, '2026-11-14T12:00:00Z', ['notes'], contribution));
   });
 
   it.each([
@@ -261,7 +261,7 @@ describe('ExistingCropLinkDialog', () => {
     setup();
     fireEvent.click(screen.getByRole('radio', { name: t('library.importDecision.copy') }));
     await waitFor(() => expect(button('copy')).toBeEnabled());
-    const growth = screen.getByTestId('public-crop-sync-row-growth_duration_days');
+    const growth = screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
     fireEvent.click(growth.querySelector('input[value="mine"]')!);
     fireEvent.click(screen.getByRole('radio', { name: t('library.importDecision.link') }));
     await waitFor(() => expect(button('link')).toBeEnabled());
@@ -281,7 +281,7 @@ describe('ExistingCropLinkDialog', () => {
   it('retains untouched pin decisions when editing another field in copy mode', async () => {
     preview.mockResolvedValue({ data: {
       public_version: 4, crop_updated_at: '2026-11-14T12:00:00Z', changes: [
-        { field: 'growth_duration_days', local_value: 90, public_value: 80, pushable: true, pinnable: true },
+        { field: 'growth_duration_pre_cultivation_days', local_value: 90, public_value: 80, pushable: true, pinnable: true },
         { field: 'notes', local_value: 'Private notes', public_value: 'Library notes', pushable: true, pinnable: true },
         { field: 'harvest_duration_days', local_value: 20, public_value: 15, pushable: true, pinnable: true },
       ],
@@ -289,47 +289,47 @@ describe('ExistingCropLinkDialog', () => {
     setup();
     await waitFor(() => expect(button()).toBeEnabled());
     fireEvent.click(screen.getByRole('radio', { name: t('library.importDecision.link') }));
-    for (const field of ['growth_duration_days', 'notes']) {
+    for (const field of ['growth_duration_pre_cultivation_days', 'notes']) {
       fireEvent.click(screen.getByTestId(`public-crop-sync-row-${field}`).querySelector('input[value="local"]')!);
     }
     fireEvent.click(screen.getByRole('radio', { name: t('library.importDecision.copy') }));
     fireEvent.click(screen.getByTestId('public-crop-sync-row-harvest_duration_days').querySelector('input[value="mine"]')!);
     fireEvent.click(screen.getByRole('radio', { name: t('library.importDecision.link') }));
-    for (const field of ['growth_duration_days', 'notes']) {
+    for (const field of ['growth_duration_pre_cultivation_days', 'notes']) {
       expect(screen.getByTestId(`public-crop-sync-row-${field}`).querySelector('input[value="local"]')).toBeChecked();
     }
     expect(screen.getByTestId('public-crop-sync-row-harvest_duration_days').querySelector('input[value="local"]')).toBeChecked();
     fireEvent.click(button('link'));
-    await waitFor(() => expect(link).toHaveBeenCalledWith(1, 77, [], 4, '2026-11-14T12:00:00Z', ['growth_duration_days', 'notes', 'harvest_duration_days'], contribution));
+    await waitFor(() => expect(link).toHaveBeenCalledWith(1, 77, [], 4, '2026-11-14T12:00:00Z', ['growth_duration_pre_cultivation_days', 'notes', 'harvest_duration_days'], contribution));
   });
 
   it('shares only explicitly selected fields and keeps private notes pinned', async () => {
     setup();
     await waitFor(() => expect(button()).toBeEnabled());
-    fireEvent.click(screen.getByTestId('public-crop-sync-row-growth_duration_days').querySelector('input[value="mine"]')!);
+    fireEvent.click(screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days').querySelector('input[value="mine"]')!);
     expect(screen.getByTestId('public-crop-sync-row-notes').querySelector('input[value="local"]')).toBeChecked();
     fireEvent.click(button());
     await waitFor(() => expect(link).toHaveBeenCalledWith(1, 77, [], 4, '2026-11-14T12:00:00Z', ['notes'],
-      { pushFields: ['growth_duration_days'], acceptedPublicLibraryTerms: false }));
+      { pushFields: ['growth_duration_pre_cultivation_days'], acceptedPublicLibraryTerms: false }));
   });
 
   it('expires an earlier share decision when returning from copy mode', async () => {
     setup();
     await waitFor(() => expect(button()).toBeEnabled());
-    const growth = screen.getByTestId('public-crop-sync-row-growth_duration_days');
+    const growth = screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
     fireEvent.click(growth.querySelector('input[value="mine"]')!);
     fireEvent.click(screen.getByRole('radio', { name: t('library.importDecision.copy') }));
     fireEvent.click(screen.getByRole('radio', { name: t('library.importDecision.link') }));
     expect(growth.querySelector('input[value="local"]')).toBeChecked();
     fireEvent.click(button());
-    await waitFor(() => expect(link).toHaveBeenCalledWith(1, 77, [], 4, '2026-11-14T12:00:00Z', ['growth_duration_days', 'notes'], contribution));
+    await waitFor(() => expect(link).toHaveBeenCalledWith(1, 77, [], 4, '2026-11-14T12:00:00Z', ['growth_duration_pre_cultivation_days', 'notes'], contribution));
   });
 
   it('requires contribution consent only for an explicit public share', async () => {
     setup([candidate], false);
     await waitFor(() => expect(button()).toBeEnabled());
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('public-crop-sync-row-growth_duration_days').querySelector('input[value="mine"]')!);
+    fireEvent.click(screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days').querySelector('input[value="mine"]')!);
     expect(button()).toBeEnabled();
     const consentCheckbox = screen.getByRole('checkbox', { name: t('library.publishConfirm.acceptLicense') });
     expect(consentCheckbox).not.toHaveAttribute('aria-invalid', 'true');
@@ -343,7 +343,7 @@ describe('ExistingCropLinkDialog', () => {
     expect(screen.queryByText(t('library.publishConfirm.acceptLicenseRequired'))).not.toBeInTheDocument();
     fireEvent.click(button());
     await waitFor(() => expect(link).toHaveBeenCalledWith(1, 77, [], 4, '2026-11-14T12:00:00Z', ['notes'],
-      { pushFields: ['growth_duration_days'], acceptedPublicLibraryTerms: true }));
+      { pushFields: ['growth_duration_pre_cultivation_days'], acceptedPublicLibraryTerms: true }));
   });
 
   it('shows per-row errors and focuses the first unresolved row in batch review (#2711)', async () => {
@@ -352,7 +352,7 @@ describe('ExistingCropLinkDialog', () => {
       data: {
         ...baseData,
         changes: baseData.changes.map((change) => (
-          change.field === 'growth_duration_days' ? { ...change, pinnable: false } : change
+          change.field === 'growth_duration_pre_cultivation_days' ? { ...change, pinnable: false } : change
         )),
       },
     });
@@ -375,7 +375,7 @@ describe('ExistingCropLinkDialog', () => {
     fireEvent.click(applyButton);
     expect(onDecision).not.toHaveBeenCalled();
     expect(screen.getByText(t('library.batchImport.chooseValueRequired'))).toBeVisible();
-    const growthRow = screen.getByTestId('public-crop-sync-row-growth_duration_days');
+    const growthRow = screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
     const firstRadio = growthRow.querySelector<HTMLInputElement>('input[type="radio"]')!;
     await waitFor(() => expect(firstRadio).toHaveFocus());
     fireEvent.click(firstRadio);
@@ -390,9 +390,9 @@ describe('ExistingCropLinkDialog', () => {
     setup();
     await waitFor(() => expect(button()).toBeEnabled());
     expect(screen.getByText(t('library.importDecision.shareUnavailable'))).toBeVisible();
-    expect(screen.getByTestId('public-crop-sync-row-growth_duration_days').querySelector('input[value="mine"]')).toBeDisabled();
+    expect(screen.getByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days').querySelector('input[value="mine"]')).toBeDisabled();
     fireEvent.click(button());
-    await waitFor(() => expect(link).toHaveBeenCalledWith(1, 77, ['growth_duration_days'], 4, '2026-11-14T12:00:00Z', ['notes'], contribution));
+    await waitFor(() => expect(link).toHaveBeenCalledWith(1, 77, ['growth_duration_pre_cultivation_days'], 4, '2026-11-14T12:00:00Z', ['notes'], contribution));
   });
 
   it('shows batch linkHelp only when the chosen target has differing values (#2782)', async () => {
@@ -403,7 +403,7 @@ describe('ExistingCropLinkDialog', () => {
         public_version: 4,
         crop_updated_at: '2026-11-14T12:00:00Z',
         changes: targetId === 11
-          ? [{ field: 'growth_duration_days', local_value: 90, public_value: 80, pushable: false, pinnable: true }]
+          ? [{ field: 'growth_duration_pre_cultivation_days', local_value: 90, public_value: 80, pushable: false, pinnable: true }]
           : [],
       },
     }));
@@ -440,7 +440,7 @@ describe('ExistingCropLinkDialog', () => {
     // Switching to target with differing values -> hint appears.
     fireEvent.mouseDown(screen.getByRole('combobox'));
     fireEvent.click(await screen.findByRole('option', { name: 'Tomate Abweichend' }));
-    await screen.findByTestId('public-crop-sync-row-growth_duration_days');
+    await screen.findByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
     expect(screen.getByText(t('library.batchImport.linkHelp'))).toBeVisible();
 
     // Switching back to identical target -> hint disappears again.
@@ -458,7 +458,7 @@ describe('ExistingCropLinkDialog', () => {
 
   it('chooses only the values in the values-only batch mode and offers the reset (#2922)', async () => {
     preview.mockResolvedValue({ data: { public_version: 4, crop_updated_at: '2026-11-14T12:00:00Z', changes: [
-      { field: 'growth_duration_days', local_value: 90, public_value: 80, pushable: true, pinnable: true },
+      { field: 'growth_duration_pre_cultivation_days', local_value: 90, public_value: 80, pushable: true, pinnable: true },
       { field: 'notes', local_value: 'Private notes', public_value: 'Shared', pushable: false, pinnable: true },
     ] } });
     const onApply = vi.fn();
@@ -467,11 +467,11 @@ describe('ExistingCropLinkDialog', () => {
       batchReview={{
         decision: {
           public_crop_id: 77, base_version: 4, link_to_library: true, target_id: 1,
-          expected_updated_at: '2026-11-14T12:00:00Z', pull_fields: [], pin_fields: ['growth_duration_days', 'notes'],
+          expected_updated_at: '2026-11-14T12:00:00Z', pull_fields: [], pin_fields: ['growth_duration_pre_cultivation_days', 'notes'],
         },
         valuesOnly: { onApply, onReset },
       }} onClose={vi.fn()} onLinked={vi.fn()} /></MemoryRouter>);
-    await screen.findByTestId('public-crop-sync-row-growth_duration_days');
+    await screen.findByTestId('public-crop-sync-row-growth_duration_pre_cultivation_days');
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('radio', { name: t('library.batchImport.copy') })).toBeNull();
     expect(screen.queryByRole('radio', { name: t('library.batchImport.link') })).toBeNull();

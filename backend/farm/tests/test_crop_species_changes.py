@@ -676,7 +676,7 @@ class SpeciesChangeCommitTests(SpeciesChangeFixture):
         from farm.services.public_crops import relink_public_crop_species
 
         Crop.objects.filter(pk=self.grazer_crop.pk).update(growth_duration_pre_cultivation_days=60)
-        PublicCrop.objects.filter(pk=self.grazer.pk).update(growth_duration_days=60)
+        PublicCrop.objects.filter(pk=self.grazer.pk).update(growth_duration_pre_cultivation_days=60)
         self.grazer_crop.refresh_from_db()
         self.grazer.refresh_from_db()
 
@@ -704,7 +704,7 @@ class SpeciesChangeCommitTests(SpeciesChangeFixture):
 
     def prepare_republish(self) -> None:
         Crop.objects.filter(pk=self.grazer_crop.pk).update(growth_duration_pre_cultivation_days=60)
-        PublicCrop.objects.filter(pk=self.grazer.pk).update(growth_duration_days=60)
+        PublicCrop.objects.filter(pk=self.grazer.pk).update(growth_duration_pre_cultivation_days=60)
         self.grazer_crop.refresh_from_db()
         self.grazer.refresh_from_db()
 

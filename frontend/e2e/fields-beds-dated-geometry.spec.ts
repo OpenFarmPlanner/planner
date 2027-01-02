@@ -910,6 +910,7 @@ test.describe('measurement dialog cancel in Growing Areas table (#3406)', () => 
       await page.waitForTimeout(400);
       await expect(fieldDialog).toHaveCount(0);
       expect(fieldPuts.count).toBe(1);
+      await expect(fieldRow.locator('[role="gridcell"][data-field="width_m"]')).toBeFocused();
       await page.getByTestId('grid-edit-discard-changes').click();
       await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
       expect(await apiRequest(page, 'GET', `/fields/${field.id}/`)).toMatchObject({ length_m: 20, width_m: 10 });
@@ -931,6 +932,12 @@ test.describe('measurement dialog cancel in Growing Areas table (#3406)', () => 
       await page.waitForTimeout(400);
       await expect(locationDialog).toHaveCount(0);
       expect(locationPuts.count).toBe(1);
+
+      // The focus returns to the edited length, so a correction typed at once does not rename the location (#3459).
+      await expect(locationRow.locator('[role="gridcell"][data-field="length_m"]')).toBeFocused();
+      await page.keyboard.type('31');
+      await expect(locationLengthInput).toHaveValue('31');
+      await expect(locationRow.locator('[data-field="name"] input')).toHaveValue(site.name);
       await page.getByTestId('grid-edit-discard-changes').click();
       await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
       expect(await apiRequest(page, 'GET', `/locations/${site.id}/`)).toMatchObject({ length_m: 30, width_m: 20 });
@@ -938,6 +945,90 @@ test.describe('measurement dialog cancel in Growing Areas table (#3406)', () => 
       await resetE2EScenario(request, scenario);
     }
   });
+});
+
+test.describe('measurement dialog cancel in the phone form (#3459)', () => {
+  for (const [width, height] of [[375, 800], [800, 375]]) {
+    test(`cancelling is no failed save at ${width}x${height}, a real failure still is`, async ({
+      browser, request,
+    }, info) => {
+      const scenario = `geometry-dialog-cancel-phone-${width}-${info.workerIndex}`;
+      const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+      const page = await context.newPage();
+      try {
+        await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+        const year = new Date().getFullYear() + 1;
+        const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+          start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+        });
+        const { results: [site] } = await apiRequest<{ results: Array<{ id: number; name: string }> }>(page, 'GET', '/locations/');
+        await apiRequest(page, 'PATCH', `/locations/${site.id}/`, { length_m: 30, width_m: 20 });
+        const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+          name: 'Telefonparzelle', location: site.id, length_m: 25, width_m: 10,
+        });
+        const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+          name: 'Telefonbeet', field: field.id, length_m: 20, width_m: 0.75,
+        });
+        const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+          name: 'Möhren', growth_duration_days: 70, harvest_duration_days: 20,
+        });
+        await apiRequest(page, 'POST', '/planting-plans/', {
+          crop: crop.id, bed: bed.id, season: season.id, planting_date: `${year}-05-01`, area_usage_sqm: '15',
+        });
+        await apiRequest(page, 'POST', '/planting-plans/', {
+          crop: crop.id, site: site.id, season: season.id, placement_mode: 'individual_site',
+          planting_date: `${year}-05-01`, individual_positions: [{ x_m: 15, y_m: 27 }],
+        });
+        await page.goto('/app/fields-beds');
+        await selectSeason(page, season.id);
+
+        const sheet = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /bearbeiten$/ }) });
+        const openSheet = async (rowId: string, name: string) => {
+          await page.locator(`[data-hierarchy-mobile-row-id="${rowId}"]`)
+            .getByRole('button', { name: new RegExp(`^${name}`) }).tap();
+          await expect(sheet).toBeVisible();
+        };
+        const cancelNewLength = async (dialogName: string, length: string) => {
+          await sheet.getByLabel('Länge (m)', { exact: true }).fill(length);
+          await sheet.getByRole('button', { name: 'Speichern', exact: true }).tap();
+          const dialog = page.getByRole('dialog', { name: `Maße von „${dialogName}“ ändern` });
+          await dialog.getByRole('button', { name: 'Abbrechen' }).tap();
+          await expect(dialog).toHaveCount(0);
+          await expect(sheet.getByRole('alert')).toHaveText('Die Maße wurden nicht geändert.');
+          await expect(page.getByText(/Fehler beim Speichern|Request failed|409/)).toHaveCount(0);
+          await expectNoHorizontalPageOverflow(page);
+        };
+        const closeSheet = async () => {
+          await sheet.getByRole('button', { name: 'Schließen' }).tap();
+          await page.getByRole('button', { name: 'Verwerfen', exact: true }).tap();
+          await expect(sheet).toHaveCount(0);
+          await expect(page.getByText(/Fehler beim Speichern|Request failed|Erneut versuchen/)).toHaveCount(0);
+        };
+
+        await openSheet(`location-${site.id}`, site.name);
+        await cancelNewLength(site.name, '20');
+        await closeSheet();
+
+        await page.getByRole('button', { name: `Aufklappen: ${site.name}`, exact: true }).tap();
+        await page.getByRole('button', { name: 'Aufklappen: Telefonparzelle', exact: true }).tap();
+        await openSheet(String(bed.id), 'Telefonbeet');
+        await cancelNewLength('Telefonbeet', '18,3');
+        await closeSheet();
+
+        await page.route(`**/api/beds/${bed.id}/**`, route => (
+          route.request().method() === 'PUT' ? route.abort() : route.continue()
+        ));
+        await openSheet(String(bed.id), 'Telefonbeet');
+        await sheet.getByLabel('Länge (m)', { exact: true }).fill('19');
+        await sheet.getByRole('button', { name: 'Speichern', exact: true }).tap();
+        await expect(sheet.getByRole('alert')).toHaveText('Fehler beim Speichern des Beets');
+        await expect(page.getByRole('button', { name: 'Erneut versuchen', includeHidden: true })).toBeAttached();
+      } finally {
+        await resetE2EScenario(request, scenario);
+        await context.close();
+      }
+    });
+  }
 });
 
 test.describe('measurement dialog cancel by touch on tablet grid (#3406)', () => {

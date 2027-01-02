@@ -225,6 +225,8 @@
     "discardSupplierEntryNamed": "Invoer verwerpen: {{supplier}}",
     "addAnotherSupplier": "Nog een leverancier toewijzen",
     "supplierEntryUnselected": "Geen leverancier gekozen",
+    "supplierEditExisting": "Bestaande gegevens bewerken",
+    "supplierOfferOpened": "Bestaande gegevens van {{supplier}} geopend",
     "packageSizesGroup": "Verpakkingsgroottes",
     "supplierSeedGroup": "Zaad",
     "supplierMoreGroup": "Meer gegevens",
@@ -265,7 +267,6 @@
     "notesPlaceholder": "Aanvullende informatie...",
     "growthDurationDays": "Groeiduur (dagen)",
     "growthDurationDaysPlaceholder": "bijv. 56",
-    "growthDurationDaysHelp": "Tijd van de plantdatum tot het begin van de oogst.",
     "growthDurationDirectSowingDays": "Directe zaai: groeiduur (dagen)",
     "growthDurationDirectSowingDaysHelp": "Tijd van het zaaien in het bed tot het begin van de oogst.",
     "growthDurationPreCultivationDays": "Uitplanten: groeiduur (dagen)",
@@ -418,6 +419,28 @@
     "inheritedValuesChange_other": "De rassen erven daarna van ‘{{name}}’. Hun overgeërfde waarden veranderen."
   },
   "seedDemand": {
+    "search": {
+      "ariaLabel": "Zaadbehoefte doorzoeken",
+      "withoutSupplier": "Zonder leverancier",
+      "incompleteOnly": "Alleen onvolledige",
+      "sortOptions": {
+        "cropAsc": "Gewas, A tot Z",
+        "cropDesc": "Gewas, Z tot A",
+        "supplierAsc": "Leverancier, A tot Z",
+        "supplierDesc": "Leverancier, Z tot A"
+      },
+      "count_one": "{{count}} gewas",
+      "count_other": "{{count}} gewassen",
+      "filteredCount_one": "{{shown}} van {{count}} gewas",
+      "filteredCount_other": "{{shown}} van {{count}} gewassen",
+      "showResults_one": "{{count}} gewas tonen",
+      "showResults_other": "{{count}} gewassen tonen",
+      "empty": {
+        "titleWithQuery": "Geen gewassen gevonden voor “{{query}}”",
+        "title": "Geen gewassen gevonden",
+        "hint": "Pas de zoekopdracht of de filters aan."
+      }
+    },
     "title": "Zaad",
     "loadError": "De zaadbehoefte kon niet worden geladen.",
     "saveError": "De leverancierskeuze kon niet worden opgeslagen.",
@@ -1153,7 +1176,6 @@
         "cropSpecies": "Gewassoort",
         "name": "Gewassoort",
         "variety": "Ras",
-        "growthDurationDays": "Groeiduur (dagen)",
         "harvestDurationDays": "Oogstduur (dagen)",
         "propagationDurationDays": "Opkweekduur (dagen)",
         "cropFamily": "Plantenfamilie",
@@ -2298,7 +2320,6 @@
           "nutrient_demand": "Voedingsbehoefte",
           "cultivation_type": "Primaire teeltwijze",
           "cultivation_types": "Teeltwijzen",
-          "growth_duration_days": "Groeiduur (dagen)",
           "harvest_duration_days": "Oogstduur (dagen)",
           "propagation_duration_days": "Opkweekduur (dagen)",
           "harvest_method": "Opbrengsteenheid",
@@ -2830,7 +2851,16 @@
       "completed_one": "{{count}} gewas bijgewerkt vanuit de gewassenbibliotheek.",
       "completed_other": "{{count}} gewassen bijgewerkt vanuit de gewassenbibliotheek.",
       "completedNoChanges": "Er zijn geen wijzigingen toegepast.",
-      "partialSummary": "{{updated}} bijgewerkt · {{skipped}} overgeslagen · {{conflicts}} conflicten · {{failed}} mislukt.",
+      "changeCount_one": "{{count}} van {{crops}} wordt bijgewerkt.",
+      "changeCount_other": "{{count}} van {{crops}} worden bijgewerkt.",
+      "resultUpdated_one": "{{count}} bijgewerkt",
+      "resultUpdated_other": "{{count}} bijgewerkt",
+      "resultSkipped_one": "{{count}} overgeslagen",
+      "resultSkipped_other": "{{count}} overgeslagen",
+      "resultFailed_one": "{{count}} mislukt",
+      "resultFailed_other": "{{count}} mislukt",
+      "resultKept_one": "{{count}} eigen waarde behouden",
+      "resultKept_other": "{{count}} eigen waarden behouden",
       "historySummary_one": "{{count}} gewas bijgewerkt vanuit de gewassenbibliotheek",
       "historySummary_other": "{{count}} gewassen bijgewerkt vanuit de gewassenbibliotheek",
       "historyUndone": "Update vanuit gewassenbibliotheek ongedaan gemaakt",
@@ -2896,7 +2926,8 @@
         "entry_removed": "Item verwijderd",
         "entry_unpublished": "Item niet gepubliceerd",
         "crop_species_pending": "Gewassoort wacht op goedkeuring",
-        "error": "Item niet beschikbaar"
+        "error": "Item niet beschikbaar",
+        "unchanged": "Geen wijziging"
       },
       "outcomeReasons": {
         "crop_name_conflict": "Er bestaat in dit project al een ander algemeen gewas met deze naam.",

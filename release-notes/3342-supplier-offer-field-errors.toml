@@ -1,0 +1,28 @@
+id = "3342-supplier-offer-field-errors"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Fehler in den Lieferantendaten werden mit ihrem Feld vorgelesen, und die Felder daneben bleiben an ihrem Platz."
+
+[text.en]
+summary = "Errors in supplier data are now read out with their field, and the fields beside it stay in place."
+
+[text.fr]
+summary = "Les erreurs des données fournisseur sont lues avec leur champ, et les champs voisins restent en place."
+
+[text.es]
+summary = "Los errores de los datos del proveedor se leen con su campo y los campos contiguos se mantienen en su sitio."
+
+[text.it]
+summary = "Gli errori nei dati del fornitore vengono letti con il loro campo e i campi accanto restano al loro posto."
+
+[text.pt]
+summary = "Os erros nos dados do fornecedor são lidos com o respetivo campo e os campos ao lado mantêm-se no lugar."
+
+[text.nl]
+summary = "Fouten in leveranciersgegevens worden nu met hun veld voorgelezen en de velden ernaast blijven op hun plaats."
+
+[text.sv]
+summary = "Fel i leverantörsuppgifterna läses nu upp med sitt fält, och fälten bredvid ligger kvar."

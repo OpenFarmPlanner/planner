@@ -55,15 +55,16 @@ function makePreview(overrides: Partial<CropBulkLibraryUpdatePreview> = {}): Cro
         conflict_count: 0,
         groups: [
           {
-            group: 'growth_duration_days',
-            fields: ['growth_duration_days'],
+            group: 'growth_duration_pre_cultivation_days',
+            fields: ['growth_duration_pre_cultivation_days'],
             classification: 'safe_update',
             conflict_reason: null,
             pinnable: true,
             pin_blocked_reason: null,
             local_inherited: false,
+            writes_library_value: true,
             changes: [{
-              field: 'growth_duration_days',
+              field: 'growth_duration_pre_cultivation_days',
               local_value: 60,
               public_value: 70,
               baseline_value: 60,
@@ -80,6 +81,7 @@ function makePreview(overrides: Partial<CropBulkLibraryUpdatePreview> = {}): Cro
             pinnable: false,
             pin_blocked_reason: 'empty',
             local_inherited: false,
+            writes_library_value: true,
             changes: [
               {
                 field: 'sowing_depth_m',
@@ -109,6 +111,7 @@ function makePreview(overrides: Partial<CropBulkLibraryUpdatePreview> = {}): Cro
             pinnable: false,
             pin_blocked_reason: null,
             local_inherited: false,
+            writes_library_value: true,
             changes: [{
               field: 'harvest_duration_days',
               local_value: 45,
@@ -142,15 +145,16 @@ function makePreview(overrides: Partial<CropBulkLibraryUpdatePreview> = {}): Cro
         conflict_count: 0,
         groups: [
           {
-            group: 'growth_duration_days',
-            fields: ['growth_duration_days'],
+            group: 'growth_duration_pre_cultivation_days',
+            fields: ['growth_duration_pre_cultivation_days'],
             classification: 'safe_update',
             conflict_reason: null,
             pinnable: true,
             pin_blocked_reason: null,
             local_inherited: false,
+            writes_library_value: true,
             changes: [{
-              field: 'growth_duration_days',
+              field: 'growth_duration_pre_cultivation_days',
               local_value: 75,
               public_value: 80,
               baseline_value: 75,
@@ -211,6 +215,7 @@ function makeConflictPreview(): CropBulkLibraryUpdatePreview {
             pinnable: true,
             pin_blocked_reason: null,
             local_inherited: false,
+            writes_library_value: true,
             changes: [{
               field: 'expected_yield',
               local_value: 6.5,
@@ -229,6 +234,7 @@ function makeConflictPreview(): CropBulkLibraryUpdatePreview {
             pinnable: false,
             pin_blocked_reason: 'empty',
             local_inherited: false,
+            writes_library_value: true,
             changes: [{
               field: 'notes',
               local_value: '',
@@ -452,6 +458,28 @@ describe('CropBulkLibraryUpdateDialog', () => {
     }));
   });
 
+  it('puts the focus on the radio of a clicked value box, so arrow keys stay in the row (#3434)', async () => {
+    api.bulkLibraryUpdatePreview.mockResolvedValue({ data: makeConflictPreview() });
+    const user = userEvent.setup();
+    render(
+      <CropBulkLibraryUpdateDialog
+        target={{ expected_project_id: 7, crop_ids: [10, 11, 12] }}
+        onClose={vi.fn()}
+        onComplete={vi.fn()}
+      />,
+    );
+    await user.click(await screen.findByRole('radio', { name: /Einzeln entscheiden/i }));
+    const box = await screen.findByTestId('bulk-library-decision-10-expected_yield-keep');
+    const radio = within(box).getByRole('radio');
+
+    await user.click(box);
+    expect(radio).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    const pin = within(screen.getByTestId('bulk-library-decision-10-expected_yield-pin')).getByRole('radio');
+    expect(pin).toHaveFocus();
+    expect(pin).toBeChecked();
+  });
+
   it('cancels without mutations, handles stale preview & network retry with same request_id, and shows partial outcomes', async () => {
     api.bulkLibraryUpdatePreview.mockResolvedValue({ data: makePreview() });
     const onClose = vi.fn();
@@ -558,7 +586,7 @@ describe('CropBulkLibraryUpdateDialog', () => {
             pinned_groups: [],
             protected_pin_groups: ['harvest_duration_days'],
             remaining_conflict_count: 0,
-            blocked_fields: ['growth_duration_days'],
+            blocked_fields: ['growth_duration_pre_cultivation_days'],
           },
         ],
       }),
@@ -582,7 +610,7 @@ describe('CropBulkLibraryUpdateDialog', () => {
     expect(screen.getByTestId('bulk-library-summary')).toHaveTextContent('Nicht übernommene Felder');
 
     fireEvent.click(screen.getByTestId('bulk-library-details-toggle'));
-    const detailBlocked = await screen.findByTestId('bulk-library-detail-blocked-10-growth_duration_days');
+    const detailBlocked = await screen.findByTestId('bulk-library-detail-blocked-10-growth_duration_pre_cultivation_days');
     expect(detailBlocked).toHaveTextContent('Wird nicht übernommen: Der Wert in der Kulturbibliothek liegt außerhalb des erlaubten Bereichs.');
     expect(screen.getByTestId('bulk-library-details-panel')).toHaveTextContent('Nicht übernommen');
 
@@ -601,6 +629,7 @@ describe('CropBulkLibraryUpdateDialog', () => {
     expect(onComplete).not.toHaveBeenCalled();
     expect(onPartialRefresh).toHaveBeenCalledTimes(1);
     expect(partial).toHaveTextContent('1 Feld nicht übernommen.');
+    expect(partial).toHaveTextContent('2 aktualisiert · 1 übersprungen.');
     const blockedOutcomes = within(partial).getByTestId('bulk-library-blocked-outcomes');
     expect(blockedOutcomes).toHaveTextContent('Tomate');
     expect(blockedOutcomes).toHaveTextContent('Wachstumsdauer (Tage)');
@@ -629,7 +658,7 @@ describe('CropBulkLibraryUpdateDialog', () => {
             pinned_groups: [],
             protected_pin_groups: [],
             remaining_conflict_count: 1,
-            blocked_fields: ['growth_duration_days'],
+            blocked_fields: ['growth_duration_pre_cultivation_days'],
           },
         ],
       }),
@@ -650,6 +679,57 @@ describe('CropBulkLibraryUpdateDialog', () => {
     expect(partial).toHaveTextContent('1 Feld nicht übernommen.');
   });
 
+  it('announces how many crops change with the choice and names each skipped crop once (#3366)', async () => {
+    const preview = makeConflictPreview();
+    preview.summary.selected_count = 3;
+    api.bulkLibraryUpdatePreview.mockResolvedValue({ data: preview });
+    const outcome = {
+      variety: '', applied_groups: [], pinned_groups: [], protected_pin_groups: [],
+      remaining_conflict_count: 0,
+    };
+    api.bulkLibraryUpdate.mockResolvedValue({
+      data: makeResult({
+        updated_count: 1,
+        skipped_count: 2,
+        kept_local_conflicts: 1,
+        blocked_fields_count: 1,
+        outcomes: [
+          {
+            ...outcome, crop_id: 11, crop_name: 'Mangold', status: 'skipped',
+            reason: 'unlinked', kept_local_groups: [],
+          },
+          {
+            ...outcome, crop_id: 12, crop_name: 'Kohl', status: 'skipped', reason: 'kept_local',
+            kept_local_groups: ['notes'], blocked_fields: ['growth_duration_pre_cultivation_days'],
+          },
+        ],
+      }),
+    });
+
+    render(
+      <CropBulkLibraryUpdateDialog
+        target={{ expected_project_id: 7, crop_ids: [10, 11, 12] }}
+        onClose={vi.fn()}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    const count = await screen.findByTestId('bulk-library-change-count');
+    expect(count).toHaveTextContent('2 von 3 Kulturen werden aktualisiert.');
+
+    fireEvent.click(screen.getByTestId('bulk-library-confirm-button'));
+    const partial = await screen.findByTestId('bulk-library-partial-outcome');
+    expect(partial).toHaveTextContent('1 aktualisiert · 2 übersprungen · 1 eigener Wert behalten.');
+    expect(partial).not.toHaveTextContent('Konflikte');
+    expect(partial).not.toHaveTextContent('fehlgeschlagen');
+    const skipped = within(partial).getByTestId('bulk-library-skipped-outcomes');
+    expect(skipped).toHaveTextContent('Mangold: Nicht mit der Kulturbibliothek verknüpft');
+    expect(skipped).toHaveTextContent('Kohl: 1 eigener Wert behalten · ');
+    expect(skipped).toHaveTextContent('Wachstumsdauer (Tage) — Der Wert in der Kulturbibliothek');
+    expect(within(partial).getAllByText('Kohl')).toHaveLength(1);
+    expect(within(partial).queryByTestId('bulk-library-blocked-outcomes')).not.toBeInTheDocument();
+  });
+
   it('counts only applicable values, so a run that would write nothing cannot be started (#3236)', async () => {
     const preview = makeConflictPreview();
     const [crop] = preview.items;
@@ -657,6 +737,7 @@ describe('CropBulkLibraryUpdateDialog', () => {
     const groups = [crop.groups[0], ...crop.groups.filter((group) => group.classification === 'conflict')];
     for (const group of groups) {
       group.changes[0].pull_blocked_reason = 'library_value_out_of_range';
+      group.writes_library_value = false;
     }
     api.bulkLibraryUpdatePreview.mockResolvedValue({
       data: {

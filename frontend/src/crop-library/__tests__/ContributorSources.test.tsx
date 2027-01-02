@@ -66,7 +66,7 @@ function makeAuthValue(publicDisplayName: string | null): AuthContextValue {
 }
 
 const GROUPS = contributedGroupsForFields([
-  'growth_duration_days',
+  'growth_duration_pre_cultivation_days',
   'germination_temperature_optimal_min_c',
   'germination_temperature_optimal_max_c',
   'notes',
@@ -80,7 +80,7 @@ function stateWith(patch: Partial<ContributorSourcesState>): ContributorSourcesS
 describe('contributorSources helpers (#2579, #2629)', () => {
   it('maps the first source to every group and the specific block to its selected groups', () => {
     expect(GROUPS.map((g) => g.key)).toEqual([
-      'growth_duration_days',
+      'growth_duration_pre_cultivation_days',
       'germination_temperature_optimal',
       'notes',
     ]);
@@ -93,7 +93,7 @@ describe('contributorSources helpers (#2579, #2629)', () => {
     }), GROUPS);
 
     expect(payload).toEqual({
-      growth_duration_days: {
+      growth_duration_pre_cultivation_days: {
         sources: [{ kind: 'community', title: 'Eigene Anbauerfahrung 2026', url: '' }],
         scope: '',
       },
@@ -109,7 +109,7 @@ describe('contributorSources helpers (#2579, #2629)', () => {
 
     const summaries = summarizeProposedProvenance(payload);
     expect(summaries).toHaveLength(2);
-    expect(summaries[0].groups).toEqual(['growth_duration_days', 'notes']);
+    expect(summaries[0].groups).toEqual(['growth_duration_pre_cultivation_days', 'notes']);
     expect(summaries[1].groups).toEqual(['germination_temperature_optimal']);
   });
 
@@ -124,16 +124,16 @@ describe('contributorSources helpers (#2579, #2629)', () => {
   it('stores a kind alone and a link alone as a source', () => {
     const kindOnly = buildContributorProposedProvenance(stateWith({
       defaultSource: { kind: 'community', title: '', url: '' },
-    }), contributedGroupsForFields(['growth_duration_days']));
+    }), contributedGroupsForFields(['growth_duration_pre_cultivation_days']));
     expect(kindOnly).toEqual({
-      growth_duration_days: { sources: [{ kind: 'community', title: '', url: '' }], scope: '' },
+      growth_duration_pre_cultivation_days: { sources: [{ kind: 'community', title: '', url: '' }], scope: '' },
     });
 
     const linkOnly = buildContributorProposedProvenance(stateWith({
       defaultSource: { kind: null, title: '', url: ' https://example.org/guide ' },
-    }), contributedGroupsForFields(['growth_duration_days']));
+    }), contributedGroupsForFields(['growth_duration_pre_cultivation_days']));
     expect(linkOnly).toEqual({
-      growth_duration_days: { sources: [{ title: '', url: 'https://example.org/guide' }], scope: '' },
+      growth_duration_pre_cultivation_days: { sources: [{ title: '', url: 'https://example.org/guide' }], scope: '' },
     });
   });
 
@@ -151,7 +151,7 @@ describe('contributorSources helpers (#2579, #2629)', () => {
   });
 
   it('accepts kind-only and link-only sources and blocks only bad links and an unassigned block', () => {
-    const groups = contributedGroupsForFields(['growth_duration_days']);
+    const groups = contributedGroupsForFields(['growth_duration_pre_cultivation_days']);
     expect(validateContributorSourcesState(createEmptyContributorSourcesState(), groups, identityT).valid).toBe(true);
     expect(validateContributorSourcesState(stateWith({
       defaultSource: { kind: 'community', title: '', url: '' },
@@ -200,14 +200,14 @@ describe('contributorSources helpers (#2579, #2629)', () => {
       crop_family: '',
       cultivation_types: [],
       cultivation_type: '',
-      growth_duration_days: null,
+      growth_duration_pre_cultivation_days: null,
       notes: 'Winterhart',
       library_pinned_fields: ['row_spacing_m'],
       row_spacing_m: 0.3,
       effective_values: {
         crop_family: 'Amaranthaceae',
         cultivation_types: ['direct_sowing'],
-        growth_duration_days: 55,
+        growth_duration_pre_cultivation_days: 55,
       },
     } as unknown as Parameters<typeof contributedGroupsForCrop>[0];
 
@@ -223,7 +223,7 @@ describe('contributorSources helpers (#2579, #2629)', () => {
       { backendGroupKeys: ['notes', 'seed_type'] },
     );
     expect(fromBackend.map((group) => group.key))
-      .toEqual(['seed_type', 'growth_duration_days', 'notes']);
+      .toEqual(['seed_type', 'growth_duration_direct_sowing_days', 'notes']);
 
     // An explicit empty backend list is authoritative (no fallback to raw crop fields).
     expect(contributedGroupsForCrop(varietyWithInherited, undefined, { backendGroupKeys: [] }))
@@ -236,22 +236,22 @@ describe('contributorSources helpers (#2579, #2629)', () => {
       name: 'Spinat',
       variety: '',
       seed_type: 'open_pollinated',
-      growth_duration_days: 55,
+      growth_duration_pre_cultivation_days: 55,
     } as unknown as Parameters<typeof contributedGroupsForCrop>[0], undefined, {
       publishAsGeneral: true,
     });
-    expect(generalGroups.map((group) => group.key)).toEqual(['growth_duration_days']);
+    expect(generalGroups.map((group) => group.key)).toEqual(['growth_duration_pre_cultivation_days']);
 
     const varietyGroups = contributedGroupsForCrop({
       id: 2,
       name: 'Spinat',
       variety: 'Matador',
       seed_type: 'open_pollinated',
-      growth_duration_days: 55,
+      growth_duration_pre_cultivation_days: 55,
     } as unknown as Parameters<typeof contributedGroupsForCrop>[0], undefined, {
       publishAsGeneral: false,
     });
-    expect(varietyGroups.map((group) => group.key)).toEqual(['seed_type', 'growth_duration_days']);
+    expect(varietyGroups.map((group) => group.key)).toEqual(['seed_type', 'growth_duration_pre_cultivation_days']);
   });
 });
 
@@ -273,6 +273,7 @@ function ControlledContributorSourceSection({
       value={state}
       onChange={setState}
       groups={groups}
+      growthDurationTypes={['pre_cultivation']}
       validation={validation}
       showErrors={showErrors}
     />
@@ -286,7 +287,7 @@ vi.mock('../../auth/authApi', async () => {
 });
 
 function renderSection(options: { publicName?: string; groupFields?: string[] } = {}) {
-  const { publicName = '', groupFields = ['growth_duration_days', 'notes'] } = options;
+  const { publicName = '', groupFields = ['growth_duration_pre_cultivation_days', 'notes'] } = options;
   const user = userEvent.setup();
   render(
     <AuthContext.Provider value={makeAuthValue(publicName)}>
@@ -376,7 +377,7 @@ describe('ContributorSourceSection (#2579, #2629)', () => {
   });
 
   it('offers no block for specific values when only one group is contributed', async () => {
-    const { user, toggle } = renderSection({ groupFields: ['growth_duration_days'] });
+    const { user, toggle } = renderSection({ groupFields: ['growth_duration_pre_cultivation_days'] });
     await user.click(toggle);
     expect(screen.queryByRole('button', { name: 'Quelle für bestimmte Werte hinzufügen' })).not.toBeInTheDocument();
   });

@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Bed, Crop, Field, Location, PlantingPlan } from '../api/api';
 import { useExpandedState } from '../components/hierarchy/hooks/useExpandedState';
-import { useHierarchyLevelToggle } from '../components/hierarchy/hooks/useHierarchyLevelToggle';
+import { useHierarchyLevelToggle, useShownRowsExpansion } from '../components/hierarchy/hooks/useHierarchyLevelToggle';
 import {
   getGanttStateStorageKey,
   getStoredGanttState,
@@ -120,8 +120,9 @@ export function useOccupancyHierarchyFilter({
     }
   }, [expandAllHierarchy, hasPersistedHierarchyExpansion, occupancyHierarchyNodes, occupancyTreeStorageKey]);
 
-  // The rows a location/field filter or search leaves; null without one.
-  const matchedNodes = useMemo(() => {
+  // `matchedNodes`: the rows a location/field filter or search leaves, null
+  // without one. `shownNodes` also drops what "only occupied beds" hides.
+  const { matchedNodes, shownNodes } = useMemo(() => {
     const { prunedNodes, visibleIds } = filterOccupancyNodes({
       nodes: occupancyHierarchyNodes,
       onlyOccupiedBeds,
@@ -129,7 +130,8 @@ export function useOccupancyHierarchyFilter({
       locationFilter: occupancyLocationFilter,
       fieldFilter: occupancyFieldFilter,
     });
-    return visibleIds ? prunedNodes.filter((node) => visibleIds.has(node.id)) : null;
+    const matched = visibleIds ? prunedNodes.filter((node) => visibleIds.has(node.id)) : null;
+    return { matchedNodes: matched, shownNodes: matched ?? prunedNodes };
   }, [occupancyFieldFilter, occupancyHierarchyNodes, occupancyLocationFilter, onlyOccupiedBeds, searchText]);
   const matchedParentKey = JSON.stringify(Array.from(new Set(
     (matchedNodes ?? []).flatMap((node) => (node.parentId != null ? [node.parentId] : [])),
@@ -150,20 +152,13 @@ export function useOccupancyHierarchyFilter({
     occupancyFieldFilter, occupancyLocationFilter, occupancyTreeStorageKey, searchQuery,
   ]);
 
-  // While filtering, a level step changes only the shown rows; `expandAll`
-  // would replace the stored state of the hidden ones.
-  const setShownExpansion = useCallback((openIds: (string | number)[]) => {
-    const open = new Set(openIds);
-    matchedParentIds.forEach((id) => {
-      const isOpen = expandedHierarchyIds.has(id);
-      if (open.has(id) && !isOpen) ensureHierarchyExpanded(id);
-      if (!open.has(id) && isOpen) collapseHierarchy(id);
-    });
-  }, [collapseHierarchy, ensureHierarchyExpanded, expandedHierarchyIds, matchedParentIds]);
+  const setShownExpansion = useShownRowsExpansion(
+    shownNodes, expandedHierarchyIds, ensureHierarchyExpanded, collapseHierarchy,
+  );
   const hierarchyLevelToggle = useHierarchyLevelToggle(
-    matchedNodes ?? occupancyHierarchyNodes,
+    shownNodes,
     expandedHierarchyIds,
-    matchedNodes ? setShownExpansion : expandAllHierarchy,
+    shownNodes.length < occupancyHierarchyNodes.length ? setShownExpansion : expandAllHierarchy,
   );
 
   const occupancyFieldOptions = useMemo(

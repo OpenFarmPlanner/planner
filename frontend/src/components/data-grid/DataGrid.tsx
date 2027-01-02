@@ -580,6 +580,13 @@ export function EditableDataGrid<T extends EditableRow>({
 
   useEffect(() => cancelPendingCellFocus, []);
 
+  // What the user clicks keeps the focus: a move still on its way to another
+  // cell, such as into a new row, would otherwise close the editor just opened (#3560).
+  const dropPendingCellFocus = useCallback((): void => {
+    pendingNewRowFocusRef.current = null;
+    cancelPendingCellFocus();
+  }, []);
+
   useEffect(() => {
     if (!import.meta.env.DEV || (!showPaginationControls && !isContinuousScroll) || loading) {
       return;
@@ -1170,6 +1177,7 @@ export function EditableDataGrid<T extends EditableRow>({
 
     // The new row can sit outside the rendered viewport even on the same page.
     const frame = requestAnimationFrame(() => {
+      if (pendingNewRowFocusRef.current !== id) return;
       pendingNewRowFocusRef.current = null;
       focusKeyboardNavigableCell(id, field, { startEdit: false });
     });
@@ -2182,6 +2190,8 @@ export function EditableDataGrid<T extends EditableRow>({
   ]);
 
   const handleGridEditNavigation = useCallback((event: KeyboardEvent): void => {
+    // A dedicated editor that hands Tab to its alert's action handles the key itself (#3276).
+    if (event.target instanceof Element && event.target.closest('[data-grid-editor-owns-tab]')) return;
     const focusedCell = getFocusedCellFromEvent(event);
     if (!focusedCell || rowModesModel[focusedCell.id]?.mode !== GridRowModes.Edit) {
       return;
@@ -2622,6 +2632,7 @@ export function EditableDataGrid<T extends EditableRow>({
     showEditError,
     clearEditError,
     focusEditErrorAction: focusEditErrorAlertAction,
+    hasUnsavedChanges,
     reload: fetchData,
     focusTable,
     openRowById,
@@ -3397,6 +3408,7 @@ export function EditableDataGrid<T extends EditableRow>({
             onTouchEnd={hasContextualRowActions ? handleGridTouchEnd : undefined}
             onTouchCancel={hasContextualRowActions ? handleGridTouchEnd : undefined}
             onKeyDownCapture={handleGridSurfaceKeyDownCapture}
+            onPointerDownCapture={dropPendingCellFocus}
             onMouseDownCapture={handleReadOnlyCellMouseDown}
             sx={{
               position: 'relative',

@@ -538,7 +538,7 @@ for (const entryPoint of ['publish', 'import', 'copy', 'resolve', 'resolve-brows
         return option;
       };
       await page.getByRole('radio', { name: labels.library.importDecision.link, exact: true }).click();
-      const pinGrowth = await choose('growth_duration_days', labels.library.sync.chooseLocal);
+      const pinGrowth = await choose('growth_duration_pre_cultivation_days', labels.library.sync.chooseLocal);
       const pinNotes = await choose('notes', labels.library.sync.chooseLocal);
       await page.getByRole('radio', { name: labels.library.importDecision.copy, exact: true }).click();
       await choose('harvest_duration_days', labels.library.linkExisting.keepLocal);
@@ -546,7 +546,7 @@ for (const entryPoint of ['publish', 'import', 'copy', 'resolve', 'resolve-brows
       await expect(pinGrowth).toBeChecked();
       await expect(pinNotes).toBeChecked();
       await page.getByRole('radio', { name: labels.library.importDecision.copy, exact: true }).click();
-      await choose('growth_duration_days', labels.library.linkExisting.takeLibrary);
+      await choose('growth_duration_pre_cultivation_days', labels.library.linkExisting.takeLibrary);
     }
     if (resolvesDifferences) {
       await expect(page.getByTestId('public-crop-sync-row-germination_types')).toHaveCount(0);
@@ -965,18 +965,11 @@ for (const width of [375, 1440]) {
       await page.goto(`/app/crops?cropId=${copy.id}`);
       await page.getByTestId('crop-detail-publish-action').click();
       const dialog = page.getByRole('dialog', { name: germanCrops.library.libraryAction.pushUpdate });
-      await dialog.getByRole('button', { name: 'Alle aus Bibliothek', exact: true }).click();
-      const selections = () => dialog.locator('input[type="radio"]').evaluateAll(nodes =>
-        nodes.map(node => ({ value: (node as HTMLInputElement).value, checked: (node as HTMLInputElement).checked })));
-      const choices = await selections();
-      const rejected = page.waitForResponse(response => response.request().method() === 'POST'
-        && response.url().endsWith(`/crops/${copy.id}/public-sync/`));
-      await dialog.getByRole('button', { name: 'Übernehmen', exact: true }).click();
-      const failure = await rejected;
-      expect(failure.status()).toBe(409);
-      expect((await failure.json()).code).toBe('crop_name_conflict');
+      // The library name is taken by the manual crop, so it cannot be chosen (#3515).
       await expect(dialog.getByText(germanCrops.form.cropNameConflict)).toBeVisible();
-      expect(await selections()).toEqual(choices);
+      const libraryName = dialog.getByTestId('public-crop-sync-row-name').locator('[data-choice="library"] input');
+      await expect(libraryName).toBeDisabled();
+      await expect(libraryName).not.toBeChecked();
       const unchanged = (row: State) => ({ id: row.id, name: row.name, variety: row.variety,
         crop_species: row.crop_species, source: row.source_public_crop, version: row.source_public_version,
         pins: row.library_pinned_fields, notes: row.notes, growth: row.growth_duration_days, updated: row.updated_at });
@@ -1348,7 +1341,7 @@ test.describe('bulk library import', () => {
         source_public_crop: existing.id,
         notes: local.notes,
         growth_duration_days: local.growth_duration_days,
-        library_pinned_fields: expect.arrayContaining(['notes', 'growth_duration_days']),
+        library_pinned_fields: expect.arrayContaining(['notes', 'growth_duration_pre_cultivation_days']),
       });
       expect(rows.find(row => row.id === unclassified.id)).toMatchObject({ source_public_crop: null });
       expect(rows.find(row => row.derived_from_public_crop === variety.publicCropId)).toMatchObject({ source_public_crop: null });
@@ -1593,7 +1586,7 @@ test.describe('bulk library import', () => {
         growth_duration_days: 65,
         harvest_duration_days: 21,
         notes: 'Isolated synthetic selection fixture',
-        library_pinned_fields: expect.arrayContaining(['growth_duration_days']),
+        library_pinned_fields: expect.arrayContaining(['growth_duration_pre_cultivation_days']),
       });
       expect(rows.find(row => row.id === localSynonym.id)?.source_public_crop).toBeNull();
     } finally {

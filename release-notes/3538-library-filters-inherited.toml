@@ -1,0 +1,28 @@
+id = "3538-library-filters-inherited"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Die Filter der Kulturbibliothek finden Sorten jetzt auch über Werte, die sie von ihrer Kultur übernehmen."
+
+[text.en]
+summary = "The crop library filters now also find varieties by the values they inherit from their crop."
+
+[text.fr]
+summary = "Les filtres de la bibliothèque trouvent aussi les variétés grâce aux valeurs reprises de leur culture."
+
+[text.es]
+summary = "Los filtros de la biblioteca encuentran también las variedades por los valores que heredan de su cultivo."
+
+[text.it]
+summary = "I filtri della biblioteca trovano ora le varietà anche in base ai valori ereditati dalla loro coltura."
+
+[text.pt]
+summary = "Os filtros da biblioteca encontram agora as variedades também pelos valores que herdam da cultura."
+
+[text.nl]
+summary = "De filters van de gewassenbibliotheek vinden rassen nu ook op waarden die ze van hun gewas overnemen."
+
+[text.sv]
+summary = "Grödbibliotekets filter hittar nu sorter även via värden som de ärver från sin gröda."

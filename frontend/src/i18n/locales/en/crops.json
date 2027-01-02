@@ -225,6 +225,8 @@
     "discardSupplierEntryNamed": "Discard entry: {{supplier}}",
     "addAnotherSupplier": "Assign another supplier",
     "supplierEntryUnselected": "No supplier selected",
+    "supplierEditExisting": "Edit existing data",
+    "supplierOfferOpened": "Opened the existing data for {{supplier}}",
     "packageSizesGroup": "Package sizes",
     "supplierSeedGroup": "Seed",
     "supplierMoreGroup": "More details",
@@ -265,7 +267,6 @@
     "notesPlaceholder": "Additional information...",
     "growthDurationDays": "Growth duration (days)",
     "growthDurationDaysPlaceholder": "e.g. 56",
-    "growthDurationDaysHelp": "Time from the planting date to the start of harvest.",
     "growthDurationDirectSowingDays": "Direct sowing: Growth duration (days)",
     "growthDurationDirectSowingDaysHelp": "Time from sowing in the bed to the start of harvest.",
     "growthDurationPreCultivationDays": "Transplanting: Growth duration (days)",
@@ -418,6 +419,28 @@
     "inheritedValuesChange_other": "The varieties then inherit from \"{{name}}\". Their inherited values change."
   },
   "seedDemand": {
+    "search": {
+      "ariaLabel": "Search seed demand",
+      "withoutSupplier": "No supplier",
+      "incompleteOnly": "Incomplete only",
+      "sortOptions": {
+        "cropAsc": "Crop, A to Z",
+        "cropDesc": "Crop, Z to A",
+        "supplierAsc": "Supplier, A to Z",
+        "supplierDesc": "Supplier, Z to A"
+      },
+      "count_one": "{{count}} crop",
+      "count_other": "{{count}} crops",
+      "filteredCount_one": "{{shown}} of {{count}} crop",
+      "filteredCount_other": "{{shown}} of {{count}} crops",
+      "showResults_one": "Show {{count}} crop",
+      "showResults_other": "Show {{count}} crops",
+      "empty": {
+        "titleWithQuery": "No crops found for “{{query}}”",
+        "title": "No crops found",
+        "hint": "Change the search or the filters."
+      }
+    },
     "title": "Seed demand",
     "loadError": "The seed demand could not be loaded.",
     "saveError": "The supplier selection could not be saved.",
@@ -1153,7 +1176,6 @@
         "cropSpecies": "Crop species",
         "name": "Crop species",
         "variety": "Variety",
-        "growthDurationDays": "Growth duration (days)",
         "harvestDurationDays": "Harvest duration (days)",
         "propagationDurationDays": "Propagation duration (days)",
         "cropFamily": "Crop family",
@@ -2298,7 +2320,6 @@
           "nutrient_demand": "Nutrient demand",
           "cultivation_type": "Primary cultivation type",
           "cultivation_types": "Cultivation types",
-          "growth_duration_days": "Growth duration (days)",
           "harvest_duration_days": "Harvest duration (days)",
           "propagation_duration_days": "Propagation duration (days)",
           "harvest_method": "Yield unit",
@@ -2830,7 +2851,16 @@
       "completed_one": "Updated {{count}} crop from the crop library.",
       "completed_other": "Updated {{count}} crops from the crop library.",
       "completedNoChanges": "No changes were applied.",
-      "partialSummary": "{{updated}} updated · {{skipped}} skipped · {{conflicts}} conflicts · {{failed}} failed.",
+      "changeCount_one": "{{count}} of {{crops}} will be updated.",
+      "changeCount_other": "{{count}} of {{crops}} will be updated.",
+      "resultUpdated_one": "{{count}} updated",
+      "resultUpdated_other": "{{count}} updated",
+      "resultSkipped_one": "{{count}} skipped",
+      "resultSkipped_other": "{{count}} skipped",
+      "resultFailed_one": "{{count}} failed",
+      "resultFailed_other": "{{count}} failed",
+      "resultKept_one": "{{count}} own value kept",
+      "resultKept_other": "{{count}} own values kept",
       "historySummary_one": "Updated {{count}} crop from the crop library",
       "historySummary_other": "Updated {{count}} crops from the crop library",
       "historyUndone": "Crop library update undone",
@@ -2896,7 +2926,8 @@
         "entry_removed": "Entry removed",
         "entry_unpublished": "Entry not published",
         "crop_species_pending": "Crop species awaiting approval",
-        "error": "Entry unavailable"
+        "error": "Entry unavailable",
+        "unchanged": "No change"
       },
       "outcomeReasons": {
         "crop_name_conflict": "Another general crop with this name already exists in the project.",

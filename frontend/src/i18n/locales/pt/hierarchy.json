@@ -836,5 +836,8 @@
     "cultivationEnvironmentLocation": "O ambiente de cultivo é definido na parcela.",
     "cultivationEnvironmentBed": "O ambiente de cultivo é definido na parcela principal.",
     "projectReadOnly": "Este projeto está em modo só de leitura para si."
+  },
+  "selection": {
+    "sameKindAndSite": "Só é possível selecionar em conjunto canteiros ou parcelas da mesma exploração."
   }
 }

@@ -198,7 +198,7 @@ describe('usePublicCropLibrary field-by-field sync', () => {
     originalLanguageCode: 'de',
     publicCropId: 77,
     baseVersion: 4,
-    pullFields: ['growth_duration_days'],
+    pullFields: ['growth_duration_pre_cultivation_days'],
     pushFields: ['notes'],
   };
 
@@ -214,7 +214,7 @@ describe('usePublicCropLibrary field-by-field sync', () => {
     const showSnackbar = vi.fn();
     const { result } = renderLibraryHook(showSnackbar);
     await expect(result.current.handleLinkPublicCrop(LINK_DATA)).resolves.toBe(true);
-    expect(linkPublicCropMock).toHaveBeenCalledWith(1, 77, ['growth_duration_days'], 4, undefined, undefined);
+    expect(linkPublicCropMock).toHaveBeenCalledWith(1, 77, ['growth_duration_pre_cultivation_days'], 4, undefined, undefined);
     expect(publicSyncMock).not.toHaveBeenCalled();
     expect(showSnackbar).toHaveBeenCalledWith('„Tomate“ wurde mit der Kulturbibliothek verknüpft.', 'success');
   });
@@ -231,7 +231,7 @@ describe('usePublicCropLibrary field-by-field sync', () => {
   it('does not call the push when every field comes from the library', async () => {
     const { result } = renderLibraryHook(vi.fn());
 
-    await result.current.handleLinkPublicCrop({ ...LINK_DATA, pullFields: ['growth_duration_days', 'notes'], pushFields: [] });
+    await result.current.handleLinkPublicCrop({ ...LINK_DATA, pullFields: ['growth_duration_pre_cultivation_days', 'notes'], pushFields: [] });
 
     expect(publicSyncMock).not.toHaveBeenCalled();
   });
@@ -253,6 +253,23 @@ describe('usePublicCropLibrary field-by-field sync', () => {
       error: 'Diese Kultur existiert bereits in diesem Projekt. Füge stattdessen eine neue Sorte hinzu oder wähle einen anderen Namen.',
     });
     expect(showSnackbar).not.toHaveBeenCalled();
+  });
+
+  it('names the taken name and variety when the server refuses the sync', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    publicSyncMock.mockRejectedValue({ isAxiosError: true, response: {
+      status: 409, data: { code: 'crop_variety_conflict', detail: 'Duplicate.' },
+    } });
+    const { result } = renderLibraryHook(vi.fn());
+    let outcome;
+    await act(async () => { outcome = await result.current.handleSyncPublicCrop({
+      acceptedPublicLibraryTerms: false, publicCropId: 77, baseVersion: 4,
+      pullFields: ['name'], pushFields: [], pinFields: [],
+    }); });
+    expect(outcome).toEqual({
+      success: false, code: 'crop_variety_conflict',
+      error: 'Eine Kultur mit diesem Namen und dieser Sorte existiert in diesem Projekt bereits.',
+    });
   });
 
   it('reports a sync that became a proposal under review', async () => {

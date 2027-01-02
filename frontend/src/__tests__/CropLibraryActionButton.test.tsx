@@ -128,7 +128,7 @@ describe('CropLibraryActionButton', () => {
           ...baseCrop,
           source_public_crop: 9,
           public_publish_blocked_reason: 'no_local_changes',
-          library_pinned_fields: ['growth_duration_days'],
+          library_pinned_fields: ['growth_duration_pre_cultivation_days'],
         }}
         onPublish={vi.fn()}
       />,

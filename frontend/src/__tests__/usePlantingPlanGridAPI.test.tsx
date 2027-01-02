@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { plantingPlanAPI } from '../api/api';
 import type { HarvestOverlap, PlantingPlan } from '../api/types';
 import type { PlantingPlanRow } from '../pages/plantingPlansUtils';
+import { RecordedStartSeasonCanceled } from '../planting-plans/recordedStartSeason';
 import { usePlantingPlanGridAPI } from '../planting-plans/usePlantingPlanGridAPI';
 
 vi.mock('../api/api', () => ({
   plantingPlanAPI: {
     listAll: vi.fn(),
     listForArea: vi.fn(),
+    create: vi.fn(),
     update: vi.fn(),
     patch: vi.fn(),
   },
@@ -113,5 +115,52 @@ describe('Planting Plans bed-scoped overlap updates', () => {
     expect(signal?.aborted).toBe(true);
     await act(async () => pending.resolve(page([plan(1, 10, [overlap])])));
     expect(result.current.getRowHarvestOverlaps(row)).toEqual([]);
+  });
+});
+
+describe('a planned start its season refuses (#3322)', () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  const refusal = {
+    isAxiosError: true,
+    response: { status: 400, data: { field_errors: { planting_date: [{ code: 'planting_date_outside_season' }] } } },
+  };
+  const draft = { bed: 10, crop: 1, planting_date: '2027-04-15' } as PlantingPlanRow;
+  const season = { id: 7, label: '2027' };
+
+  const create = (choosePlannedSeason: (date: string) => Promise<typeof season | null | undefined>) => {
+    const onSavedInPlannedSeason = vi.fn();
+    vi.mocked(plantingPlanAPI.create).mockRejectedValueOnce(refusal)
+      .mockResolvedValue(response(plan(5, 10)));
+    const { result } = renderHook(() => usePlantingPlanGridAPI('project:season', {
+      choosePlannedSeason, onSavedInPlannedSeason,
+    }));
+    return { save: () => result.current.api.create(draft), onSavedInPlannedSeason };
+  };
+
+  it('saves the entered values in the chosen season', async () => {
+    const choose = vi.fn().mockResolvedValue(season);
+    const { save, onSavedInPlannedSeason } = create(choose);
+
+    await act(() => save().then(() => undefined));
+
+    expect(choose).toHaveBeenCalledWith('2027-04-15');
+    expect(plantingPlanAPI.create).toHaveBeenLastCalledWith({ ...draft, season: 7 });
+    expect(onSavedInPlannedSeason).toHaveBeenCalledWith(season, 5);
+  });
+
+  it('keeps the row without an error when the offer is declined', async () => {
+    const { save, onSavedInPlannedSeason } = create(vi.fn().mockResolvedValue(null));
+
+    await expect(save()).rejects.toThrow(RecordedStartSeasonCanceled);
+
+    expect(plantingPlanAPI.create).toHaveBeenCalledTimes(1);
+    expect(onSavedInPlannedSeason).not.toHaveBeenCalled();
+  });
+
+  it('passes the refusal on when there is no season to offer', async () => {
+    const { save } = create(vi.fn().mockResolvedValue(undefined));
+
+    await expect(save()).rejects.toBe(refusal);
   });
 });

@@ -43,6 +43,8 @@ from farm.services.public_crops import update_public_crop_directly
 from farm.tests.api_base import User
 from notifications.models import Notification
 
+GROWTH_FIELD = 'growth_duration_pre_cultivation_days'
+
 CROPS_URL = '/openfarmplanner/api/crops/'
 PUBLIC_CROPS_URL = '/openfarmplanner/api/public-crops/'
 MY_CONTRIBUTIONS_URL = '/openfarmplanner/api/public-crops/my-contributions/'
@@ -391,7 +393,7 @@ class ProposalDeduplicationTests(DRFAPITestCase):
             public_crop=entry,
             user=self.contributor,
             data={
-                'growth_duration_days': 65,
+                'growth_duration_pre_cultivation_days': 65,
                 'harvest_duration_days': 30,
             },
             summary='Two groups',
@@ -402,12 +404,12 @@ class ProposalDeduplicationTests(DRFAPITestCase):
         r2 = submit_edit_proposal(
             public_crop=entry,
             user=self.contributor,
-            data={'growth_duration_days': 50},
+            data={'growth_duration_pre_cultivation_days': 50},
             summary='Revert growth',
         )
         self.assertEqual(r2.outcome, OUTCOME_UPDATED)
         assert r2.proposal is not None
-        self.assertNotIn('growth_duration_days', r2.proposal.proposed_data)
+        self.assertNotIn('growth_duration_pre_cultivation_days', r2.proposal.proposed_data)
         self.assertEqual(r2.proposal.proposed_data['harvest_duration_days'], 30)
         self.assertEqual(r2.proposal.revision, 2)
 
@@ -439,13 +441,13 @@ class ProposalDeduplicationTests(DRFAPITestCase):
         r_a1 = submit_edit_proposal(
             public_crop=entry,
             user=self.contributor,
-            data={'growth_duration_days': 60},
+            data={'growth_duration_pre_cultivation_days': 60},
             summary='A first',
         )
         r_b1 = submit_edit_proposal(
             public_crop=entry,
             user=self.other_contributor,
-            data={'growth_duration_days': 62},
+            data={'growth_duration_pre_cultivation_days': 62},
             summary='B first',
         )
         assert r_a1.proposal and r_b1.proposal
@@ -453,14 +455,14 @@ class ProposalDeduplicationTests(DRFAPITestCase):
 
         # Moderator changes live growth_duration_days to 55 (version 2).
         update_public_crop_directly(
-            public_crop=entry, user=self.moderator, data={'growth_duration_days': 55},
+            public_crop=entry, user=self.moderator, data={GROWTH_FIELD: 55},
         )
 
         # Contributor A updates their value to 64 -> must NOT silently rebase onto 55!
         r_a2 = submit_edit_proposal(
             public_crop=entry,
             user=self.contributor,
-            data={'growth_duration_days': 64},
+            data={'growth_duration_pre_cultivation_days': 64},
             summary='A second',
         )
         self.assertEqual(r_a2.outcome, OUTCOME_UPDATED)
@@ -468,7 +470,7 @@ class ProposalDeduplicationTests(DRFAPITestCase):
         self.assertEqual(r_a2.proposal.pk, r_a1.proposal.pk)
         # Original baseline 50 is preserved so moderator review detects the conflict!
         self.assertEqual(
-            r_a2.proposal.base_state['fields']['growth_duration_days']['value'], 50,
+            r_a2.proposal.base_state['fields']['growth_duration_pre_cultivation_days']['value'], 50,
         )
         review_resp = self.mod_client.get(
             f'{PUBLIC_CROPS_URL}{entry.pk}/change-proposals/{r_a2.proposal.pk}/review/',
@@ -878,13 +880,13 @@ class ProposalDeduplicationTests(DRFAPITestCase):
     def test_safe_moderator_merge_and_my_contributions_and_moderation_queue_parity(self) -> None:
         """Moderator can safely merge legacy same-contributor duplicates, never across users."""
         entry = self._public_entry(variety='LegacyMerge')
-        base = edit_proposal_base(entry, {'growth_duration_days': 55, 'notes': 'Legacy'})
+        base = edit_proposal_base(entry, {GROWTH_FIELD: 55, 'notes': 'Legacy'})
         target = PublicCropChangeProposal.objects.create(
             public_crop=entry,
             proposed_by=self.contributor,
             kind=PublicCropChangeProposal.KIND_EDIT,
             summary='First legacy',
-            proposed_data={'growth_duration_days': 55},
+            proposed_data={'growth_duration_pre_cultivation_days': 55},
             active_dedupe_key=edit_dedupe_key(self.contributor.pk, entry.pk),
             **base,
         )
@@ -978,7 +980,7 @@ class ProposalDeduplicationTests(DRFAPITestCase):
         self.assertEqual(
             good_merge.data['values_updated_at'], target.consolidation_events[-1]['at'],
         )
-        self.assertEqual(good_merge.data['proposed_data']['growth_duration_days'], 55)
+        self.assertEqual(good_merge.data['proposed_data'][GROWTH_FIELD], 55)
         self.assertEqual(good_merge.data['proposed_data']['notes'], 'Legacy note')
 
         duplicate.refresh_from_db()
@@ -1081,7 +1083,7 @@ class ProposalDeduplicationTests(DRFAPITestCase):
             proposed_by=self.contributor,
             kind=PublicCropChangeProposal.KIND_EDIT,
             summary='Legacy A',
-            proposed_data={'growth_duration_days': 55},
+            proposed_data={'growth_duration_pre_cultivation_days': 55},
             base_version=None,
             base_state={},
             active_dedupe_key=None,
@@ -1117,7 +1119,7 @@ class ProposalDeduplicationTests(DRFAPITestCase):
             format='json',
         )
         self.assertEqual(resp1.status_code, status.HTTP_200_OK, resp1.data)
-        self.assertEqual(resp1.data['proposed_data']['growth_duration_days'], 55)
+        self.assertEqual(resp1.data['proposed_data']['growth_duration_pre_cultivation_days'], 55)
         self.assertEqual(resp1.data['proposed_data']['notes'], 'From B')
 
         prop_a.refresh_from_db()

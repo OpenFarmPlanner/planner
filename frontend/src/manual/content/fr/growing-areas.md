@@ -30,6 +30,7 @@ Si vous cultivez sur plusieurs lieux, ajoutez-les sous **Sites** avec adresse, c
 - L’icône **Créer une série pour cette planche** planifie directement sur une planche.
 - Renommer, retirer et d’autres actions se trouvent dans le menu contextuel du clic droit.
 - Lors du retrait, choisissez de conserver ou non les entrées. Les conserver garde la surface du travail enregistré et libère les affectations uniquement prévues.
+- Retirez en une étape plusieurs planches ou plusieurs parcelles d'un même site : sélectionnez-les avec `Maj`, `Ctrl` ou `⌘` + clic (sur écran tactile, appui long puis **Sélection multiple**), puis choisissez **Retirer les surfaces**. Vous confirmez au plus une fois, et **Annuler la dernière action** les rétablit toutes ensemble.
 
 ## Environnement de culture et rotation
 

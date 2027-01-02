@@ -1,0 +1,28 @@
+id = "3551-crop-filter-labels"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Die Bezeichnungen in den Filtern von Meine Kulturen und der Kulturbibliothek werden nicht mehr vom Auswahlpfeil verdeckt."
+
+[text.en]
+summary = "Filter labels in My crops and the crop library are no longer hidden under the dropdown arrow."
+
+[text.fr]
+summary = "Les libellés des filtres de Mes cultures et de la bibliothèque ne passent plus sous la flèche de sélection."
+
+[text.es]
+summary = "Los nombres de los filtros de Mis cultivos y de la biblioteca ya no quedan ocultos bajo la flecha."
+
+[text.it]
+summary = "Le etichette dei filtri di Le mie colture e della biblioteca non finiscono più sotto la freccia."
+
+[text.pt]
+summary = "Os nomes dos filtros em As minhas culturas e na biblioteca já não ficam escondidos sob a seta."
+
+[text.nl]
+summary = "Labels in de filters van Mijn gewassen en de gewassenbibliotheek verdwijnen niet meer onder de pijl."
+
+[text.sv]
+summary = "Filtrens etiketter i Mina grödor och grödbiblioteket döljs inte längre under listpilen."

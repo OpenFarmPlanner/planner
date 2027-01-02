@@ -225,6 +225,8 @@
     "discardSupplierEntryNamed": "Eintrag verwerfen: {{supplier}}",
     "addAnotherSupplier": "Weiteren Lieferanten zuordnen",
     "supplierEntryUnselected": "Kein Lieferant ausgewählt",
+    "supplierEditExisting": "Vorhandene Daten bearbeiten",
+    "supplierOfferOpened": "Vorhandene Daten von {{supplier}} geöffnet",
     "packageSizesGroup": "Packungsgrößen",
     "supplierSeedGroup": "Saatgut",
     "supplierMoreGroup": "Weitere Angaben",
@@ -265,7 +267,6 @@
     "notesPlaceholder": "Zusätzliche Informationen...",
     "growthDurationDays": "Wachstumsdauer (Tage)",
     "growthDurationDaysPlaceholder": "z.B. 56",
-    "growthDurationDaysHelp": "Zeit vom Pflanztermin bis zum Erntebeginn.",
     "growthDurationDirectSowingDays": "Direktsaat: Wachstumsdauer (Tage)",
     "growthDurationDirectSowingDaysHelp": "Zeit von der Aussaat im Beet bis zum Erntebeginn.",
     "growthDurationPreCultivationDays": "Pflanzung: Wachstumsdauer (Tage)",
@@ -418,6 +419,28 @@
     "inheritedValuesChange_other": "Die Sorten erben danach von „{{name}}“. Dabei ändern sich ihre geerbten Werte."
   },
   "seedDemand": {
+    "search": {
+      "ariaLabel": "Saatgutbedarf durchsuchen",
+      "withoutSupplier": "Ohne Lieferant",
+      "incompleteOnly": "Nur unvollständige",
+      "sortOptions": {
+        "cropAsc": "Kultur, A bis Z",
+        "cropDesc": "Kultur, Z bis A",
+        "supplierAsc": "Lieferant, A bis Z",
+        "supplierDesc": "Lieferant, Z bis A"
+      },
+      "count_one": "{{count}} Kultur",
+      "count_other": "{{count}} Kulturen",
+      "filteredCount_one": "{{shown}} von {{count}} Kultur",
+      "filteredCount_other": "{{shown}} von {{count}} Kulturen",
+      "showResults_one": "{{count}} Kultur anzeigen",
+      "showResults_other": "{{count}} Kulturen anzeigen",
+      "empty": {
+        "titleWithQuery": "Keine Kulturen gefunden für „{{query}}“",
+        "title": "Keine Kulturen gefunden",
+        "hint": "Ändere die Suche oder die Filter."
+      }
+    },
     "title": "Saatgutbedarf",
     "loadError": "Saatgutbedarf konnte nicht geladen werden.",
     "saveError": "Lieferantenauswahl konnte nicht gespeichert werden.",
@@ -1153,7 +1176,6 @@
         "cropSpecies": "Kulturart",
         "name": "Kulturart",
         "variety": "Sorte",
-        "growthDurationDays": "Wachstumsdauer (Tage)",
         "harvestDurationDays": "Erntedauer (Tage)",
         "propagationDurationDays": "Anzuchtdauer (Tage)",
         "cropFamily": "Pflanzenfamilie",
@@ -2298,7 +2320,6 @@
           "nutrient_demand": "Nährstoffbedarf",
           "cultivation_type": "Primäre Anbauart",
           "cultivation_types": "Anbauarten",
-          "growth_duration_days": "Wachstumsdauer (Tage)",
           "harvest_duration_days": "Erntedauer (Tage)",
           "propagation_duration_days": "Anzuchtdauer (Tage)",
           "harvest_method": "Ertragseinheit",
@@ -2830,7 +2851,16 @@
       "completed_one": "{{count}} Kultur aus der Kulturbibliothek aktualisiert.",
       "completed_other": "{{count}} Kulturen aus der Kulturbibliothek aktualisiert.",
       "completedNoChanges": "Es wurden keine Änderungen übernommen.",
-      "partialSummary": "{{updated}} aktualisiert · {{skipped}} übersprungen · {{conflicts}} Konflikte · {{failed}} fehlgeschlagen.",
+      "changeCount_one": "{{count}} von {{crops}} wird aktualisiert.",
+      "changeCount_other": "{{count}} von {{crops}} werden aktualisiert.",
+      "resultUpdated_one": "{{count}} aktualisiert",
+      "resultUpdated_other": "{{count}} aktualisiert",
+      "resultSkipped_one": "{{count}} übersprungen",
+      "resultSkipped_other": "{{count}} übersprungen",
+      "resultFailed_one": "{{count}} fehlgeschlagen",
+      "resultFailed_other": "{{count}} fehlgeschlagen",
+      "resultKept_one": "{{count}} eigener Wert behalten",
+      "resultKept_other": "{{count}} eigene Werte behalten",
       "historySummary_one": "{{count}} Kultur aus der Kulturbibliothek aktualisiert",
       "historySummary_other": "{{count}} Kulturen aus der Kulturbibliothek aktualisiert",
       "historyUndone": "Aktualisierung aus der Kulturbibliothek rückgängig gemacht",
@@ -2896,7 +2926,8 @@
         "entry_removed": "Eintrag entfernt",
         "entry_unpublished": "Eintrag nicht veröffentlicht",
         "crop_species_pending": "Kulturart wartet auf Freigabe",
-        "error": "Eintrag nicht verfügbar"
+        "error": "Eintrag nicht verfügbar",
+        "unchanged": "Keine Änderung"
       },
       "outcomeReasons": {
         "crop_name_conflict": "Ein allgemeiner Kultureintrag mit diesem Namen existiert im Projekt bereits.",

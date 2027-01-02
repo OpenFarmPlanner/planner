@@ -1,7 +1,7 @@
 import { Alert, Button, Container, Stack, Typography } from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
-import { projectAPI } from "../api/api";
+import { Link as RouterLink, useNavigate, useSearchParams } from "react-router";
+import { projectAPI, type InvitationPublicStatus } from "../api/api";
 import { useAuth } from "../auth/useAuth";
 import { useTranslation } from "../i18n";
 import {
@@ -11,18 +11,21 @@ import {
   storeInvitationRedirect,
 } from "./invitationAcceptance";
 
-type AcceptStatus = "loading" | "redirecting" | "success" | "error";
+type AcceptStatus = "loading" | "choose" | "success" | "error";
+
+const choiceButtonSx = { flex: 1 } as const;
 
 const acceptedInvitationTokens = new Set<string>();
 
 export default function InvitationAcceptPage() {
-  const { t } = useTranslation("projectInvitations");
+  const { t } = useTranslation(["projectInvitations", "auth"]);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, isLoading, switchActiveProject, refreshUser, logout } = useAuth();
   const [status, setStatus] = useState<AcceptStatus>("loading");
   const [message, setMessage] = useState<string>("");
   const [emailMismatch, setEmailMismatch] = useState<boolean>(false);
+  const [invitation, setInvitation] = useState<InvitationPublicStatus | null>(null);
   const processedTokenRef = useRef<string | null>(null);
   const terminalSuccessRef = useRef<boolean>(false);
 
@@ -175,6 +178,8 @@ export default function InvitationAcceptPage() {
           );
           return;
         }
+        setInvitation(statusResponse.data);
+        setStatus("choose");
       } catch (statusError: unknown) {
         if (terminalSuccessRef.current || acceptedInvitationTokens.has(token)) {
           return;
@@ -185,32 +190,38 @@ export default function InvitationAcceptPage() {
         clearInvitationRedirectStorage();
         setStatus("error");
         setMessage(t(`result.${code}`, { defaultValue: t("result.invalid_token") }));
-        return;
       }
-
-      setStatus("redirecting");
-      console.info(
-        "[InvitationAcceptPage] user not authenticated, redirecting to login",
-        { nextPath },
-      );
-      navigate(`/login?next=${encodeURIComponent(nextPath)}`, {
-        replace: true,
-      });
     };
 
     void continueAnonymousFlow();
   }, [isLoading, navigate, refreshUser, switchActiveProject, t, token, user]);
 
+  const nextQuery = `?next=${encodeURIComponent(buildInvitationAcceptPath(token ?? ""))}`;
+
   return (
     <Container maxWidth="sm" sx={{ py: 8 }}>
       <Stack spacing={2}>
         <Typography variant="h4">{t("acceptPage.title")}</Typography>
-        {status === "loading" || status === "redirecting" ? (
-          <Alert severity="info">
-            {status === "redirecting"
-              ? t("acceptPage.redirectingToLogin")
-              : message || t("acceptPage.accepting")}
-          </Alert>
+        {status === "loading" ? (
+          <Alert severity="info">{message || t("acceptPage.accepting")}</Alert>
+        ) : null}
+        {status === "choose" && invitation ? (
+          <>
+            <Typography>
+              {t("acceptPage.chooseHint", {
+                project: invitation.project_name ?? "–",
+                email: invitation.email_masked ?? "–",
+              })}
+            </Typography>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+              <Button component={RouterLink} to={`/login${nextQuery}`} variant="contained" size="large" sx={choiceButtonSx}>
+                {t("auth:login.submit")}
+              </Button>
+              <Button component={RouterLink} to={`/register${nextQuery}`} variant="contained" size="large" sx={choiceButtonSx}>
+                {t("auth:register.submit")}
+              </Button>
+            </Stack>
+          </>
         ) : null}
         {status === "success" ? (
           <Alert severity="success">{message}</Alert>
@@ -232,12 +243,14 @@ export default function InvitationAcceptPage() {
             {t("loginWithDifferentAccount")}
           </Button>
         ) : null}
-        <Button
-          variant="outlined"
-          onClick={() => navigate("/app/fields-beds", { replace: true })}
-        >
-          {t("openApp")}
-        </Button>
+        {status === "choose" ? null : (
+          <Button
+            variant="outlined"
+            onClick={() => navigate("/app/fields-beds", { replace: true })}
+          >
+            {t("openApp")}
+          </Button>
+        )}
       </Stack>
     </Container>
   );

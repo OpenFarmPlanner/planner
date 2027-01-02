@@ -48,13 +48,6 @@ describe('getVaryingComparisonFields', () => {
       ]);
     });
 
-    it('compares the one growth duration of library entries', () => {
-      const species: Crop = { ...cropCrop, cultivation_types: ['pre_cultivation', 'direct_sowing'], growth_duration_days: 80 };
-      const entry = { id: 3, name: 'Carrot', variety: 'Nantes', growth_duration_days: 60 } as Crop;
-      expect(growthColumns([entry, { id: 4, name: 'Carrot', variety: 'Bolero' }], species)).toEqual([
-        ['form.growthDurationDays', '60 detail.units.days', '80 detail.units.days'],
-      ]);
-    });
   });
 
   it('excludes a field when varieties disagree on their own value but resolve to the same inherited crop value', () => {

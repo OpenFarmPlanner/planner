@@ -138,17 +138,17 @@ describe('crop form draft calculations', () => {
     expect(entry.distance_within_row_m).toBe(0.126);
   });
 
-  it.each([
-    [['direct_sowing'], 'direct_sowing', { growth_duration_pre_cultivation_days: null, growth_duration_direct_sowing_days: 66 }],
-    [['pre_cultivation', 'direct_sowing'], 'pre_cultivation', { growth_duration_pre_cultivation_days: 66, growth_duration_direct_sowing_days: null }],
-    [[], '', { growth_duration_pre_cultivation_days: 66, growth_duration_direct_sowing_days: null }],
-  ])('puts the entry\'s one growth duration into its default cultivation type: %j (#3500)', (types, type, expected) => {
-    const entry = {
-      id: 16, version: 1, name: 'Spinach', variety: '', growth_duration_days: 66, cultivation_types: types, cultivation_type: type,
-    } as unknown as PublicCrop;
-    const draft = buildDraftFromPublicCrop(entry, 'metric');
-    expect(draft).toMatchObject(expected);
-    expect(draft).not.toHaveProperty('growth_duration_days');
+  it('brings both growth durations of an entry, without the alias (#3500)', () => {
+    const entry: PublicCrop = {
+      id: 16, status: 'published', version: 1, name: 'Spinach', variety: '', growth_duration_direct_sowing_days: 66,
+      cultivation_types: ['pre_cultivation', 'direct_sowing'], cultivation_type: 'direct_sowing',
+    };
+    const draftOf = (values: Partial<PublicCrop>) => buildDraftFromPublicCrop({ ...entry, ...values }, 'metric');
+    expect(draftOf({ growth_duration_pre_cultivation_days: 52 })).toMatchObject({
+      growth_duration_pre_cultivation_days: 52, growth_duration_direct_sowing_days: 66,
+    });
+    expect(draftOf({})).toMatchObject({ growth_duration_pre_cultivation_days: null, growth_duration_direct_sowing_days: 66 });
+    expect(draftOf({})).not.toHaveProperty('growth_duration_days');
   });
 
   it('copies the localized preview description instead of the original-language notes', () => {

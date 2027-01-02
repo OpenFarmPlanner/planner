@@ -1,0 +1,28 @@
+id = "3371-fixed-harvest-dates"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Fest eingetragene Erntetermine sind jetzt mit einem Schloss markiert und lassen sich direkt an der Zelle mit „Wieder berechnen“ lösen."
+
+[text.en]
+summary = 'Fixed harvest dates now show a lock, and "Calculate again" at the cell releases them.'
+
+[text.fr]
+summary = "Les dates de récolte fixes ont un cadenas, et « Recalculer » sur la cellule les libère."
+
+[text.es]
+summary = "Las fechas de cosecha fijas muestran un candado y «Volver a calcular» en la celda las libera."
+
+[text.it]
+summary = "Le date di raccolta fisse mostrano un lucchetto e «Ricalcola» nella cella le libera."
+
+[text.pt]
+summary = "As datas de colheita fixas mostram um cadeado, e «Voltar a calcular» na célula liberta-as."
+
+[text.nl]
+summary = "Vaste oogstdatums hebben nu een slotje en zijn bij de cel met ‘Opnieuw berekenen’ vrij te geven."
+
+[text.sv]
+summary = "Fasta skördedatum visar nu ett hänglås och kan släppas vid cellen med ”Beräkna igen”."

@@ -20,7 +20,6 @@ from config.languages import DEFAULT_LANGUAGE_CODE
 from crops.plant_health_values import plant_health_identities
 from crops.specific_properties import crop_specific_property_errors
 from farm.germination import germination_errors
-from farm.growth_durations import GROWTH_DURATION_ALIAS
 from farm.history.import_operations import execute_import_request
 from farm.history.records import (
     _serialize_instance,
@@ -90,7 +89,9 @@ from farm.services.public_crops import (
     _set_project_library_value,
     _validate_crop_identity_pull,
     effective_library_pinned_fields,
+    fields_left_out_of_comparison,
     get_library_pinned_fields,
+    growth_durations_only_in_crop,
     is_species_level_entry,
     library_pin_blocked_reason,
     library_pinnable_fields,
@@ -99,7 +100,6 @@ from farm.services.public_crops import (
     public_crop_note_in_language,
     unpublished_reason_for_status,
     validate_library_pinned_fields,
-    variety_fields_left_to_general_entry,
 )
 
 MAX_BULK_LIBRARY_UPDATE_CROPS = 500
@@ -211,6 +211,16 @@ class BulkFieldGroup:
         blocked = {change.field for change in self.changes if change.pull_blocked_reason}
         return any(field not in blocked for field in self.pull_fields)
 
+    @property
+    def writes_library_value(self) -> bool:
+        """Whether a pull changes a value, not only the synced version (#3366)."""
+        return any(
+            change.field in self.pull_fields
+            and not change.pull_blocked_reason
+            and not _same_public_field_value(change.field, change.local_value, change.public_value)
+            for change in self.changes
+        )
+
     def to_dict(self) -> dict[str, Any]:
         return {
             'group': self.group,
@@ -220,6 +230,7 @@ class BulkFieldGroup:
             'pinnable': self.pinnable,
             'pin_blocked_reason': self.pin_blocked_reason,
             'local_inherited': self.local_inherited,
+            'writes_library_value': self.writes_library_value,
             'changes': [
                 {
                     'field': change.field,
@@ -374,10 +385,12 @@ def _eligible_compared_fields(
     *,
     include_pinned: bool,
 ) -> list[str]:
-    left_to_general = variety_fields_left_to_general_entry(crop, public_crop, index)
+    left_out = fields_left_out_of_comparison(crop, public_crop, index) | (
+        growth_durations_only_in_crop(crop, public_crop) - effective_library_pinned_fields(crop)
+    )
     fields = [
         field for field in _compared_public_update_fields(crop, include_pinned=include_pinned)
-        if field not in left_to_general
+        if field not in left_out
     ]
     if is_species_level_entry(public_crop):
         fields = [
@@ -838,10 +851,8 @@ def _simulate_parent_safe_updates(
         return
     parent_copy = copy.copy(parent)
     remote = _copy_fields(public_crop)
-    for field in sorted(safe_fields, key=GROWTH_DURATION_ALIAS.__eq__):
-        _set_project_library_value(
-            parent_copy, public_crop, field, remote[field], index=simulated_index,
-        )
+    for field in safe_fields:
+        _set_project_library_value(parent_copy, field, remote[field], index=simulated_index)
     simulated_index.update_crop(parent_copy)
 
 
@@ -1257,7 +1268,8 @@ def _write_single_crop_update(
     should_advance_version: bool,
     general_index: GeneralCropIndex,
     user: Any,
-) -> None:
+) -> list[str]:
+    """Apply the decisions to ``crop``; returns the fields taken from the library."""
     with transaction.atomic():
         before = _serialize_instance(crop)
         validate_library_pinned_fields(
@@ -1290,7 +1302,7 @@ def _write_single_crop_update(
             raise ApiValidationError(germ_errors)
 
         if not (pulled or pins_changed or should_advance_version):
-            return
+            return []
         crop.save(record_history=False)
         is_modified = bool(public_crop_field_changes(crop, public_crop, general_index))
         Crop.objects.filter(pk=crop.pk).update(is_modified_from_source=is_modified)
@@ -1303,6 +1315,7 @@ def _write_single_crop_update(
             record_crop_library_outcome(
                 crop.project_id, CropLibraryUsageDay.Kind.LINKED_UPDATE,
             )
+        return pulled
 
 
 def _crop_outcome(
@@ -1339,6 +1352,7 @@ def _apply_single_eligible_crop(
     conflict_strategy: str,
     decisions: Mapping[int, Mapping[str, str]],
     general_index: GeneralCropIndex,
+    parent_updated: bool,
     user: Any,
 ) -> tuple[dict[str, Any], dict[str, int]]:
     assert item.crop is not None and item.public_crop is not None
@@ -1403,7 +1417,7 @@ def _apply_single_eligible_crop(
         ), counts
 
     try:
-        _write_single_crop_update(
+        pulled = _write_single_crop_update(
             crop=crop,
             public_crop=public_crop,
             pull_fields=effective_pull_fields,
@@ -1436,10 +1450,19 @@ def _apply_single_eligible_crop(
     if not item.is_variety:
         general_index.update_crop(crop)
 
+    # Only the synced version moving on is no change of the crop (#3366).
+    changed = bool(pulled) or pins_changed or (parent_updated and (
+        item.inherits_from_parent_update
+        or any(group.writes_library_value for group in pull_groups)
+    ))
+    reason = None
+    if not changed:
+        reason = 'blocked' if blocked_fields else 'kept_local' if keep_local_groups else 'unchanged'
+
     return _crop_outcome(
         item,
-        status='updated',
-        reason=None,
+        status='updated' if changed else 'skipped',
+        reason=reason,
         applied_groups=[group.group for group in applied_pull_groups],
         kept_local_groups=kept_names,
         pinned_groups=[group.group for group in pin_groups],
@@ -1524,6 +1547,7 @@ def _execute_plan_updates(
             conflict_strategy=conflict_strategy,
             decisions=decisions,
             general_index=general_index,
+            parent_updated=outcomes_by_id.get(item.parent_crop_id, {}).get('status') == 'updated',
             user=user,
         )
         outcomes_by_id[item.crop_id] = outcome

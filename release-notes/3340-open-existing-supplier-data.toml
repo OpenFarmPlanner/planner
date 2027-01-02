@@ -1,0 +1,28 @@
+id = "3340-open-existing-supplier-data"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Ein Lieferant mit vorhandenen Daten öffnet diese direkt; nach eigenen Eingaben führt eine Schaltfläche dorthin."
+
+[text.en]
+summary = "Choosing a supplier that already has data opens it right away; after your own input, a button takes you there."
+
+[text.fr]
+summary = "Choisir un fournisseur avec des données les ouvre aussitôt ; après une saisie, un bouton y mène."
+
+[text.es]
+summary = "Al elegir un proveedor con datos, se abren al momento; si ya escribiste algo, un botón te lleva a ellos."
+
+[text.it]
+summary = "Se il fornitore scelto ha già dei dati, si aprono subito; dopo un inserimento, ci porta un pulsante."
+
+[text.pt]
+summary = "Ao escolher um fornecedor com dados, estes abrem-se logo; se já escreveu algo, há um botão para os abrir."
+
+[text.nl]
+summary = "Kies je een leverancier met gegevens, dan openen die meteen; na eigen invoer brengt een knop je erheen."
+
+[text.sv]
+summary = "Väljer du en leverantör med uppgifter öppnas de direkt; har du redan fyllt i något leder en knapp dit."

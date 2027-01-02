@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { GridRowModes } from '@mui/x-data-grid';
 import type { GridRowId, GridRowModesModel } from '@mui/x-data-grid';
 import type { Dispatch, MutableRefObject, ReactNode, SetStateAction } from 'react';
@@ -32,6 +32,7 @@ interface UseDataGridCommandApiParams<T extends EditableRow> {
   showEditError: (message: string, action: ReactNode) => void;
   clearEditError: (message: string) => void;
   focusEditErrorAction: () => void;
+  hasUnsavedChanges: boolean;
   reload: () => Promise<void>;
   focusTable: () => void;
   openRowById: (rowId: GridRowId, options?: { startEdit?: boolean }) => void;
@@ -56,11 +57,14 @@ export function useDataGridCommandApi<T extends EditableRow>({
   showEditError,
   clearEditError,
   focusEditErrorAction,
+  hasUnsavedChanges,
   reload,
   focusTable,
   openRowById,
 }: UseDataGridCommandApiParams<T>): void {
-  useEffect(() => {
+  // A layout effect: a cell that opens its editor in the same commit calls a command from its own
+  // effect, which runs before this component's passive ones would have set the ref again (#3346).
+  useLayoutEffect(() => {
     if (!commandApiRef) {
       return;
     }
@@ -98,6 +102,7 @@ export function useDataGridCommandApi<T extends EditableRow>({
       showEditError,
       clearEditError,
       focusEditErrorAction,
+      hasUnsavedChanges: () => hasUnsavedChanges,
       reload,
       focusTable,
       openRowById,
@@ -126,6 +131,7 @@ export function useDataGridCommandApi<T extends EditableRow>({
     showEditError,
     clearEditError,
     focusEditErrorAction,
+    hasUnsavedChanges,
     selectedRowIds,
     setRowModesModel,
   ]);

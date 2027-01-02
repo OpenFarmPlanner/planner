@@ -81,6 +81,8 @@ const PIN_BLOCKED_REASON_KEYS: Record<PublicCropSyncPinBlockedReason, string> = 
 
 const PULL_BLOCKED_REASON_KEYS: Record<PublicCropSyncPullBlockedReason, string> = {
   library_value_out_of_range: 'library.sync.notPullableOutOfRange',
+  crop_name_conflict: 'form.cropNameConflict',
+  crop_variety_conflict: 'form.duplicateNameVariety',
 };
 
 /**

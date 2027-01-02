@@ -145,7 +145,7 @@
   "acceptPage": {
     "title": "Acceptera projektinbjudan",
     "accepting": "Accepterar inbjudan …",
-    "redirectingToLogin": "Omdirigerar till inloggningen …",
+    "chooseHint": "Du har bjudits in till projektet {{project}}. Logga in med {{email}} eller skapa ett konto med den adressen.",
     "redirectingBack": "Du är inloggad. Behandlar inbjudan …",
     "addedToProject": "Du har lagts till i projektet."
   },

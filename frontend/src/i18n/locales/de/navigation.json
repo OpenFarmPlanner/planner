@@ -475,6 +475,10 @@
       "suppliers": {
         "title": "Lieferanten",
         "create": "Lieferant hinzufügen"
+      },
+      "seedDemand": {
+        "title": "Saatgutbedarf",
+        "search": "Saatgutbedarfssuche fokussieren"
       }
     },
     "versionHistoryTitle": "Versionsverlauf",

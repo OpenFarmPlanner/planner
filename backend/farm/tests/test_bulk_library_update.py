@@ -34,6 +34,8 @@ from farm.services.public_crops import (
     update_public_crop_directly,
 )
 
+GROWTH_FIELD = 'growth_duration_pre_cultivation_days'
+
 User = get_user_model()
 
 API = '/openfarmplanner/api'
@@ -84,7 +86,7 @@ class BulkLibraryUpdateTests(APITestCase):
             'variety': variety,
             'status': PublicCrop.STATUS_PUBLISHED,
             'version': 1,
-            'growth_duration_days': 60,
+            'growth_duration_pre_cultivation_days': 60,
             'harvest_duration_days': 30,
             'expected_yield': 4.0,
             'created_by': self.maintainer,
@@ -103,7 +105,7 @@ class BulkLibraryUpdateTests(APITestCase):
             'source_public_crop': public_crop,
             'derived_from_public_crop': public_crop,
             'source_public_version': 1,
-            'growth_duration_days': pub_defaults['growth_duration_days'],
+            GROWTH_FIELD: pub_defaults[GROWTH_FIELD],
             'harvest_duration_days': pub_defaults['harvest_duration_days'],
             'expected_yield': pub_defaults['expected_yield'],
             'library_pinned_fields': list(pinned_fields or []),
@@ -234,7 +236,7 @@ class BulkLibraryUpdateTests(APITestCase):
         pub1, crop1 = self._make_linked_pair(
             name='Tomato',
             public_fields={
-                'growth_duration_days': 60,
+                'growth_duration_pre_cultivation_days': 60,
                 'sowing_depth_m': None,
                 'sowing_depth_max_m': None,
                 'seed_rate_value': None,
@@ -317,7 +319,7 @@ class BulkLibraryUpdateTests(APITestCase):
         pub, crop = self._make_linked_pair(
             name='Cucumber',
             public_fields={
-                'growth_duration_days': 55,
+                'growth_duration_pre_cultivation_days': 55,
                 'expected_yield': 5.0,
                 'harvest_duration_days': 40,
             },
@@ -365,7 +367,7 @@ class BulkLibraryUpdateTests(APITestCase):
         pub, crop = self._make_linked_pair(
             name='Zucchini',
             public_fields={
-                'growth_duration_days': 50,
+                'growth_duration_pre_cultivation_days': 50,
                 'expected_yield': 4.0,
                 'sowing_depth_m': 0.02,
                 'sowing_depth_max_m': 0.03,
@@ -405,12 +407,12 @@ class BulkLibraryUpdateTests(APITestCase):
         pub, crop = self._make_linked_pair(
             name='Bean',
             public_fields={
-                'growth_duration_days': 55,
+                'growth_duration_pre_cultivation_days': 55,
                 'harvest_duration_days': 25,
                 'expected_yield': 2.0,
             },
             local_overrides={
-                'growth_duration_days': 62,
+                'growth_duration_pre_cultivation_days': 62,
                 'harvest_duration_days': 35,
                 'expected_yield': 3.2,
             },
@@ -432,7 +434,7 @@ class BulkLibraryUpdateTests(APITestCase):
             decisions=[{
                 'crop_id': crop.pk,
                 'groups': {
-                    'growth_duration_days': 'take_library',
+                    'growth_duration_pre_cultivation_days': 'take_library',
                     'harvest_duration_days': 'keep_local_and_pin',
                     'expected_yield': 'keep_local',
                 },
@@ -456,18 +458,20 @@ class BulkLibraryUpdateTests(APITestCase):
         # 1. Missing baseline -> never inferred safe even if is_modified_from_source is False.
         pub_no_base, crop_no_base = self._make_linked_pair(
             name='Beetroot',
-            public_fields={'growth_duration_days': 65},
+            public_fields={'growth_duration_pre_cultivation_days': 65},
             create_baseline=False,
         )
         PublicCropRevision.objects.filter(public_crop=pub_no_base).delete()
-        PublicCrop.objects.filter(pk=pub_no_base.pk).update(version=2, growth_duration_days=80)
+        PublicCrop.objects.filter(pk=pub_no_base.pk).update(
+            version=2, growth_duration_pre_cultivation_days=80,
+        )
         Crop.objects.filter(pk=crop_no_base.pk).update(is_modified_from_source=False)
 
         # 2. Intentional local clearing & 3. Library value disappeared.
         pub_edge, crop_edge = self._make_linked_pair(
             name='Radicchio',
-            public_fields={'growth_duration_days': 70, 'expected_yield': 3.5},
-            local_overrides={'growth_duration_days': None},
+            public_fields={'growth_duration_pre_cultivation_days': 70, 'expected_yield': 3.5},
+            local_overrides={'growth_duration_pre_cultivation_days': None},
         )
         self._bump_public_crop(pub_edge, growth_duration_days=75, expected_yield=None)
 
@@ -475,15 +479,15 @@ class BulkLibraryUpdateTests(APITestCase):
         by_id = {item['crop_id']: item for item in preview['items']}
 
         no_base_groups = {g['group']: g for g in by_id[crop_no_base.pk]['groups']}
-        self.assertEqual(no_base_groups['growth_duration_days']['classification'], 'conflict')
+        self.assertEqual(no_base_groups[GROWTH_FIELD]['classification'], 'conflict')
         self.assertEqual(
-            no_base_groups['growth_duration_days']['conflict_reason'], 'missing_baseline',
+            no_base_groups[GROWTH_FIELD]['conflict_reason'], 'missing_baseline',
         )
 
         edge_groups = {g['group']: g for g in by_id[crop_edge.pk]['groups']}
-        self.assertEqual(edge_groups['growth_duration_days']['classification'], 'conflict')
-        self.assertEqual(edge_groups['growth_duration_days']['conflict_reason'], 'locally_cleared')
-        self.assertFalse(edge_groups['growth_duration_days']['pinnable'])
+        self.assertEqual(edge_groups[GROWTH_FIELD]['classification'], 'conflict')
+        self.assertEqual(edge_groups[GROWTH_FIELD]['conflict_reason'], 'locally_cleared')
+        self.assertFalse(edge_groups['growth_duration_pre_cultivation_days']['pinnable'])
         self.assertEqual(edge_groups['expected_yield']['classification'], 'conflict')
         self.assertEqual(edge_groups['expected_yield']['conflict_reason'], 'library_removed')
 
@@ -506,7 +510,7 @@ class BulkLibraryUpdateTests(APITestCase):
             conflict_strategy='individual',
             decisions=[{
                 'crop_id': crop_edge.pk,
-                'groups': {'growth_duration_days': 'keep_local_and_pin'},
+                'groups': {'growth_duration_pre_cultivation_days': 'keep_local_and_pin'},
             }],
         )
         self.assertEqual(bad_pin.status_code, 400)
@@ -517,13 +521,13 @@ class BulkLibraryUpdateTests(APITestCase):
         pub_general, general = self._make_linked_pair(
             species=species,
             name='Pea',
-            public_fields={'growth_duration_days': 60, 'harvest_duration_days': 25},
+            public_fields={'growth_duration_pre_cultivation_days': 60, 'harvest_duration_days': 25},
         )
         pub_variety, variety = self._make_linked_pair(
             species=species,
             name='Pea',
             variety='Kelvedon Wonder',
-            public_fields={'growth_duration_days': 60, 'harvest_duration_days': 25},
+            public_fields={'growth_duration_pre_cultivation_days': 60, 'harvest_duration_days': 25},
         )
         # Variety inherits growth_duration_days from general crop (stored raw value is None).
         Crop.objects.filter(pk=variety.pk).update(
@@ -688,7 +692,7 @@ class BulkLibraryUpdateTests(APITestCase):
         pub, crop = self._make_linked_pair(
             name='Zucchini',
             public_fields={
-                'growth_duration_days': 50,
+                'growth_duration_pre_cultivation_days': 50,
                 'cultivation_type': 'pre_cultivation',
                 'cultivation_types': ['pre_cultivation'],
                 'seed_rate_by_cultivation': {
@@ -712,7 +716,7 @@ class BulkLibraryUpdateTests(APITestCase):
         self.assertEqual(preview['summary']['safe_update_count'], 1)
         self.assertEqual(preview['summary']['conflict_count'], 0)
         groups = [group['group'] for group in preview['items'][0]['groups']]
-        self.assertEqual(groups, ['growth_duration_days'])
+        self.assertEqual(groups, ['growth_duration_pre_cultivation_days'])
 
 
     def _make_inheriting_variety(
@@ -801,7 +805,7 @@ class BulkLibraryUpdateTests(APITestCase):
         preview = self._preview([crop.pk]).json()
         item = preview['items'][0]
         self.assertEqual(item['status'], 'eligible')
-        self.assertEqual([group['group'] for group in item['groups']], ['growth_duration_days'])
+        self.assertEqual([group['group'] for group in item['groups']], [GROWTH_FIELD])
         self.assertEqual(preview['summary']['conflict_count'], 0)
 
         apply_res = self._apply(
@@ -846,7 +850,7 @@ class BulkLibraryUpdateTests(APITestCase):
     def test_change_only_on_a_pinned_field_is_already_up_to_date(self) -> None:
         # "QA Sammel Fest": a library change to a pinned field triggers no notice.
         pub, crop = self._make_linked_pair(
-            name='Sammel Fest', pinned_fields=['growth_duration_days'],
+            name='Sammel Fest', pinned_fields=['growth_duration_pre_cultivation_days'],
         )
         self._bump_public_crop(pub, growth_duration_days=75)
 
@@ -898,7 +902,7 @@ class BulkLibraryUpdateTests(APITestCase):
         """
         pub_bad, crop_bad = self._make_linked_pair(name='Legacy Bean')
         self._bump_public_crop(pub_bad, harvest_duration_days=40)
-        PublicCrop.objects.filter(pk=pub_bad.pk).update(growth_duration_days=4000)
+        PublicCrop.objects.filter(pk=pub_bad.pk).update(growth_duration_pre_cultivation_days=4000)
         pub_ok, crop_ok = self._make_linked_pair(name='Healthy Pea')
         self._bump_public_crop(pub_ok, growth_duration_days=75)
 
@@ -910,7 +914,7 @@ class BulkLibraryUpdateTests(APITestCase):
             change['field']: change['pull_blocked_reason']
             for group in by_id[crop_bad.pk]['groups'] for change in group['changes']
         }
-        self.assertEqual(blocked['growth_duration_days'], 'library_value_out_of_range')
+        self.assertEqual(blocked[GROWTH_FIELD], 'library_value_out_of_range')
         self.assertIsNone(blocked['harvest_duration_days'])
 
         applied = self._apply(
@@ -923,8 +927,8 @@ class BulkLibraryUpdateTests(APITestCase):
         outcomes = {o['crop_id']: o for o in result['outcomes']}
         self.assertEqual(outcomes[crop_bad.pk]['status'], 'updated')
         self.assertEqual(outcomes[crop_bad.pk]['applied_groups'], ['harvest_duration_days'])
-        self.assertEqual(outcomes[crop_bad.pk]['blocked_fields'], ['growth_duration_days'])
-        self.assertEqual(outcomes[crop_ok.pk]['applied_groups'], ['growth_duration_days'])
+        self.assertEqual(outcomes[crop_bad.pk]['blocked_fields'], [GROWTH_FIELD])
+        self.assertEqual(outcomes[crop_ok.pk]['applied_groups'], [GROWTH_FIELD])
         self.assertEqual(outcomes[crop_ok.pk]['blocked_fields'], [])
         self.assertEqual(result['applied_safe_updates'], 2)
         self.assertEqual(result['blocked_fields_count'], 1)
@@ -943,7 +947,7 @@ class BulkLibraryUpdateTests(APITestCase):
             local_overrides={'notes': 'Local note'},
         )
         self._bump_public_crop(pub, notes='Library note')
-        PublicCrop.objects.filter(pk=pub.pk).update(growth_duration_days=4000)
+        PublicCrop.objects.filter(pk=pub.pk).update(growth_duration_pre_cultivation_days=4000)
 
         preview = self._preview([crop.pk])
         self.assertEqual(preview.status_code, 200, preview.json())
@@ -961,11 +965,32 @@ class BulkLibraryUpdateTests(APITestCase):
         outcome = result['outcomes'][0]
         self.assertEqual(outcome['status'], 'skipped')
         self.assertEqual(outcome['applied_groups'], [])
-        self.assertEqual(outcome['blocked_fields'], ['growth_duration_days'])
+        self.assertEqual(outcome['blocked_fields'], ['growth_duration_pre_cultivation_days'])
         self.assertEqual(outcome['kept_local_groups'], ['notes'])
         crop.refresh_from_db()
         self.assertEqual(crop.growth_duration_days, 60)
         self.assertEqual(crop.notes, 'Local note')
+
+    def test_only_moving_the_synced_version_is_no_update(self) -> None:
+        """A crop whose only change is skipped is not reported as updated (#3366)."""
+        pub, crop = self._make_linked_pair(name='Only Blocked Bean')
+        self._bump_public_crop(pub, growth_duration_pre_cultivation_days=4000)
+        safe_pub, safe = self._make_linked_pair(name='Safe Bean')
+        self._bump_public_crop(safe_pub, harvest_duration_days=33)
+
+        preview = self._preview([crop.pk, safe.pk]).json()
+        writes = {
+            item['crop_id']: any(group['writes_library_value'] for group in item['groups'])
+            for item in preview['items']
+        }
+        self.assertEqual(writes, {crop.pk: False, safe.pk: True})
+        result = self._apply([crop.pk, safe.pk], preview['preview_token']).json()
+
+        self.assertEqual(result['updated_count'], 1)
+        self.assertEqual(result['skipped_count'], 1)
+        outcomes = {outcome['crop_id']: outcome for outcome in result['outcomes']}
+        self.assertEqual(outcomes[crop.pk]['status'], 'skipped')
+        self.assertEqual(outcomes[crop.pk]['reason'], 'blocked')
 
     def test_preview_counts_leave_out_values_the_update_skips(self) -> None:
         """The preview announces only what applying then writes (#3236)."""
@@ -973,17 +998,19 @@ class BulkLibraryUpdateTests(APITestCase):
         self._bump_public_crop(pub_both, growth_duration_days=75, harvest_duration_days=40)
         pub_part, crop_part = self._make_linked_pair(name='Partly Pea')
         self._bump_public_crop(pub_part, harvest_duration_days=45, row_spacing_m=0.4)
-        PublicCrop.objects.filter(pk=pub_part.pk).update(growth_duration_days=4000)
+        PublicCrop.objects.filter(pk=pub_part.pk).update(growth_duration_pre_cultivation_days=4000)
         pub_fill, crop_fill = self._make_linked_pair(
-            name='Fill Fennel', public_fields={'growth_duration_days': None},
+            name='Fill Fennel', public_fields={'growth_duration_pre_cultivation_days': None},
         )
         self._bump_public_crop(pub_fill, harvest_duration_days=50)
-        PublicCrop.objects.filter(pk=pub_fill.pk).update(growth_duration_days=4000)
+        PublicCrop.objects.filter(pk=pub_fill.pk).update(growth_duration_pre_cultivation_days=4000)
         pub_conflict, crop_conflict = self._make_linked_pair(
-            name='Conflict Chard', local_overrides={'growth_duration_days': 90},
+            name='Conflict Chard', local_overrides={'growth_duration_pre_cultivation_days': 90},
         )
         self._bump_public_crop(pub_conflict, notes='Library note')
-        PublicCrop.objects.filter(pk=pub_conflict.pk).update(growth_duration_days=4000)
+        PublicCrop.objects.filter(pk=pub_conflict.pk).update(
+            growth_duration_pre_cultivation_days=4000,
+        )
         crop_ids = [crop_both.pk, crop_part.pk, crop_fill.pk, crop_conflict.pk]
 
         preview = self._preview(crop_ids)

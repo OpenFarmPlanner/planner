@@ -475,6 +475,10 @@
       "suppliers": {
         "title": "Suppliers",
         "create": "Add supplier"
+      },
+      "seedDemand": {
+        "title": "Seed demand",
+        "search": "Focus seed demand search"
       }
     },
     "versionHistoryTitle": "Version history",

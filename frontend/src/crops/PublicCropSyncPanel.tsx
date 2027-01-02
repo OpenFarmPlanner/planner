@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type RefObject } from 'react';
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   Alert,
   Box,
@@ -25,6 +25,7 @@ import { FALLBACK_LANGUAGE, getLanguageDisplayName, normalizeLanguageTag } from 
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { RichTextViewer } from '../components/data-grid/RichTextViewer';
 import type { PublicCropModeratorNote, PublicCropSyncFieldChange } from '../api/types';
+import { comparedGrowthDurationTypes } from './growthDurations';
 import { ModeratorGeneralNotesBox } from '../crop-library/components/ModeratorGeneralNotesBox';
 import {
   formatPublicCropValueInFormUnits,
@@ -46,6 +47,7 @@ import {
   type PublicCropSyncChoices,
 } from './publicCropSync';
 import { comparisonSides } from './cropMeasurements';
+import { handleValueBoxClick } from './handleValueBoxClick';
 import { useMeasurements } from '../hooks/useMeasurements';
 import type { Measurements } from '../utils/measurements';
 import { wholeWordWrapSx } from '../components/text/wholeWordWrapStyles';
@@ -428,12 +430,6 @@ interface SyncOptionProps {
  * sides.
  */
 function SyncOption({ name, value, checked, disabled, label, onSelect, children }: SyncOptionProps) {
-  const handleClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (disabled || checked) return;
-    if (event.target instanceof Element && event.target.closest('a, input, button')) return;
-    onSelect();
-  };
-
   return (
     <Box
       sx={OPTION_SX}
@@ -441,7 +437,7 @@ function SyncOption({ name, value, checked, disabled, label, onSelect, children 
       data-disabled={disabled}
       data-choice={value}
       data-testid={`public-crop-sync-option-${value}-${name}`}
-      onClick={handleClick}
+      onClick={(event) => handleValueBoxClick(event, { disabled, checked, onSelect })}
     >
       <input
         type="radio"
@@ -490,7 +486,9 @@ function SyncFieldRow({
   showsReviewHint, showsOwnUnusedHint, t, measurements, localValues, libraryValues, showError = false, onChoiceChange,
   uiLanguage, loadedNotesLanguageCode, targetNotesLanguageCode, onTargetNotesLanguageCodeChange,
 }: SyncFieldRowProps) {
-  const label = getPublicCropFormUnitFieldLabel(change.field, t, measurements);
+  const label = getPublicCropFormUnitFieldLabel(
+    change.field, t, measurements, comparedGrowthDurationTypes(localValues, libraryValues),
+  );
   const isRichText = isRichTextSyncField(change.field);
   const [expanded, setExpanded] = useState(false);
   const [libraryTruncated, setLibraryTruncated] = useState(false);
@@ -954,7 +952,9 @@ export function PublicCropSyncPanel({
         visibleFields={visibleFieldSet}
         markedCount={notAcceptedCount}
         heading={t('library.contributions.moderatorCommentLabel')}
-        formatFieldLabel={(field) => getPublicCropFormUnitFieldLabel(field, t, measurements)}
+        formatFieldLabel={(field) => getPublicCropFormUnitFieldLabel(
+          field, t, measurements, comparedGrowthDurationTypes(localValues, libraryValues),
+        )}
         containerTestId="public-crop-sync-general-notes"
         entryTestIdPrefix="public-crop-sync-general-note"
       />

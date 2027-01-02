@@ -825,8 +825,11 @@ field of the type; `null` clears it. `growth_duration_days` still reads and
 writes the value of the default type (the only type, or the first of
 `cultivation_types`), so existing clients and files keep working. Do not send it
 together with a different value for the same type: the API answers 400 on
-`growth_duration_days`. Library entries and growing methods have only
-`growth_duration_days`.
+`growth_duration_days`. Library entries work the same way, also in contributed
+changes, field lists (`pull_fields`, `push_fields`, `pin_fields`,
+`library_pinned_fields`) and provenance keys. Responses list the per-type names;
+the group decisions of a review or a bulk update must use the names of the
+preview they answer. Growing methods have only `growth_duration_days`.
 
 For direct crop create/update, agents should prefer the `seed_requirements`
 object over the flat `seed_rate_*` fields:

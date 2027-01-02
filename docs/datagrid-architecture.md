@@ -480,9 +480,12 @@ open, saves nothing and shows the refusal through the grid's error alert
 (`showEditError` / `clearEditError` on the command API), with the message at
 the cell as well. Where the Planned view can edit the date (propagation start,
 sowing, transplanting) the alert offers "Als Plandatum übernehmen"
-(`UseAsPlannedDateAction`); Tab moves to that button. Pressing it switches to
+(`UseAsPlannedDateAction`); Tab moves to that button, in a new row too: the
+editor marks itself (`data-grid-editor-owns-tab`) so the grid's own Tab handling
+of an open row leaves the key to it (#3276). Pressing it switches to
 the Planned view, moves the typed date there with the linked sowing or planting
-date (`plannedDatesFromColumn`), keeps the row in edit mode, returns focus to
+date (`plannedDatesFromColumn`) and the end of harvest that follows from it
+(#3346), keeps the row in edit mode, returns focus to
 the date and leaves saving to the user. Harvest dates are calculated in the
 table, so their refusal has no button. A stored actual date that is still in
 the future shows the same alert when its editor opens, and the button then
@@ -572,9 +575,21 @@ Season, capacity, rotation and timing-window checks run on the planting date.
 
 `getHarvestStartLock` locks the start, with a reason, when the row has no crop,
 the growth duration is missing, the plan has a fixed harvest date
-(`harvest_date_is_explicit`, removed in the plan details), or its propagation,
+(`harvest_date_is_explicit`, released as below), or its propagation,
 sowing or transplanting is recorded. Perennials keep their calculated annual
 harvest. A recorded harvest alone does not lock the planned start.
+
+**Fixed harvest dates (#3371).** An entered harvest start or end
+(`isFixedHarvestDate`; not for perennials or unsaved copies) carries a lock icon
+in the table and the plan details. Its locked cell names the reason and offers
+**Calculate again** (`releaseField` of the lock, like the originating-season
+action; not for a carried-over plan). The table saves at once: it patches
+`planned_harvest_start_date` or `planned_harvest_end_date` to `null`, and the
+undo message patches the old date back (`useHarvestDateRelease`). The phone form
+offers it for the harvest start only, as part of the draft
+(`releases_harvest_date`): it is saved with the form, and the same button takes
+it back before that. The server refuses a release that would put the start after
+a fixed end; its message is shown and nothing changes.
 
 A harvest start calculated with the growth duration of the other cultivation type
 carries a note ([growing methods](growing-methods.md#a-growth-duration-meant-for-the-other-cultivation-type-3500)).
@@ -1168,6 +1183,20 @@ parcels and beds that had none in the same batch, so the remaining areas stay
 where they were and a gap is left (#2128). The success message offers Undo to project admins,
 the only role the history revert allows. The trash button
 of the selected area, its menu and the Delete key on a focused area start it.
+
+The hierarchy table removes several parcels or several beds through the same
+dialog (#3330). It selects like Graphic, not like My Crops: no mode or checkbox
+column, but Ctrl/⌘/Shift+click (`isAdditiveClick`), which takes along the row
+picked just before, and "Select several" in the row menu, after which taps add
+and drop rows. `useHierarchyAreaSelection` keeps one kind at one location, as
+Graphic's one canvas does, counts only shown rows and ends with a plain cell
+click or Escape. `HierarchySelectionBar` lies over the header row, so selecting
+never moves a row. The bar, the remove action in the menu of a selected row
+(labelled "Remove areas") and the remove command send one request for all of them, hence one confirmation, one batch and
+one Undo; shown Graphic positions are read once per affected parcel. Delete on
+an editable cell still edits that cell (spreadsheet model). Where a single click
+starts editing (up to 900 px), a selecting click on another row ends that edit
+like a click outside the grid. Mixed parcels and beds stay Graphic-only.
 
 Use `components/contextMenu/CustomContextMenu.tsx` for the shared menu shell,
 anchor positioning and focus behavior. Keyboard navigation is enabled by

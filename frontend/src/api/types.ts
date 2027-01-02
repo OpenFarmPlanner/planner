@@ -579,7 +579,10 @@ export interface PublicCrop {
   nutrient_demand?: 'low' | 'medium' | 'high' | '';
   cultivation_type?: CultivationType | '';
   cultivation_types?: CultivationType[];
-  growth_duration_days?: number | null;
+  /** Days from planting to harvest (#3500). */
+  growth_duration_pre_cultivation_days?: number | null;
+  /** Days from direct sowing to harvest (#3500). */
+  growth_duration_direct_sowing_days?: number | null;
   harvest_duration_days?: number | null;
   annual_harvest_window?: string;
   first_harvest_delay_years?: number | null;
@@ -815,7 +818,10 @@ export type PublicCropSyncPushBlockedReason = 'identity' | 'empty' | 'own_names'
 export type PublicCropSyncPinBlockedReason = 'identity' | 'species_invariant' | 'empty' | 'own_names';
 
 /** `library_value_out_of_range`: the library holds a number outside the allowed crop range (#1252). */
-export type PublicCropSyncPullBlockedReason = 'library_value_out_of_range';
+export type PublicCropSyncPullBlockedReason =
+  | 'library_value_out_of_range'
+  | 'crop_name_conflict'
+  | 'crop_variety_conflict';
 
 export interface CropPublicSyncPreview {
   crop_updated_at?: string;
@@ -1256,6 +1262,8 @@ export interface PublicCropProposalReview {
   /** Why a bulk approval leaves the proposal to single review (#2394), or `null`. */
   bulk_blocker?: PublicCropBulkApprovalBlocker | null;
   groups: PublicCropProposalGroupReview[];
+  /** The types whose growth duration the reviewed entry shows (#3500); empty when unknown. */
+  growth_duration_types?: CultivationType[];
   /** A new entry's values it would show from its species entry. */
   inherited: Record<string, PublicCropProposalFieldState>;
   inherits_from: PublicCropEntryReference | null;
@@ -1902,6 +1910,8 @@ export interface BulkLibraryFieldGroup {
   pinnable: boolean;
   pin_blocked_reason: PublicCropSyncPinBlockedReason | null;
   local_inherited: boolean;
+  /** Whether taking the library side changes a value of the crop. */
+  writes_library_value: boolean;
   changes: BulkLibraryFieldChange[];
 }
 
@@ -2455,6 +2465,8 @@ export interface LiveContribution {
   public_crop: CropLibraryContributionEntry;
   contributor: ModeratedContributor;
   changed_fields: string[];
+  /** The types whose growth duration the entry shows (#3500); empty when unknown. */
+  growth_duration_types?: CultivationType[];
   /** Contributor-supplied sources and scope carried live (#2579). */
   proposed_provenance?: Record<string, PublicCropProposedProvenance>;
   base_version: number | null;
