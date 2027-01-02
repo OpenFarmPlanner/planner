@@ -552,7 +552,7 @@ describe("MobilePlanFormDialog", () => {
     });
 
     it.each([
-      ["a fixed harvest date", { harvest_date_is_explicit: true }, /^Der Erntetermin ist fest eingetragen\./],
+      ["a fixed harvest date", { harvest_date_is_explicit: true }, /^Fest eingetragen\. Der Erntebeginn/],
       ["a recorded planting", { actual_transplanting_date: "2026-08-02" }, /^Der Erntebeginn lässt sich nicht mehr verschieben/],
     ])("is disabled and explained for %s", (_label, values, reason) => {
       renderDialog(initialForm, {

@@ -1,0 +1,27 @@
+id = "3326-invitation-sign-in-or-register"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Ein Einladungslink zu einem Projekt bietet jetzt gleichrangig an, dich anzumelden oder ein Konto zu erstellen."
+
+[text.en]
+summary = "A project invitation link now offers signing in and creating an account side by side."
+
+[text.fr]
+summary = "Un lien d’invitation à un projet propose désormais à parts égales de se connecter ou de créer un compte."
+
+[text.es]
+summary = "El enlace de invitación a un proyecto ofrece ahora por igual iniciar sesión o crear una cuenta."
+
+[text.it]
+summary = "Il link di invito a un progetto offre ora allo stesso modo di accedere o di creare un account."
+
+[text.pt]
+summary = "A ligação de convite para um projeto oferece agora, em igualdade, iniciar sessão ou criar uma conta."
+
+[text.nl]
+summary = "Een uitnodigingslink voor een project biedt nu gelijkwaardig aan om je aan te melden of een account te maken."
+
+[text.sv]
+summary = "En inbjudningslänk till ett projekt erbjuder nu både inloggning och att skapa ett konto, sida vid sida."

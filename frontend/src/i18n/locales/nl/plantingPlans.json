@@ -80,7 +80,8 @@
     "calculatedHarvestEndDate": "Automatisch berekend uit het begin van de oogst en de oogstduur van het gewas. Bij meerjarige gewassen met een jaarlijkse oogstperiode staan hier de datums voor het gekozen seizoen.",
     "noPlannedPlantingDate": "Geen geplande plantdatum, dus geen geplande oogstdatum.",
     "missingGrowthDuration": "Kan niet worden berekend omdat dit gewas geen groeiduur heeft.",
-    "fixedHarvestDate": "De oogstdatum staat vast. Je kunt hem verwijderen in Teeltdetails onder ‘{{action}}’.",
+    "fixedHarvestDate": "Vaste datum. Het begin van de oogst schuift niet mee als je de plantdatum verschuift.",
+    "fixedHarvestEndDate": "Vaste datum. Het einde van de oogst schuift niet mee als je de plantdatum verschuift.",
     "recordedFieldStart": "Het begin van de oogst kan niet meer worden verschoven, omdat opkweek, zaaien of planten al is vastgelegd.",
     "missingHarvestDuration": "Kan niet worden berekend omdat dit gewas geen oogstduur heeft.",
     "missingGrowthAndHarvestDuration": "Kan niet worden berekend omdat dit gewas geen groei- of oogstduur heeft.",
@@ -683,7 +684,11 @@
     "invalidStart": "De oogst mag niet vóór de plantdatum beginnen.",
     "invalidEnd": "Voer een oogststart op of vóór het oogsteinde in.",
     "saveFailed": "De geplande oogstdatums konden niet worden opgeslagen.",
-    "unsaved": "Je hebt niet-opgeslagen oogstdatums."
+    "unsaved": "Je hebt niet-opgeslagen oogstdatums.",
+    "fixed": "Vaste datum",
+    "recalculate": "Opnieuw berekenen",
+    "releasedStart": "Het begin van de oogst wordt weer berekend.",
+    "releasedEnd": "Het einde van de oogst wordt weer berekend."
   },
   "perennial": {
     "title": "Meerjarige teelt",
@@ -824,7 +829,10 @@
     "keepIn": "Behouden in {{season}}",
     "keep": "Behouden in huidig seizoen",
     "saveIn": "Opslaan in {{season}}",
-    "saved": "Opgeslagen in seizoen {{season}}."
+    "saved": "Opgeslagen in seizoen {{season}}.",
+    "plannedMessage": "De geplande datum valt in seizoen {{season}}. Daarheen wisselen en de teelt daar opslaan?",
+    "plannedCreateMessage": "De geplande datum valt in seizoen {{season}} ({{period}}), dat nog niet bestaat. Seizoen aanmaken en de teelt daar opslaan?",
+    "createAndSave": "Seizoen aanmaken en opslaan"
   },
   "recordedStart": {
     "capacityWarning": "Opgeslagen. De werkelijke datums tonen een conflict: {{reason}} Pas de ruimte of datums zo nodig aan.",

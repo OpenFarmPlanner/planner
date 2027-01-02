@@ -145,7 +145,7 @@
   "acceptPage": {
     "title": "Projectuitnodiging accepteren",
     "accepting": "Uitnodiging accepteren…",
-    "redirectingToLogin": "Doorsturen naar aanmelden…",
+    "chooseHint": "Je bent uitgenodigd voor project {{project}}. Meld je aan met {{email}} of maak een account met dit adres.",
     "redirectingBack": "Aangemeld. De uitnodiging wordt nu verwerkt…",
     "addedToProject": "Je bent aan het project toegevoegd."
   },

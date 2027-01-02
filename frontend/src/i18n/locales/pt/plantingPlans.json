@@ -81,7 +81,8 @@
     "calculatedHarvestEndDate": "Calculado automaticamente a partir do início e da duração da colheita da cultura. Para as culturas perenes com um período anual de colheita, são apresentadas as datas da época selecionada.",
     "noPlannedPlantingDate": "Sem data de plantio planeada, por isso não há data de colheita planeada.",
     "missingGrowthDuration": "Não é possível calcular porque esta cultura não tem a duração da cultura definida.",
-    "fixedHarvestDate": "A data de colheita é fixa. Pode removê-la em Detalhes da série, em «{{action}}».",
+    "fixedHarvestDate": "Data fixa. O início da colheita não acompanha quando muda a data de transplantação.",
+    "fixedHarvestEndDate": "Data fixa. O fim da colheita não acompanha quando muda a data de transplantação.",
     "recordedFieldStart": "O início da colheita já não pode ser alterado, porque o viveiro, a sementeira ou a transplantação já está registado.",
     "missingHarvestDuration": "Não é possível calcular porque esta cultura não tem a duração da colheita definida.",
     "missingGrowthAndHarvestDuration": "Não é possível calcular porque esta cultura não tem a duração da cultura nem a duração da colheita definidas.",
@@ -699,7 +700,11 @@
     "invalidStart": "A colheita não pode começar antes da data de plantação.",
     "invalidEnd": "Indica um início de colheita anterior ou igual ao fim.",
     "saveFailed": "Não foi possível guardar as datas de colheita planeadas.",
-    "unsaved": "Tens datas de colheita por guardar."
+    "unsaved": "Tens datas de colheita por guardar.",
+    "fixed": "Data fixa",
+    "recalculate": "Voltar a calcular",
+    "releasedStart": "O início da colheita volta a ser calculado.",
+    "releasedEnd": "O fim da colheita volta a ser calculado."
   },
   "perennial": {
     "title": "Cultura perene",
@@ -846,7 +851,10 @@
     "keepIn": "Manter em {{season}}",
     "keep": "Manter na época atual",
     "saveIn": "Guardar em {{season}}",
-    "saved": "Guardada na época {{season}}."
+    "saved": "Guardada na época {{season}}.",
+    "plannedMessage": "A data prevista situa-se na época {{season}}. Pretende mudar para essa época e guardar aí a série?",
+    "plannedCreateMessage": "A data prevista situa-se na época {{season}} ({{period}}), que ainda não existe. Pretende criá-la e guardar aí a série?",
+    "createAndSave": "Criar época e guardar"
   },
   "recordedStart": {
     "capacityWarning": "Guardado. As datas reais mostram um conflito: {{reason}} Ajuste a área ou as datas, se necessário.",

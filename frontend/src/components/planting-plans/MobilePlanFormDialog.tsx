@@ -133,7 +133,12 @@ interface MobilePlanFormDialogProps {
   /** Recomputes the planting date text from the form's current Aussaattermin. */
   getPlantingDateFromSowingDate: (form: MobileCreateFormState) => string;
   /** The start of harvest and why it is locked (#3212); null or omitted leaves the field out. */
-  getHarvestStart?: (form: MobileCreateFormState) => { value: string; disabledReason: string | null } | null;
+  getHarvestStart?: (form: MobileCreateFormState) => {
+    value: string;
+    disabledReason: string | null;
+    /** Set for a fixed date: whether it is to be calculated again (#3371). */
+    released?: boolean;
+  } | null;
   /** The type whose growth duration the crop lacks for the form as entered (#3500). */
   getMissingGrowthDurationType?: (form: MobileCreateFormState) => CultivationType | null;
   /** Recomputes the planting date text from the form's entered start of harvest. */
@@ -786,6 +791,12 @@ export function MobilePlanFormDialog({
                 onChange={enterHarvestStart}
                 disabledReason={harvestStart.disabledReason}
                 error={fieldErrors.harvest_date}
+                release={harvestStart.released === undefined ? undefined : {
+                  released: harvestStart.released,
+                  onToggle: () => setForm((previous) => withLinkedDates({
+                    ...previous, releases_harvest_date: !previous.releases_harvest_date,
+                  })),
+                }}
               />
             )}
             {placementAreaSqm == null && <>
