@@ -8,7 +8,7 @@ function workflow(name) {
   const lines = yaml.match(/^\s+script: \|\n([\s\S]*)$/m)[1].trimEnd().split('\n');
   const indent = lines[0].search(/\S/);
   const script = lines.map(line => line.slice(indent)).join('\n');
-  const condition = yaml.match(/    if: >-\n([\s\S]*?)(?=\n    \S)/)[1].trim();
+  const condition = yaml.match(/    if: >-\n([\s\S]*?)(?=\n    \S)/)?.[1].trim() ?? 'true';
   // GitHub's contains() for strings: ignores case and reads null as ''.
   const contains = (text, part) => String(text ?? '').toLowerCase().includes(part.toLowerCase());
   const evaluateCondition = new Function('github', 'contains', `return (${condition});`);
@@ -512,4 +512,294 @@ test('the epic-link workflow does not call AI and the autofix workflow stays dis
   const disabled = fs.readFileSync('.github/workflows/codex-autofix.yml', 'utf8');
   assert.doesNotMatch(disabled.split('permissions:')[0], /workflow_run:/);
   assert.match(disabled, /\n    if: false\n/);
+});
+
+// Queue labels (#3641)
+const labels = workflow('queue-labels');
+const OWNER_USER = { __typename: 'User', login: 'stipsitzm', databaseId: 159707412 };
+const queueText = (...rows) => ['Intro mentions #900.', '', '## Ordered work items', '', ...rows, '',
+  '## Active assignments', '', '- [ ] #901 — outside the section'].join('\n');
+const numbered = (from, count) => Array.from({ length: count }, (_, i) => from + i);
+const rowsFor = numbers => numbers.map(number => `- [ ] #${number} — Item`);
+
+// `state` maps issue numbers to their label names and is changed by the fake writes.
+function labelFixture(t, { body, rows = [], issue = {}, state = {}, pulls = [], missing = [],
+  existingLabels = ['queue', 'queue:waiting'], mode = 'apply', event = 'schedule',
+  allowMass = '', fail = () => null } = {}) {
+  const writes = [], queries = [], failures = [], summary = [], waits = [];
+  t.mock.method(global, 'setTimeout', (resolve, ms) => { waits.push(ms); resolve(); });
+  const set = { SYNC_MODE: event === 'schedule' ? '' : mode, ALLOW_MASS_REMOVAL: allowMass };
+  const write = (name, params, effect) => {
+    const error = fail(name, params, writes.length);
+    if (error) throw error;
+    writes.push({ name, ...params });
+    effect?.();
+  };
+  const issues = {
+    listForRepo: () => {},
+    getLabel: async ({ name }) => { if (!existingLabels.includes(name)) throw notFound(); },
+    createLabel: async ({ name }) => write('createLabel', { label: name }, () => existingLabels.push(name)),
+    addLabels: async ({ issue_number, labels: added }) => write('add', { issue_number, labels: added },
+      () => { state[issue_number] = [...new Set([...(state[issue_number] ?? []), ...added])]; }),
+    removeLabel: async ({ issue_number, name }) => write('remove', { issue_number, label: name },
+      () => { state[issue_number] = state[issue_number].filter(label => label !== name); }),
+  };
+  const github = {
+    rest: { issues },
+    paginate: async (method, params) => {
+      assert.equal(method, issues.listForRepo);
+      assert.equal(params.state, 'all');
+      return Object.entries(state).filter(([, names]) => names.includes(params.labels))
+        .map(([number]) => ({ number: Number(number),
+          ...(pulls.includes(Number(number)) ? { pull_request: {} } : {}) }));
+    },
+    graphql: async query => {
+      queries.push(query);
+      if (query.includes('lastEditedAt')) {
+        return { repository: { issue: { body: body ?? queueText(...rows), author: OWNER_USER,
+          editor: OWNER_USER, lastEditedAt: '2027-01-02T00:00:00Z', ...issue } } };
+      }
+      const data = { repository: {} }, errors = [];
+      for (const [, digits] of query.matchAll(/issueOrPullRequest\(number: (\d+)\)/g)) {
+        const number = Number(digits);
+        if (missing.includes(number)) errors.push({ type: 'NOT_FOUND' });
+        data.repository[`n${number}`] = missing.includes(number) ? null
+          : { __typename: pulls.includes(number) ? 'PullRequest' : 'Issue' };
+      }
+      if (errors.length) throw Object.assign(new Error('not found'), { data, errors });
+      return data;
+    },
+  };
+  const runContext = { ...context, eventName: event, payload: {} };
+  const output = { ...core(failures), summary: { addRaw(text) { summary.push(text); return this; },
+    async write() {} } };
+  const run = async () => {
+    summary.length = 0;
+    const before = { ...process.env };
+    Object.assign(process.env, set);
+    try {
+      await labels.evaluate(github, runContext, output);
+    } finally {
+      process.env = before;
+    }
+  };
+  return { run, writes, queries, failures, state, waits, existingLabels, report: () => summary.join('') };
+}
+const changes = f => f.writes.map(w => `${w.name} #${w.issue_number} ${w.labels?.join('+') ?? w.label}`);
+const both = ['queue', 'queue:waiting'];
+
+test('queue rows get the label, removed rows lose both, other labels stay (#3641)', async t => {
+  const f = labelFixture(t, { rows: ['- [ ] #1 — New', '- [x] #2 — Closed and tested'],
+    state: { 2: ['queue'], 3: ['queue', 'queue:waiting'], 4: ['queue:waiting'] } });
+  f.state[3].push('queue:active', 'bug');
+  await f.run();
+  assert.deepEqual(changes(f), ['add #1 queue', 'remove #3 queue', 'remove #3 queue:waiting',
+    'remove #4 queue:waiting']);
+  assert.deepEqual(f.state[3], ['queue:active', 'bug']);
+  assert.deepEqual(f.failures, []);
+});
+
+test('only a marker with a reason in the row itself means waiting (#3641)', async t => {
+  const rows = [
+    '- [ ] #1 — A · **Waiting:** owner acceptance<br>**Manual test:** Open it.',
+    '- [ ] #2 — B · **Waiting:** `postgres-migration-tests` must be required',
+    '- [ ] #3 — C<br>**Manual test:** Add `**Waiting:** x` to row #4.',
+    '- [ ] #4 — D with `**Waiting:** <reason>` in code',
+    '- [ ] #5 — E<br>**Manual test (part 1):** Text **Waiting:** like this.',
+    '- [ ] #6 — F, waiting for the owner, Waiting: evidence',
+    '- [ ] #7 — G',
+  ];
+  const f = labelFixture(t, { rows, state: { 7: ['queue', 'queue:waiting'] } });
+  await f.run();
+  assert.deepEqual(changes(f), ['add #1 queue+queue:waiting', 'add #2 queue+queue:waiting',
+    'add #3 queue', 'add #4 queue', 'add #5 queue', 'add #6 queue', 'remove #7 queue:waiting']);
+  assert.match(f.report(), /manual-test hint is ignored: #5/);
+  assert.deepEqual(f.failures, []);
+});
+
+test('a marker without a reason adds no waiting label and needs attention (#3641)', async t => {
+  for (const row of ['- [ ] #1 — A · **Waiting:**', '- [ ] #1 — A · **Waiting:** <br>**Manual test:** x',
+    '- [ ] #1 — A · **Waiting:** · [PR #2](url)', '- [ ] #1 — A · **Waiting:** **Tier:** low']) {
+    const f = labelFixture(t, { rows: [row] });
+    await f.run();
+    assert.deepEqual(changes(f), ['add #1 queue'], row);
+    assert.match(f.report(), /Marker without a reason: #1/);
+    assert.equal(f.failures.length, 1);
+  }
+});
+
+test('only the own number counts; ops rows and pull requests are skipped and reported (#3641)', async t => {
+  const f = labelFixture(t, { pulls: [30, 31], state: { 31: ['queue'] }, rows: [
+    '- [ ] #1 — Follow-up to #2, after #3 · [PR #4](url)<br>**Manual test:** Open #5.',
+    '- [ ] OpenFarmPlanner/ops#6 — Ops item for #7', '- [ ] PR #8 — Gate', '- [ ] #30 — Is a pull request',
+    '- [x] openfarmplanner/planner#9 — Other repository by name', '- [ ] owner/repo#10 — Qualified'] });
+  await f.run();
+  assert.deepEqual(changes(f), ['add #1 queue', 'add #10 queue']);
+  assert.match(f.report(), /Skipped rows: OpenFarmPlanner\/ops#6 \(other repository\), PR #8 \(pull request\), openfarmplanner\/planner#9 \(other repository\), #30 \(pull request\)/);
+  assert.deepEqual(f.state[31], ['queue']);
+  assert.deepEqual(f.failures, []);
+});
+
+test('a missing, empty, renamed or doubled section changes nothing and fails (#3641)', async t => {
+  const bodies = ['', 'No section', queueText(), queueText('- [ ] OpenFarmPlanner/ops#1 — Only ops'),
+    queueText('Only prose'), '## Ordered work item\n\n- [ ] #1 — A', '## Ordered work items (old)\n- [ ] #1 — A',
+    `${queueText('- [ ] #1 — A')}\n## Ordered work items\n- [ ] #2 — B`];
+  for (const body of bodies) {
+    for (const event of ['schedule', 'workflow_dispatch']) {
+      const f = labelFixture(t, { body, event, mode: 'dry-run', state: { 5: both }, existingLabels: [] });
+      await f.run();
+      assert.deepEqual(f.writes, [], body);
+      assert.equal(f.failures.length, 1, body);
+      assert.match(f.report(), /^Nothing changed: /);
+    }
+  }
+});
+
+test('a trusted author and last editor are required (#3641)', async t => {
+  const other = { __typename: 'User', login: 'someone', databaseId: 1 };
+  const bot = { __typename: 'Bot', login: 'stipsitzm' };
+  for (const issue of [{ author: other }, { editor: other }, { editor: bot }, { editor: null },
+    { lastEditedAt: null, editor: other }, { author: { ...OWNER_USER, databaseId: 1 } }]) {
+    const f = labelFixture(t, { rows: ['- [ ] #1 — A'], issue, state: { 5: both } });
+    await f.run();
+    assert.deepEqual(f.writes, [], JSON.stringify(issue));
+    assert.equal(f.failures.length, 1);
+  }
+  const untouched = labelFixture(t, { rows: ['- [ ] #1 — A'], issue: { lastEditedAt: null, editor: null } });
+  await untouched.run();
+  assert.equal(untouched.writes.length, 1);
+  const reader = fs.readFileSync('scripts/ci/agent_task_context.cjs', 'utf8');
+  for (const name of ['OWNER_ID', 'OWNER_LOGIN']) {
+    const value = text => text.match(new RegExp(`const ${name} = (.+);`))[1].replace(/["']/g, '');
+    assert.equal(value(labels.script), value(reader));
+  }
+});
+
+test('unreadable and duplicate rows are reported, and no label is removed for unreadable ones (#3641)', async t => {
+  const f = labelFixture(t, { state: { 2: ['queue'], 9: both }, rows: ['- [ ] #1 — A',
+    '- [] #2 — Damaged checkbox', '- [ ] #3, #4 — Two numbers', 'Loose prose', '### Sub heading'] });
+  await f.run();
+  assert.deepEqual(changes(f), ['add #1 queue']);
+  assert.equal(f.report().match(/Unreadable row in line/g).length, 4);
+  assert.match(f.report(), /Kept `queue`: #2, #9/);
+  assert.equal(f.failures.length, 1);
+  const twice = labelFixture(t, { state: { 1: both },
+    rows: ['- [ ] #1 — A', '- [ ] #1 — A again', '- [ ] #2 — B', '- [ ] #2 — B · **Waiting:** x'] });
+  await twice.run();
+  assert.deepEqual(changes(twice), ['add #2 queue']);
+  assert.match(twice.report(), /Duplicate row: #1[\s\S]*Duplicate row: #2/);
+  assert.equal(twice.failures.length, 1);
+});
+
+test('a row for a number that does not exist is reported and the others are applied (#3641)', async t => {
+  const f = labelFixture(t, { rows: rowsFor([1, 2]), missing: [2] });
+  await f.run();
+  assert.deepEqual(changes(f), ['add #1 queue']);
+  assert.match(f.report(), /Row without an issue: #2/);
+  assert.equal(f.failures.length, 1);
+});
+
+test('a mass removal is held until a manual run allows it (#3641)', async t => {
+  const state = () => ({ ...Object.fromEntries(numbered(100, 31).map(n => [n, [...both]])),
+    1: ['queue', 'queue:waiting'] });
+  for (const event of ['schedule', 'workflow_dispatch']) {
+    const f = labelFixture(t, { rows: rowsFor([1, 2]), state: state(), event });
+    await f.run();
+    assert.deepEqual(changes(f), ['add #2 queue', 'remove #1 queue:waiting']);
+    assert.match(f.report(), /31 issues would leave the queue at once[\s\S]*allow_mass_removal/);
+    assert.equal(f.failures.length, 1);
+  }
+  const allowed = labelFixture(t, { rows: rowsFor([1]), state: state(), event: 'workflow_dispatch',
+    allowMass: 'true' });
+  await allowed.run();
+  assert.equal(allowed.writes.length, 63);
+  assert.deepEqual(allowed.failures, []);
+  const below = state();
+  delete below[100];
+  const usual = labelFixture(t, { rows: rowsFor([1]), state: below });
+  await usual.run();
+  assert.equal(usual.writes.length, 61);
+});
+
+test('a dry run reports what an applied run writes, and a second run writes nothing (#3641)', async t => {
+  const options = () => ({ rows: ['- [ ] #1 — A · **Waiting:** x', '- [ ] #2 — B'], state: { 3: ['queue'] },
+    existingLabels: [] });
+  const dry = labelFixture(t, { ...options(), event: 'workflow_dispatch', mode: 'dry-run' });
+  await dry.run();
+  assert.deepEqual(dry.writes, []);
+  assert.match(dry.report(), /Dry run, nothing changed: 3 writes planned/);
+  assert.match(dry.report(), /Add `queue`: #1, #2\n- Remove `queue`: #3\n- Add `queue:waiting`: #1/);
+  const f = labelFixture(t, { ...options(), event: 'workflow_dispatch', mode: 'apply' });
+  await f.run();
+  assert.deepEqual(changes(f), ['createLabel #undefined queue', 'createLabel #undefined queue:waiting',
+    'add #1 queue+queue:waiting', 'add #2 queue', 'remove #3 queue']);
+  assert.equal(f.report().split('\n').slice(2).join('\n'), dry.report().split('\n').slice(2).join('\n'));
+  const written = f.writes.length;
+  await f.run();
+  assert.equal(f.writes.length, written);
+  assert.match(f.report(), /Applied: 0 of 0 writes/);
+});
+
+test('the queue is read with few requests (#3641)', async t => {
+  const f = labelFixture(t, { rows: rowsFor(numbered(1, 145)) });
+  await f.run();
+  assert.equal(f.queries.length, 3); // the queue, then 100 and 45 unknown numbers
+  assert.equal(f.writes.length, 145);
+  assert.equal(f.waits.filter(ms => ms === 1000).length, 145);
+  await f.run();
+  assert.equal(f.queries.length, 4);
+});
+
+const limited = (headers, message = 'You have exceeded a secondary rate limit', status = 403) =>
+  Object.assign(new Error(message), { status, response: { headers } });
+
+test('a secondary rate limit is waited out, and a lasting one reports what is left (#3641)', async t => {
+  let refusals = 0;
+  const once = labelFixture(t, { rows: rowsFor([1, 2]),
+    fail: () => refusals++ === 0 ? limited({ 'retry-after': '42' }) : null });
+  await once.run();
+  assert.equal(once.writes.length, 2);
+  assert.ok(once.waits.includes(42000));
+  assert.deepEqual(once.failures, []);
+
+  for (const [headers, attempts] of [[{}, 4], [{ 'retry-after': '3600' }, 1]]) {
+    let tries = 0;
+    const f = labelFixture(t, { rows: rowsFor([1, 2, 3]), state: { 9: ['queue'] },
+      fail: (name, params) => params.issue_number === 1 ? null : (tries++, limited(headers)) });
+    await f.run();
+    assert.equal(tries, attempts);
+    assert.deepEqual(changes(f), ['add #1 queue']);
+    assert.match(f.report(), /Applied: 1 of 4 writes/);
+    assert.match(f.report(), /3 of 4 writes left for the next run: add queue to #2; add queue to #3; remove queue from #9/);
+    assert.equal(f.failures.length, 1);
+  }
+});
+
+test('a refused write stops the run, any other failed write only reports itself (#3641)', async t => {
+  const denied = labelFixture(t, { rows: rowsFor([1, 2]),
+    fail: () => limited({}, 'Resource not accessible by integration') });
+  await denied.run();
+  assert.match(denied.report(), /2 of 2 writes left/);
+  assert.equal(denied.waits.length, 0);
+  const broken = labelFixture(t, { rows: rowsFor([1, 2]),
+    fail: (name, params) => params.issue_number === 1 ? Object.assign(new Error('gone'), { status: 410 }) : null });
+  await broken.run();
+  assert.deepEqual(changes(broken), ['add #2 queue']);
+  assert.match(broken.report(), /Failed to add queue to #1: gone/);
+  assert.equal(broken.failures.length, 1);
+});
+
+test('a label already removed by someone else is accepted (#3641)', async t => {
+  const f = labelFixture(t, { rows: rowsFor([1]), state: { 1: ['queue'], 9: ['queue'] },
+    fail: () => notFound() });
+  await f.run();
+  assert.deepEqual(f.failures, []);
+});
+
+test('the label workflow runs hourly or by hand, one at a time, with only issue access (#3641)', () => {
+  assert.match(labels.yaml, /\npermissions:\n  issues: write\n\nconcurrency:\n  group: queue-labels\n  cancel-in-progress: false\n/);
+  assert.match(labels.yaml, /cron: "[1-5]\d \* \* \* \*"/);
+  assert.match(labels.yaml, /default: dry-run/);
+  assert.doesNotMatch(labels.yaml.split('\njobs:')[0], /\n  issues:\n    types:/);
+  assert.doesNotMatch(labels.script, /\$\{\{/);
 });

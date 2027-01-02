@@ -1,0 +1,336 @@
+name: Mirror the work queue as issue labels
+
+"on":
+  schedule:
+    # Hourly (#3641). An edit of the queue deliberately starts nothing (#3625).
+    - cron: "37 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Only report the changes, or write them
+        required: false
+        default: dry-run
+        type: choice
+        options: [dry-run, apply]
+      allow_mass_removal:
+        description: Also remove labels when more issues than the guard allows would leave the queue
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  issues: write
+
+concurrency:
+  group: queue-labels
+  cancel-in-progress: false
+
+jobs:
+  sync-labels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Mirror the rows of the work queue as labels
+        uses: actions/github-script@v9
+        env:
+          SYNC_MODE: ${{ inputs.mode }}
+          ALLOW_MASS_REMOVAL: ${{ inputs.allow_mass_removal }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const QUEUE_ISSUE = 1058;
+            // The same rule as scripts/ci/agent_task_context.cjs: author and last editor are the owner.
+            const OWNER_ID = 159707412;
+            const OWNER_LOGIN = "stipsitzm";
+            const HEADING = /^## Ordered work items[ \t]*$/;
+            const ROW = /^\s*- \[[ xX]\] (PR )?([\w.-]+\/[\w.-]+)?#([1-9]\d{0,8})(?=\s|$)/;
+            const LABELS = {
+              "queue": { color: "1d76db",
+                description: "Has a row in the work queue #1058; set automatically" },
+              "queue:waiting": { color: "fbca04",
+                description: "Queued, waiting for the owner or for evidence; set automatically" },
+            };
+            // More issues leaving the queue at once looks like a damaged queue text.
+            const MAX_REMOVALS = 30;
+            // GitHub asks for at least a second between writes.
+            const WRITE_PAUSE_MS = 1000;
+            const MAX_RETRIES = 3;
+            const MAX_WAIT_SECONDS = 600;
+            const LOOKUP_BATCH = 100;
+
+            const apply = context.eventName === "schedule" || process.env.SYNC_MODE === "apply";
+            const allowMassRemoval = process.env.ALLOW_MASS_REMOVAL === "true";
+            const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+            const list = numbers => numbers.map(number => "#" + number).join(", ");
+
+            async function publish(lines) {
+              for (const line of lines) core.info(line);
+              if (core.summary) await core.summary.addRaw(lines.join("\n") + "\n").write();
+            }
+
+            async function readQueue() {
+              const person = "{ __typename login ... on User { databaseId } }";
+              const data = await github.graphql(
+                "query($owner: String!, $repo: String!, $number: Int!) { repository(owner: $owner, name: $repo) { " +
+                "issue(number: $number) { body lastEditedAt author " + person + " editor " + person + " } } }",
+                { owner, repo, number: QUEUE_ISSUE });
+              const issue = data.repository.issue;
+              const isOwner = user => user?.__typename === "User" &&
+                user.databaseId === OWNER_ID && user.login === OWNER_LOGIN;
+              const trusted = Boolean(issue) && isOwner(issue.author) &&
+                (issue.lastEditedAt === null
+                  ? issue.editor === null || isOwner(issue.editor)
+                  : isOwner(issue.editor));
+              if (!trusted) throw new Error("the author or last editor of #" + QUEUE_ISSUE + " is not the owner");
+              return issue.body || "";
+            }
+
+            // A marker counts before the manual-test hint, outside code, and with a reason.
+            function readMarker(line) {
+              const text = line.replace(/(`+)[\s\S]*?\1/g, "code");
+              const hint = text.search(/\*\*Manual test/i);
+              const own = hint < 0 ? text : text.slice(0, hint);
+              const found = [...own.matchAll(/\*\*Waiting:\*\*/g)];
+              const hasReason = found.some(match =>
+                !/^\s*(?:$|·|<br|\*\*)/.test(own.slice(match.index + match[0].length)));
+              return {
+                waiting: hasReason,
+                empty: found.length > 0 && !hasReason,
+                inHint: hint >= 0 && text.slice(hint).includes("**Waiting:**"),
+              };
+            }
+
+            function parseQueue(body) {
+              const lines = body.split(/\r?\n/);
+              const headings = lines.flatMap((line, index) => HEADING.test(line) ? [index] : []);
+              if (headings.length !== 1) {
+                throw new Error("expected one '## Ordered work items' heading, found " + headings.length);
+              }
+              const queue = { rows: new Map(), skipped: [], problems: [], notes: [], unreadable: false };
+              const seen = new Set();
+              for (let index = headings[0] + 1; index < lines.length; index++) {
+                const line = lines[index];
+                if (line.startsWith("## ")) break;
+                if (!line.trim()) continue;
+                const match = line.match(ROW);
+                if (!match) {
+                  queue.unreadable = true;
+                  queue.problems.push("Unreadable row in line " + (index + 1) + ": `" +
+                    line.replace(/`/g, "'").slice(0, 80) + "`");
+                  continue;
+                }
+                const [, isPR, repository, digits] = match;
+                const number = Number(digits);
+                const foreign = repository && repository.toLowerCase() !== (owner + "/" + repo).toLowerCase();
+                const name = (isPR ? "PR " : "") + (foreign ? repository : "") + "#" + number;
+                const key = (foreign ? repository.toLowerCase() : "") + "#" + number;
+                const duplicate = seen.has(key);
+                seen.add(key);
+                if (duplicate) queue.problems.push("Duplicate row: " + name);
+                if (foreign) queue.skipped.push(name + " (other repository)");
+                else if (isPR) queue.skipped.push(name + " (pull request)");
+                else if (duplicate) {
+                  // Which row is right is unknown, so the waiting label stays as it is.
+                  queue.rows.set(number, { waiting: null });
+                } else {
+                  const marker = readMarker(line);
+                  if (marker.empty) queue.problems.push("Marker without a reason: " + name);
+                  if (marker.inHint) queue.notes.push("Marker in the manual-test hint is ignored: " + name);
+                  queue.rows.set(number, { waiting: marker.waiting });
+                }
+              }
+              if (!queue.rows.size) throw new Error("the section has no readable row of this repository");
+              return queue;
+            }
+
+            // The issues that carry a mirrored label now, open and closed.
+            async function labelledIssues() {
+              const found = new Map();
+              for (const label of Object.keys(LABELS)) {
+                const issues = await github.paginate(github.rest.issues.listForRepo,
+                  { owner, repo, state: "all", labels: label, per_page: 100 });
+                for (const issue of issues) {
+                  if (issue.pull_request) continue;
+                  if (!found.has(issue.number)) found.set(issue.number, new Set());
+                  found.get(issue.number).add(label);
+                }
+              }
+              return found;
+            }
+
+            // Issue, pull request or missing, for many numbers in one request.
+            async function lookUp(numbers) {
+              const types = new Map();
+              for (let start = 0; start < numbers.length; start += LOOKUP_BATCH) {
+                const batch = numbers.slice(start, start + LOOKUP_BATCH);
+                const fields = batch.map(number =>
+                  "n" + number + ": issueOrPullRequest(number: " + number + ") { __typename }");
+                let data;
+                try {
+                  data = await github.graphql("query($owner: String!, $repo: String!) { " +
+                    "repository(owner: $owner, name: $repo) { " + fields.join(" ") + " } }", { owner, repo });
+                } catch (error) {
+                  if (!error.data?.repository || !error.errors?.every(entry => entry.type === "NOT_FOUND")) {
+                    throw error;
+                  }
+                  data = error.data;
+                }
+                for (const number of batch) types.set(number, data.repository["n" + number]?.__typename);
+              }
+              return types;
+            }
+
+            async function plan(queue) {
+              const current = await labelledIssues();
+              const unlabelled = [...queue.rows.keys()].filter(number => !current.has(number));
+              for (const [number, type] of await lookUp(unlabelled)) {
+                if (type === "Issue") continue;
+                queue.rows.delete(number);
+                if (type === "PullRequest") queue.skipped.push("#" + number + " (pull request)");
+                else queue.problems.push("Row without an issue: #" + number);
+              }
+              const additions = [];
+              const removals = [];
+              const numbers = [...new Set([...queue.rows.keys(), ...current.keys()])].sort((a, b) => a - b);
+              for (const number of numbers) {
+                const row = queue.rows.get(number);
+                const has = current.get(number) ?? new Set();
+                const wanted = new Set(row ? ["queue"] : []);
+                if (row && (row.waiting ?? has.has("queue:waiting"))) wanted.add("queue:waiting");
+                const add = [...wanted].filter(label => !has.has(label));
+                if (add.length) additions.push({ number, labels: add });
+                for (const label of has) {
+                  if (!wanted.has(label)) removals.push({ number, label, leaves: !row });
+                }
+              }
+              const leaving = new Set(removals.filter(item => item.leaves).map(item => item.number));
+              let held = [];
+              if (queue.unreadable) {
+                held = removals.splice(0);
+                if (held.length) queue.problems.push("No label is removed while a row is unreadable.");
+              } else if (leaving.size > MAX_REMOVALS && !allowMassRemoval) {
+                held = removals.filter(item => item.leaves);
+                removals.splice(0, removals.length, ...removals.filter(item => !item.leaves));
+                queue.problems.push(leaving.size + " issues would leave the queue at once (limit " +
+                  MAX_REMOVALS + "); check #" + QUEUE_ISSUE + ", then start a manual run with " +
+                  "mode=apply and allow_mass_removal.");
+              }
+              return { additions, removals, held };
+            }
+
+            function rateLimitSeconds(error) {
+              if (error.status !== 403 && error.status !== 429) return null;
+              const headers = error.response?.headers ?? {};
+              if (headers["retry-after"] !== undefined) return Number(headers["retry-after"]);
+              if (headers["x-ratelimit-remaining"] === "0") {
+                return Math.max(1, Number(headers["x-ratelimit-reset"]) - Math.floor(Date.now() / 1000));
+              }
+              return error.status === 429 || /secondary rate limit/i.test(error.message) ? 60 : null;
+            }
+
+            async function write(request) {
+              for (let attempt = 0; ; attempt++) {
+                try {
+                  await request();
+                  await pause(WRITE_PAUSE_MS);
+                  return;
+                } catch (error) {
+                  const seconds = rateLimitSeconds(error);
+                  if (seconds === null) throw error;
+                  if (attempt >= MAX_RETRIES || !(seconds <= MAX_WAIT_SECONDS)) {
+                    throw Object.assign(new Error("rate limit: " + error.message), { stop: true });
+                  }
+                  core.info("Rate limited, waiting " + seconds + " seconds.");
+                  await pause(seconds * 1000);
+                }
+              }
+            }
+
+            async function ensureLabels() {
+              for (const [name, settings] of Object.entries(LABELS)) {
+                try {
+                  await github.rest.issues.getLabel({ owner, repo, name });
+                } catch (error) {
+                  if (error.status !== 404) throw error;
+                  await write(() => github.rest.issues.createLabel({ owner, repo, name, ...settings }));
+                }
+              }
+            }
+
+            async function applyChanges({ additions, removals }, problems) {
+              const steps = [
+                ...additions.map(item => ({
+                  text: "add " + item.labels.join(" and ") + " to #" + item.number,
+                  request: () => github.rest.issues.addLabels(
+                    { owner, repo, issue_number: item.number, labels: item.labels }),
+                })),
+                ...removals.map(item => ({
+                  text: "remove " + item.label + " from #" + item.number,
+                  request: async () => {
+                    try {
+                      await github.rest.issues.removeLabel(
+                        { owner, repo, issue_number: item.number, name: item.label });
+                    } catch (error) {
+                      if (error.status !== 404) throw error;
+                    }
+                  },
+                })),
+              ];
+              let done = 0;
+              try {
+                await ensureLabels();
+              } catch (error) {
+                problems.push("Nothing written, the labels could not be created: " + error.message);
+                return done;
+              }
+              for (const [index, step] of steps.entries()) {
+                try {
+                  await write(step.request);
+                  done++;
+                } catch (error) {
+                  problems.push("Failed to " + step.text + ": " + error.message);
+                  // Without permission or quota every further write fails too.
+                  if (error.stop || error.status === 401 || error.status === 403) {
+                    const left = steps.slice(index).map(item => item.text);
+                    problems.push("Stopped with " + left.length + " of " + steps.length +
+                      " writes left for the next run: " + left.join("; "));
+                    break;
+                  }
+                }
+              }
+              return done;
+            }
+
+            let queue;
+            try {
+              queue = parseQueue(await readQueue());
+            } catch (error) {
+              await publish(["Nothing changed: " + error.message]);
+              core.setFailed("The work queue could not be read: " + error.message);
+              return;
+            }
+            const changes = await plan(queue);
+            const planned = changes.additions.length + changes.removals.length;
+            const done = apply && planned ? await applyChanges(changes, queue.problems) : 0;
+
+            const lines = [
+              (apply ? "Applied: " + done + " of " + planned + " writes"
+                : "Dry run, nothing changed: " + planned + " writes planned"),
+              "Queued issues: " + queue.rows.size + ", waiting: " +
+                [...queue.rows.values()].filter(row => row.waiting).length,
+            ];
+            for (const label of Object.keys(LABELS)) {
+              const added = changes.additions.filter(item => item.labels.includes(label));
+              const removed = changes.removals.filter(item => item.label === label);
+              const held = changes.held.filter(item => item.label === label);
+              if (added.length) lines.push("- Add `" + label + "`: " + list(added.map(item => item.number)));
+              if (removed.length) lines.push("- Remove `" + label + "`: " + list(removed.map(item => item.number)));
+              if (held.length) lines.push("- Kept `" + label + "`: " + list(held.map(item => item.number)));
+            }
+            if (queue.skipped.length) lines.push("- Skipped rows: " + queue.skipped.join(", "));
+            lines.push(...queue.notes.map(note => "- " + note));
+            lines.push(...queue.problems.map(problem => "- ATTENTION: " + problem));
+            await publish(lines);
+            if (apply && queue.problems.length) {
+              core.setFailed("The queue labels need attention; see the report above.");
+            }
