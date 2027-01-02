@@ -1,0 +1,28 @@
+id = "3576-phone-plan-form-closing"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Am Handy behält das Formular eines Anbauplans beim Schließen Titel, Knopf und Werte, statt kurz wie ein neuer Anbauplan auszusehen."
+
+[text.en]
+summary = "On phones, a planting plan's form keeps its title, button and values while closing instead of briefly looking like a new plan."
+
+[text.fr]
+summary = "Sur téléphone, le formulaire d'une série garde son titre, son bouton et ses valeurs à la fermeture, sans sembler créer une série."
+
+[text.es]
+summary = "En el móvil, el formulario de una serie conserva título, botón y valores al cerrarse, sin parecer por un momento una serie nueva."
+
+[text.it]
+summary = "Sul telefono, il modulo di una serie mantiene titolo, pulsante e valori mentre si chiude, senza sembrare per un attimo una nuova serie."
+
+[text.pt]
+summary = "No telemóvel, o formulário de uma série mantém título, botão e valores ao fechar, sem parecer por momentos uma nova série."
+
+[text.nl]
+summary = "Op de telefoon houdt het formulier van een teelt bij het sluiten titel, knop en waarden, zonder even op een nieuwe teelt te lijken."
+
+[text.sv]
+summary = "I mobilen behåller en odlingsplans formulär rubrik, knapp och värden när det stängs i stället för att kort se ut som en ny plan."

@@ -55,6 +55,9 @@
     "acceptedArea": "Overgenomen: {{area}}",
     "applyRemainingArea": "Resterende oppervlakte gebruiken",
     "applyBedArea": "Bedoppervlakte gebruiken",
+    "occupiedBy": "Bezet door:",
+    "occupiedByOthers_one": "en nog {{count}} teelt",
+    "occupiedByOthers_other": "en nog {{count}} teelten",
     "successionLimit_one": "Een volggewas kan {{crop}} op zijn vroegst {{count}} dag na het begin van de oogst opvolgen ({{date}}).",
     "successionLimit_other": "Een volggewas kan {{crop}} op zijn vroegst {{count}} dagen na het begin van de oogst opvolgen ({{date}}).",
     "reductionBlocked": {
