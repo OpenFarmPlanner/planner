@@ -3,25 +3,25 @@ category = "fixed"
 highlight = false
 
 [text.de]
-summary = "„App installieren“ erscheint nur auf Handys und Tablets, auch quer. Angemeldet ist die Lücke auf der Startseite weg."
+summary = "„App installieren“ erscheint auf der Startseite nur noch auf Handys und Tablets, auch im Querformat."
 
 [text.en]
-summary = "“Install app” now appears on phones and tablets only, also in landscape. The gap on the home page when signed in is gone."
+summary = "“Install app” on the home page now appears on phones and tablets only, also in landscape."
 
 [text.fr]
-summary = "« Installer l’application » n’apparaît que sur téléphone et tablette. Connecté, plus de vide sur la page d’accueil."
+summary = "Sur la page d’accueil, « Installer l’application » n’apparaît que sur téléphone et tablette, aussi en mode paysage."
 
 [text.es]
-summary = "«Instalar la aplicación» aparece solo en móviles y tabletas. Con la sesión iniciada, la página de inicio ya no deja un hueco."
+summary = "En la página de inicio, «Instalar la aplicación» aparece solo en móviles y tabletas, también en horizontal."
 
 [text.it]
-summary = "«Installa app» compare solo su telefoni e tablet. Dopo l’accesso, lo spazio vuoto nella pagina iniziale è sparito."
+summary = "Nella pagina iniziale, «Installa app» compare solo su telefoni e tablet, anche in orizzontale."
 
 [text.pt]
-summary = "«Instalar aplicação» aparece só em telemóveis e tablets. Com sessão iniciada, a página inicial já não tem um espaço vazio."
+summary = "Na página inicial, «Instalar aplicação» aparece só em telemóveis e tablets, também na horizontal."
 
 [text.nl]
-summary = "‘App installeren’ staat alleen op telefoons en tablets. Ingelogd is de lege ruimte op de startpagina weg."
+summary = "Op de startpagina staat ‘App installeren’ alleen nog op telefoons en tablets, ook liggend."
 
 [text.sv]
-summary = "”Installera appen” visas bara på mobiler och surfplattor. Inloggad finns inte längre någon lucka på startsidan."
+summary = "På startsidan visas ”Installera appen” bara på mobiler och surfplattor, även i liggande läge."

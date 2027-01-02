@@ -2,27 +2,28 @@ id = "3456-crop-library-search"
 category = "fixed"
 highlight = false
 link = "/app/crop-library"
+replaces = ["3312-library-import-synonyms-mobile-search"]
 
 [text.de]
-summary = "Import-Dialog und Kulturbibliothek finden dieselben Kulturen, auch ohne Akzente. Der Suchtext wird in die Bibliothek mitgenommen."
+summary = "Import-Dialog und Kulturbibliothek finden dieselben Kulturen, auch über Synonyme und ohne Akzente. Der Suchtext wird in die Bibliothek mitgenommen."
 
 [text.en]
-summary = "The import dialog and the crop library find the same crops, also without accents. The search text carries over to the library."
+summary = "The import dialog and the crop library find the same crops, also by synonym and without accents. The search text carries over to the library."
 
 [text.fr]
-summary = "La boîte d’import et la bibliothèque trouvent les mêmes cultures, même sans accents. Le texte cherché suit dans la bibliothèque."
+summary = "La boîte d’import et la bibliothèque trouvent les mêmes cultures, même par synonyme ou sans accents. Le texte cherché suit dans la bibliothèque."
 
 [text.es]
-summary = "El diálogo de importación y la biblioteca hallan los mismos cultivos, también sin acentos. El texto buscado pasa a la biblioteca."
+summary = "El diálogo de importación y la biblioteca hallan los mismos cultivos, también por sinónimos y sin acentos. El texto buscado pasa a la biblioteca."
 
 [text.it]
-summary = "La finestra di importazione e la biblioteca trovano le stesse colture, anche senza accenti. Il testo cercato passa alla biblioteca."
+summary = "La finestra di importazione e la biblioteca trovano le stesse colture, anche con sinonimi e senza accenti. Il testo cercato passa alla biblioteca."
 
 [text.pt]
-summary = "O diálogo de importação e a biblioteca encontram as mesmas culturas, mesmo sem acentos. O texto pesquisado segue para a biblioteca."
+summary = "O diálogo de importação e a biblioteca encontram as mesmas culturas, também por sinónimos e sem acentos. O texto pesquisado segue para a biblioteca."
 
 [text.nl]
-summary = "Importvenster en gewassenbibliotheek vinden dezelfde gewassen, ook zonder accenten. De zoektekst gaat mee naar de bibliotheek."
+summary = "Importvenster en gewassenbibliotheek vinden dezelfde gewassen, ook via synoniemen en zonder accenten. De zoektekst gaat mee naar de bibliotheek."
 
 [text.sv]
-summary = "Importdialogen och grödbiblioteket hittar samma grödor, även utan accenter. Söktexten följer med till biblioteket."
+summary = "Importdialogen och grödbiblioteket hittar samma grödor, även via synonymer och utan accenter. Söktexten följer med till biblioteket."

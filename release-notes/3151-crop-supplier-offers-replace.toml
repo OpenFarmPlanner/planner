@@ -1,6 +1,7 @@
 id = "3151-crop-supplier-offers-replace"
 category = "fixed"
 highlight = false
+replaces = ["3203-duplicate-supplier-offer"]
 link = "/app/crops"
 
 [text.de]

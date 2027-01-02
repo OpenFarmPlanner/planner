@@ -1,27 +1,28 @@
 id = "3303-bed-area-rounding-capacity"
 category = "fixed"
 highlight = false
+replaces = ["3405-bed-capacity-exact-fill-warning"]
 
 [text.de]
-summary = "Pläne, die ein Beet genau ausfüllen, werden beim Zeichnen in der Grafik und beim Kürzen des Beets nicht mehr durch Abrunden der Beetfläche blockiert."
+summary = "Genau gefüllte Beete gelten nicht mehr durch Abrunden der Beetfläche als überbelegt, und das Zeichnen und Kürzen wird nicht mehr blockiert."
 
 [text.en]
-summary = "Plans that fill a bed exactly are no longer blocked when drawing in Graphic or shortening the bed because the stored bed area rounded down."
+summary = "Beds that are filled exactly no longer count as overbooked because their area was rounded down, and drawing and shortening are no longer blocked."
 
 [text.fr]
-summary = "Les plans qui occupent exactement une planche ne sont plus bloqués dans le graphique ni en raccourcissant la planche lorsque sa surface a été arrondie."
+summary = "Une planche remplie exactement n’est plus jugée surréservée à cause de l’arrondi de sa surface ; dessiner et raccourcir ne sont plus bloqués."
 
 [text.es]
-summary = "Los planes que llenan exactamente un bancal ya no se bloquean en el gráfico ni al acortar el bancal cuando su superficie se redondeó hacia abajo."
+summary = "Un bancal lleno exactamente ya no cuenta como sobreasignado por el redondeo de su superficie, y dibujar o acortarlo ya no se bloquea."
 
 [text.it]
-summary = "I piani che occupano esattamente un’aiuola non vengono più bloccati nella grafica né accorciando l’aiuola per l’arrotondamento della superficie."
+summary = "Un’aiuola occupata esattamente non risulta più sovraoccupata per l’arrotondamento della superficie, e disegnare o accorciarla non è più bloccato."
 
 [text.pt]
-summary = "Os planos que preenchem exatamente um canteiro já não são bloqueados no gráfico nem ao encurtar o canteiro quando a área foi arredondada por defeito."
+summary = "Um canteiro preenchido exatamente já não conta como sobreocupado devido ao arredondamento da área, e desenhar ou encurtar já não é bloqueado."
 
 [text.nl]
-summary = "Plannen die een bed precies vullen worden bij tekenen in de grafiek of inkorten van het bed niet meer geblokkeerd door het afronden van het bedoppervlak."
+summary = "Een precies gevuld bed geldt niet meer als overbezet door het afronden van het oppervlak, en tekenen of inkorten wordt niet meer geblokkeerd."
 
 [text.sv]
-summary = "Planer som fyller en bädd exakt blockeras inte längre när du ritar i grafiken eller kortar av bädden på grund av att bäddytan rundats nedåt."
+summary = "En bädd som är exakt fylld räknas inte längre som överbokad på grund av avrundning, och att rita eller korta av den blockeras inte längre."

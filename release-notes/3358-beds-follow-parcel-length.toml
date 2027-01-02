@@ -2,27 +2,28 @@ id = "3358-beds-follow-parcel-length"
 category = "improved"
 highlight = false
 link = "/app/fields-beds"
+replaces = ["3364-graphic-beds-follow-parcel-length"]
 
 [text.de]
-summary = "Änderst du die Länge einer Parzelle, passen sich gleich lange Beete an. Kürzere Beete bleiben, solange sie noch hineinpassen."
+summary = "Änderst du die Länge einer Parzelle, passen sich gleich lange Beete an, auch in der Grafik. Kürzere Beete bleiben gleich lang, solange sie hineinpassen."
 
 [text.en]
-summary = "When you change the length of a field, beds of the same length now change with it. Shorter beds stay as long as they still fit."
+summary = "When you change the length of a field, beds of the same length change with it, also in the Graphic. Shorter beds keep their length while they fit."
 
 [text.fr]
-summary = "Si vous modifiez la longueur d’une parcelle, les planches de même longueur suivent. Les plus courtes restent inchangées tant qu’elles tiennent."
+summary = "Si vous modifiez la longueur d’une parcelle, les planches de même longueur suivent, aussi en vue graphique. Les plus courtes gardent la leur si elles tiennent."
 
 [text.es]
-summary = "Si cambias la longitud de una parcela, los bancales igual de largos cambian con ella. Los más cortos siguen igual mientras quepan."
+summary = "Si cambias la longitud de una parcela, los bancales igual de largos cambian con ella, también en la vista gráfica. Los más cortos no cambian mientras quepan."
 
 [text.it]
-summary = "Se modifichi la lunghezza di un appezzamento, cambiano anche le aiuole lunghe uguali. Quelle più corte restano così finché ci stanno."
+summary = "Se modifichi la lunghezza di un appezzamento, cambiano anche le aiuole lunghe uguali, pure nella vista grafica. Quelle più corte restano così finché ci stanno."
 
 [text.pt]
-summary = "Se alterar o comprimento de uma parcela, os canteiros com o mesmo comprimento mudam com ela. Os mais curtos ficam como estão enquanto couberem."
+summary = "Se alterar o comprimento de uma parcela, os canteiros com o mesmo comprimento mudam com ela, também na vista gráfica. Os mais curtos ficam enquanto couberem."
 
 [text.nl]
-summary = "Wijzig je de lengte van een perceel, dan veranderen even lange bedden mee. Kortere bedden blijven zoals ze zijn zolang ze nog passen."
+summary = "Wijzig je de lengte van een perceel, dan veranderen even lange bedden mee, ook in de grafiek. Kortere bedden houden hun lengte zolang ze passen."
 
 [text.sv]
-summary = "Om du ändrar längden på ett skifte ändras även lika långa bäddar. Kortare bäddar behåller sin längd så länge de får plats."
+summary = "Om du ändrar längden på ett skifte ändras även lika långa bäddar, också i grafiken. Kortare bäddar behåller sin längd så länge de får plats."

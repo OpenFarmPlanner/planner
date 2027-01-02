@@ -2,6 +2,7 @@ id = "3505-keep-placement-on-bed-change"
 category = "improved"
 highlight = false
 link = "/app/planting-plans"
+replaces = ["3309-explain-graphic-placed-bed-lock"]
 
 [text.de]
 summary = "Bei in der Grafik platzierten Anbauplänen änderst du das Beet direkt. Passt die Platzierung dorthin und ist frei, wandert sie mit."

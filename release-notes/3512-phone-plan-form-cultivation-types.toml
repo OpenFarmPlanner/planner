@@ -2,27 +2,28 @@ id = "3512-phone-plan-form-cultivation-types"
 category = "fixed"
 highlight = false
 link = "/app/planting-plans"
+replaces = ["phone-plan-form-cultivation-type"]
 
 [text.de]
-summary = "Das Anbauplan-Formular auf dem Handy bietet wie die Tabelle nur noch die Anbauarten an, die die Kultur erlaubt."
+summary = "Das Anbauplan-Formular auf dem Handy bietet nur noch die Anbauarten an, die die Kultur erlaubt, und wählt ihre Anbauart vor, etwa Direktsaat."
 
 [text.en]
-summary = "The planting-plan form on phones now offers only the cultivation types the crop allows, as the table does."
+summary = "The planting-plan form on phones offers only the cultivation types the crop allows and preselects the crop’s own, for example direct sowing."
 
 [text.fr]
-summary = "Sur téléphone, le formulaire de planification ne propose plus que les modes de culture permis par la culture, comme le tableau."
+summary = "Sur téléphone, le formulaire de planification ne propose que les modes de culture permis par la culture et présélectionne le sien, comme le semis direct."
 
 [text.es]
-summary = "El formulario del plan de cultivo en el móvil ya solo ofrece los tipos de cultivo que permite el cultivo, como la tabla."
+summary = "El formulario del plan en el móvil solo ofrece los tipos de cultivo que permite el cultivo y preselecciona el suyo, por ejemplo la siembra directa."
 
 [text.it]
-summary = "Il modulo del piano di coltivazione su telefono ora offre solo i tipi di coltivazione ammessi dalla coltura, come la tabella."
+summary = "Su telefono, il modulo del piano offre solo i tipi di coltivazione ammessi dalla coltura e preseleziona il suo, ad esempio la semina diretta."
 
 [text.pt]
-summary = "O formulário do plano de cultivo no telemóvel passa a oferecer só os tipos de cultivo que a cultura permite, como a tabela."
+summary = "No telemóvel, o formulário do plano só oferece os tipos de cultivo que a cultura permite e pré-seleciona o dela, por exemplo a sementeira direta."
 
 [text.nl]
-summary = "Het teeltplanformulier op de telefoon biedt nu, net als de tabel, alleen de teeltwijzen aan die het gewas toestaat."
+summary = "Het teeltplanformulier op de telefoon biedt alleen de teeltwijzen aan die het gewas toestaat en kiest die van het gewas vooraf, zoals directe zaai."
 
 [text.sv]
-summary = "Odlingsplanformuläret på mobilen erbjuder nu bara de odlingsmetoder som grödan tillåter, precis som tabellen."
+summary = "Odlingsplanformuläret på mobilen erbjuder bara de odlingsmetoder som grödan tillåter och förväljer grödans egen, till exempel direktsådd."

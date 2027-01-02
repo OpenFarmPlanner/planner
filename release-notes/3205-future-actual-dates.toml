@@ -2,6 +2,7 @@ id = "3205-future-actual-dates"
 category = "improved"
 highlight = false
 link = "/app/planting-plans"
+replaces = ["3276-focus-planned-and-actual-date", "3346-use-as-planned-date"]
 
 [text.de]
 summary = "Ist-Termine in der Zukunft werden nicht mehr gespeichert; in der Tabelle übernimmst du das Datum mit einem Klick als Plandatum."
