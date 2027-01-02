@@ -314,6 +314,25 @@ After writing:
   part of a refresh; if they're ever touched for an unrelated reason, keep all
   three links and their order, and the status badge and QA-Status box.
 
+## Demonstration host names
+
+Each demonstration prompt uses its own address,
+`http://demo-<issue>-<run>.localhost:5274`, which `demoPrompt()` in
+`.qa-review/dashboard/app.js` creates on every click. Cookies and `localStorage`
+are therefore separate, and demonstrations can run side by side in one browser.
+
+- Cards, `app` and `logins[]` keep `http://127.0.0.1:5274`. The prompt replaces
+  that address in all its links and texts; never write a demonstration address
+  into a card.
+- `reviewer_session` in `.qa-review/test-data/qa_urls.py` accepts only
+  `http://127.0.0.1:5274` and these host names on port 5274.
+- The app stores the last project and the UI language per account. For sessions
+  signed in on a demonstration address, `.qa-review/test-data/qa_demo_sessions.py`
+  keeps both in the session, so two demonstrations with the same account do not
+  switch each other. The fixture data itself stays shared.
+- The prompt tells the agent what to do when the walkthrough was already run and
+  when the app restarts. Keep both rules when changing the prompt.
+
 ## Project cleanup
 
 Each refresh creates projects for its cards. Once a card has left the
