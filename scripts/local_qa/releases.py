@@ -56,7 +56,6 @@ def env():
         PYTHONPATH=os.pathsep.join(map(str, (TOOLS, DATA))),
         PYTHONDONTWRITEBYTECODE="1",
         DEV_BACKEND_ORIGIN="http://127.0.0.1:8274",
-        VITE_WS_BASE_URL="ws://127.0.0.1:8274",
         QA_REVIEW_PORT="4174",
     )
 

@@ -161,8 +161,9 @@ The frontend opens the socket on the page's own origin. The Vite dev server
 proxies `/ws` (with WebSocket upgrades, alongside `/api`) to the backend, so the
 connection stays same-origin and the session cookie is always sent - including
 over the LAN and regardless of whether the page was opened as `localhost` or
-`127.0.0.1`. Set `VITE_WS_BASE_URL` only for the production preview build, which
-has no proxy and must reach the ASGI backend directly.
+`127.0.0.1`. `vite preview` uses the same proxy; the local QA app relies on it,
+because every demonstration opens it on its own host name. The E2E builds set
+`VITE_WS_BASE_URL` to reach the ASGI backend directly.
 
 ## Redis-backed channel layer
 

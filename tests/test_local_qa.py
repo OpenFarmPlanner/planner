@@ -166,6 +166,10 @@ class LocalQAUpdateTests(unittest.TestCase):
         launch.assert_called_once_with("sync", False, "claude")
         run.assert_not_called()
 
+    def test_build_opens_sockets_on_the_page_origin(self):
+        # Demonstrations open the app on their own host names.
+        self.assertNotIn("VITE_WS_BASE_URL", qa.releases.env())
+
     def test_fetch_follows_main_without_switching_local_checkout(self):
         with tempfile.TemporaryDirectory() as tmp:
             remote = Path(tmp) / "origin"
