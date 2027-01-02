@@ -4,8 +4,8 @@
  * On public SEO pages the URL alone decides the rendered language
  * (`routeLanguage.ts`); the preference below is neither consulted nor changed
  * by visiting one. Everywhere else the resolution order is:
- *  1. the signed-in user's stored server-side preference (unless it is `auto`),
- *  2. the locally stored choice of a guest / not-yet-loaded session,
+ *  1. the signed-in user's stored server-side preference; `auto` means 3,
+ *  2. without a loaded user, the locally stored language,
  *  3. the detected browser language,
  *  4. English.
  *
@@ -19,9 +19,9 @@
  * covers a switch made while signed out, one made on a public page (which
  * skips the `/auth/me/` probe, so a signed-in user looks signed out there),
  * and one whose save failed. It is cleared only once the account holds it.
- * Otherwise the locally stored value is only promoted when the account has no
- * explicit preference (`auto`); an explicit account preference wins over it,
- * because that value may just be the cache of another account's preference.
+ * A locally stored value without that mark is only a copy of an account's
+ * preference and is never saved, also not to an account on `auto`: `auto` can
+ * be a deliberate choice, made in another browser (#3463).
  */
 
 import { useCallback, useContext, useEffect, useRef } from 'react';
@@ -30,7 +30,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AuthContext } from '../auth/authContextShared';
 import { updateUiLanguage } from '../auth/authApi';
-import { useRouteLanguage } from './routeLanguage';
+import { getRouteLanguage, useRouteLanguage } from './routeLanguage';
 import {
   AUTO_LANGUAGE,
   US_ENGLISH,
@@ -60,6 +60,17 @@ export interface LanguagePreferenceState {
   setPreference: (next: LanguagePreference) => void;
 }
 
+/**
+ * Switch to a signed-in user's language ahead of the render-driven switch, for
+ * the startup probe. Public pages keep the language their URL names.
+ */
+export async function applyAccountLanguage(accountValue: string | null | undefined): Promise<void> {
+  if (getRouteLanguage()) {
+    return;
+  }
+  await switchLanguage(resolveLanguage(readPendingLanguageChoice() ?? normalizeLanguagePreference(accountValue)));
+}
+
 export function useLanguagePreference(): LanguagePreferenceState {
   const { i18n } = useTranslation();
   // Read the context directly instead of via `useAuth`: the switcher also
@@ -78,10 +89,7 @@ export function useLanguagePreference(): LanguagePreferenceState {
   // old value never flashes in between (or wins after a failed save).
   const pendingChoice = user ? readPendingLanguageChoice() : null;
   const preference: LanguagePreference =
-    pendingChoice
-      ?? (accountPreference && accountPreference !== AUTO_LANGUAGE
-        ? accountPreference
-        : storedPreference ?? accountPreference ?? AUTO_LANGUAGE);
+    pendingChoice ?? accountPreference ?? storedPreference ?? AUTO_LANGUAGE;
   // Public pages render the language their URL names; the preference stays
   // untouched and applies again on the next non-public route.
   const routeLanguage = useRouteLanguage();
@@ -149,17 +157,11 @@ export function useLanguagePreference(): LanguagePreferenceState {
       writePendingLanguageChoice(null);
       return;
     }
-    const storedChoice = readStoredLanguagePreference();
-    const choiceToPromote =
-      unsavedChoice
-      ?? (storedChoice !== null && storedChoice !== AUTO_LANGUAGE && accountChoice === AUTO_LANGUAGE
-        ? storedChoice
-        : null);
-    if (choiceToPromote === null) {
+    if (unsavedChoice === null) {
       return;
     }
     // Not awaited: sign-in never waits on, or fails with, this save.
-    void saveToAccount(choiceToPromote);
+    void saveToAccount(unsavedChoice);
   }, [saveToAccount, user]);
 
   // Mirror the account preference into local storage so the *next* page load
@@ -169,10 +171,6 @@ export function useLanguagePreference(): LanguagePreferenceState {
   // then flips as soon as `/auth/me/` resolves — a visible flash of the wrong
   // language across the whole UI. `resolveInitialLanguage()` reads this cache
   // synchronously at boot, before the first paint, so the flip disappears.
-  //
-  // Ordering matters: this effect is declared after the promotion effect, so
-  // on the first commit for a user the promotion check still sees the guest's
-  // own choice rather than the value written here.
   useEffect(() => {
     if (!accountPreference || pendingChoice) {
       return;

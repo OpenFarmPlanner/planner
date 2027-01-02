@@ -171,9 +171,10 @@ the situation rather than in `crops.services`:
   so a contributor with several contributions can tell them apart, and
   `review_note` when the moderator wrote one (#2422). The note is plain text,
   rendered verbatim and never translated: in full on the history page,
-  clamped to three lines in the dropdowns. Only a decision on a published
-  entry links to it (`target_type` `public_crop`); a rejected draft cannot be
-  opened, so its notification carries the whole decision. Older
+  clamped to three lines in the dropdowns. A notification that carries the
+  contribution's ID opens that contribution under "Meine Beiträge"
+  (`getNotificationLink()`), whatever the decision; only a decision on a
+  published entry also targets that entry (`target_type` `public_crop`). Older
   notifications without `proposal` or `review_note` render as before.
   A field-group decision (#2415) adds `groups`: one
   `{fields, decision, note?}` per decided group, rendered as the applied and

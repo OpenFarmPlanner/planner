@@ -7,12 +7,18 @@
  * preference is loaded and saved through the account API.
  */
 
+import { useState } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AccountLanguageSelect, PublicLanguageSwitcher } from '../i18n/LanguageSwitcher';
-import { AUTO_LANGUAGE, LANGUAGE_STORAGE_KEY, readStoredLanguagePreference } from '../i18n/languages';
+import {
+  AUTO_LANGUAGE,
+  LANGUAGE_STORAGE_KEY,
+  PENDING_LANGUAGE_CHOICE_KEY,
+  readStoredLanguagePreference,
+} from '../i18n/languages';
 import i18n from '../i18n/config';
 import { AuthContext, type AuthContextValue } from '../auth/authContextShared';
 import type { AuthUser } from '../auth/types';
@@ -56,6 +62,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   window.localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+  window.localStorage.removeItem(PENDING_LANGUAGE_CHOICE_KEY);
   await i18n.changeLanguage('de');
 });
 
@@ -133,8 +140,21 @@ describe('AccountLanguageSelect', () => {
 
   it('saves a change to the account and applies it right away', async () => {
     const user = userEvent.setup();
-    const refreshUser = vi.fn(async () => buildUser({ ui_language: 'en' }));
-    renderWithAuth(<AccountLanguageSelect />, buildUser({ ui_language: AUTO_LANGUAGE }), refreshUser);
+    // Like AuthProvider, the reload replaces the user before it resolves.
+    function ReloadingAuth() {
+      const [account, setAccount] = useState(() => buildUser({ ui_language: AUTO_LANGUAGE }));
+      const refreshUser = async () => {
+        const saved = buildUser({ ui_language: 'en' });
+        setAccount(saved);
+        return saved;
+      };
+      return (
+        <AuthContext.Provider value={{ user: account, refreshUser } as unknown as AuthContextValue}>
+          <AccountLanguageSelect />
+        </AuthContext.Provider>
+      );
+    }
+    render(<ReloadingAuth />);
 
     await user.click(screen.getByRole('combobox'));
     await user.click(screen.getByRole('option', { name: 'English (UK)' }));
@@ -166,6 +186,7 @@ describe('AccountLanguageSelect', () => {
 
   it('promotes a guest choice to an account that has no explicit preference', async () => {
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
+    window.localStorage.setItem(PENDING_LANGUAGE_CHOICE_KEY, 'en');
     renderWithAuth(<AccountLanguageSelect />, buildUser({ ui_language: AUTO_LANGUAGE }));
 
     await waitFor(() => expect(updateUiLanguage).toHaveBeenCalledWith('en'));

@@ -1,0 +1,27 @@
+id = "3368-notification-dropdown-title-row"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Im Glockenmenü sind Titel und „Alle als gelesen markieren“ wieder vollständig sichtbar, auch neben einem Scrollbalken."
+
+[text.en]
+summary = "In the bell menu, the title and “Mark all as read” are fully visible again, also beside a scrollbar."
+
+[text.fr]
+summary = "Dans le menu de la cloche, le titre et l’action de lecture sont à nouveau entièrement visibles, même à côté d’une barre de défilement."
+
+[text.es]
+summary = "En el menú de la campana, el título y la acción de marcar como leídas se ven enteros, también junto a una barra de desplazamiento."
+
+[text.it]
+summary = "Nel menu della campanella, il titolo e l’azione per segnare come lette sono di nuovo visibili, anche accanto a una barra di scorrimento."
+
+[text.pt]
+summary = "No menu do sino, o título e a ação de marcar como lidas voltam a ver-se por inteiro, também junto a uma barra de deslocamento."
+
+[text.nl]
+summary = "In het belmenu zijn de titel en ‘Alles als gelezen markeren’ weer helemaal zichtbaar, ook naast een schuifbalk."
+
+[text.sv]
+summary = "I klockmenyn syns rubriken och ”Markera alla som lästa” i sin helhet igen, även bredvid en rullningslist."
