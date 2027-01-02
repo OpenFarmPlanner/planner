@@ -271,11 +271,14 @@ when the hotfix's `ci.yml` defines it, `postgres-migration-tests` with both
 not evidence. Run CI, CodeQL, independent code and security review and the full
 release E2E workflow for its exact head (always, whatever the risky-PR list says). A
 base whose `release-e2e.yml` is older than the one on main (for example one with
-four shards) must also carry the current `release-e2e.yml`,
-`scripts/ci/release_e2e_gate.py` and `tests/test_e2e_sharding.cjs` as reviewed patch
-paths, because the publisher requires the workflow to equal the one on main and the
-workflow runs that test. Release E2E and the configured live staging check remain
-production gates.
+four shards) must also carry the current `release-e2e.yml` and
+`scripts/ci/release_e2e_gate.py` as reviewed patch paths, because the publisher
+requires the workflow to equal the one on main. The workflow also runs
+`tests/test_e2e_sharding.cjs`, so carry that test and the files it reads: for
+v1.366.0 that is `scripts/ci/refresh_e2e_timings.cjs`, for older bases it can be
+more. Before opening the PR, `node --test tests/test_e2e_sharding.cjs
+tests/test_playwright_timings.cjs` must pass on the hotfix branch. Release E2E and
+the configured live staging check remain production gates.
 
 For code-review evidence, use a completed Claude code-review job for the exact
 backport PR, base and head with the bot's unedited `Claude code review found
