@@ -338,6 +338,72 @@ class BedOccupancyApiTest(ProjectApiTestCase):
         self.assertEqual(too_large.status_code, status.HTTP_409_CONFLICT, too_large.data)
         self.assertEqual(too_large.data['code'], 'bed_capacity_exceeded')
 
+    def test_remaining_area_lists_the_occupying_plans_largest_first(self):
+        kale = Crop.objects.create(
+            name='Grünkohl', variety='Halbhoher', project=self.project,
+            growth_duration_days=40, harvest_duration_days=60,
+        )
+        later = self.plan(date(2026, 3, 10), date(2026, 6, 1), date(2026, 6, 30), area='2')
+        largest = self.plan(
+            date(2026, 3, 20), date(2026, 6, 1), date(2026, 6, 20), area='5', crop=kale,
+        )
+        earlier = self.plan(date(2026, 3, 1), date(2026, 5, 1), date(2026, 6, 10), area='2')
+        self.plan(date(2026, 3, 1), date(2026, 5, 1), date(2026, 6, 10), area='0')
+        self.plan(date(2026, 8, 1), date(2026, 9, 1), date(2026, 9, 30), area='3')
+        edited = self.plan(date(2026, 3, 1), date(2026, 5, 1), date(2026, 6, 10), area='1')
+
+        data = self.remaining_area(
+            start_date='2026-04-01', end_date='2026-04-30', exclude_plan_id=edited.pk,
+        )
+
+        shown = [
+            (item['plan_id'], item['crop_label'], item['start_date'], item['end_date'])
+            for item in data['occupying_plans']
+        ]
+        self.assertEqual(shown, [
+            (
+                largest.pk, 'Grünkohl (Halbhoher)', '2026-03-20',
+                largest.harvest_end_date.isoformat(),
+            ),
+            (earlier.pk, 'Salat', '2026-03-01', earlier.harvest_end_date.isoformat()),
+            (later.pk, 'Salat', '2026-03-10', later.harvest_end_date.isoformat()),
+        ])
+
+    def test_occupying_plan_dates_are_the_ones_its_card_shows(self):
+        # The card keeps the planned start, although the field start was recorded later.
+        planned = self.plan(date(2026, 3, 1), date(2026, 5, 1), date(2026, 6, 10), area='3')
+        planned.actual_sowing_date = date(2026, 3, 8)
+        planned.save(update_fields=('actual_sowing_date',))
+        recorded_only = PlantingPlan.objects.create(
+            crop=self.salad, bed=self.full_bed, season=self.season, project=self.project,
+            area_usage_sqm=Decimal('2'), actual_sowing_date=date(2026, 3, 5),
+        )
+        perennial = PlantingPlan.objects.create(
+            crop=self.salad, bed=self.full_bed, season=self.season, project=self.project,
+            area_usage_sqm=Decimal('1'), planting_date=date(2026, 3, 2),
+            planning_type=PlantingPlan.PLANNING_TYPE_PERENNIAL, clearing_date=date(2028, 10, 31),
+        )
+
+        data = self.remaining_area(start_date='2026-04-01', end_date='2026-04-30')
+
+        periods = {
+            item['plan_id']: (item['start_date'], item['end_date'])
+            for item in data['occupying_plans']
+        }
+        self.assertEqual(
+            periods,
+            {
+                planned.pk: ('2026-03-01', self.card_harvest_end(planned)),
+                recorded_only.pk: ('2026-03-05', None),
+                perennial.pk: ('2026-03-02', '2028-10-31'),
+            },
+        )
+
+    def card_harvest_end(self, plan: PlantingPlan) -> str:
+        """The harvest end the plan API gives the card."""
+        response = self.client.get(f'/openfarmplanner/api/planting-plans/{plan.pk}/')
+        return str(response.data['harvest_end_date'])
+
     def test_remaining_area_reports_the_overlap_and_the_succession_limit(self):
         self.plan(date(2026, 3, 1), date(2026, 5, 1), date(2026, 7, 1))
 
@@ -630,6 +696,14 @@ class CalendarMoveCapacityApiTest(ProjectApiTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
         self.assertEqual(response.data['capacity']['unallocated_measured_area_sqm'], 15.0)
+        # The carried-over plan is named; the moved plan itself is not.
+        self.assertEqual(
+            [
+                (item['crop_label'], item['start_date'])
+                for item in response.data['capacity']['occupying_plans']
+            ],
+            [('Salat', '2025-12-01')],
+        )
 
     def test_an_unchecked_write_keeps_the_existing_behaviour(self):
         self.plan(date(2026, 4, 1), '30')

@@ -3705,6 +3705,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         plantsCount: parseLocalizedNumber(mobileCreateForm.plants_count, numberLocale),
         mode: "noRemainingArea",
         successionLimit: capacity.successionLimit,
+        occupyingPlans: capacity.occupyingPlans,
       });
       return { proceed: false };
     }
@@ -3738,7 +3739,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       cropId: Number(mobileCreateForm.crop) || undefined,
       plantsCount: parseLocalizedNumber(mobileCreateForm.plants_count, numberLocale),
       mode,
-      ...(mode === "bedLimit" ? {} : { successionLimit: capacity.successionLimit }),
+      ...(mode === "bedLimit" ? {} : {
+        successionLimit: capacity.successionLimit, occupyingPlans: capacity.occupyingPlans,
+      }),
     });
     return { proceed: false };
   };
@@ -5028,6 +5031,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 cropId: row.crop ?? undefined,
                 mode: "noRemainingArea",
                 successionLimit: capacity.successionLimit,
+                occupyingPlans: capacity.occupyingPlans,
                 cancelFocusField: "area_m2",
               });
               return false;
@@ -5055,7 +5059,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               cropId: row.crop ?? undefined,
               plantsCount: row.plants_count,
               mode,
-              ...(mode === "bedLimit" ? {} : { successionLimit: capacity.successionLimit }),
+              ...(mode === "bedLimit" ? {} : {
+                successionLimit: capacity.successionLimit, occupyingPlans: capacity.occupyingPlans,
+              }),
             });
             return false;
           })}
