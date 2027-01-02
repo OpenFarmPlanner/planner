@@ -4999,6 +4999,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               return true;
             }
             if (isIndividualPlacement(row)) return true;
+            // Read before waiting: a recalculation replaces the remembered suggestion (#3598).
+            const suggestedArea = areaSuggestion.isSuggestion(row);
             const capacity = await fetchCapacityForRow(row);
             if (!capacity) {
               return true;
@@ -5006,7 +5008,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             const maxKeyword = t("plantingPlans:placeholders.maxKeyword");
             const autoArea = isAutoAreaRequest(row.area_m2, maxKeyword);
             // A suggested area is taken as free now, even if its recalculation is still under way.
-            if (autoArea || (capacity.areaCapacityKnown && areaSuggestion.isSuggestion(row))) {
+            if (autoArea || (capacity.areaCapacityKnown && suggestedArea)) {
               if (!capacity.areaCapacityKnown) {
                 setAreaNotice({ severity: "warning", message: t("plantingPlans:areaValidation.maxAreaUnknown") });
                 return false;

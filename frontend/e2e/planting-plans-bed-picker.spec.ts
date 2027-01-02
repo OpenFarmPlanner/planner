@@ -115,6 +115,32 @@ test.describe('inline bed picker', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
+  for (const late of ['recalculation', 'save'] as const) {
+    test(`Enter right after the date saves the suggested area when the ${late} answer is late (#3598)`, async ({ page, request }) => {
+      await seedBeds(page, request, `bed-picker-fast-enter-${late}`);
+      const { row, input, chooseBed } = await addRow(page);
+      await chooseBed('Salat 1');
+      await expect(input('area_m2')).toHaveValue('18,8');
+
+      // The date asks the bed once for the suggestion, then saving asks it again.
+      let asked = 0;
+      await page.route('**/planting-plans/remaining-area/**', async route => {
+        asked += 1;
+        if (asked === (late === 'recalculation' ? 1 : 2)) await new Promise(resolve => setTimeout(resolve, 1000));
+        await route.continue();
+      });
+      const created = page.waitForResponse(response => response.request().method() === 'POST'
+        && new URL(response.url()).pathname === '/api/planting-plans/');
+      await input('planting_date').fill('20.04.2026');
+      await input('planting_date').press('Enter');
+
+      const saved = await (await created).json();
+      expect([Number(saved.area_usage_sqm), saved.plants_count]).toEqual([16.8, 67]);
+      await expect(row).toHaveCount(0);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    });
+  }
+
   test('saving a new row on a full bed explains it and returns to the area (#3457)', async ({ page, request }, testInfo) => {
     await seedBeds(page, request, 'bed-picker-full', false, 2);
     const { row, input, chooseBed } = await addRow(page);
