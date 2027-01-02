@@ -29,10 +29,13 @@ interface YieldSectionProps {
   t: TFunction;
   getFieldHighlightSx?: GetVarietyFieldHighlightSx;
   getFieldPinProps?: GetLibraryFieldPinProps;
+}
+
+interface YieldDetailFieldsProps extends YieldSectionProps {
   showDefaultHarvestUnit?: boolean;
 }
 
-export function YieldSection({ formData, errors, onChange, t, getFieldHighlightSx, getFieldPinProps, showDefaultHarvestUnit }: YieldSectionProps) {
+export function YieldSection({ formData, errors, onChange, t, getFieldHighlightSx, getFieldPinProps }: YieldSectionProps) {
   const measurements = useMeasurements();
   const yieldKind = expectedYieldKind(formData.harvest_method);
   const changeHarvestMethod = (method: Crop['harvest_method']) => {
@@ -97,28 +100,41 @@ export function YieldSection({ formData, errors, onChange, t, getFieldHighlightS
             ?? (formData.harvest_method ? undefined : t('form.expectedYieldChooseUnit'))}
           slotProps={{ input: { endAdornment: expectedYieldPin?.endAdornment } }}
         />
-        {showDefaultHarvestUnit && <FormControl sx={mergeVarietyFieldSx(formGridFieldSx,
-          getFieldHighlightSx?.('default_harvest_unit'))}>
-          <InputLabel>{t('form.defaultHarvestUnit')}</InputLabel>
-          <Select fullWidth label={t('form.defaultHarvestUnit')} value={formData.default_harvest_unit ?? ''}
-            onChange={event => onChange('default_harvest_unit', event.target.value as Crop['default_harvest_unit'])}>
-            <MenuItem value="">{t('noData')}</MenuItem>
-            {HARVEST_UNITS.map(unit => <MenuItem key={unit} value={unit}>{defaultHarvestUnitLabel(unit, t, measurements)}</MenuItem>)}
-          </Select>
-        </FormControl>}
-        {([
-          ['average_harvest_piece_weight_g', 'form.averageHarvestPieceWeight'],
-          ['average_harvest_bunch_weight_g', 'form.averageHarvestBunchWeight'],
-        ] as const).map(([field, label]) => {
-          const pin = getFieldPinProps?.(field);
-          return <MeasurementField key={field} kind="smallWeight"
-            label={t(label, { unit: measurements.unit('smallWeight') })} value={toFiniteNumber(formData[field])}
-            sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.(field), pin?.fieldSx)}
-            onValueChange={value => onChange(field, value)}
-            error={Boolean(errors[field])} helperText={errors[field]}
-            slotProps={{ input: { endAdornment: pin?.endAdornment } }} />;
-        })}
       </Box>
+    </>
+  );
+}
+
+/** Harvest unit and average harvest weights, as items of the caller's form grid. */
+export function YieldDetailFields({
+  formData, errors, onChange, t, getFieldHighlightSx, getFieldPinProps, showDefaultHarvestUnit,
+}: YieldDetailFieldsProps) {
+  const measurements = useMeasurements();
+
+  return (
+    <>
+      {showDefaultHarvestUnit && <FormControl sx={mergeVarietyFieldSx(formGridFieldSx,
+        getFieldHighlightSx?.('default_harvest_unit'))}>
+        <InputLabel shrink>{t('form.defaultHarvestUnit')}</InputLabel>
+        <Select fullWidth notched label={t('form.defaultHarvestUnit')} value={formData.default_harvest_unit ?? ''}
+          onChange={event => onChange('default_harvest_unit', event.target.value as Crop['default_harvest_unit'])}>
+          <MenuItem value="">{t('noData')}</MenuItem>
+          {HARVEST_UNITS.map(unit => <MenuItem key={unit} value={unit}>{defaultHarvestUnitLabel(unit, t, measurements)}</MenuItem>)}
+        </Select>
+      </FormControl>}
+      {([
+        ['average_harvest_piece_weight_g', 'form.averageHarvestPieceWeight'],
+        ['average_harvest_bunch_weight_g', 'form.averageHarvestBunchWeight'],
+      ] as const).map(([field, label]) => {
+        const pin = getFieldPinProps?.(field);
+        return <MeasurementField key={field} kind="smallWeight"
+          label={t(label, { unit: measurements.unit('smallWeight') })} value={toFiniteNumber(formData[field])}
+          sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.(field), pin?.fieldSx)}
+          onValueChange={value => onChange(field, value)}
+          error={Boolean(errors[field])} helperText={errors[field]}
+          // Both labels start alike; only above the field is there room for the part that differs.
+          slotProps={{ inputLabel: { shrink: true }, input: { endAdornment: pin?.endAdornment } }} />;
+      })}
     </>
   );
 }

@@ -34,6 +34,7 @@ test('edits an inherited color by keyboard and undoes a selected reset on a phon
     const detail = `/app/crops?cropId=${variety.id}`;
     await page.goto(`${detail}&action=edit`);
     const editor = page.getByRole('dialog', { name: de.form.editVarietyTitle, exact: true });
+    await editor.getByRole('button', { name: de.form.displayColor, exact: true }).press('Enter');
     await expect(editor.getByText(de.form.colorInherited, { exact: true })).toBeVisible();
     await expect(editor.getByText('#227744', { exact: true })).toBeVisible();
     const own = editor.getByRole('button', { name: de.form.colorUseOwn, exact: true });

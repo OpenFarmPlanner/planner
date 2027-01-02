@@ -292,7 +292,7 @@ class PullRequestLookupTests(unittest.TestCase):
 
     def test_main_reports_the_source_attempts_and_that_the_run_is_not_production_evidence(self):
         output = io.StringIO()
-        with redirect_stdout(output):
+        with patch.object(receipts, 'trusted_shard_count', return_value=4), redirect_stdout(output):
             self.assertEqual(receipts.main(['--pr', '7'], self.fetcher()), 0)
         text = output.getvalue()
         self.assertIn('shard 1/4: passed in attempt 2', text)
@@ -337,7 +337,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.text = WORKFLOW.read_text(encoding='utf-8')
 
     def test_shard_job_and_receipt_names_match_the_workflow(self):
-        self.assertIn('name: Full Chromium (shard ${{ matrix.shard }}/4)', self.text)
+        self.assertIn('name: Full Chromium (shard ${{ matrix.shard }}/5)', self.text)
         self.assertRegex('Full Chromium (shard 3/4)', receipts.SHARD_JOB)
         self.assertIn('name: release-shard-${{ matrix.shard }}-attempt-${{ github.run_attempt }}', self.text)
         self.assertRegex('release-shard-3-attempt-2', receipts.RECEIPT)
@@ -351,7 +351,7 @@ class WorkflowContractTests(unittest.TestCase):
 
     def test_the_trusted_shard_count_is_read_from_this_checkouts_workflow(self):
         self.assertEqual(receipts.TRUSTED_WORKFLOW, WORKFLOW)
-        self.assertEqual(receipts.trusted_shard_count(), 4)
+        self.assertEqual(receipts.trusted_shard_count(), 5)
         name = 'name: Full Chromium (shard ${{ matrix.shard }}/%d)'
         with tempfile.TemporaryDirectory() as root:
             workflow = Path(root) / 'release-e2e.yml'

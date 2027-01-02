@@ -6,7 +6,7 @@ A moderação revê o que outras pessoas contribuem para a biblioteca de cultura
 
 ### Aceitar o convite e indicar os dados da equipa
 
-Um admin da biblioteca de culturas pode enviar um convite. A notificação leva a **Definições da conta**, secção **Ajudar na moderação**. Aí indica-se um **Nome na equipa de moderação** e pelo menos um idioma em **Idiomas em que podes moderar**. A função só fica ativa depois de **Aceitar convite**; **Recusar** não altera nada. Sem convite, é possível candidatar-se no mesmo local (**Enviar pedido**); a decisão chega por notificação, com o motivo, se houver.
+Um admin da biblioteca de culturas pode enviar um convite. A notificação leva a **Definições da conta**, secção **Ajudar na moderação**. Aí indica-se um **Nome na equipa de moderação** e pelo menos um idioma em **Idiomas em que pode moderar**. A função só fica ativa depois de **Aceitar convite**; **Recusar** não altera nada. Sem convite, é possível candidatar-se no mesmo local (**Enviar pedido**); a decisão chega por notificação, com o motivo, se houver.
 
 As outras pessoas da moderação veem o nome na equipa e os idiomas, mas não o endereço de e-mail. Ambos podem ser alterados a qualquer momento nas definições da conta.
 
@@ -172,7 +172,7 @@ Assinalar contribuições abertas (no máximo 50) e escolher **Aprovar … contr
 
 Os filtros limitam a lista por pessoa, tipo, cultura, data de envio e sugestão da IA.
 
-Um clique no cabeçalho de uma coluna ordena a lista, outro clique inverte a ordem: as contribuições por **Registo**, **Tipo**, **Proposto por** ou **Data** (na vista **Rejeitadas**: **Rejeitada em**). Em ecrãs estreitos, escolhe a ordem em **Ordenar por**, junto aos filtros. Também podes ordenar as propostas de espécies cultivadas, as culturas removidas e os pedidos de moderação. O teu navegador memoriza a ordem; os filtros não são guardados.
+Um clique no cabeçalho de uma coluna ordena a lista, outro clique inverte a ordem: as contribuições por **Registo**, **Tipo**, **Proposto por** ou **Data** (na vista **Rejeitadas**: **Rejeitada em**). Em ecrãs estreitos, escolha a ordem em **Ordenar por**, junto aos filtros. Também pode ordenar as propostas de espécies cultivadas, as culturas removidas e os pedidos de moderação. O seu navegador memoriza a ordem; os filtros não são guardados.
 
 ### Pacotes de alterações
 

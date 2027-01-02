@@ -27,7 +27,8 @@ They are not species-invariant. They
 participate in library publication, import, edits/proposals, revisions,
 update differences, explicit field sync and local pinning.
 
-The shared crop form offers a Germination block after the time windows: the
+The shared crop form offers a Germination section (closed while empty, see
+[crop detail](./crop-detail.md#edit-form-3327)) after the time windows: the
 optimal temperature and the germination time are one range field each
 (`RangeField`, "Von"/"Bis" inside one outlined field), the minimum
 temperature is a plain field beside them. Temperature pretreatment follows,

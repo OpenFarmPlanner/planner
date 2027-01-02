@@ -80,13 +80,49 @@ A cultivation method alone does not create an empty seed-demand section. Existin
 seed quantities, project safety margins, legacy quantities and local pin/variety
 markers remain in their respective groups.
 
-In the project editor, seasonal time windows follow the duration fields. Life
-cycle and the perennial standing time appear together before time planning. Both read views show their effective values under General
-information. Site and plant health groups light, water, winter hardiness,
+### Edit form (#3327)
+
+The crop form and the library edit form keep every field but have their own
+order (`crops/CropForm.tsx`). The values planning works with are always
+visible: name, variety, cultivation type, durations, planning-type tabs,
+spacing, yield and seed demand (with the thousand-kernel weight). Everything
+else follows in collapsible sections (`crops/sections/CropFormSection.tsx`):
+
+1. Weitere Angaben: Latin name, seed type, tags, life cycle, sowing depth,
+   plant diameter, default harvest unit, piece and bunch weight
+2. Kulturspezifische Eigenschaften
+3. Fruchtfolge-Eigenschaften
+4. Saisonale Zeiträume (project only; holds the harvest windows only when there
+   are no planning-type tabs, otherwise they stay in the single-cycle tab)
+5. Keimung
+6. Standort und Pflanzengesundheit
+7. Mischkultur
+8. Anzeigefarbe (project only)
+9. Notizen
+
+A section is closed while it holds nothing. It is open, or opens as soon as it
+gets content (loaded values), when any of its fields shows a value, including a
+value a variety inherits. The colour section is the exception: every crop gets a
+colour assigned, so only a variety's own colour opens it. A section never closes
+by itself, and its fields stay mounted while closed. A deep link
+(`?action=edit&focus=<field>`, matched against `data-demand-field`) and a failed
+submit open the section before focusing the field
+(`crops/openCropFormSections.ts`).
+
+A Sorte with a general Kultur that holds cultivation types of its own has **Use
+crop value** below the field (#2705). It shows the Kultur's types at once and the
+save sends `cultivation_types: []` with an empty `cultivation_type`, so the Sorte
+inherits again. Picking a type afterwards stores an own value, even one equal to
+the Kultur's (#2664). Emptying the selection on such a Sorte is a field error
+instead of silently storing the `pre_cultivation` default of crops without a
+general Kultur.
+
+Both read views show the effective life cycle and perennial standing time under
+General information. Site and plant health groups light, water, winter hardiness,
 pest/disease assignments and the existing prevention/general notes. Assignments
 use a field label within that section, with the main heading also visible when
-assignments are its only filled field. Identity, spacing, yield and germination retain their shared
-form order; project tags, rotation breaks, timing windows, tasks and supplier data
+assignments are its only filled field. Identity, spacing, yield and germination keep the same
+order in both read views; project tags, rotation breaks, timing windows, tasks and supplier data
 and library metadata remain in their own contexts. Project crop details and
 forms show the effective display colour. Varieties start with the colour of
 their general crop and can save or reset an individual colour. Crop selection

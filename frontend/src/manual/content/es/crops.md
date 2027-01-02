@@ -4,7 +4,9 @@ En **Mis cultivos** mantienes los cultivos que produces con sus propiedades prin
 
 1. Añade un cultivo con el icono más o toma uno de la [biblioteca de cultivos](manual:crops#biblioteca-de-cultivos).
 2. Selecciona un cultivo en la lista para ver y editar sus detalles.
-3. Añade **variedades** a un cultivo. Lo que no introduces en una variedad se toma del cultivo.
+3. Añade **variedades** a un cultivo. Lo que no introduces en una variedad se toma del cultivo. Si una variedad tiene tipos de cultivo propios, **Usar el valor del cultivo** bajo **Tipo de cultivo** restablece los del cultivo; la variedad sigue entonces también los cambios posteriores.
+
+El formulario muestra primero los valores con los que calcula la planificación: nombre, variedad, tipo de cultivo, duraciones, distancias, rendimiento y necesidad de semillas. El resto aparece después en secciones como **Más información** o **Germinación**. Una sección permanece cerrada mientras no contenga valores; el color que un cultivo recibe automáticamente no cuenta.
 
 El menú del cultivo ofrece más acciones, como versiones, exportación o eliminación.
 
@@ -12,7 +14,7 @@ El menú del cultivo ofrece más acciones, como versiones, exportación o elimin
 
 Los periodos de **semillero**, **siembra directa** y **trasplante** indican las decenas del mes o las semanas habituales del año. Sirven como indicación al planificar las series.
 
-- Los periodos de **Cosecha** aparecen al final en el formulario. Si tiene las pestañas **Cultivo de ciclo único** y **Cultivo permanente**, están en la pestaña **Cultivo de ciclo único**.
+- En el formulario, los periodos de **Cosecha** están en la pestaña **Cultivo de ciclo único** si tiene las pestañas **Cultivo de ciclo único** y **Cultivo permanente**; si no, aparecen al final de la sección **Periodos estacionales**.
 - Puedes limitar un periodo a un entorno de cultivo: campo abierto, túnel o invernadero. Las series en parcelas con ese entorno usan entonces esos periodos; si no, los generales.
 - La **duración del cultivo** cuenta los días hasta el inicio de la cosecha: desde la siembra en el bancal en la siembra directa, desde la fecha de plantación en el trasplante. Si un cultivo ofrece los dos tipos de cultivo, el formulario tiene un campo para cada uno. Las fichas de la biblioteca de cultivos también tienen los dos valores.
 - La **duración de la cosecha** cuenta los días entre el inicio y el fin de la cosecha de una serie.

@@ -1,11 +1,11 @@
-import { Alert, Box, Button, FormControl, InputLabel, MenuItem, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, FormControl, InputLabel, MenuItem, TextField } from '@mui/material';
 import type { TFunction } from 'i18next';
 
 import { LocalizedDecimalField } from '../../components/inputs/LocalizedDecimalField';
 import { TypeaheadSelect as Select } from '../../components/inputs/TypeaheadSelect';
 import type { GetLibraryFieldPinProps } from '../libraryFieldPinProps';
 import {
-  invalidSpecificPropertyKeys, specificPropertyDefinitions,
+  hasSpecificPropertiesSection, invalidSpecificPropertyKeys, specificPropertyDefinitions,
   type SpecificProperties, type SpecificPropertyValue,
 } from '../specificProperties';
 import { formGridFieldSx, formGridSx } from './styles';
@@ -23,7 +23,7 @@ interface Props {
 export function SpecificPropertiesSection({ profile, values = {}, onChange, t, errors = {}, getFieldPinProps }: Props) {
   const definitions = specificPropertyDefinitions(profile);
   const invalid = invalidSpecificPropertyKeys(profile, values);
-  if (!Object.keys(definitions).length && !invalid.length) return null;
+  if (!hasSpecificPropertiesSection(profile, values)) return null;
   const hasIncompatibleError = invalid.some((key) => Boolean(errors[`specific_properties.${key}`]));
   const change = (key: string, value: SpecificPropertyValue | null) => {
     const next = { ...values };
@@ -32,10 +32,6 @@ export function SpecificPropertiesSection({ profile, values = {}, onChange, t, e
     onChange(next);
   };
   return <>
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
-      <Typography variant="h6">{t('specificProperties.title')}</Typography>
-      {getFieldPinProps?.('specific_properties')?.button}
-    </Box>
     {invalid.length ? <Alert
       severity="warning"
       data-entry-invalid={hasIncompatibleError ? 'true' : undefined}

@@ -1,4 +1,4 @@
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import type { Crop } from '../../api/types';
 import type { TFunction } from 'i18next';
 import { LazyRichTextEditor } from '../../components/data-grid/LazyRichTextEditor';
@@ -15,15 +15,11 @@ interface NotesSectionProps {
 
 export function NotesSection({ formData, onChange, t, label, getFieldPinProps }: NotesSectionProps) {
   const editorLabel = label ?? t('form.notes');
-  // The rich-text editor has no adornment slot: the pin sits next to the heading.
+  // The rich-text editor has no adornment slot: the caller puts the pin button beside the heading.
   const notesPin = getFieldPinProps?.('notes');
 
   return (
     <Box sx={{ minWidth: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1, mb: 1 }}>
-        <Typography variant="h6">{editorLabel}</Typography>
-        {notesPin?.button}
-      </Box>
       <Box
         sx={notesPin?.pinned ? {
           border: 2,

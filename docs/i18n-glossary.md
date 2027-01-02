@@ -40,9 +40,13 @@ for a crop’s site requirements.
 | FR | *vous* throughout | *vous* |
 | ES | *tú* | *usted* |
 | IT | *tu* | *Lei* |
-| PT (pt-PT) | neutral/polite third person, no *você* | third person, *o Utilizador* |
+| PT (pt-PT) | neutral/polite third person, no *você*; instructions as *Selecione*, not *Seleciona* | third person, *o Utilizador* |
 | NL | *je* | *u* |
 | SV | *du* | *du* |
+
+`i18nFormOfAddress.test.ts` finds the common informal forms in French and
+Portuguese. Example prompts for an AI assistant in the manual stay informal: the
+user says them.
 
 The provider speaks as **we** everywhere: *wir* / *we* / *nous* /
 *nosotros*.

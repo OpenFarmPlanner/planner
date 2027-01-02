@@ -190,8 +190,8 @@ for step-by-step procedures of recurring tasks, see the skills in
   offers them, the plan > method > Sorte > Kultur value order, the plan's
   cultivation type, history, restore and exports.
 - **[Crop Detail](./crop-detail.md)** — the read views of a crop on the
-  crops page and in the crop library: section order (the crop form's) and
-  which values and sections are hidden while empty.
+  crops page and in the crop library: section order, which values and sections
+  are hidden while empty, and which sections of the edit form start closed.
 - **[Crop Tags](./crop-tags.md)** — the user's own tags on
   crops for filtering: normalization, inheritance by Sorten, the spreadsheet
   column, and why they stay out of the crop library.

@@ -4,7 +4,9 @@ Em **As minhas culturas** mantém as culturas que cultiva, com as suas proprieda
 
 1. Adicione uma cultura com o ícone de mais ou obtenha-a na [biblioteca de culturas](manual:crops#biblioteca-de-culturas).
 2. Selecione uma cultura na lista para ver e editar os detalhes.
-3. Adicione **variedades** a uma cultura. O que não for indicado numa variedade é obtido da cultura.
+3. Adicione **variedades** a uma cultura. O que não for indicado numa variedade é obtido da cultura. Se uma variedade tiver tipos de cultivo próprios, **Utilizar valor da cultura** por baixo de **Tipo de cultivo** repõe os da cultura; a variedade passa então a seguir também as alterações posteriores.
+
+O formulário mostra primeiro os valores com que o planeamento calcula: nome, variedade, tipo de cultivo, durações, distâncias, rendimento e sementes. O restante surge depois em secções como **Mais informações** ou **Germinação**. Uma secção fica fechada enquanto não tiver valores; a cor atribuída automaticamente a uma cultura não conta.
 
 O menu da cultura oferece mais ações, como versões, exportação ou eliminação.
 
@@ -12,7 +14,7 @@ O menu da cultura oferece mais ações, como versões, exportação ou eliminaç
 
 Os períodos de **viveiro**, **sementeira direta** e **transplantação** indicam os decêndios ou as semanas de calendário habituais do ano. Servem de orientação no planeamento das séries.
 
-- Os períodos de **Colheita** aparecem no fim no formulário. Se este tiver os separadores **Cultura de ciclo único** e **Cultura permanente**, estão no separador **Cultura de ciclo único**.
+- No formulário, os períodos de **Colheita** estão no separador **Cultura de ciclo único** se este tiver os separadores **Cultura de ciclo único** e **Cultura permanente**; caso contrário, aparecem no fim da secção **Períodos sazonais**.
 - Um período pode ser limitado a um ambiente de cultivo: ar livre, túnel ou estufa. As séries em parcelas com esse ambiente usam então esses períodos; as restantes, os gerais.
 - A **duração da cultura** conta os dias até ao início da colheita: desde a sementeira no canteiro na sementeira direta, desde a data de transplantação na transplantação. Se uma cultura tiver os dois tipos de cultivo, o formulário tem um campo para cada um. As entradas da biblioteca de culturas também têm os dois valores.
 - A **duração da colheita** conta os dias entre o início e o fim da colheita de uma série.
@@ -23,7 +25,7 @@ Se cultiva uma cultura de várias formas, por exemplo cebolas de semente e de bo
 
 - Cada método tem um nome, um **Tipo de cultivo** e as suas próprias durações, distâncias e períodos sazonais. Um campo vazio usa o valor da cultura, mostrado a cinzento no campo.
 - Com **Editar** altera um método. No menu ao lado pode escolher **Duplicar**, por exemplo como ponto de partida para um método semelhante, movê-lo ou escolher **Eliminar**. As séries com um método eliminado voltam a usar os valores da cultura.
-- As variedades usam os métodos de cultivo da sua cultura; edita-os na cultura.
+- As variedades usam os métodos de cultivo da sua cultura; edite-os na cultura.
 - Numa [série](manual:planting-plans) escolhe o método cujos valores ela usa.
 - A secção mostra cada método com os seus valores e os seus períodos no ano.
 

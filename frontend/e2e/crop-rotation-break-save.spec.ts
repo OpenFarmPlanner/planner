@@ -1,8 +1,13 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import nl from '../src/i18n/locales/nl/crops.json' with { type: 'json' };
 import { SUPPORTED_LANGUAGES } from '../src/i18n/languages';
 import { apiRequest, loginWithDeterministicProject, resetE2EScenario } from './utils';
 
 type CropRow = { id: number; rotation_break_years: number | null; effective_rotation_break_years: number | null };
+
+async function openRotationSection(dialog: Locator) {
+  await dialog.getByRole('button', { name: 'Fruchtfolge-Eigenschaften', exact: true }).click();
+}
 
 async function openCropEditor(page: Page, id: number, variety: boolean) {
   await page.goto(`/app/crops?cropId=${id}&action=edit`);
@@ -46,6 +51,8 @@ test('seed requirements save and reopen without overriding explicit, inherited o
       [unset, null, null, false],
     ] as const) {
       const dialog = await openCropEditor(page, crop.id, variety);
+      // Only a crop without any rotation value has its section closed (#3327).
+      if (crop === unset) await openRotationSection(dialog);
       const rotation = dialog.getByRole('textbox', { name: 'Anbaupause (Jahre)' });
       await expect(rotation).toHaveValue(variety || stored !== null ? '4' : '');
       if (variety) await expect(rotation).toBeDisabled();
@@ -224,6 +231,7 @@ test('seed requirements save and reopen without overriding explicit, inherited o
       await expect(reopened.getByRole('combobox').filter({ hasText: 'Korn / Pflanze' })).toBeVisible();
       await expect(reopened.getByRole('textbox', { name: 'Sicherheitszuschlag für Saatgut (%)' })).toHaveValue('10');
       await expect(reopened.getByRole('textbox', { name: /1000-Korn-Gewicht/ })).toHaveValue('4,2');
+      if (crop === unset) await openRotationSection(reopened);
       const reopenedRotation = reopened.getByRole('textbox', { name: 'Anbaupause (Jahre)' });
       await expect(reopenedRotation).toHaveValue(variety || stored !== null ? '4' : '');
       if (crop === family) await expect(reopenedRotation).toHaveAttribute('placeholder', '4');
@@ -270,6 +278,7 @@ test('vascular plant families are searchable, preserve canonical identities, and
     const dialog = page.getByRole('dialog', { name: 'Gewas bewerken' });
     await expect(dialog).toBeVisible();
 
+    await dialog.getByRole('button', { name: nl.form.sectionCropRotation, exact: true }).click();
     const familyInput = dialog.getByRole('combobox', { name: 'Plantenfamilie' });
     await familyInput.click();
     const listbox = page.getByRole('listbox');

@@ -70,6 +70,10 @@ export interface TimingSectionProps {
   harvestWindowsSection?: ReactNode;
   getFieldHighlightSx?: GetVarietyFieldHighlightSx;
   getFieldPinProps?: GetLibraryFieldPinProps;
+  /** A Sorte with a general crop: an emptied selection stays empty instead of defaulting. */
+  inheritsCultivationTypes?: boolean;
+  /** Offered while the Sorte holds cultivation types of its own. */
+  onResetCultivationTypes?: () => void;
 }
 
 export function TimingSection({
@@ -89,6 +93,8 @@ export function TimingSection({
   harvestWindowsSection,
   getFieldHighlightSx,
   getFieldPinProps,
+  inheritsCultivationTypes = false,
+  onResetCultivationTypes,
 }: TimingSectionProps) {
   const theme = useTheme();
   const isCompact = useMediaQuery(theme.breakpoints.down('sm'));
@@ -118,6 +124,7 @@ export function TimingSection({
   const selectedCultivationTypes = formData.cultivation_types?.length
     ? formData.cultivation_types
     : (formData.cultivation_type ? [formData.cultivation_type as CultivationType] : []);
+  const cultivationTypeFallback = inheritsCultivationTypes ? '' : 'pre_cultivation';
   const isDirectSowingOnly = selectedCultivationTypes.length === 1 && selectedCultivationTypes[0] === 'direct_sowing';
   const growthDurations = growthDurationInputs(formData, errors);
   // Only transplants are propagated, so their duration is the one to compare.
@@ -360,7 +367,7 @@ export function TimingSection({
             onChange={e => {
               const values = (e.target.value as CultivationType[]).filter(Boolean);
               onChange('cultivation_types', values);
-              onChange('cultivation_type', values[0] || 'pre_cultivation');
+              onChange('cultivation_type', values[0] || cultivationTypeFallback);
             }}
             renderValue={(selected) => {
               const values = selected as CultivationType[];
@@ -381,6 +388,21 @@ export function TimingSection({
             </MenuItem>
           </Select>
           {errors.cultivation_types ? <FormHelperText>{errors.cultivation_types}</FormHelperText> : null}
+          {onResetCultivationTypes ? (
+            <Button
+              type="button"
+              size="small"
+              sx={{ alignSelf: 'flex-start' }}
+              aria-describedby="cultivation-type-label"
+              onClick={(event) => {
+                // The button goes away with the own value; keep the keyboard on the field.
+                event.currentTarget.parentElement?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+                onResetCultivationTypes();
+              }}
+            >
+              {t('hierarchy.useCropValue')}
+            </Button>
+          ) : null}
         </FormControl>
         <TextField
           data-demand-field="propagation_duration_days"

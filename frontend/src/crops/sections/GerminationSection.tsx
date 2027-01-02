@@ -2,7 +2,7 @@ import { MeasurementField } from '../../components/inputs/MeasurementField';
 import { MeasurementRangeField } from '../../components/inputs/MeasurementRangeField';
 import { useMeasurements } from '../../hooks/useMeasurements';
 import { RangeField } from '../../components/inputs/RangeField';
-import { Alert, Box, FormControl, FormHelperText, InputLabel, MenuItem, TextField, Typography } from '@mui/material';
+import { Alert, Box, FormControl, FormHelperText, InputLabel, MenuItem, TextField } from '@mui/material';
 import type { TFunction } from 'i18next';
 import type { Crop } from '../../api/types';
 import { TypeaheadSelect as Select } from '../../components/inputs/TypeaheadSelect';
@@ -79,7 +79,6 @@ export function GerminationSection({ formData, errors, onChange, t, getFieldHigh
   const treatmentPin = getFieldPinProps?.('germination_pretreatment');
   return (
     <>
-      <Typography variant="h6" sx={{ mt: 1 }}>{t('germination.title')}</Typography>
       <Box sx={formGridSx}>
         {range(t('germination.optimalTemperature', { unit: temperatureUnit }), 'germination_temperature_optimal_min_c', 'germination_temperature_optimal_max_c', 'temperature')}
         <MeasurementField

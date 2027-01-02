@@ -9,7 +9,7 @@ import type { YieldBounds } from '../crops/cropMeasurements';
 import { withStoredMeasurements } from '../crops/storedMeasurements';
 import { GerminationSection } from '../crops/sections/GerminationSection';
 import { SeedingSection } from '../crops/sections/SeedingSection';
-import { SpacingSection } from '../crops/sections/SpacingSection';
+import { SpacingDetailFields, SpacingSection } from '../crops/sections/SpacingSection';
 import { SupplierOffersSection } from '../crops/sections/SupplierOffersSection';
 import { YieldSection } from '../crops/sections/YieldSection';
 import { useSupplierOfferEntries } from '../crops/supplierOfferEntries';
@@ -56,7 +56,7 @@ const field = (name: string) => screen.getByLabelText(name);
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
 
 describe('crop form sections in US customary units', () => {
-  const spacing = (props: SectionProps) => <SpacingSection {...props} showEstimatedCanopy />;
+  const spacing = (props: SectionProps) => <><SpacingSection {...props} /><SpacingDetailFields {...props} showEstimatedCanopy /></>;
 
   it('keep 2.5 in and 1/8 in as typed, and restore the opened value', () => {
     renderSection(spacing, { row_spacing_cm: 25, sowing_depth_cm: 2, sowing_depth_max_cm: 3 });

@@ -572,12 +572,12 @@
       "load": "Impossible de charger les pertes de culture.",
       "save": "Impossible d’enregistrer la perte.",
       "delete": "Impossible de supprimer la perte.",
-      "date": "Saisis une date valide.",
-      "cause": "Choisis une cause.",
-      "percent": "Saisis un pourcentage de 0 à 100 avec trois décimales au maximum.",
-      "plants": "Saisis un nombre entier de plants, à partir de zéro.",
-      "sqm": "Saisis une surface positive ou nulle avec trois décimales au maximum.",
-      "sqft": "Saisis une surface positive ou nulle avec deux décimales au maximum."
+      "date": "Saisissez une date valide.",
+      "cause": "Choisissez une cause.",
+      "percent": "Saisissez un pourcentage de 0 à 100 avec trois décimales au maximum.",
+      "plants": "Saisissez un nombre entier de plants, à partir de zéro.",
+      "sqm": "Saisissez une surface positive ou nulle avec trois décimales au maximum.",
+      "sqft": "Saisissez une surface positive ou nulle avec deux décimales au maximum."
     },
     "applySelectedPlants_one": "Utiliser {{count}} plant sélectionné comme quantité perdue",
     "applySelectedPlants_many": "Utiliser {{count}} plants sélectionnés comme quantité perdue",

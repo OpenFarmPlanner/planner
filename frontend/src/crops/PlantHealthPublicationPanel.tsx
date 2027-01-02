@@ -67,7 +67,7 @@ export function PlantHealthPublicationPanel(props: Props) {
     return <Stack spacing={2}>
       <Alert severity="info">
         {t('plantHealth.publication.inherited', { name: source?.name ?? props.crop.name })}
-        {!source ? <> <Link component={RouterLink} to={`/app/crops?cropId=${props.crop.general_crop}&action=edit`} onClick={props.onNavigate}>
+        {!source ? <> <Link component={RouterLink} to={`/app/crops?cropId=${props.crop.general_crop}&action=edit&focus=plant_health`} onClick={props.onNavigate}>
           {t('plantHealth.publication.editGeneral')}
         </Link></> : null}
       </Alert>

@@ -1,0 +1,28 @@
+id = "3327-crop-form-sections"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Im Kulturformular stehen die Werte für die Planung sofort da. Weitere Angaben sind zugeklappt, solange sie leer sind."
+
+[text.en]
+summary = "The crop form now shows the values for planning straight away. Other details stay closed while they are empty."
+
+[text.fr]
+summary = "Le formulaire de culture montre d’emblée les valeurs utiles au plan. Les autres informations restent fermées tant qu’elles sont vides."
+
+[text.es]
+summary = "El formulario de cultivo muestra ya los valores para planificar. Los demás datos permanecen cerrados mientras estén vacíos."
+
+[text.it]
+summary = "Il modulo della coltura mostra subito i valori per la pianificazione. Gli altri dati restano chiusi finché sono vuoti."
+
+[text.pt]
+summary = "O formulário da cultura mostra logo os valores para o planeamento. Os restantes dados ficam fechados enquanto estiverem vazios."
+
+[text.nl]
+summary = "Het gewasformulier toont meteen de waarden voor de planning. Andere gegevens blijven dichtgeklapt zolang ze leeg zijn."
+
+[text.sv]
+summary = "Grödformuläret visar direkt värdena för planeringen. Övriga uppgifter är stängda så länge de är tomma."
