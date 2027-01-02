@@ -1112,6 +1112,11 @@ runner totals, are linked in [PR #1111](https://github.com/OpenFarmPlanner/plann
 Runner variance is visible between the historical and instrumented baselines;
 compare cache conditions and retries, not estimates alone.
 
+Since #3558 the fixture endpoint hashes the one password of all fixture users
+only once per server process. Before, every test hashed it three times. One
+`setup` action took 410 ms before and 42 ms after on a local 4-core machine.
+Signing in still checks the password with the production hasher.
+
 ### Duration-aware file partitions
 
 `.github/workflows/release-e2e.yml` calls
