@@ -73,6 +73,10 @@ test.describe('crop create dialog responsive identity row', () => {
     await expectOneRow([botanicalBox, tagsBox]);
     await expect(checkbox).toBeDisabled();
 
+    // On a tablet the empty field's label would run under its info button.
+    await page.setViewportSize({ width: 768, height: 900 });
+    await expectFloatingLabel(dialog.getByRole('textbox', { name: '1000-Korn-Gewicht (g)', exact: true }));
+
     await dialog.getByLabel('Sorte (optional)').fill('Nantaise');
     await expect(checkbox).toBeEnabled();
   });

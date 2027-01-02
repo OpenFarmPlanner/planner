@@ -115,8 +115,8 @@ export function YieldDetailFields({
     <>
       {showDefaultHarvestUnit && <FormControl sx={mergeVarietyFieldSx(formGridFieldSx,
         getFieldHighlightSx?.('default_harvest_unit'))}>
-        <InputLabel>{t('form.defaultHarvestUnit')}</InputLabel>
-        <Select fullWidth label={t('form.defaultHarvestUnit')} value={formData.default_harvest_unit ?? ''}
+        <InputLabel shrink>{t('form.defaultHarvestUnit')}</InputLabel>
+        <Select fullWidth notched label={t('form.defaultHarvestUnit')} value={formData.default_harvest_unit ?? ''}
           onChange={event => onChange('default_harvest_unit', event.target.value as Crop['default_harvest_unit'])}>
           <MenuItem value="">{t('noData')}</MenuItem>
           {HARVEST_UNITS.map(unit => <MenuItem key={unit} value={unit}>{defaultHarvestUnitLabel(unit, t, measurements)}</MenuItem>)}
@@ -132,7 +132,8 @@ export function YieldDetailFields({
           sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.(field), pin?.fieldSx)}
           onValueChange={value => onChange(field, value)}
           error={Boolean(errors[field])} helperText={errors[field]}
-          slotProps={{ input: { endAdornment: pin?.endAdornment } }} />;
+          // Both labels start alike; only above the field is there room for the part that differs.
+          slotProps={{ inputLabel: { shrink: true }, input: { endAdornment: pin?.endAdornment } }} />;
       })}
     </>
   );

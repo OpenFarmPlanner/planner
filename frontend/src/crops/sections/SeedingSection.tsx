@@ -208,6 +208,8 @@ export function SeedingSection({
           error={Boolean(errors.thousand_kernel_weight_g)}
           helperText={errors.thousand_kernel_weight_g}
           slotProps={{
+            // Stays above the field, where it does not run under the info button.
+            inputLabel: { shrink: true },
             input: {
               endAdornment: buildFieldEndAdornment(
                 <FieldInfoButton

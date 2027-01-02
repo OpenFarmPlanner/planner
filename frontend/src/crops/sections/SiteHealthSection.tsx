@@ -53,10 +53,11 @@ export function SiteHealthSection({
     <>
       <Box sx={formGridSx}>
         <FormControl sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('light_requirement'), lightPin?.fieldSx)}>
-          <InputLabel id="crop-light-requirement-label">{lightLabel}</InputLabel>
+          <InputLabel id="crop-light-requirement-label" shrink>{lightLabel}</InputLabel>
           <Select
             labelId="crop-light-requirement-label"
             label={lightLabel}
+            notched
             multiple
             value={light}
             endAdornment={lightPin?.endAdornment}
