@@ -1,7 +1,7 @@
 import { expect, test, type Download, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { strFromU8, unzipSync } from 'fflate';
-import { apiRequest, loginWithDeterministicProject, resetE2EScenario } from './utils';
+import { apiRequest, loginWithDeterministicProject, resetE2EScenario, waitForPageStable } from './utils';
 import crops from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import navigation from '../src/i18n/locales/de/navigation.json' with { type: 'json' };
 
@@ -320,6 +320,8 @@ test('export dialog stacks actions on 320px phones and keeps row layout at 375px
   // Crops export dialog: 320px stacked, resize to 375px switches back to row.
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/app/crops');
+  // The season switch grows once the seasons are loaded and moves this button.
+  await waitForPageStable(page);
   await page.getByRole('button', { name: navigation.cropActions.openImportExport, exact: true }).click();
   await page.getByRole('menuitem', { name: navigation.commandPalette.allPageShortcuts.crops.exportAll }).click();
   const cropsDialog = page.getByRole('dialog', { name: crops.export.dialogTitle });
