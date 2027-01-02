@@ -25,7 +25,7 @@ Se cultiva uma cultura de várias formas, por exemplo cebolas de semente e de bo
 
 - Cada método tem um nome, um **Tipo de cultivo** e as suas próprias durações, distâncias e períodos sazonais. Um campo vazio usa o valor da cultura, mostrado a cinzento no campo.
 - Com **Editar** altera um método. No menu ao lado pode escolher **Duplicar**, por exemplo como ponto de partida para um método semelhante, movê-lo ou escolher **Eliminar**. As séries com um método eliminado voltam a usar os valores da cultura.
-- As variedades usam os métodos de cultivo da sua cultura; edita-os na cultura.
+- As variedades usam os métodos de cultivo da sua cultura; edite-os na cultura.
 - Numa [série](manual:planting-plans) escolhe o método cujos valores ela usa.
 - A secção mostra cada método com os seus valores e os seus períodos no ano.
 
