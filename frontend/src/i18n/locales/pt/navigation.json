@@ -110,7 +110,7 @@
       "title": "Criar época {{label}}",
       "confirmTitle": "Criar época {{label}}?",
       "copyCheckbox": "Copiar os planos de cultivo",
-      "transitionPeriodChanged": "Os períodos de transição mudaram. Verifica os períodos atualizados antes de criar as épocas.",
+      "transitionPeriodChanged": "Os períodos de transição mudaram. Verifique os períodos atualizados antes de criar as épocas.",
       "create": "Criar",
       "createError": "Não foi possível criar a época.",
       "outOfRangeError_one": "Não é possível criar a época de {{period}} porque uma série existente está fora desse período: {{examples}}. Ajuste o padrão de épocas nas definições do projeto e volte a criar a época.",
@@ -184,7 +184,7 @@
       "selectSource": "Época de origem",
       "selectedSourceDatesHelp": "Usa as datas efetivas da época selecionada. Se faltar uma data efetiva, usa a data planeada dessa época.",
       "noEarlierSource": "Não há uma época anterior da qual copiar dados.",
-      "earlierSourceUnavailable": "Esta época já não está disponível como origem. Seleciona outra época ou volta a abrir a caixa de diálogo.",
+      "earlierSourceUnavailable": "Esta época já não está disponível como origem. Selecione outra época ou volte a abrir a caixa de diálogo.",
       "parcelRotationUnavailable": "A rotação entre parcelas só está disponível ao copiar dados da época imediatamente anterior.",
       "targetLabel": "Época de destino",
       "useActualDates": "Usar datas efetivas no planeamento",
@@ -213,8 +213,8 @@
         "existingKept_other": "As {{count}} séries existentes mantêm-se inalteradas."
       },
       "error": "Não foi possível copiar os dados.",
-      "noPrecedingSource": "Não existe uma época imediatamente anterior. Cria primeiro a época em falta para copiar os seus dados.",
-      "sourceChanged": "A época anterior mudou. Volta a abrir a janela para atualizar a pré-visualização.",
+      "noPrecedingSource": "Não existe uma época imediatamente anterior. Crie primeiro a época em falta para copiar os seus dados.",
+      "sourceChanged": "A época anterior mudou. Volte a abrir a janela para atualizar a pré-visualização.",
       "previewError": "Não foi possível carregar a pré-visualização da cópia.",
       "success": "Os planos de cultivo foram copiados para a época {{target}}.",
       "noCopies": "Nenhum plano de cultivo foi copiado para a época {{target}}.",
@@ -284,9 +284,9 @@
   "firstSeason": {
     "title": "Criar a primeira época",
     "year": "Ano de início",
-    "yearRange": "Introduz um ano entre 1 e 9998.",
+    "yearRange": "Introduza um ano entre 1 e 9998.",
     "recurs": "As próximas épocas regulares também começarão no primeiro dia deste mês.",
-    "unavailable": "Já não é possível criar aqui a primeira época. Recarrega o projeto para ver as épocas e opções disponíveis."
+    "unavailable": "Já não é possível criar aqui a primeira época. Recarregue o projeto para ver as épocas e opções disponíveis."
   },
   "seasonPattern": {
     "legacyDay": "O início guardado é o dia {{day}} de {{month}}. Ao alterar a configuração, passa a valer o primeiro dia do mês.",

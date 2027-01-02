@@ -172,7 +172,7 @@ Cochez des contributions ouvertes (50 au maximum) et choisissez **Approuver … 
 
 Les filtres limitent la liste par personne, type, culture, date de soumission et suggestion de l’IA.
 
-Un clic sur un en-tête de colonne trie la liste, un second clic inverse l’ordre : les contributions par **Fiche**, **Type**, **Proposé par** ou **Date** (dans la vue **Refusées** : **Refusée le**). Sur un écran étroit, choisis l’ordre sous **Trier par**, à côté des filtres. Les propositions d’espèces cultivées, les cultures supprimées et les demandes de modérateur se trient aussi. Ton navigateur retient l’ordre ; les filtres ne sont pas enregistrés.
+Un clic sur un en-tête de colonne trie la liste, un second clic inverse l’ordre : les contributions par **Fiche**, **Type**, **Proposé par** ou **Date** (dans la vue **Refusées** : **Refusée le**). Sur un écran étroit, choisissez l’ordre sous **Trier par**, à côté des filtres. Les propositions d’espèces cultivées, les cultures supprimées et les demandes de modérateur se trient aussi. Votre navigateur retient l’ordre ; les filtres ne sont pas enregistrés.
 
 ### Paquets de modifications
 
