@@ -1,0 +1,27 @@
+id = "3596-harvest-dates-follow-type"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Änderst du bei einem gespeicherten Anbauplan die Anbauart, werden die berechneten Erntetermine neu berechnet. Feste Termine bleiben."
+
+[text.en]
+summary = "Changing the cultivation type of a saved planting plan now updates its calculated harvest dates. Fixed dates stay."
+
+[text.fr]
+summary = "Changer le mode de culture d’une série enregistrée actualise désormais ses dates de récolte calculées. Les dates fixes restent."
+
+[text.es]
+summary = "Al cambiar el tipo de cultivo de una serie guardada, ahora se actualizan sus fechas de cosecha calculadas. Las fechas fijas se mantienen."
+
+[text.it]
+summary = "Cambiando il tipo di coltivazione di una serie salvata, ora si aggiornano le date di raccolta calcolate. Le date fisse restano."
+
+[text.pt]
+summary = "Ao alterar o tipo de cultivo de uma série guardada, as datas de colheita calculadas são agora atualizadas. As datas fixas mantêm-se."
+
+[text.nl]
+summary = "Wijzig je de teeltwijze van een opgeslagen teelt, dan worden de berekende oogstdatums nu bijgewerkt. Vaste datums blijven staan."
+
+[text.sv]
+summary = "Ändrar du odlingsmetod för en sparad odlingsplan uppdateras nu de beräknade skördedatumen. Fasta datum ligger kvar."

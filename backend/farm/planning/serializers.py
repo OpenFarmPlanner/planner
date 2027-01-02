@@ -1657,6 +1657,7 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
             current is None or crop_changed
             or proposed.planting_date != current.planting_date
             or proposed.growing_method_id != current.growing_method_id
+            or proposed.cultivation_type != current.cultivation_type
             or proposed.planning_type != current.planning_type
         ):
             proposed.recalculate_harvest_dates()
@@ -1935,16 +1936,22 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
     def _apply_planned_harvest_dates(self, attrs: dict[str, Any]) -> None:
         requested = attrs.keys() & PLANNED_HARVEST_DATE_FIELDS
         current = self.instance
-        moving_planting = (
+        # A fixed date stays while the calculated one moves, so check their order.
+        moving_harvest = (
             current is not None
-            and attrs.get('planting_date', current.planting_date) != current.planting_date
+            and any(
+                attrs.get(field, getattr(current, field)) != getattr(current, field)
+                for field in ('planting_date', 'cultivation_type', 'growing_method')
+            )
             and (current.harvest_date_is_explicit or current.harvest_end_date_is_explicit)
             and attrs.get('crop', current.crop) == current.crop
         )
-        if not requested and not moving_planting:
+        if not requested and not moving_harvest:
             return
         proposed = copy(current) if current else PlantingPlan()
-        for field in ('crop', 'planting_date', 'planning_type', 'growing_method'):
+        for field in (
+            'crop', 'planting_date', 'planning_type', 'cultivation_type', 'growing_method',
+        ):
             if field in attrs:
                 setattr(proposed, field, attrs[field])
         if proposed.crop is None or proposed.planting_date is None:

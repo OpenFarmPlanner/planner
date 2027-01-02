@@ -23,6 +23,7 @@ from farm.models import (
     PublicCrop,
     PublicCropChangeProposal,
     Season,
+    Task,
 )
 from farm.services.crop_import.spreadsheet import compute_crop_diff
 from farm.services.growing_methods import missing_growth_duration_type, resolve_plan_crop_field
@@ -226,6 +227,140 @@ class PlanDatesPerTypeTest(GrowthDurationPerTypeCase):
         self.assertEqual(plan.harvest_date, date(2027, 6, 6))
         plan.crop.refresh_from_db()
         self.assertIsNone(missing_growth_duration_type(plan))
+
+
+class ChangedCultivationTypeTest(GrowthDurationPerTypeCase):
+    """A saved plan follows the duration of its new cultivation type (#3596)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.crop = self._crop(
+            'Kohlrabi', **BOTH, **{PLANTED_FIELD: 52, SOWN_FIELD: 66}, harvest_duration_days=10,
+        )
+
+    def _change(self, plan: PlantingPlan, cultivation_type: str, **values: Any) -> dict[str, Any]:
+        response = self.client.patch(
+            f'{PLANS_URL}{plan.pk}/', {'cultivation_type': cultivation_type, **values},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        plan.refresh_from_db()
+        return response.data
+
+    def _harvest(self, plan: PlantingPlan) -> tuple[date | None, date | None]:
+        return plan.harvest_date, plan.harvest_end_date
+
+    def test_saving_another_type_stores_its_harvest_dates_and_back(self) -> None:
+        plan = self._plan(self.crop, 'pre_cultivation')
+
+        for cultivation_type, expected in (
+            ('direct_sowing', (date(2027, 6, 6), date(2027, 6, 16))),
+            ('pre_cultivation', (date(2027, 5, 23), date(2027, 6, 2))),
+        ):
+            with self.subTest(cultivation_type=cultivation_type):
+                plan.cultivation_type = cultivation_type
+                plan.save()
+                plan.refresh_from_db()
+                self.assertEqual(self._harvest(plan), expected)
+                self.assertEqual(
+                    (plan.operational_harvest_start_date, plan.operational_harvest_end_date),
+                    expected,
+                )
+
+    def test_the_api_returns_the_new_harvest_dates(self) -> None:
+        plan = self._plan(self.crop, 'pre_cultivation')
+
+        data = self._change(plan, 'direct_sowing')
+
+        self.assertEqual(
+            (str(data['harvest_date']), str(data['harvest_end_date'])),
+            ('2027-06-06', '2027-06-16'),
+        )
+        self.assertEqual(str(self._change(plan, 'pre_cultivation')['harvest_date']), '2027-05-23')
+
+    def test_a_fixed_start_of_harvest_stays(self) -> None:
+        plan = self._plan(
+            self.crop, 'pre_cultivation',
+            harvest_date=date(2027, 7, 1), harvest_date_is_explicit=True,
+        )
+
+        self._change(plan, 'direct_sowing')
+
+        self.assertTrue(plan.harvest_date_is_explicit)
+        self.assertEqual(self._harvest(plan), (date(2027, 7, 1), date(2027, 7, 11)))
+
+    def test_a_restored_calculated_date_uses_the_new_type(self) -> None:
+        plan = self._plan(
+            self.crop, 'pre_cultivation',
+            harvest_date=date(2027, 7, 1), harvest_date_is_explicit=True,
+        )
+
+        self._change(plan, 'direct_sowing', planned_harvest_start_date=None)
+
+        self.assertFalse(plan.harvest_date_is_explicit)
+        self.assertEqual(self._harvest(plan), (date(2027, 6, 6), date(2027, 6, 16)))
+
+    def test_a_fixed_end_before_the_new_types_harvest_start_is_refused(self) -> None:
+        plan = self._plan(self.crop, 'pre_cultivation')
+
+        response = self.client.patch(f'{PLANS_URL}{plan.pk}/', {
+            'cultivation_type': 'direct_sowing', 'planned_harvest_end_date': '2027-05-30',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 400, response.data)
+        plan.refresh_from_db()
+        self.assertEqual(plan.cultivation_type, 'pre_cultivation')
+
+    def test_a_type_whose_harvest_starts_after_the_fixed_end_is_refused(self) -> None:
+        plan = self._plan(
+            self.crop, 'pre_cultivation',
+            harvest_end_date=date(2027, 5, 30), harvest_end_date_is_explicit=True,
+        )
+
+        response = self.client.patch(
+            f'{PLANS_URL}{plan.pk}/', {'cultivation_type': 'direct_sowing'}, format='json',
+        )
+
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertEqual(response.data['code'], 'planned_harvest_wrong_order')
+        plan.refresh_from_db()
+        self.assertEqual(plan.cultivation_type, 'pre_cultivation')
+        self.assertEqual(self._harvest(plan), (date(2027, 5, 23), date(2027, 5, 30)))
+
+    def test_the_open_harvest_task_follows(self) -> None:
+        response = self.client.post(PLANS_URL, {
+            'crop': self.crop.pk, 'bed': self.bed.pk, 'season': self.season.pk,
+            'planting_date': '2027-04-01', 'cultivation_type': 'pre_cultivation',
+        }, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        plan = PlantingPlan.objects.get(pk=response.data['id'])
+        task = Task.objects.get(planting_plan=plan, source_key__contains='harvest_start')
+        self.assertEqual(task.due_date, date(2027, 5, 23))
+
+        self._change(plan, 'direct_sowing')
+
+        task.refresh_from_db()
+        self.assertEqual(task.due_date, date(2027, 6, 6))
+
+    def test_types_sharing_a_duration_move_nothing(self) -> None:
+        single = self._crop(
+            'Lettuce', **BOTH, **{PLANTED_FIELD: 52}, harvest_duration_days=10,
+        )
+        for crop, former, new in (
+            (self.crop, 'pre_cultivation', 'purchased_transplant'),
+            (single, 'pre_cultivation', 'direct_sowing'),
+        ):
+            with self.subTest(crop=crop.name, new=new):
+                plan = self._plan(crop, former)
+
+                self._change(plan, new)
+                data = self.client.get(f'{PLANS_URL}{plan.pk}/').data
+
+                self.assertEqual(self._harvest(plan), (date(2027, 5, 23), date(2027, 6, 2)))
+                self.assertEqual(
+                    data['missing_growth_duration_type'],
+                    'direct_sowing' if new == 'direct_sowing' else None,
+                )
 
 
 class GrowthDurationAliasTest(GrowthDurationPerTypeCase):

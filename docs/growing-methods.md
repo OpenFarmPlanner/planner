@@ -279,8 +279,8 @@ dialog maps every code to a localized message, at the field where there is one.
   plan gets a revision naming the cleared method, even when its dates stay.
 - Changing a method's growth or harvest duration recalculates the calculated
   harvest dates of its plans.
-- Changing a plan's method recalculates its calculated dates and keeps explicit
-  ones, like a crop change.
+- Changing a plan's method or cultivation type recalculates its calculated dates
+  and keeps explicit ones, like a crop change.
 
 ## History, restore and exports
 
