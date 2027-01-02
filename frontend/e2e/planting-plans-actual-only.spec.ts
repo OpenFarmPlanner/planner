@@ -298,8 +298,11 @@ test('switches to the existing season of a planned date and saves there (#3322)'
   );
   const created = page.waitForResponse(response => response.request().method() === 'POST'
     && new URL(response.url()).pathname === '/api/planting-plans/' && response.status() === 201);
+  const switched = page.waitForURL(url => url.searchParams.has('planId'));
   await dialog.getByRole('button', { name: `In ${next.label} speichern` }).click();
   const plan = await (await created).json() as PlantingPlan & { id: number };
+  await switched;
+  await page.waitForLoadState('networkidle');
   expect(plan).toMatchObject({ season: next.id, planting_date: `${year + 1}-04-15` });
   await expect(page.locator(`[role="row"][data-id="${plan.id}"]`)).toBeVisible();
   await expect.poll(() => page.evaluate(() =>
